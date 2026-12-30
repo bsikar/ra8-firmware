@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Public umbrella for `fw_os_audio`: always-running Cortex-M33 (`cpu1`)
-//! audiophile Audio Daemon, versioned zero-allocation `fw_rpc` protocol,
+//! audio Daemon, versioned zero-allocation `fw_rpc` protocol,
 //! real `fw_audio` DSP pipeline backend, WAV/DSD/DoP & FLAC/MP3/AAC/Opus
 //! streaming decoders, ID3v2/FLAC/CUE metadata parsers, TLV320ADC5120 WAV
 //! recorder, dual-oscillator clock bank switcher, DC-offset/underrun watchdog,

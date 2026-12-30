@@ -87,7 +87,7 @@ def check_source_asserts(content: str, path: str) -> list[str]:
 
 
 def check_all_source_asserts(repo_root: pathlib.Path) -> list[str]:
-    """Check all target-linkable first-party source files for forbidden asserts."""
+    """Check all target-linkable source files for forbidden asserts."""
     violations: list[str] = []
     roots = [
         repo_root / "libs",
@@ -126,7 +126,7 @@ def declared_zig_names_for_recipe(
     mtime_ns: int,
     size: int,
 ) -> frozenset[str]:
-    """Extract static library names declared by a first-party build.zig recipe."""
+    """Extract static library names declared by a build.zig recipe."""
     del mtime_ns, size
     try:
         text = pathlib.Path(recipe_path).read_text(encoding="utf-8", errors="ignore")

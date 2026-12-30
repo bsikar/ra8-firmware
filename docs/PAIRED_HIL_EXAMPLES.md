@@ -4,7 +4,7 @@
 > consumers (`<pair>_c`, `<pair>_rust`) and the `hw_validated/` / `hw_pending/`
 > directory tiers have been retired (see
 > [`docs/adr/0024-retire-non-zig-first-party-consumers.md`](adr/0024-retire-non-zig-first-party-consumers.md)).
-> All first-party examples are pure Zig in a flat per-board layout under
+> All examples are Zig in a flat per-board layout under
 > `examples/`, and declarative verification uses per-app `verify.zon` manifests
 > validated by [`tools/ra8_verify`](../tools/ra8_verify/README.md).
 
@@ -12,7 +12,7 @@
 
 ## Purpose
 
-A paired or cross-checked example proves that one pure-Zig library
+A paired or cross-checked example proves that one Zig library
 (`libs/<domain>/<pkg>/src/`) delivers identical behavior across peer firmware
 clients (or EIL vs live HIL silicon) on the EK-RA8D2 bench and in headless
 emulation (`ra8-emulator`). Peer clients execute the exact same canonical

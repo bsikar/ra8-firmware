@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig DRW test helpers for `tests/misc/tests/ra8_drw*.zig`.
+//! Zig DRW test helpers for `tests/misc/tests/ra8_drw*.zig`.
 
 const err = @import("fw_core").err;
 const hal = @import("ra8_hal");

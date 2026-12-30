@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `usb` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `usb` peripheral register definitions and MMIO accessors.
 
 pub const Ra8UsbAddr = usize;
 pub const ra8_usb_fs0_base_addr: Ra8UsbAddr = 0x40250000;

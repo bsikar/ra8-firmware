@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig test helpers for `tests/misc/tests/ra8_esp_hosted_*.zig`.
+//! Zig test helpers for `tests/misc/tests/ra8_esp_hosted_*.zig`.
 
 const ra8_c6proto = @import("ra8_c6proto");
 

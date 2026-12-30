@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Direct pure-Zig HAL peripheral functions exposed on `ra8_hal` without
+//! Direct Zig HAL peripheral functions exposed on `ra8_hal` without
 //! C-ABI `export fn` / `extern fn` mirrors.
 
 const coerced = @import("direct/coerced.zig");

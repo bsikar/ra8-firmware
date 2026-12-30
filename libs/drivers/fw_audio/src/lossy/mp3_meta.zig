@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-heap MP3 Xing/Info/LAME and Fraunhofer VBRI VBR seek index
+//! Zig zero-heap MP3 Xing/Info/LAME and Fraunhofer VBRI VBR seek index
 //! parser, plus ID3v1/v1.1 and ID3v2.2/v2.3/v2.4 tag & APIC cover-art parser.
 
 const std = @import("std");

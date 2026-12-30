@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig interface facade for `fw_pwm`: the pin-driving half of the timer/PWM
+//! Zig interface facade for `fw_pwm`: the pin-driving half of the timer/PWM
 //! split, exported to C. Same shape as `fw_if_timer.zig`: caps are
 //! snapshotted at bind, and every entry point is a guard and a forward.
 //!

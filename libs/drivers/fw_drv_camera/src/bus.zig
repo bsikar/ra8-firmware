@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig hardware bus traits (`I2cBus`, `GpioPin`, `Clock`, `FlashAssist`)
+//! Zig hardware bus traits (`I2cBus`, `GpioPin`, `Clock`, `FlashAssist`)
 //! and deterministic mock test doubles for `fw_drv_camera`. Allocation-free and
 //! freestanding-safe across host unit tests and Cortex-M85 targets.
 

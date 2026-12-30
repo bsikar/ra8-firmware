@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_os_security`: zero-dependency pure-Zig TrustZone-aware
+//! Build graph for `fw_os_security`: zero-dependency Zig TrustZone-aware
 //! key-slot policy manager and Ed25519 + SHA-256 `.fwapp` and OTA verifier
 //! library.
 

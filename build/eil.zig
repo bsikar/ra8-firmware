@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig EIL (emulator-in-the-loop) entrypoint (`zig build eil`):
+//! Zig EIL (emulator-in-the-loop) entrypoint (`zig build eil`):
 //! 1. Validates `<app>/verify.zon` parity (`ra8_verify check-parity`) and exports
 //!    `zig-out/verify/manifest.json` (unless `-Dmanifest` is supplied).
 //! 2. Builds the EIL-enabled ARM ELFs for the selected board (or `-Donly` list)

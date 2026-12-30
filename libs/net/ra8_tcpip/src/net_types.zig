@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! ABI-compatible NetX Duo control-block layouts, constants, shared ThreadX
-//! bindings (re-exported from `tx_types`), and pure-Zig runtime/driver facade.
+//! bindings (re-exported from `tx_types`), and Zig runtime/driver facade.
 
 pub const tx = @import("tx_types");
 const fw_wifi = @import("fw_wifi");
@@ -248,7 +248,7 @@ pub fn ipCreatedCount() ULONG {
     return net_ip.ip_created_count;
 }
 
-// Pure-Zig runtime bindings
+// Zig runtime bindings
 pub const nx_system_initialize = net_ip.nx_system_initialize;
 pub const _nx_system_initialize = net_ip._nx_system_initialize;
 pub const _nx_packet_pool_create = net_pool._nx_packet_pool_create;

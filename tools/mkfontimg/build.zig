@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! mkfontimg -- pure-Zig FAT16 SD-card image builder for font files.
+//! mkfontimg -- Zig FAT16 SD-card image builder for font files.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

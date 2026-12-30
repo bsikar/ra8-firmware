@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Enforce the 1000-line maintainability cap on first-party source files.
+//! Enforce the 1000-line maintainability cap on source files.
 //! For `.zig` files, the first column-0 `test` block (`test "..." {`,
 //! `test {`, or `test ident {`) marks the test-tail boundary: production code
 //! lives above it, every `test` block and private helper at or below it is

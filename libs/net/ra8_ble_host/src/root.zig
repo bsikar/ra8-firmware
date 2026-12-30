@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `ra8_ble_host` -- First-party freestanding Zig BLE host stack
+//! `ra8_ble_host` -- freestanding Zig BLE host stack
 //! (HCI/H4, L2CAP, ATT, GATT, GAP, SMP LE Secure Connections, Privacy/RPA)
-//! plus unified pure-Zig NimBLE runtime, NPL, and HCI transport adapters.
+//! plus unified Zig NimBLE runtime, NPL, and HCI transport adapters.
 //! Zero heap allocation; hardware-agnostic; Cortex-M85 & host tested.
 
 pub const types = @import("types.zig");

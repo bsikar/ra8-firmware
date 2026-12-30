@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Resident-image kernel queue binding for `fw_rpc_rtos` (`RA8FW-1621`),
-//! forwarding to the first-party `fw_rtos` `IpcQueuePool` via `bind(...)`
+//! forwarding to the `fw_rtos` `IpcQueuePool` via `bind(...)`
 //! rather than ThreadX `_txe_queue_*` symbols.
 
 const std = @import("std");

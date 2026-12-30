@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig build graph for `libs/core/ra8_posix` (`ra8_posix`): confined POSIX filesystem,
+//! Zig build graph for `libs/core/ra8_posix` (`ra8_posix`): confined POSIX filesystem,
 //! raw-descriptor byte stream backend, and host runtime composition.
 
 const std = @import("std");

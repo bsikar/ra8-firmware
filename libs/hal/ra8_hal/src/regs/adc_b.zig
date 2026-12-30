@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `adc_b` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `adc_b` peripheral register definitions and MMIO accessors.
 
 pub const Ra8AdcBAddr = usize;
 pub const ra8_adc_b_base_addr: Ra8AdcBAddr = 0x40338000;

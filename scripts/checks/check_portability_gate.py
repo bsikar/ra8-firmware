@@ -345,7 +345,7 @@ def scan_package(
             continue
         rel = f.relative_to(repo_root).as_posix()
 
-        # Non-Renesas board packages must maintain pure-Zig invariants.
+        # Non-Renesas board packages must maintain Zig invariants.
         if is_non_renesas_board:
             if f.suffix in (".c", ".h", ".cc", ".cpp"):
                 add(

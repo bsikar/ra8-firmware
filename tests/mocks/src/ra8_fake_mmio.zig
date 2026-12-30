@@ -3,7 +3,7 @@
 
 //! Host-side programmable MMIO fault seam.
 //!
-//! Pure-Zig configuration functions (`reset`, `failWait`, `satisfyAfter`,
+//! Zig configuration functions (`reset`, `failWait`, `satisfyAfter`,
 //! `failNthWait`, `setPollHook`, `setWaitHook`) are called directly via
 //! `@import("ra8_test_mocks")`.
 //!

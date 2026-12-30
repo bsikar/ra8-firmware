@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public API root for `fw_audio` pure-Zig freestanding lossless decoders:
+//! Public API root for `fw_audio` Zig freestanding lossless decoders:
 //! - FLAC metadata, SEEKTABLE, Vorbis comments, embedded PICTURE (RA8FW-1666)
 //! - FLAC fixed/LPC/Rice decoder & stereo decorrelation (RA8FW-1667)
 //! - FLAC CRC-8/CRC-16 & streaming MD5 verification (RA8FW-1668)

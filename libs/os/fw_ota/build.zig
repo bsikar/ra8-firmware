@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_ota`: pure-Zig OTA orchestration, manifest parser,
+//! Build graph for `fw_ota`: Zig OTA orchestration, manifest parser,
 //! and shared `fw_update` pipeline integration.
 
 const std = @import("std");

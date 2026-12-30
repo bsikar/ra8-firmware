@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig interface facade for `fw_clock`: the `fw_clock` facade exported to C.
+//! Zig interface facade for `fw_clock`: the `fw_clock` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_clock_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound

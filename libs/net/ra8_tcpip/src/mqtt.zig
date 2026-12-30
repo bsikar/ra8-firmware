@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding MQTT 3.1.1 and MQTT 5.0 client:
+//! Zig freestanding MQTT 3.1.1 and MQTT 5.0 client:
 //! QoS 0/1/2 (full 4-step PUBREC/PUBREL/PUBCOMP + deduplication), keep-alive
 //! PINGREQ/PINGRESP, Last Will & Testament (LWT), v5 properties, and pluggable
 //! `StreamTransport` (plain TCP or TLS). Zero heap allocation.

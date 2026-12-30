@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone build graph for `fw_drv_audio`: zero-dependency pure-Zig audio IC
+//! Standalone build graph for `fw_drv_audio`: zero-dependency Zig audio IC
 //! drivers (ES9039Q2M DAC, TLV320ADC5120 ADC, FSC-BT1058 Bluetooth UART AT,
 //! XU316 USB audio bridge + USB2512B hub handoff, and safety-critical Omron
 //! K404/K405 break-before-make relay & amplifier rail controller).

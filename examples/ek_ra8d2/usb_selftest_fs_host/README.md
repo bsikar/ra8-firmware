@@ -3,14 +3,13 @@
 The role-flipped twin of `usb_selftest_hs_host`: same self-loop cable, same
 single image running both sides of the link, host and device swapped. USBHS (J7)
 is the Mass-Storage device exposing the 1 MiB MRAM window at `0x02000000` as a
-read-only synthesized FAT16 volume; USBFS (J11) is the first-party polled host
+read-only synthesized FAT16 volume; USBFS (J11) is the polled host
 MSC stack (`ra8_usb_hmsc` + `fw_fs`), which mounts it and memcmp's every raw
 multi-block `READ(10)` burst against the same MRAM bytes read directly.
 
 The FS host is the speed ceiling, so the HS device **falls back to full speed**
 -- a path neither the Mac-attached ladders (HS) nor the other config (FS device)
-exercise. Between the two configs, the `ra8_usb_core` device stack and the first-party
-host stack are shown running concurrently on either controller in either role,
+exercise. Between the two configs, the `ra8_usb_core` device stack and the host stack are shown running concurrently on either controller in either role,
 returning the chip's flash byte for byte.
 
 ## The fix this app forced

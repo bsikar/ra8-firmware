@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig direct implementation surface for `ra8_board_ek_ra8d2` (used by
+//! Zig direct implementation surface for `ra8_board_ek_ra8d2` (used by
 //! `root.zig` and ready to become the `ra8_board_ek_ra8d2` module root in W5C
 //! once `build/workspace/ra8_pkgs.zig` wires board_imports + build_config). (zero `export fn`,
 //! zero `extern fn`). Exposes types, constants, `BoardHooks` DI seam, and

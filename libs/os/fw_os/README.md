@@ -1,6 +1,6 @@
 # fw_os
 
-Standalone, pure-Zig OS library modeled on mobile SystemUI + System Services +
+Standalone, Zig OS library modeled on mobile SystemUI + System Services +
 Apps. Zero heap allocations are required in the steady-state `runTick()` loop,
 and hardware boundaries arrive as optional vtables so the same OS and apps run
 identically on host tests and bare-metal targets.
@@ -53,7 +53,7 @@ const CounterApp = struct {
 - **`os.App` & `os.AppContext`:** Comptime `os.App.from(T, &state, desc)` wraps
   plain Zig structs into a lightweight vtable (`init`, `onEvent`, `onFrame`,
   `onSuspend`, `onResume`, `deinit`). Any unused hook can be omitted.
-- **`os.AppManager`:** Fixed-capacity registry for first-party apps plus a
+- **`os.AppManager`:** Fixed-capacity registry for apps plus a
   dedicated `.fwapp` MPU-sandboxed third-party app slot (`mountFwapp` /
   `unmountFwapp` / `reportFwappFault`). Tracks MRU history for the App Switcher
   and enforces an SRAM budget by suspending LRU background apps while keeping

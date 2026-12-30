@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding RFC 6762 Multicast DNS (mDNS) and RFC 6763 DNS-SD
+//! Zig freestanding RFC 6762 Multicast DNS (mDNS) and RFC 6763 DNS-SD
 //! responder & browser: PTR/SRV/TXT/A/AAAA codecs, service enumeration
 //! (`_services._dns-sd._udp.local`), announcements, goodbye (TTL=0), and
 //! bounded static service discovery table. Zero heap allocation.

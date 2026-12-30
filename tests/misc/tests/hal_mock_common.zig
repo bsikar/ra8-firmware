@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Shared pure-Zig port/pin and I2C bus-ops declarations for `tests/misc/tests/*_helpers.zig`.
+//! Shared Zig port/pin and I2C bus-ops declarations for `tests/misc/tests/*_helpers.zig`.
 
 const err = @import("fw_core").err;
 

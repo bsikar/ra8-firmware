@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding RFC 6455 WebSocket client & server implementation:
+//! Zig freestanding RFC 6455 WebSocket client & server implementation:
 //! HTTP/1.1 Upgrade handshake (SHA-1 + Base64 Sec-WebSocket-Accept),
 //! 7/16/64-bit wire framing, strict client/server masking enforcement,
 //! fragmented message reassembly, interleaved Ping/Pong/Close, and UTF-8 checks.

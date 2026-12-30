@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared pure-Zig ABI type view for `Link` and wire record layouts.
+//! Shared Zig ABI type view for `Link` and wire record layouts.
 
 /// Handle, transport, counters, and wire constants.
 pub const c = @import("c6link_h");

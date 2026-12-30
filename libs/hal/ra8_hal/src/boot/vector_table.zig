@@ -45,9 +45,9 @@ pub const StartupHandlers = struct {
     debug_mon: ?VectorHandler = null,
     pend_sv: ?VectorHandler = null,
     sys_tick: ?VectorHandler = null,
-    /// Optional pure-Zig SysTick callback invoked by the default `SysTick_Handler`.
+    /// Optional Zig SysTick callback invoked by the default `SysTick_Handler`.
     systick_default: ?*const fn () void = null,
-    /// Optional pure-Zig ICU peripheral IRQ dispatcher invoked by `IRQ0_Handler`..`IRQ111_Handler`.
+    /// Optional Zig ICU peripheral IRQ dispatcher invoked by `IRQ0_Handler`..`IRQ111_Handler`.
     isr_dispatch: ?*const fn (u16) void = null,
 };
 

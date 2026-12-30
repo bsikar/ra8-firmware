@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig Cortex-M33 (CPU1) startup, `.cpu1_vectors` vector table, and
+//! Zig Cortex-M33 (CPU1) startup, `.cpu1_vectors` vector table, and
 //! `.data`/`.bss` initialization for RTOS CPU1 images (`RA8FW-1621`).
 //!
 //! `BindCpu1` / `BindCpu1With` binds comptime Zig handlers directly with zero
@@ -36,7 +36,7 @@ pub const Cpu1Handlers = struct {
     debug_mon: ?VectorHandler = null,
     pend_sv: ?VectorHandler = null,
     sys_tick: ?VectorHandler = null,
-    /// Optional pure-Zig SysTick callback invoked by the default `SysTick_Handler`.
+    /// Optional Zig SysTick callback invoked by the default `SysTick_Handler`.
     systick_default: ?*const fn () void = null,
 };
 

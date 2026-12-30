@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `ether` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `ether` peripheral register definitions and MMIO accessors.
 
 pub const Ra8EtherAddr = usize;
 pub const ra8_etha0_base_addr: Ra8EtherAddr = 0x403CA000;

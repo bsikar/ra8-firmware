@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig build graph for `fw_fs`.
+//! Zig build graph for `fw_fs`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

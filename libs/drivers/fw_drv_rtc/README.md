@@ -1,6 +1,6 @@
 # fw_drv_rtc
 
-Standalone, zero-dependency, pure-Zig RA8P1 Real-Time Clock (RTC), VBATT
+Standalone, zero-dependency, Zig RA8P1 Real-Time Clock (RTC), VBATT
 backup-domain, and calendar/timezone driver library. Built for host-testable
 mock register simulation and freestanding Cortex-M85 (`thumb-freestanding-eabihf`)
 firmware targets.

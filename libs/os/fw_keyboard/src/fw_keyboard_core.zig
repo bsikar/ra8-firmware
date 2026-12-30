@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public pure-Zig module root for `fw_keyboard` (no C-ABI exports).
+//! Public Zig module root for `fw_keyboard` (no C-ABI exports).
 
 const implementation = @import("internal/root.zig");
 

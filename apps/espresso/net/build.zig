@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `espresso_net`: pure-Zig freestanding RA8D2 Cortex-M85
+//! Build graph for `espresso_net`: Zig freestanding RA8D2 Cortex-M85
 //! HTTP/1.1 Web UI, MQTT/Home Assistant auto-discovery, NTP->VBATT RTC sync,
 //! and dual-chip (RA8D2 MRAM A/B + ESP32-C6 co-processor) OTA services (RA8FW-2086).
 

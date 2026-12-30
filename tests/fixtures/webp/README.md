@@ -1,8 +1,8 @@
 # WebP decode fixtures
 
-Committed WebP bitstreams that exercise the pure-Zig `fw_webp` decoder.
+Committed WebP bitstreams that exercise the Zig `fw_webp` decoder.
 They are decoded by the `fw_webp` host test suite and serve as seed corpus
-inputs for the pure-Zig fuzz suite.
+inputs for the Zig fuzz suite.
 
 The test embeds each file's bytes inline (they are tiny) so it stays free of
 runtime file I/O; these committed files are the reproducible provenance for

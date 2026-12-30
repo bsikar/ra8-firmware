@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig flash test fixture types and constants for `tests/misc/tests/ra8_flash*.zig`.
+//! Zig flash test fixture types and constants for `tests/misc/tests/ra8_flash*.zig`.
 
 const err = @import("fw_core").err;
 pub const Ra8Err = err.Err;

@@ -3,16 +3,16 @@
 A guided reading order for the core packages a newcomer meets first. This is a
 tour, not an exhaustive index: [`libs/README.md`](../libs/README.md) holds the
 authoritative portability classification and subsystem maps, and each package's
-`src/root.zig` documents its pure-Zig API inline with `//!` / `///` comments.
+`src/root.zig` documents its Zig API inline with `//!` / `///` comments.
 
 External build/co-processor components are documented as SOUP under
 [`docs/third_party/`](third_party/).
 
 ## In-Tree Zig Module Composition
 
-All first-party Zig packages (`libs/core/fw_arch_armv8m`, `libs/core/ra8_posix`,
+All Zig packages (`libs/core/fw_arch_armv8m`, `libs/core/ra8_posix`,
 `libs/{core,os,drivers,boards,hal,codecs,net,security}/*`) live strictly
-in-tree (0 first-party `.c`/`.h` files), wired via `build.zig.zon` path
+in-tree (0 `.c`/`.h` files), wired via `build.zig.zon` path
 dependencies and direct Zig `@import`s. `export fn ... callconv(.c)` is
 retained only at linker, ISR, TrustZone NSC, and cross-unit ABI boundaries
 ([`docs/ZIG_ABI.md`](ZIG_ABI.md)).
@@ -58,11 +58,11 @@ discovery (`libs/boards/ra8_board_ek_ra8d2/src/root.zig`).
   [`RING_AND_WORLD.md`](RING_AND_WORLD.md)).
 
 ### Networking, USB, and Security (`ra8_net_pal`, `ra8_usb_pal`, `fw_tls`, `fw_crypto`, `fw_ota`, `fw_c6link`, `fw_modem_at`)
-- `ra8_net_pal` / `ra8_tcpip`: Ethernet ESWM DMA ring PAL and pure-Zig TCP/IP
+- `ra8_net_pal` / `ra8_tcpip`: Ethernet ESWM DMA ring PAL and Zig TCP/IP
   stack (`libs/net/ra8_net_pal/src/ra8_net_pal.zig`).
-- `ra8_usb_pal` / `ra8_usb_core`: FS/HS USB PAL and pure-Zig USB device/host
+- `ra8_usb_pal` / `ra8_usb_core`: FS/HS USB PAL and Zig USB device/host
   core (`libs/drivers/ra8_usb_pal/src/ra8_usb_pal.zig`).
-- `fw_tls` & `fw_crypto`: First-party zero-heap TLS 1.3 and PSA Crypto API
+- `fw_tls` & `fw_crypto`: zero-heap TLS 1.3 and PSA Crypto API
   implementations (`libs/security/fw_tls/src/root.zig`,
   `libs/security/fw_crypto/src/fw_crypto.zig`).
 - `fw_ota`: In-app dual-bank OTA orchestrator using `fw_crypto` and
@@ -74,11 +74,11 @@ discovery (`libs/boards/ra8_board_ek_ra8d2/src/root.zig`).
   byte-I/O and time callbacks (`libs/net/fw_modem_at/src/modem_at.zig`).
 
 ### Storage (`fw_fs`, `ra8_io`, `fw_ftl`, `ra8_wear_level`)
-- `fw_fs`: First-party FAT12/FAT16/FAT32 + exFAT filesystem over a swappable
+- `fw_fs`: FAT12/FAT16/FAT32 + exFAT filesystem over a swappable
   block-device seam (`libs/core/fw_fs/src/root.zig`).
 - `ra8_io`: Central peripheral-agnostic I/O fabric (block devices, VFS mounts,
   SPI/I2C bus facades, streams; [`libs/core/ra8_io/README.md`](../libs/core/ra8_io/README.md)).
-- `fw_ftl` / `ra8_wear_level`: On-chip MRAM FTL and pure-Zig NOR/NAND
+- `fw_ftl` / `ra8_wear_level`: On-chip MRAM FTL and Zig NOR/NAND
   wear-leveling store (`libs/core/fw_ftl/`, `libs/drivers/ra8_wear_level/`).
 
 ### Reader, Graphics, and System Utilities

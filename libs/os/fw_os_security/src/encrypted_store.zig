@@ -35,7 +35,7 @@ pub const SecretStoreError = error{
     RollbackAttempt,
 };
 
-/// Pure-Zig CSPRNG entropy trait (backed by hardware TRNG/RSIP on RA8P1).
+/// Zig CSPRNG entropy trait (backed by hardware TRNG/RSIP on RA8P1).
 pub const EntropySource = struct {
     ptr: *anyopaque,
     fill: *const fn (ctx: *anyopaque, dst: []u8) bool,

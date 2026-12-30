@@ -38,7 +38,7 @@ Rules that hold for every port:
 - The neutral interface lives under `libs/core/if/src/` and depends only on
   `libs/core/fw_core/` (or is standalone freestanding Zig).
 - Fallible boundary methods return `ra8_err_t` (`u16` error code, or idiomatic
-  Zig error unions for pure-Zig internal callers).
+  Zig error unions for Zig internal callers).
 - Ports with heterogeneous backends expose `_get_caps()`, returning an immutable
   capability snapshot from a complete binding.
 - The board package (`libs/boards/ra8_board_*`, `libs/boards/fw_board_*`) owns pins, clock
@@ -47,9 +47,9 @@ Rules that hold for every port:
   neutral interfaces are Ring 2, chip/board adapters (`libs/hal/if_ra8_*`,
   `libs/boards/fw_board_*`) are Ring 3.
 
-## Pure-Zig interface inventory
+## Zig interface inventory
 
-All neutral interfaces and chip/host adapters are implemented in pure Zig (0
+All neutral interfaces and chip/host adapters are implemented in Zig (0
 `.c`/`.h` files; legacy `port/` directories have been consolidated under
 `libs/`):
 
@@ -69,7 +69,7 @@ All neutral interfaces and chip/host adapters are implemented in pure Zig (0
 | Blockdev / Flash | `blockdev.zig` | `libs/core/ra8_io/`, `libs/drivers/ra8_sdmmc_spi/`, `libs/drivers/ra8_wear_level/`, `libs/boards/fw_board_rp2350/src/if_flash.zig` |
 | Display / framebuffer | `libs/drivers/ra8_display_pal/` | GLCDC parallel RGB, e-paper, MIPI DSI backends |
 | Networking / USB / BLE | `libs/net/ra8_net_pal/`, `libs/drivers/ra8_usb_pal/`, `libs/net/ra8_ble_host/` | `libs/net/ra8_tcpip/`, `libs/drivers/ra8_usb_core/`, `libs/net/fw_c6link/` |
-| Crypto | `libs/security/fw_crypto/` | Pure-Zig PSA Crypto / `libs/security/fw_tls/` / `libs/security/fw_secure_app/` |
+| Crypto | `libs/security/fw_crypto/` | Zig PSA Crypto / `libs/security/fw_tls/` / `libs/security/fw_secure_app/` |
 
 ## Non-Renesas multi-arch reference board packages
 
@@ -140,7 +140,7 @@ as a template when porting this firmware stack to a new microcontroller family.
 
 ### Step 2: Create the board package skeleton (`libs/board_<mcu>/`)
 
-Create a pure-Zig package with zero `.c`/`.h` files and zero `*_abi.zig` /
+Create a Zig package with zero `.c`/`.h` files and zero `*_abi.zig` /
 `*_shim.zig` wrappers:
 
 ```text
@@ -175,7 +175,7 @@ with no top-level `pub` declarations below that block.
      reads/writes behind a comptime target predicate (e.g.
      `builtin.target.cpu.arch == .riscv32 and builtin.target.os.tag == .freestanding`).
    - Keep `.data`/`.bss` initialization helpers, vector/frame layout assertions,
-     and `mcause`/fault decoders pure Zig so host `zig test` exercises them.
+     and `mcause`/fault decoders Zig so host `zig test` exercises them.
 3. **Timer & context switching (`src/context_switch.zig`):**
    - Implement tick reload math (e.g. SysTick `SYST_RVR` or RISC-V CLINT
      split-word 64-bit `mtime`/`mtimecmp`), initial task frame construction, and

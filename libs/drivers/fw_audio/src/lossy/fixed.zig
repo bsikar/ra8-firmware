@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig fixed-point arithmetic (Q15/Q16/Q30/Q31), integer square root,
+//! Zig fixed-point arithmetic (Q15/Q16/Q30/Q31), integer square root,
 //! table-driven trigonometry, exact power/exponential LUT helpers, and
 //! comptime-only transcendental generators with zero runtime libm dependency.
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Direct pure-Zig bridge to internal `fw_fs` helpers for `tests/storage/tests/*`,
+//! Direct Zig bridge to internal `fw_fs` helpers for `tests/storage/tests/*`,
 //! replacing the retired `compat_exports.zig` C-ABI `priv_*` export table.
 
 const std = @import("std");

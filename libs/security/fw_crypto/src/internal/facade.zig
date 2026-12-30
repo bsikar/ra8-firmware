@@ -16,7 +16,7 @@ const Limits = vocab.Limits;
 
 /// Comptime backend selection:
 /// switch. Only the taken arm is analysed, so a host build never reaches the
-/// pure-Zig PSA Crypto backend (`backend_psa.zig`).
+/// Zig PSA Crypto backend (`backend_psa.zig`).
 const backend = if (build_config.off_target)
     @import("backend_fake.zig")
 else

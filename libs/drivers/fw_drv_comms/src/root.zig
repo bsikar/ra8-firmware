@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public module root for `fw_drv_comms`: standalone pure-Zig ESP32-C6 Wi-Fi
+//! Public module root for `fw_drv_comms`: standalone Zig ESP32-C6 Wi-Fi
 //! bridge, reconnect backoff & captive-portal FSM, HTTP/1.1 chunked/keep-alive
 //! streaming client, OPDS TLS pinning, SDHI block device, LAN book-drop server,
 //! and FAT32 reader + atomic temp-file writer.

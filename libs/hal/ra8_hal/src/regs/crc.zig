@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `crc` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `crc` peripheral register definitions and MMIO accessors.
 
 pub const Ra8CrcAddr = usize;
 pub const ra8_crc_base_addr: Ra8CrcAddr = 0x40310000;

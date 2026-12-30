@@ -1,7 +1,7 @@
 # ra8-firmware style guide
 
-Authoritative reference for source-code conventions in this pure-Zig repository
-(0 first-party `.c`/`.h` files). Code review and CI checks expect everything
+Authoritative reference for source-code conventions in this Zig repository
+(0 `.c`/`.h` files). Code review and CI checks expect everything
 below; [`AGENTS.md`](../AGENTS.md) summarizes the most-violated rules, while **this file is the
 style reference**.
 
@@ -22,10 +22,10 @@ style reference**.
 
 ## Language policy and source layout
 
-First-party code is **100% Zig** (0 `.c` and 0 `.h` files), permanently locked
+code is **100% Zig** (0 `.c` and 0 `.h` files), permanently locked
 to zero non-Zig files by `scripts/checks/check_language_ledger.py`.
 
-Every first-party Zig package under `libs/`, `examples/`, `tests/`,
+Every Zig package under `libs/`, `examples/`, `tests/`,
 and `tools/` uses the same layout:
 
 - `src/` owns implementation modules (`src/root.zig` is the package entry point;
@@ -96,7 +96,7 @@ before any `# SHEBANG-SECURITY: ...` rationale on pinned shell entrypoints).
 | Identifier kind | Convention | Example |
 |---|---|---|
 | Types / structs / enums | `PascalCase` | `SpiBus`, `Config` |
-| Functions / methods | `camelCase` for pure-Zig APIs; `snake_case` only for C ABI `export fn` boundaries | `initOutput`, `ra8_gpio_output_init` |
+| Functions / methods | `camelCase` for Zig APIs; `snake_case` only for C ABI `export fn` boundaries | `initOutput`, `ra8_gpio_output_init` |
 | Constants / locals | `snake_case` | `default_timeout_ms` |
 | Linker symbols | `g_ra8_ls_<name>` | `g_ra8_ls_stack_top` |
 | Private helpers / types | Omit `pub` | `fn validateFreq(...)` |

@@ -108,7 +108,7 @@ const vtable: Iface = .{
     .decode = decodeEntry,
 };
 
-/// Bind the first-party Zig PNG/JPEG/BMP/GIF decoder into a `Handle`.
+/// Bind the Zig PNG/JPEG/BMP/GIF decoder into a `Handle`.
 pub fn bind(out: ?*Handle, scratch: ?*Scratch) u16 {
     const handle = out orelse return Err.null_ptr;
     const buf = scratch orelse return Err.null_ptr;

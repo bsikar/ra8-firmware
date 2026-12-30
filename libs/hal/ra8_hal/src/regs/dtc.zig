@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `dtc` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `dtc` peripheral register definitions and MMIO accessors.
 
 pub const Ra8DtcAddr = usize;
 pub const ra8_dtc_base_addr: Ra8DtcAddr = 0x4000AC00;

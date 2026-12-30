@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-allocation USB/IP v1.1.1 wire protocol codec and virtual-bus
+//! Zig zero-allocation USB/IP v1.1.1 wire protocol codec and virtual-bus
 //! bridge (`VirtualUsbipServer`) over `HostStack` / `WireBus` (RA8FW-1742).
 //!
 //! Note: Live external `usbip attach` via Linux `vhci_hcd` against a running

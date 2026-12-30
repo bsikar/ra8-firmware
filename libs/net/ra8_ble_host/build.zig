@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding package providing:
-//!   - First-party BLE host stack (`ra8_ble_host`)
+//! Zig freestanding package providing:
+//!   - BLE host stack (`ra8_ble_host`)
 //!   - NimBLE runtime, static SRAM pool, ThreadX NPL, `ra8_ble` & `fw_c6link` HCI bridges
 
 const std = @import("std");

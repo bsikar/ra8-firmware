@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `dlm` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `dlm` peripheral register definitions and MMIO accessors.
 
 pub const Ra8DlmRegAddr = usize;
 pub const ra8_pscu_base_addr: Ra8DlmRegAddr = 0x40204000;

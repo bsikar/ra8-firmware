@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_drv_power`: standalone pure-Zig power, thermal, and
+//! Build graph for `fw_drv_power`: standalone Zig power, thermal, and
 //! USB-C PD IC drivers (`BQ25798`, `MAX17261`, `TPS25751S`, `TMP1075`,
 //! `LTC2954`). Host-testable via mock bus traits and freestanding Cortex-M85
 //! compatible with zero external dependencies or dynamic allocation.

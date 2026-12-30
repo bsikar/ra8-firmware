@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root of the `fw_fs` archive: pure-Zig filesystem modules with direct
+//! Root of the `fw_fs` archive: Zig filesystem modules with direct
 //! sibling imports and public `ra8_fs_*` ABI exports.
 
 pub const c = @import("standalone_fs_types.zig");

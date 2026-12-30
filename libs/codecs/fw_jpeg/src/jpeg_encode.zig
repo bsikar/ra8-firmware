@@ -152,7 +152,7 @@ fn run(encoder: *Encoder, rgb: []const u8, width: u16, height: u16, quality: u8)
 ///
 /// Mirrors `fw_jpeg_sw_encode()` in `fw_jpeg_sw`. Not re-entrant: see
 /// the concurrency contract in that header.
-/// Encode a packed RGB888 image as a baseline 4:2:0 JFIF stream (pure Zig).
+/// Encode a packed RGB888 image as a baseline 4:2:0 JFIF stream (Zig).
 pub fn encodeCode(
     rgb_buf: ?[*]const u8,
     width: u16,

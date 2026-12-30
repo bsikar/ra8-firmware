@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `glcdc` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `glcdc` peripheral register definitions and MMIO accessors.
 
 pub const Ra8DisplayAddr = usize;
 pub const ra8_glcdc_base_addr: Ra8DisplayAddr = 0x40342000;

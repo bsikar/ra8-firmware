@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public facade for `fw_drv_power`: pure-Zig power, thermal, USB-C PD IC
+//! Public facade for `fw_drv_power`: Zig power, thermal, USB-C PD IC
 //! drivers (`BQ25798`, `MAX17261`, `TPS25751S`, `TMP1075`, `LTC2954`), Rev 1.1
 //! 25-rail power-tree sequencer (`PowerTreeSequencer`), real-time power budget
 //! & J201 3.0 A cap guard (`power_budget`), and charge/fault diagnostics

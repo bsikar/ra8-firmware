@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `spi` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `spi` peripheral register definitions and MMIO accessors.
 
 pub const Ra8SpiAddr = usize;
 pub const ra8_spi0_base_addr: Ra8SpiAddr = 0x4035C000;

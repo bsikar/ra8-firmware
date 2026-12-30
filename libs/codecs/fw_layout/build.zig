@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone freestanding build graph for `fw_layout`, the first-party Zig
+//! Standalone freestanding build graph for `fw_layout`, the Zig
 //! EPUB XHTML/CSS cascade, box model, table, and inline layout engine
 //! (RA8FW-1623) replacing `litehtml`.
 

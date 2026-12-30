@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig flat widget container ops shared directly by `widget_core.zig`
+//! Zig flat widget container ops shared directly by `widget_core.zig`
 //! (which exposes the public Zig API) and `widget_panel.zig` (which recurses
 //! over child slices without `extern fn` symbol indirection).
 

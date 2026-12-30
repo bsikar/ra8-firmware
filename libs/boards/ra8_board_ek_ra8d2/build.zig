@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `ra8_board_ek_ra8d2` (pure Zig EK-RA8D2 board support package).
+//! Build graph for `ra8_board_ek_ra8d2` (Zig EK-RA8D2 board support package).
 //!
 //! Calls the HAL, chip clock binding, and io-stream sink through their
 //! Zig modules and extern ABI links with zero `@cImport` dependencies.

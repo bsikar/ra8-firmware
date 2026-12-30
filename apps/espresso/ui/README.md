@@ -1,6 +1,6 @@
 # Espresso RA8D2 M85 1024x600 GLCDC Dashboard (`RA8FW-2085`)
 
-Pure-Zig freestanding UI targeting the 7.0" `ER-TFT070-6` (`1024x600` Parallel
+Zig freestanding UI targeting the 7.0" `ER-TFT070-6` (`1024x600` Parallel
 RGB + Capacitive Touch) on `RA8D2` Cortex-M85 using on-chip 2 MB SRAM with
 zero external SDRAM.
 

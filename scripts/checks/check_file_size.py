@@ -285,7 +285,7 @@ def _rel(path: Path) -> str:
 
 
 def _all_targets() -> list[Path]:
-    """Every first-party code file, derived from git + language detection."""
+    """Every code file, derived from git + language detection."""
     grouped = files_for()
     return [REPO_ROOT / rel for paths in grouped.values() for rel in paths]
 

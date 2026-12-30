@@ -84,7 +84,7 @@ _FIRST_PARTY_ZIG_PACKAGE_ROOTS = (
 
 
 def _first_party_zig_archive_declared(repo_root: pathlib.Path, library: str) -> bool:
-    """Return whether a first-party package build.zig owns `library`."""
+    """Return whether a package build.zig owns `library`."""
     for pkg_root in _FIRST_PARTY_ZIG_PACKAGE_ROOTS:
         if (repo_root / pkg_root / library / "build.zig").is_file():
             return True
@@ -110,7 +110,7 @@ def _migrated_zig_archive(
     map_dir: pathlib.Path | None,
     repo_root: pathlib.Path | None,
 ) -> str | None:
-    """Recognize an archive built at the app's first-party Zig output path."""
+    """Recognize an archive built at the app's Zig output path."""
     if map_dir is None or repo_root is None:
         return None
     match = arch_member_re.search(obj_path)

@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig watchdog supervisor state machine and RTOS kernel DI seam.
+//! Zig watchdog supervisor state machine and RTOS kernel DI seam.
 //!
-//! Callers inject explicit pure-Zig `RtosHooks` via `setRtosHooks`.
+//! Callers inject explicit Zig `RtosHooks` via `setRtosHooks`.
 //! On host targets (`os.tag != .freestanding`), built-in host stand-ins with a
 //! one-shot failure injection hook back the mutex and thread operations when no
 //! hooks are installed.
@@ -31,7 +31,7 @@ pub const NowFn = *const fn () u32;
 /// Hardware watchdog refresh hook.
 pub const RefreshFn = *const fn () void;
 
-/// Pure-Zig dependency-injection hooks for RTOS kernel operations.
+/// Zig dependency-injection hooks for RTOS kernel operations.
 pub const RtosHooks = struct {
     mutex_init: *const fn (mutex: *anyopaque, recursive: bool) u16,
     mutex_deinit: *const fn (mutex: *anyopaque) u16,
@@ -209,7 +209,7 @@ const State = struct {
 
 var state: State = .{};
 
-/// Install pure-Zig RTOS hooks (pass `null` to restore default seam).
+/// Install Zig RTOS hooks (pass `null` to restore default seam).
 pub fn setRtosHooks(hooks: ?RtosHooks) void {
     rtos_seam.setHooks(hooks);
 }

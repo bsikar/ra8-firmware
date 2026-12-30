@@ -1,6 +1,6 @@
 # `fw_drv_power`
 
-Standalone pure-Zig power, thermal, USB-C PD IC driver, 25-rail power-tree
+Standalone Zig power, thermal, USB-C PD IC driver, 25-rail power-tree
 sequencer, real-time power budget, and diagnostics library for 2S LiPo handheld
 systems. Designed with zero external runtime dependencies, zero dynamic
 allocation, mock-bus host testability, and Cortex-M85 freestanding compatibility.

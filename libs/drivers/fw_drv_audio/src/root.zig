@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_drv_audio`: standalone, zero-dependency, freestanding-compatible pure-Zig
+//! `fw_drv_audio`: standalone, zero-dependency, freestanding-compatible Zig
 //! audio IC driver library for `ereader` (Cortex-M85 / Cortex-M33 + mock-bus
 //! host testing).
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package surface for `libs/core/if`: exposes all peripheral facades
+//! Zig package surface for `libs/core/if`: exposes all peripheral facades
 //! and shared filesystem types without exporting or importing C-ABI symbols.
 
 pub const err = @import("internal/root.zig");
@@ -21,7 +21,7 @@ pub const timer = @import("internal/timer.zig");
 pub const uart = @import("internal/uart.zig");
 pub const fs = @import("internal/fs.zig");
 
-/// Direct pure-Zig bindings preserving the `fw_if_api.abi.*` surface
+/// Direct Zig bindings preserving the `fw_if_api.abi.*` surface
 /// without any `extern fn` link-time bindings.
 pub const abi = struct {
     pub fn fw_clock_bind(clk: ?*anyopaque, iface: ?*const anyopaque, ctx: ?*anyopaque) u16 {

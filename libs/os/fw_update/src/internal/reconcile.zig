@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure Zig desired-state boot-time companion firmware reconciler.
+//! Zig desired-state boot-time companion firmware reconciler.
 //! Zero heap allocation; persists CRC-32-protected retry/backoff state (`RA8R`)
 //! via caller hooks so power loss at any point converges idempotently across boots.
 

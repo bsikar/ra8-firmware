@@ -6,7 +6,7 @@
 //! FPU lazy stacking, and PMSAv8 MPU context switching (`RA8FW-1619`/`RA8FW-1620`).
 //!
 //! Retires legacy `.S` assembly files completely: all low-level exception
-//! entries live in pure Zig `asm volatile` gated on `is_armv8m_target`.
+//! entries live in Zig `asm volatile` gated on `is_armv8m_target`.
 
 const std = @import("std");
 const builtin = @import("builtin");

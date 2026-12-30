@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `agt` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `agt` peripheral register definitions and MMIO accessors.
 
 pub const Ra8AgtAddr = usize;
 pub const ra8_agt0_base_addr: Ra8AgtAddr = 0x40221000;

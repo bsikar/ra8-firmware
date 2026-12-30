@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig POSIX test file, output, and minimal unity helpers for `tests/core/tests/*`
+//! Zig POSIX test file, output, and minimal unity helpers for `tests/core/tests/*`
 //! (zero `extern fn`, zero `callconv(.c)`).
 //! Re-exports `posix_syscalls.zig` and `posix_test_file_ops.zig`.
 

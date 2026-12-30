@@ -1,6 +1,6 @@
 # ra8_ble_host
 
-First-party freestanding Bluetooth Low Energy (Core v5.3/v5.4) host stack
+freestanding Bluetooth Low Energy (Core v5.3/v5.4) host stack
 (`RA8FW-1634`, `RA8FW-1743..1749`). See [`libs/README.md`](../../README.md) for
 build/test conventions.
 

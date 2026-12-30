@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_os`: standalone pure-Zig OS library (App interface,
+//! Build graph for `fw_os`: standalone Zig OS library (App interface,
 //! AppManager, E-Ink Compositor, ServiceBus, System Services, and Os runtime).
 //! Zero external dependencies; target-agnostic module export with consumer
 //! guard so external repositories (e.g. `bsikar/ra8-dap-ereader`) can import

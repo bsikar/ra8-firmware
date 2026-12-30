@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig boot profile and SoC default boot-unit resolution tests.
+//! Zig boot profile and SoC default boot-unit resolution tests.
 
 const std = @import("std");
 const graph = @import("build_graph");

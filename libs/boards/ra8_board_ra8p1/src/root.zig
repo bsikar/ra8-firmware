@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `ra8_board_ra8p1`: pure-Zig board-support layer for the Renesas RA8P1
+//! `ra8_board_ra8p1`: Zig board-support layer for the Renesas RA8P1
 //! (R7KA8P1KFLCAC). Translates board coordinates ("LED1", "SW1", "the
 //! console") into direct `ra8_hal` calls (zero `export fn`, zero `extern fn`).
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The `ra8_ipif` host harness running over the first-party `fw_rtos` POSIX
+//! The `ra8_ipif` host harness running over the `fw_rtos` POSIX
 //! runtime (`libs/os/fw_rtos/src/posix_runtime.zig`) and `ra8_tcpip`.
 
 const std = @import("std");

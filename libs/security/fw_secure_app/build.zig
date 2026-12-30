@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_secure_app`: pure-Zig key vault, OTA commit gate,
+//! Build graph for `fw_secure_app`: Zig key vault, OTA commit gate,
 //! TRNG, AES/CMAC, and key-import module (no static archive).
 
 const std = @import("std");

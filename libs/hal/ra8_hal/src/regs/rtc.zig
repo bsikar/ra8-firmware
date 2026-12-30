@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `rtc` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `rtc` peripheral register definitions and MMIO accessors.
 
 pub const Ra8RtcAddr = usize;
 pub const ra8_rtc_base_addr: Ra8RtcAddr = 0x40202000;

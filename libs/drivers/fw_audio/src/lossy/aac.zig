@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-heap AAC-LC ADTS and raw-data-block bitstream decoder
+//! Zig zero-heap AAC-LC ADTS and raw-data-block bitstream decoder
 //! (ISO/IEC 14496-3): AudioSpecificConfig & ADTS header sync, SCE/CPE/DSE/FIL/
 //! END elements, `ics_info`, `section_data`, differential scale factors, pulse
 //! data, TNS all-pole spectral filtering, Huffman codebooks 1..11 + codebook-11
@@ -195,7 +195,7 @@ pub const DecodedFrame = struct {
     bytes_consumed: usize,
 };
 
-/// Zero-heap pure-Zig AAC-LC decoder state.
+/// Zero-heap Zig AAC-LC decoder state.
 pub const AacDecoder = struct {
     sample_rate_idx: u4 = 3, // 48 kHz default
     channels: u4 = 2,

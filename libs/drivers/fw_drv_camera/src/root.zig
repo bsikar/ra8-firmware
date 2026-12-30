@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig, zero-dependency camera driver package for `ereader_rev1`:
+//! Zero-dependency Zig camera driver package for `ereader_rev1`:
 //! - `imx708`: Sony IMX708 (`0x1A`, RPi Camera Module 3 / SC1223) 2-lane CSI-2 sensor
 //! - `dw9807`: Dongwoon DW9807 (`0x0C`) 10-bit VCM autofocus lens driver
 //! - `af_controller`: Hybrid PDAF + contrast autofocus state machine

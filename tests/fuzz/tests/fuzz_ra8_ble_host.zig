@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `ra8_ble_host` (RA8FW-1714):
+//! Native Zig fuzz suite for `ra8_ble_host` (RA8FW-1714):
 //! exercises HCI H4 event/ACL decoding, ACL reassembly, L2CAP frames &
 //! signaling PDUs, ATT PDUs, GATT Server & Client dispatch, SMP PDUs &
 //! LESC session state machine, and full `Host.onH4Rx` ingress.

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared pure-Zig helper modules and test fixtures for firmware examples.
+//! Shared Zig helper modules and test fixtures for firmware examples.
 //! Submodules are lazily analyzed on first reference, so examples pull in
 //! only the helpers and fixtures they explicitly touch.
 
@@ -26,7 +26,7 @@ pub const psa_kat = @import("psa_kat.zig");
 pub const ra8_io_roundtrip = @import("ra8_io_roundtrip.zig");
 pub const rabook_fixture = @import("rabook_fixture.zig");
 
-/// Direct pure-Zig ThreadX runtime helpers (zero `extern fn`).
+/// Direct Zig ThreadX runtime helpers (zero `extern fn`).
 pub const rtos_compat = struct {
     pub fn _tx_timer_interrupt() void {
         rtos_rt._tx_timer_interrupt();
@@ -36,7 +36,7 @@ pub const rtos_compat = struct {
     }
 };
 
-/// Direct pure-Zig USB HMSC and host bulk HAL helpers (zero `extern fn`).
+/// Direct Zig USB HMSC and host bulk HAL helpers (zero `extern fn`).
 pub const usb_host_compat = struct {
     pub const HmscDevice = extern struct {
         device_address: u8 = 0,
@@ -79,7 +79,7 @@ pub const usb_host_compat = struct {
     }
 };
 
-/// Shared pure-Zig USB selftest / host demo constants, descriptor records, and
+/// Shared Zig USB selftest / host demo constants, descriptor records, and
 /// class-driver helpers (zero `extern fn` declarations).
 pub const usb_selftest = struct {
     pub const ok: u32 = core.err.ok;

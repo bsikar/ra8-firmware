@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 658" width="920" role="img" aria-label="Networking pure-Zig dependency graph. ra8_tcpip imports fw_wifi (3), ra8_net_pal (2), and fw_c6link (1); fw_wifi imports fw_c6link (1); ra8_ble_host imports ra8_c6proto (1) which declares fw_c6link in build.zig.zon. fw_tls, fw_modem_at, and fw_net_policy are independent grey leaves with no edge to the radio or TCP/IP stack.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 658" width="920" role="img" aria-label="Networking Zig dependency graph. ra8_tcpip imports fw_wifi (3), ra8_net_pal (2), and fw_c6link (1); fw_wifi imports fw_c6link (1); ra8_ble_host imports ra8_c6proto (1) which declares fw_c6link in build.zig.zon. fw_tls, fw_modem_at, and fw_net_policy are independent grey leaves with no edge to the radio or TCP/IP stack.">
   <defs>
     <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
@@ -23,7 +23,7 @@
   <rect x="0" y="0" width="920" height="658" fill="#fdfdfb"/>
 
   <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
-    <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Networking -- one radio behind one pure-Zig boundary</text>
+    <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Networking -- one radio behind one Zig boundary</text>
     <text x="24" y="52" fill="#57606a" font-size="9">solid A -&gt; B: .zig files in A @import B (build.zig.zon); dashed: zon dependency with 0 direct @imports</text>
     <rect x="20" y="70" width="880" height="408" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
     <line x1="210" y1="140" x2="160" y2="194" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
@@ -45,10 +45,10 @@
     <text x="624" y="277" text-anchor="middle" fill="#57606a" font-size="9">zon</text>
     <rect x="130" y="88" width="260" height="52" rx="5" fill="#fdfdfb" stroke="#0969da" stroke-width="1.4"/>
     <text x="260" y="111" text-anchor="middle" fill="#0969da" font-size="10" font-weight="bold">ra8_tcpip</text>
-    <text x="260" y="127" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig TCP/IP stack</text>
+    <text x="260" y="127" text-anchor="middle" fill="#57606a" font-size="9">Zig TCP/IP stack</text>
     <rect x="570" y="88" width="260" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="700" y="111" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_ble_host</text>
-    <text x="700" y="127" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig BLE host</text>
+    <text x="700" y="127" text-anchor="middle" fill="#57606a" font-size="9">Zig BLE host</text>
     <rect x="44" y="196" width="220" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="154" y="219" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_net_pal</text>
     <text x="154" y="235" text-anchor="middle" fill="#57606a" font-size="9">RA8 Ethernet PAL</text>
@@ -63,7 +63,7 @@
     <text x="460" y="343" text-anchor="middle" fill="#57606a" font-size="9">the one C6 RPC boundary</text>
     <rect x="44" y="404" width="256" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
     <text x="172" y="427" text-anchor="middle" fill="#57606a" font-size="10">fw_tls</text>
-    <text x="172" y="443" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig TLS 1.3</text>
+    <text x="172" y="443" text-anchor="middle" fill="#57606a" font-size="9">Zig TLS 1.3</text>
     <rect x="332" y="404" width="256" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
     <text x="460" y="427" text-anchor="middle" fill="#57606a" font-size="10">fw_modem_at</text>
     <text x="460" y="443" text-anchor="middle" fill="#57606a" font-size="9">cellular AT facade</text>
@@ -75,7 +75,7 @@
     <text x="34" y="534" fill="#57606a" font-size="9">down: ra8_tcpip -&gt; fw_core (10), ra8_tcpip -&gt; ra8_io (2), ra8_tcpip -&gt; ra8_hal (2), fw_wifi -&gt; fw_core (2),</text>
     <text x="34" y="550" fill="#57606a" font-size="9">      ra8_net_pal -&gt; ra8_hal/fw_core (1), fw_tls -&gt; fw_core (1), fw_modem_at -&gt; fw_core (1), ra8_c6proto -&gt; ra8_hal (zon)</text>
     <text x="34" y="566" fill="#57606a" font-size="9">in:   ra8_nsc -&gt; ra8_net_pal (1)</text>
-    <text x="24" y="604" fill="#57606a" font-size="9">Every legacy C networking stack is retired into pure Zig: ra8_tcpip, ra8_c6proto, fw_c6link, ra8_ble_host, and fw_tls.</text>
+    <text x="24" y="604" fill="#57606a" font-size="9">Every legacy C networking stack is retired into Zig: ra8_tcpip, ra8_c6proto, fw_c6link, ra8_ble_host, and fw_tls.</text>
     <text x="24" y="620" fill="#57606a" font-size="9">Every path to the ESP32-C6 radio still converges on fw_c6link; the grey row (fw_tls, fw_modem_at, fw_net_policy) shares no</text>
     <text x="24" y="636" fill="#57606a" font-size="9">compile-time edge with the C6 stack or with each other. Derivation: build.zig.zon + @import counts across libs/.</text>
   </g>

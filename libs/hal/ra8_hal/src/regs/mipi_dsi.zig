@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `mipi_dsi` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `mipi_dsi` peripheral register definitions and MMIO accessors.
 
 pub const Ra8MipiDsiAddr = usize;
 pub const ra8_mipi_dsi_base_addr_s: Ra8MipiDsiAddr = 0x40346000;

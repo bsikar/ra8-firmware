@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig USB protocol constants and ABI-matching test structs for
+//! Zig USB protocol constants and ABI-matching test structs for
 //! `tests/usb/tests/*` (zero `extern fn`, zero `export fn`).
 
 const fw_err = @import("fw_core").err;

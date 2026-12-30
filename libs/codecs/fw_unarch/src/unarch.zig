@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package root for `libs/codecs/fw_unarch`.
+//! Zig package root for `libs/codecs/fw_unarch`.
 
 const std = @import("std");
 const fw_core = @import("fw_core");

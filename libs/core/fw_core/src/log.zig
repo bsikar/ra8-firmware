@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig log unit (zero `export fn`, zero `extern fn`, zero `@export`).
+//! Zig log unit (zero `export fn`, zero `extern fn`, zero `@export`).
 
 const std = @import("std");
 

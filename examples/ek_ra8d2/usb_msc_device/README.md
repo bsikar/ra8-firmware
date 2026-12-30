@@ -11,12 +11,12 @@ a file, unmounting, remounting, and finding the file still there.
 
 ## Linux tolerating a defect is not evidence of conformance
 
-Getting macOS to accept the device took two first-party fixes that the Linux
+Getting macOS to accept the device took two fixes that the Linux
 path had happily ignored:
 
 - The `ra8_usb_core` INQUIRY handler reports RESPONSE DATA FORMAT 0 (SCSI-1) and
   ignores the EVPD bit. macOS answers that with a Bulk-Only Mass Storage Reset
-  and abandons the device. It is replaced by a first-party override under
+  and abandons the device. It is replaced by a override under
   `libs/drivers/ra8_usb_core/` that reports SPC-2 and serves VPD pages 0x00 and 0x80.
 - The device-controller bridge gained strand recovery for stashed bulk-IN
   transfers (a NAK PID with a bank already loaded) and a transactional BEMPSTS

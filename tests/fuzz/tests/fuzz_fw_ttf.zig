@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `fw_ttf` (RA8FW-1715):
+//! Native Zig fuzz suite for `fw_ttf` (RA8FW-1715):
 //! exercises SFNT/TTC directory bounds, table parsing, cmap/kern lookups,
 //! and bounded-scratch glyph outline rasterization (grayscale & mono1).
 

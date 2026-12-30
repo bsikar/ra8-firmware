@@ -57,7 +57,7 @@ pub const ClockError = error{
     ClockFault,
 };
 
-/// Pure-Zig hardware vtable driving `XU_CLK_SEL`, DAC/DSP soft-mute, and PLL lock readback.
+/// Zig hardware vtable driving `XU_CLK_SEL`, DAC/DSP soft-mute, and PLL lock readback.
 pub const ClockHardware = struct {
     ptr: *anyopaque,
     setSoftMute: *const fn (ctx: *anyopaque, muted: bool) bool,

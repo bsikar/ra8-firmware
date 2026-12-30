@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding RFC 9110 / RFC 9112 HTTP/1.1 server with bounded
+//! Zig freestanding RFC 9110 / RFC 9112 HTTP/1.1 server with bounded
 //! buffers, zero heap allocation, keep-alive connection handling, chunked
 //! request body decoding, request-smuggling guards, and RFC 6455 WebSocket
 //! upgrade support over `StreamTransport`.

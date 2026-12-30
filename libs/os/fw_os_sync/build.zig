@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone build definition for `fw_os_sync`: zero-dependency pure-Zig
+//! Standalone build definition for `fw_os_sync`: zero-dependency Zig
 //! offline mutation queue, Lamport conflict resolver, and battery/thermal/audio
 //! sync scheduler.
 

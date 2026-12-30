@@ -10,7 +10,7 @@ rest fall back to CPU kernels in the on-device runtime.
 
 Nothing from Vela is linked into firmware. It runs on the developer or CI host;
 the on-device runtime is the vendored TFLite-micro, which executes the command
-stream through the first-party `ra8_npu` driver. It is a version-pinned build
+stream through the `ra8_npu` driver. It is a version-pinned build
 dependency rather than vendored source SOUP because it is a Python tool run at
 build time -- but it still carries a qualification record
 ([`docs/third_party/vela.md`](../../docs/third_party/vela.md)) and a row in

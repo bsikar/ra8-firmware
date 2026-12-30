@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root-graph pure-Zig codec test suite wiring (`zig build test-codecs`).
+//! Root-graph Zig codec test suite wiring (`zig build test-codecs`).
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");

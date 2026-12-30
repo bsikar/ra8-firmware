@@ -1,8 +1,8 @@
-# RA8 Pure-Zig Audio Stack (`fw_audio`) Conformance, ABI & HIL Validation Plan
+# RA8 Zig Audio Stack (`fw_audio`) Conformance, ABI & HIL Validation Plan
 
 > **Authoritative Reference (`RA8FW-1664` / `RA8FW-1702..1707`).**
-> Defines the pure-Zig `fw_audio` conformance contract across lossless & lossy
-> codecs, Cortex-M85 Helium/MVE audiophile DSP, on-flash music library indexing
+> Defines the Zig `fw_audio` conformance contract across lossless & lossy
+> codecs, Cortex-M85 Helium/MVE audio DSP, on-flash music library indexing
 > & audiobook playback, the hardware-neutral `AudioSink` ABI, host memory/timing
 > characterization, and the EK-RA8D2 physical silicon HIL validation plan.
 
@@ -13,11 +13,11 @@
 ## 1. Repository & Embedded Hardening Invariants
 
 All four active `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`,
-`harness`) enforce the repository-wide pure-Zig firmware gates:
+`harness`) enforce the repository-wide Zig firmware gates:
 
 | Invariant | Policy | Enforcement |
 |---|---|---|
-| Language purity | **100% first-party Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_language_ledger.py` |
+| Language purity | **100% Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_language_ledger.py` |
 | Heap discipline | **Zero heap allocation** in all core decoders, DSP kernels, library indexers, sinks, and gapless sequencer | Caller-owned static buffers + freestanding compile checks |
 | Production file size | `<= 1,000` lines above the first col-0 `test` block (no top-level `pub ` below it) | `scripts/checks/check_file_size.py` |
 | Formatting & licensing | `zig fmt --check`, SPDX MIT + copyright header on every source/test file | `zig fmt --check` |
@@ -41,13 +41,13 @@ All four active `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`,
 
 | Format / Container | Standards & Scope | Sample Rates / Bit Depths | Integrity, Seek & Metadata | Defined Degradation / Bounds |
 |---|---|---|---|---|
-| **Ogg / Opus** (`RA8FW-1677..1679`) | RFC 3533 Ogg framing (CRC-32, granule-position seek), RFC 7845 `OpusHead`/`OpusTags`, RFC 6716 pure-Zig fixed-point CELT MDCT/PVQ + SILK LPC/range-coder + Hybrid combiner | 48 kHz canonical output (8..48 kHz internal SILK/CELT bandwidths), 2.5..60 ms frames | Page CRC-32 verification, `pre_skip` exact leading trim, granule-accurate seek | Corrupt Ogg pages resync to next `"OggS"` capture; unsupported channel-mapping families return `NotSupported` |
+| **Ogg / Opus** (`RA8FW-1677..1679`) | RFC 3533 Ogg framing (CRC-32, granule-position seek), RFC 7845 `OpusHead`/`OpusTags`, RFC 6716 Zig fixed-point CELT MDCT/PVQ + SILK LPC/range-coder + Hybrid combiner | 48 kHz canonical output (8..48 kHz internal SILK/CELT bandwidths), 2.5..60 ms frames | Page CRC-32 verification, `pre_skip` exact leading trim, granule-accurate seek | Corrupt Ogg pages resync to next `"OggS"` capture; unsupported channel-mapping families return `NotSupported` |
 | **MP3 (MPEG-1/2 Layer III)** (`RA8FW-1680..1681`) | ISO/IEC 11172-3 / 13818-3 frame sync, Huffman decoding, requantization, stereo M/S & intensity, alias reduction, IMDCT, 32-band polyphase synthesis filterbank | 8..48 kHz, mono/stereo, CBR & VBR | Xing/Info/VBRI VBR TOC seek index; ID3v1, ID3v2.3, ID3v2.4 tags + embedded APIC cover art; LAME encoder delay/padding trim | Corrupt frames resync to next valid MPEG sync header; unsynchronized ID3v2 frames bounded by static buffer |
 | **MP4 / M4A / M4B & AAC-LC** (`RA8FW-1682..1683`) | ISO/IEC 14496-12 ISO BMFF demuxer (sample-accurate seek, `chpl`/text-track audiobook chapters, iTunes `ilst` metadata) + ISO/IEC 14496-3 AAC-LC ADTS/raw bitstream (Huffman, TNS, M/S, intensity stereo, IMDCT) | 8..96 kHz, 1024-sample AAC-LC frames | Sample-accurate table seek + exact 1024-sample priming trim; audiobook chapter table | Unsupported profiles (Main/SSR/LTP/DRM `sinf`) return explicit `NotSupported` without crash |
 
 ---
 
-## 3. Audiophile DSP & Gapless Pipeline Specification
+## 3. Audio DSP & Gapless Pipeline Specification
 
 Owned across `libs/drivers/fw_audio/src/dsp/` (`RA8FW-1686..1694`) and coordinated by
 `libs/drivers/fw_audio/src/harness/gapless.zig` (`RA8FW-1704`):
@@ -102,7 +102,7 @@ Status codes reuse the exact `ra8_err_t` numeric contract from
 | Tag | Byte | Width | WAV Format Code | Notes |
 |---|---:|---:|---:|---|
 | `pcm_s16le` | `0` | 2 B | `1` (PCM) | Default DA7212 / SSIE0 packed 32-bit L+R stereo word |
-| `pcm_s24le` | `1` | 3 B | `1` (PCM) | Packed 24-bit audiophile WAV/capture |
+| `pcm_s24le` | `1` | 3 B | `1` (PCM) | Packed 24-bit WAV/capture |
 | `pcm_s32le` | `2` | 4 B | `1` (PCM) | 24-in-32 or 32-bit headroom DSP & SSIE0 32-bit slot |
 | `pcm_f32le` | `3` | 4 B | `3` (IEEE_FLOAT) | Host reference / floating-point WAV output |
 

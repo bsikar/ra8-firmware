@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public entry point for `espresso_net` (RA8FW-2086): pure-Zig freestanding
+//! Public entry point for `espresso_net` (RA8FW-2086): Zig freestanding
 //! HTTP/1.1 Web UI + REST + WebSocket telemetry, Home Assistant MQTT
 //! auto-discovery, NTP -> VBATT RTC sync with POSIX TZ/DST, and dual-chip
 //! (RA8D2 MRAM A/B + ESP32-C6 co-processor) OTA over ESP32-C6.

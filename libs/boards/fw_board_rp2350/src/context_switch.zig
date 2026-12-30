@@ -282,7 +282,7 @@ export fn rp2350PendSvSelect(saved_psp: usize) callconv(.c) usize {
     return next_sp;
 }
 
-/// Pure-Zig Armv8-M `PendSV` naked context-switch handler.
+/// Zig Armv8-M `PendSV` naked context-switch handler.
 pub export fn rp2350PendSvHandler() callconv(.naked) void {
     if (comptime is_cortex_m33) {
         asm volatile (
@@ -314,7 +314,7 @@ pub export fn rp2350PendSvHandler() callconv(.naked) void {
     }
 }
 
-/// Pure-Zig `SVC` handler (triggers cooperative yield via `PendSV`).
+/// Zig `SVC` handler (triggers cooperative yield via `PendSV`).
 pub export fn rp2350SvcHandler() callconv(.c) void {
     pendContextSwitch();
 }

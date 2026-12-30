@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig facade for `tests/storage/tests/ra8_fs*.zig` built directly on
+//! Zig facade for `tests/storage/tests/ra8_fs*.zig` built directly on
 //! `@import("fw_core")` and `@import("fw_fs")` (zero `extern fn`, zero C-ABI mirrors).
 
 const fw_core = @import("fw_core");
@@ -146,7 +146,7 @@ pub const sfn_csum_high_bit: u8 = 0x80;
 
 pub const fs_scratch = &fw_fs.fat_state.fs_scratch;
 
-// ---- fw_fs pure-Zig functions ----------------------------------------------
+// ---- fw_fs Zig functions ----------------------------------------------
 pub const ra8_fs_format = fw_fs.fat_mount.ra8_fs_format;
 pub const ra8_fs_mount = fw_fs.fat_mount.ra8_fs_mount;
 pub const ra8_fs_mount_partition = fw_fs.fat_mount.ra8_fs_mount_partition;

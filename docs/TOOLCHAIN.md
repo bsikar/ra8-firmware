@@ -46,10 +46,10 @@ parity against `ci/toolchain.json` and `pyproject.toml`/`uv.lock`.
 
 ## 3. Environment Notes
 
-- **Pure-Zig toolchain (`zig` 0.17.0 + LLD):** First-party code is 100% Zig
+- **Zig toolchain (`zig` 0.17.0 + LLD):** code is 100% Zig
   (`scripts/checks/check_language_ledger.py`). `arm-none-eabi-gcc`,
   `.clang-format`, `.clangd`, `gcovr`, and `libunicorn` are retired;
-  `ra8-emulator` is a standalone pure-Zig repo (`bsikar/ra8-emulator`) pinned
+  `ra8-emulator` is a standalone Zig repo (`bsikar/ra8-emulator`) pinned
   in `tools/eil_harness/build.zig.zon` and run via `zig build eil`.
 - **Managed tools over SSH:** Fleet Linux hosts prepend
   `/opt/ra8-python-tools/bin` in login profiles; invoke managed tools over SSH

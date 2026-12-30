@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig Cortex-M33 (CPU1) image builder for dual-core RA8D2 / RA8P1 apps,
+//! Zig Cortex-M33 (CPU1) image builder for dual-core RA8D2 / RA8P1 apps,
 //! packing the CPU1 binary into a `.cpu1_image` object linked by CPU0.
 
 const std = @import("std");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding RFC 4330 / RFC 5905 SNTPv4 client:
+//! Zig freestanding RFC 4330 / RFC 5905 SNTPv4 client:
 //! 48-byte NTP wire codec, 1900<->1970 epoch & fractional timestamp math
 //! (zero floating-point), exact clock offset & round-trip delay computation,
 //! Kiss-o'-Death (stratum 0) handling, and anti-spoofing originate checks.

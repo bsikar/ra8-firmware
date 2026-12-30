@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `if_ra8_gpt` (zero `export fn`, zero `extern fn`).
+//! Zig module facade for `if_ra8_gpt` (zero `export fn`, zero `extern fn`).
 
 const fw_if_api = @import("fw_if_api");
 const timer_ra8 = @import("timer_ra8");

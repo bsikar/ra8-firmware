@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Port of scripts/checks/lint_targets.py: derive first-party code files
+//! Port of scripts/checks/lint_targets.py: derive code files
 //! from git tracked + untracked-non-ignored paths, classify language by
 //! suffix/basename/shebang, and apply SOUP / build-output exemptions.
 

@@ -84,7 +84,7 @@ fn fatalError(tag_str: [*:0]const u8, message: [*:0]const u8, err: u32) noreturn
 
 const tag: [*:0]const u8 = "EXC";
 
-/// Pure-Zig post-decode persistence sink invoked after the SRAM snapshot is complete.
+/// Zig post-decode persistence sink invoked after the SRAM snapshot is complete.
 pub const PersistFn = *const fn (decoded: *const volatile record.Last) void;
 
 /// Permanent ARMv8-M linker/debugger symbol: the one fixed-SRAM fault snapshot,

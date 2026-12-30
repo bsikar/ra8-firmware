@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig implementation of the RA8P1 board-support layer, forwarding to
+//! Zig implementation of the RA8P1 board-support layer, forwarding to
 //! `internal/*` policy modules, `BoardHooks`, and `ra8_hal`.
 //!
 //! Ring 5 / BSP, World S. This layer never touches an MCU register itself;

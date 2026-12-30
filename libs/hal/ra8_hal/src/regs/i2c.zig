@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `i2c` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `i2c` peripheral register definitions and MMIO accessors.
 
 pub const Ra8I2cAddr = usize;
 pub const ra8_i2c0_base_addr: Ra8I2cAddr = 0x4025E000;

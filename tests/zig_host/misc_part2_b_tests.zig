@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native Zig misc test suites (part 2b, pure-Zig compat).
+//! Native Zig misc test suites (part 2b, Zig compat).
 
 const std = @import("std");
 const special = @import("special_tests.zig");

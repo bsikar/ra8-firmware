@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `if_ra8_cgc` (zero `export fn`, zero `extern fn`).
+//! Zig module facade for `if_ra8_cgc` (zero `export fn`, zero `extern fn`).
 
 const fw_if_api = @import("fw_if_api");
 const clock_map_unit = @import("clock_map_unit");

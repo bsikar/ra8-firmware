@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig peripheral test types and constants for `tests/misc/tests/ra8_{lvd,smbus,ssie,ulpt,riic,io_*,port_constants,npu_quant}*.zig`.
+//! Zig peripheral test types and constants for `tests/misc/tests/ra8_{lvd,smbus,ssie,ulpt,riic,io_*,port_constants,npu_quant}*.zig`.
 
 const common = @import("hal_mock_common.zig");
 const ra8_io = @import("ra8_io");

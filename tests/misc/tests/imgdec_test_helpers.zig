@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig imgdec & arena test helpers for `tests/misc/tests/ra8_imgdec*.zig`.
+//! Zig imgdec & arena test helpers for `tests/misc/tests/ra8_imgdec*.zig`.
 
 const fw_core = @import("fw_core");
 const err = fw_core.err;

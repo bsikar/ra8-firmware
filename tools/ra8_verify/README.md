@@ -1,6 +1,6 @@
 # `ra8_verify` — Unified Declarative Verification Tooling (RFC 0002 Rev 2 §2)
 
-Standalone pure-Zig `0.17.0` package (`.dependencies = .{}`) implementing:
+Standalone Zig `0.17.0` package (`.dependencies = .{}`) implementing:
 
 - **`<app>/verify.zon` strongly-typed schema** (`src/schema.zig`): strictly separates `.shared` (`EIL == HIL` contract) from additive `.eil` extensions (budgets, hardware-truth counters, display golden assertions, coverage floors, CoW `fault_scenarios`), with compile-time monotonicity enforcement.
 - **Native Zig `app.zon` & `ci/hil-lanes.json` parsing** (`src/app_zon.zig`, `src/hil_lanes.zig`): zero custom Python/shell ZON parsers.

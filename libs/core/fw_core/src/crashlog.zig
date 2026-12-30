@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig cross-reset crashlog unit (zero `export fn`, zero `extern fn`).
+//! Zig cross-reset crashlog unit (zero `export fn`, zero `extern fn`).
 //! Preserves permanent `.noinit` linker section boundary on target builds.
 
 const builtin = @import("builtin");

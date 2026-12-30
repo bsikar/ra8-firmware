@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig `fw_fs` hook stand-ins for `ra8_io` format registry and VFS tests.
+//! Zig `fw_fs` hook stand-ins for `ra8_io` format registry and VFS tests.
 
 const io = @import("test_root.zig");
 const io_err = @import("err.zig");

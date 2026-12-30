@@ -1,6 +1,6 @@
 # fw_os_diagnostics
 
-Zero-dependency, freestanding-compatible pure-Zig hardware bringup,
+Zero-dependency, freestanding-compatible Zig hardware bringup,
 manufacturing test suite, burn-in soak runner, `'MFG1'` certificate,
 black-box flight recorder, thermal/rail telemetry, and boot-metrics library
 for Cortex-M85 / Cortex-M33 RA8 firmware and deterministic host testing.

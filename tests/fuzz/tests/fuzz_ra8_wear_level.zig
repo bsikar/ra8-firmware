@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `ra8_wear_level` (RA8FW-1716):
+//! Native Zig fuzz suite for `ra8_wear_level` (RA8FW-1716):
 //! exercises NOR block header & slot metadata decoders, NAND spare/OOB &
 //! anchor page decoders, BadBlockTable deserialization, SoftwareEcc
 //! verify/correct, and `NorStore` open recovery over corrupted flash blobs.

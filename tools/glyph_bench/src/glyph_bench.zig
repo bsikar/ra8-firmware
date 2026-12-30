@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host driver for the glyph-cache budget sweep (`fw_glyph_atlas`).
+//! Zig host driver for the glyph-cache budget sweep (`fw_glyph_atlas`).
 
 const std = @import("std");
 const fw_core = @import("fw_core");

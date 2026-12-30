@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig fixed-point zero-heap Opus SILK LPC/range-coder decoder
+//! Zig fixed-point zero-heap Opus SILK LPC/range-coder decoder
 //! (RFC 6716 Section 4.2): NB/MB/WB internal rates, stereo mid-side
 //! prediction, LSF decoding + stabilization + LSF-to-LPC Q12 conversion,
 //! pitch/LTP 5-tap synthesis, shell-block excitation decoding, all-pole LPC

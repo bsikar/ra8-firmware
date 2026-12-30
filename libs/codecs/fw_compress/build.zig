@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_compress`: pure-Zig DEFLATE/zlib compression module
+//! Build graph for `fw_compress`: Zig DEFLATE/zlib compression module
 //! backed directly by `fw_deflate`.
 
 const std = @import("std");

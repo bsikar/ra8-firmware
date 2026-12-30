@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public entry point for `ra8_tcpip`: first-party freestanding embedded
+//! Public entry point for `ra8_tcpip`: freestanding embedded
 //! IPv4/IPv6/ARP/NDP/SLAAC/ICMP/UDP/DHCP/DNS/TCP(NewReno+CUBIC+SACK+PAWS)/
 //! HTTP1.1/WebSocket/MQTT/mDNS/DNS-SD/SNTP stack. Zero heap allocation.
 

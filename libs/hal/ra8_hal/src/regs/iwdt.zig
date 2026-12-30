@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `iwdt` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `iwdt` peripheral register definitions and MMIO accessors.
 
 pub const Ra8IwdtAddr = usize;
 pub const ra8_iwdt_base_addr: Ra8IwdtAddr = 0x40202200;

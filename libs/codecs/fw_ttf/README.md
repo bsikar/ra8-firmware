@@ -1,6 +1,6 @@
 # fw_ttf
 
-First-party freestanding TrueType/OpenType (`sfnt` / `ttcf`) outline parser and
+freestanding TrueType/OpenType (`sfnt` / `ttcf`) outline parser and
 scanline rasterizer (`RA8FW-1609`), used by `fw_gfx`, `fw_fonts`, `ra8_sdfont`,
 `fw_layout`, and e-reader packages in `bsikar/ra8-dap-ereader`. See [`libs/README.md`](../../README.md) for build/test
 conventions.

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig entry points for the URL and peer-address safety policy.
+//! Zig entry points for the URL and peer-address safety policy.
 
 const std = @import("std");
 

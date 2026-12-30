@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone freestanding Zig 0.17.0 package for the first-party bounded-memory
+//! Standalone freestanding Zig 0.17.0 package for the bounded-memory
 //! XZ/LZMA2 decoder (`libs/codecs/fw_xz`), replacing `xz_embedded`.
 
 const std = @import("std");

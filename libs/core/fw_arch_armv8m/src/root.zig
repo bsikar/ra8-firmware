@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig root of the `fw_arch_armv8m` Armv8-M backend (`scb`, `systick`,
+//! Zig root of the `fw_arch_armv8m` Armv8-M backend (`scb`, `systick`,
 //! `exception`). Only permanent ARMv8-M ISR exception entry points and
 //! debugger SRAM snapshot symbols are exported by `exception`.
 

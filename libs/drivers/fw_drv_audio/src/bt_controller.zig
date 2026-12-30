@@ -51,7 +51,7 @@ pub const CodecMask = packed struct(u8) {
 };
 
 pub const CodecProfile = enum(u8) {
-    /// Audiophile lossless/high-res priority (LDAC + aptX Lossless/Adaptive/HD + AAC + SBC).
+    /// Lossless/high-res priority (LDAC + aptX Lossless/Adaptive/HD + AAC + SBC).
     audiophile_hi_res,
     /// Low-latency balanced mode (aptX Adaptive + aptX + AAC + SBC; disables LDAC 990k buffering).
     low_latency,

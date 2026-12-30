@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `vin` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `vin` peripheral register definitions and MMIO accessors.
 
 pub const Ra8VinAddr = usize;
 pub const ra8_vin0_base_addr: Ra8VinAddr = 0x40347400;

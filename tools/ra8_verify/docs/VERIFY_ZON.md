@@ -1,6 +1,6 @@
 # `verify.zon` Schema & `ra8_verify` CLI Guide
 
-`tools/ra8_verify/` is a standalone pure-Zig `0.17.0` tool that parses,
+`tools/ra8_verify/` is a standalone Zig `0.17.0` tool that parses,
 validates, converts, and compiles `<app>/verify.zon` contracts into a single
 deterministic `manifest.json` consumed by both `ra8_eil` (emulator) and
 `star-hil` (physical silicon bench).

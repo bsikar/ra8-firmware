@@ -1,4 +1,4 @@
-//! On-target WebP decode smoke test (pure-Zig fw_webp).
+//! On-target WebP decode smoke test (Zig fw_webp).
 
 const board = @import("ra8_board");
 const fw_webp = @import("fw_webp");

@@ -1,6 +1,6 @@
 # fw_drv_camera
 
-Standalone pure-Zig, zero-dependency, freestanding camera driver library for
+Standalone zero-dependency Zig, freestanding camera driver library for
 `ereader_rev1` (Raspberry Pi Camera Module 3 / `SC1223` on `RA8P1` `VIN0` +
 dedicated `IIC1_CAM`).
 

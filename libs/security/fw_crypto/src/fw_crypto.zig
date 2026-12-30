@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `fw_crypto` (zero `export fn` / `extern fn`).
+//! Zig module facade for `fw_crypto` (zero `export fn` / `extern fn`).
 
 pub const facade = @import("internal/facade.zig");
 pub const fake = @import("internal/fake.zig");
@@ -14,7 +14,7 @@ pub const Slot = pool.Slot;
 pub const KeyAttr = vocab.KeyAttr;
 pub const Alg = vocab.Alg;
 
-/// Compatibility wrapper namespace (pure Zig, zero C-ABI indirection).
+/// Compatibility wrapper namespace (Zig, zero C-ABI indirection).
 pub const abi = struct {
     pub fn fw_crypto_init() u16 {
         return psa.fw_crypto_init();

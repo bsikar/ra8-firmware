@@ -5,7 +5,7 @@ device capture -> host DFU_UPLOAD -> byte-exact compare, through a real DFU
 class. The two USB ports are cabled to each other and one image runs both stacks
 -- USBFS (J11) is an `fw_rtos` + `ra8_usb_core` DFU class started directly in `dfuIDLE`
 (class 0xFE / subclass 0x01 / protocol 0x02), USBHS (J7) a polled DFU host on
-the first-party `ra8_usb_host_*` primitives. It is the on-bench evidence that
+the `ra8_usb_host_*` primitives. It is the on-bench evidence that
 the device EP0 **control-OUT data stage** works; each block is one full 64-byte
 control data stage, MPS-exact against a single DCP bank.
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Always-running Cortex-M33 (`cpu1`) audiophile Audio Daemon state machine.
+//! Always-running Cortex-M33 (`cpu1`) audio Daemon state machine.
 //!
 //! Coordinates the gapless playback queue, `fw_audio` codec/DSP chain hooks,
 //! CUE/playlist/audiobook bookmark resume, safe break-before-make relay/amp
@@ -39,7 +39,7 @@ pub const RenderOutcome = struct {
     codec_error: bool = false,
 };
 
-/// Pure-Zig vtable connecting `AudioDaemon` to the `fw_audio` codec and DSP chain.
+/// Zig vtable connecting `AudioDaemon` to the `fw_audio` codec and DSP chain.
 pub const AudioPipeline = struct {
     ptr: *anyopaque,
     openTrack: *const fn (ctx: *anyopaque, track: *const queue_mod.QueueTrack, start_ms: u32) bool,
@@ -84,7 +84,7 @@ pub const AudioPipeline = struct {
 /// Daemon RPC server type bound to `AudioDaemon` and `protocol.Method` routes.
 pub const RpcServer = rpc.Server(AudioDaemon, protocol.max_rpc_body, rpc_routes);
 
-/// Always-running `cpu1` audiophile Audio Daemon.
+/// Always-running `cpu1` audio Daemon.
 pub const AudioDaemon = struct {
     pipeline: AudioPipeline,
     routing: routing_mod.RouteController,
@@ -1127,7 +1127,7 @@ test "underrun storm telemetry transitions to buffering and emits fault event" {
 
 test "bindAudioBackend adapts AudioClient to an external fw_os-shaped AudioBackend" {
     // Structural mirror of `fw_os.AudioService` defined as an independent type
-    // to prove zero-boilerplate cross-package binding works at comptime.
+    // to prove cross-package binding works at comptime.
     const ExternalState = enum(u8) { stopped, playing, paused, buffering, faulted };
     const ExternalRoute = enum(u8) { se_3_5mm, bal_4_4mm, bluetooth, usb_dac };
     const ExternalAmp = enum(u8) { portable, desktop };

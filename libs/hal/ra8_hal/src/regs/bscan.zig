@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `bscan` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `bscan` peripheral register definitions and MMIO accessors.
 
 pub const Ra8BscanWidth = u8;
 pub const ra8_bscan_jtir_bits: Ra8BscanWidth = 4;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig app-shape ledger formatting and round-trip tests.
+//! Zig app-shape ledger formatting and round-trip tests.
 
 const std = @import("std");
 const shapes = @import("build_graph").app_shapes;

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig native fuzzing suite registry and build wiring (RA8FW-1709..1717).
+//! Zig native fuzzing suite registry and build wiring (RA8FW-1709..1717).
 //!
 //! Single source of truth for all fuzz suites under `tests/fuzz/tests/`:
 //!   - 14 CoreHal-linked facade/peripheral fuzz suites (`fuzz_ra8_*`)
-//!   - 15 native pure-Zig module fuzz suites covering `fw_tls`, `ra8_tcpip`,
+//!   - 15 native Zig module fuzz suites covering `fw_tls`, `ra8_tcpip`,
 //!     `ra8_usb_core`, `ra8_ble_host`, `fw_deflate`, `fw_xz`, `fw_webp`,
 //!     `fw_imgdec`, `fw_ttf`, `fw_reflow`, `fw_epub`, `ra8_wear_level`, `fw_fs`,
 //!     `ra8_c6proto`, and `fw_npu`
@@ -43,7 +43,7 @@ const FuzzTestSpec = struct {
 };
 
 pub const fuzz_specs = [_]FuzzTestSpec{
-    // Legacy HAL / peripheral / C-ABI facade suites (all pure-Zig harnesses)
+    // Legacy HAL / peripheral / C-ABI facade suites (all Zig harnesses)
     .{ .name = "fuzz_ra8_jpeg_sw", .root_source = "fuzz/tests/fuzz_ra8_jpeg_sw.zig" },
     .{ .name = "fuzz_ra8_jpeg_sw_block", .root_source = "fuzz/tests/fuzz_ra8_jpeg_sw_block.zig" },
     .{ .name = "fuzz_ra8_modem_at", .root_source = "fuzz/tests/fuzz_ra8_modem_at.zig" },
@@ -57,7 +57,7 @@ pub const fuzz_specs = [_]FuzzTestSpec{
     .{ .name = "fuzz_ra8_webp", .root_source = "fuzz/tests/fuzz_ra8_webp.zig", .kind = .fw_webp_core_native },
     .{ .name = "fuzz_ra8_decomp_limits", .root_source = "fuzz/tests/fuzz_ra8_decomp_limits.zig" },
     .{ .name = "fuzz_ra8_c6link_rpc", .root_source = "fuzz/tests/fuzz_ra8_c6link_rpc.zig" },
-    // Native pure-Zig library parser suites (RA8FW-1711..1716)
+    // Native Zig library parser suites (RA8FW-1711..1716)
     .{ .name = "fuzz_fw_tls", .root_source = "fuzz/tests/fuzz_fw_tls.zig", .kind = .fw_tls_native },
     .{ .name = "fuzz_ra8_tcpip", .root_source = "fuzz/tests/fuzz_ra8_tcpip.zig", .kind = .ra8_tcpip_native },
     .{ .name = "fuzz_ra8_usb_core", .root_source = "fuzz/tests/fuzz_ra8_usb_core.zig", .kind = .ra8_usb_core_native },

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig compatibility facade for `fw_xml` (zero C-ABI `@export` emissions).
+//! Zig compatibility facade for `fw_xml` (zero C-ABI `@export` emissions).
 
 pub const xml = @import("xml.zig");
 

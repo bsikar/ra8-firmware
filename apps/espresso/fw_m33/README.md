@@ -1,6 +1,6 @@
 # Espresso RA8D2 Cortex-M33 Safety Core (`RA8FW-2083`)
 
-Zero-heap, deterministic pure-Zig control and safety firmware targeting the
+Zero-heap, deterministic Zig control and safety firmware targeting the
 **RA8D2 Cortex-M33 (250 MHz)** secondary core, physically isolated from the
 Cortex-M85 UI and network core.
 

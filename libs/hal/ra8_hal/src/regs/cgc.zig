@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `cgc` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `cgc` peripheral register definitions and MMIO accessors.
 
 pub const Ra8SckdivcrShift = u8;
 pub const ra8_sckdivcr_pckd_shift: Ra8SckdivcrShift = 0;

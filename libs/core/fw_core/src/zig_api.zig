@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig `fw_core` runtime facade (zero `export fn`, zero `extern fn`).
+//! Zig `fw_core` runtime facade (zero `export fn`, zero `extern fn`).
 
 const builtin = @import("builtin");
 const fault_crashlog = @import("fault_crashlog");

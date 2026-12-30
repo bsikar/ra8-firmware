@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig `ra8_c6proto` package:
+//! Zig `ra8_c6proto` package:
 //!   - ESP-Hosted SPI framing & fixed-schema RPC protobuf codec (`ra8_c6proto`)
-//!   - Unified pure-Zig RA8D2 ESP-Hosted port (`esp_port`)
+//!   - Unified Zig RA8D2 ESP-Hosted port (`esp_port`)
 //!   - Shared ThreadX ABI types module (`tx_types`) for `ra8_c6proto`, `ra8_ble_host`, `ra8_tcpip`
 
 const std = @import("std");

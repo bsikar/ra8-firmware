@@ -46,7 +46,7 @@ fn readExact(fd: std.posix.fd_t, buf: []u8) !void {
     }
 }
 
-/// Pure-Zig DI override for `fw_core.fatal`.
+/// Zig DI override for `fw_core.fatal`.
 fn onFatalTrap(tag: [*:0]const u8, message: [*:0]const u8, err: u32) noreturn {
     if (trap_mode == .pipe_and_exit and pipe_wr >= 0) {
         const tag_slice: []const u8 = std.mem.sliceTo(tag, 0);

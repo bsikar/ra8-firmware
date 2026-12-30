@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_webp`: pure-Zig zero-heap VP8/VP8L decoder and
+//! Build graph for `fw_webp`: Zig zero-heap VP8/VP8L decoder and
 //! `fw_imgdec` adapter.
 
 const std = @import("std");

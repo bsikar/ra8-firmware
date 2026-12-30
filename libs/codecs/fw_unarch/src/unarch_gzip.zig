@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig RFC 1952 gzip member decoder over `unarch_io.ReadFn` and
+//! Zig RFC 1952 gzip member decoder over `unarch_io.ReadFn` and
 //! `fw_deflate` (`Inflater` + `Crc32`), with per-pass decompression budget
 //! enforcement via `fw_core.decomp`.
 
@@ -225,7 +225,7 @@ pub fn unwrap(
 
 const testing = std.testing;
 
-// Package tests link pure-Zig `fw_deflate` so the inflate seam is exercised
+// Package tests link Zig `fw_deflate` so the inflate seam is exercised
 // end to end, and the gzip teststub stands in for the fw_core budget seam,
 // same idiom as tar.
 

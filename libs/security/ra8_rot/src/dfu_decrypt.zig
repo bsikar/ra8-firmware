@@ -103,7 +103,7 @@ fn ra8_rot_trailer_image_version(trailer: ?*const anyopaque) u32 {
 }
 
 /// Mirrors `AesContext` in `libs/security/fw_tls/src/internal/core/crypto_api.zig`
-/// (256 bytes, 4-byte aligned) for pure-Zig `fw_tls_crypto` AES-128-CTR calls.
+/// (256 bytes, 4-byte aligned) for Zig `fw_tls_crypto` AES-128-CTR calls.
 const AesContext = extern struct {
     opaque_bytes: [256]u8 align(4) = @splat(0),
 };
@@ -136,7 +136,7 @@ const TrailerScreenError = error{
     InvalidSize,
 };
 
-/// Target-side pure-Zig crypto adapter bridging `fw_tls_crypto` (compact P-256
+/// Target-side Zig crypto adapter bridging `fw_tls_crypto` (compact P-256
 /// ECDH + compact AES-128-CTR) and `ra8_rsip_sha256` into `dec.decryptBody`.
 /// Parameterized on `Externs` so the freestanding externs are only referenced
 /// on freestanding targets while host unit tests exercise every adapter path.
@@ -198,7 +198,7 @@ fn TargetCryptoAdapter(comptime Externs: type) type {
     };
 }
 
-/// Pure-Zig freestanding crypto externs supplied by `fw_tls_crypto` and
+/// Zig freestanding crypto externs supplied by `fw_tls_crypto` and
 /// `ra8_hal` (`ra8_rsip_sha256`). Referenced only when `comptime !off_target`
 /// so host builds never emit unresolved freestanding symbols.
 const FreestandingExterns = struct {
@@ -275,7 +275,7 @@ const FreestandingExterns = struct {
 const DefaultTargetCrypto = TargetCryptoAdapter(FreestandingExterns);
 
 /// Registered crypto backend vtable override (null selects built-in
-/// `HostCrypto` off-target, or built-in pure-Zig `DefaultTargetCrypto`
+/// `HostCrypto` off-target, or built-in Zig `DefaultTargetCrypto`
 /// backed by `fw_tls_crypto` + `ra8_rsip_sha256` on freestanding targets).
 var registered_crypto: ?CryptoVtable = null;
 

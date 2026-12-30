@@ -7,7 +7,7 @@ Accepted -- 2026-12-14 (`RA8FW-1519`).
 ## Context
 
 `scripts/checks/check_language_ledger.py` enforces a shrinks-only allowlist
-(`config/first_party_language_allowlist.txt`) over tracked first-party `.c`,
+(`config/first_party_language_allowlist.txt`) over tracked `.c`,
 `.cc`, `.cpp`, `.cxx`, `.h`, `.hh`, `.hpp`, `.hxx`, `.rs`, `.go`, `.m`, `.mm`,
 and `.swift` files under `RA8FW-1432`. A permanent policy is required to state
 which non-Zig artifacts remain permitted in the repository once the migration
@@ -15,7 +15,7 @@ completes.
 
 ## Decision
 
-1. **Zero un-exempted C/C++/H/Rust/Go/Obj-C:** First-party firmware, libraries,
+1. **Zero un-exempted C/C++/H/Rust/Go/Obj-C:** firmware, libraries,
    board support, host apps, host tools, and host tests must be written in Zig
    (`.zig`). Once ported/retired, `config/first_party_language_allowlist.txt`
    shrinks to zero entries for un-exempted sources.
@@ -39,7 +39,7 @@ completes.
 ## Consequences
 
 - Gives `check_language_ledger.py` and `check_regen_drift.sh` clear, auditable
-  boundaries separating first-party Zig code from assembly, linker scripts,
+  boundaries separating Zig code from assembly, linker scripts,
   locked Python asset tooling, and active SOUP boundaries.
 
 ## References

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package for first-party NOR/NAND flash wear-leveling block storage
+//! Zig package for NOR/NAND flash wear-leveling block storage
 //! (`ra8_wear_level`, no static C-ABI archives).
 
 const std = @import("std");

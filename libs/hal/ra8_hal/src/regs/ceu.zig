@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `ceu` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `ceu` peripheral register definitions and MMIO accessors.
 
 pub const glcdc = @import("glcdc.zig");
 

@@ -106,7 +106,7 @@ pub const AppManager = struct {
         }
     }
 
-    /// Isolate a `.fwapp` MPU/runtime fault without crashing first-party apps or audio.
+    /// Isolate a `.fwapp` MPU/runtime fault without crashing apps or audio.
     pub fn reportFwappFault(self: *AppManager, fault_code: u32, ctx: *AppContext, bus: *ServiceBus) void {
         const handle = self.fwapp_handle orelse return;
         const slot = &self.slots[handle];

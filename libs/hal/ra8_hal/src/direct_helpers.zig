@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Direct pure-Zig HAL internal helpers exposed on `ra8_hal` for host tests
+//! Direct Zig HAL internal helpers exposed on `ra8_hal` for host tests
 //! without C-ABI `export fn` / `extern fn` shims.
 
 const dmac_int = @import("internal/dmac.zig");

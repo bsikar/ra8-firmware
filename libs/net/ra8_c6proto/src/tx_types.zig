@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Single canonical `fw_rtos` (`_tx_*` ThreadX ABI) type, constant, and pure-Zig
+//! Single canonical `fw_rtos` (`_tx_*` ThreadX ABI) type, constant, and Zig
 //! dependency-injection seam shared across `ra8_c6proto`, `ra8_ble_host`, and
 //! `ra8_tcpip`.
 
@@ -369,7 +369,7 @@ pub const TxBytePool = extern struct {
     ra8_reserved: [2]usize = @splat(0),
 };
 
-/// Pure-Zig dependency-injection vtable replacing link-time `_tx_*` symbols.
+/// Zig dependency-injection vtable replacing link-time `_tx_*` symbols.
 /// Host unit tests inject mock backends via `setOps`; non-test targets fall
 /// back to `compat_exports.tx` until `ra8_pkgs.zig` wires `fw_rtos` directly.
 pub const Ops = struct {

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig boot region zeroing unit (zero `export fn`, zero `extern fn`).
+//! Zig boot region zeroing unit (zero `export fn`, zero `extern fn`).
 
 const region = @import("boot_region");
 const err = @import("err");

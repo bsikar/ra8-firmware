@@ -1,6 +1,6 @@
 # `ra8_box_pair_zig`
 
-Freestanding pure Zig firmware client of the `fw_box` Zig ABI
+Freestanding Zig firmware client of the `fw_box` Zig ABI
 (`libs/core/fw_box/src/`).
 
 ## Behavior Contract

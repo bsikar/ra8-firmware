@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `espresso_ui`: pure-Zig freestanding RA8D2 Cortex-M85
+//! Build graph for `espresso_ui`: Zig freestanding RA8D2 Cortex-M85
 //! 1024x600 GLCDC espresso dashboard (RA8FW-2085).
 
 const std = @import("std");

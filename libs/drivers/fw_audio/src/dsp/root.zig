@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public API root for `fw_audio` audiophile DSP subsystem (RA8FW-1686..1694):
+//! Public API root for `fw_audio` audio DSP subsystem (RA8FW-1686..1694):
 //! - `biquad` (RA8FW-1687): 64-bit f64 & Q31 biquad filter bank, 10-band
 //!   parametric EQ, shelves, Butterworth & Linkwitz-Riley crossovers
 //! - `mve_kernels` (RA8FW-1688): Cortex-M85 Helium MVE / `@Vector` vectorized

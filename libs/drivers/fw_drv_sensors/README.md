@@ -1,6 +1,6 @@
 # `fw_drv_sensors`
 
-Standalone zero-dependency pure-Zig touch, cover, ambient light, motion sensor
+Standalone zero-dependency Zig touch, cover, ambient light, motion sensor
 IC drivers, `'SCAL'` NVM calibration codec, and unified fault-isolated
 `SensorHub` for Rev 1.1 E-Ink handheld systems. Host-testable over deterministic
 mock bus traits and freestanding Cortex-M85 compatible with zero dynamic

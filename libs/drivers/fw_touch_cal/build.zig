@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_touch_cal`: pure-Zig touch calibration module (no static archive).
+//! Build graph for `fw_touch_cal`: Zig touch calibration module (no static archive).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

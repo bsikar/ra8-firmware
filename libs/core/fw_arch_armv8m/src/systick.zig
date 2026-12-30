@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig Armv8-M SysTick and DWT cycle-counter driver.
+//! Zig Armv8-M SysTick and DWT cycle-counter driver.
 
 const regs = @import("systick_regs");
 const reload_math = @import("systick_reload");

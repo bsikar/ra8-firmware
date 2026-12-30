@@ -1,6 +1,6 @@
 # fw_arch_armv8m
 
-Armv8-M CPU-core primitives (pure Zig; see [`libs/README.md`](../../README.md) for
+Armv8-M CPU-core primitives (Zig; see [`libs/README.md`](../../README.md) for
 build/test conventions):
 
 | Source | Responsibility |

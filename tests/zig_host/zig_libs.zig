@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig workspace module registry for the host unit test build.
+//! Zig workspace module registry for the host unit test build.
 //! Zero legacy C-ABI `.a` archives are built or linked by host test suites.
 
 const std = @import("std");

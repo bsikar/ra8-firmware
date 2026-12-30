@@ -21,6 +21,6 @@ pub fn absolute(j: i32) i32 {
 ///
 /// The ARM EABI libm writes through the pointer `__errno()` hands back, so
 /// this has to be one stable location for the life of the image. Nothing
-/// first-party reads it; it exists so a libm call cannot write to address
+/// reads it; it exists so a libm call cannot write to address
 /// zero.
 pub var errno_slot: i32 = 0;

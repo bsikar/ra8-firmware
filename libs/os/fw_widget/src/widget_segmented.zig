@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the one-of-N segmented-control leaf widget. Labels and
+//! Zig API for the one-of-N segmented-control leaf widget. Labels and
 //! selection remain caller-owned, bounded by the descriptor's byte-sized count.
 
 const std = @import("std");

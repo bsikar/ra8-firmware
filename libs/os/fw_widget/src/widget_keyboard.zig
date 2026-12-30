@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the on-screen-keyboard leaf widget declared in
+//! Zig API for the on-screen-keyboard leaf widget declared in
 //! `fw_widget_keyboard`: `fw_widget_keyboard_vtable` and
 //! `fw_widget_keyboard_init`.
 //!

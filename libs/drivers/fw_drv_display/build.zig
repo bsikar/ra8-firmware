@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone pure-Zig build graph for `fw_drv_display`:
+//! Standalone Zig build graph for `fw_drv_display`:
 //! display, touch, frontlight, and camera flash IC drivers targeting
 //! mock-bus host testing and freestanding Cortex-M85 (`thumb-freestanding-eabihf`).
 

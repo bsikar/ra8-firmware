@@ -4,7 +4,7 @@ Brings up a **multi-LUN** USB Mass-Storage device and verifies it against itself
 on-chip -- no PC in the loop. The two USB ports are cabled to each other and one
 image runs both USB stacks. USBFS (J11) exposes two read-only raw block logical
 units in a single device, each synthesizing a deterministic per-`(LUN, LBA)`
-byte pattern in `media_read`; USBHS (J7) is the polled first-party host stack
+byte pattern in `media_read`; USBHS (J7) is the polled host stack
 (`ra8_usb_hmsc`), which reads `GET_MAX_LUN` and then sweeps each LUN with
 `READ_CAPACITY` plus a full raw multi-block `READ(10)`, recomputing the same
 formula to check every sector.

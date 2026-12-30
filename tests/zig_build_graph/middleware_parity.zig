@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig middleware dependency resolution and link-option invariants.
+//! Zig middleware dependency resolution and link-option invariants.
 
 const std = @import("std");
 const middleware = @import("build_graph").middleware;

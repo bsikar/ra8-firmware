@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig decompression-bomb budget and preflight unit (zero `export fn`,
+//! Zig decompression-bomb budget and preflight unit (zero `export fn`,
 //! zero `extern fn`).
 
 pub const policy = @import("decomp_policy");

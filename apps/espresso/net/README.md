@@ -1,6 +1,6 @@
 # Espresso RA8D2 M85 Networking, Home Assistant & Dual-Chip OTA (`RA8FW-2086`)
 
-Pure-Zig freestanding networking services running on `RA8D2` Cortex-M85 over
+Zig freestanding networking services running on `RA8D2` Cortex-M85 over
 `ESP32-C6` (`ra8_c6proto` / `ra8_tcpip`) with zero heap allocation:
 
 - **HTTP/1.1 Server + Local Web SPA (`web_server.zig`, `web_ui_html.zig`):**

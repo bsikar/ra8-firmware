@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Linker (`zig ld.lld` / `arm-none-eabi-gcc`), archiver (`zig ar`), and
-//! pure-Zig `elf_tool` helpers for ARM Cortex-M85 / Cortex-M33 firmware builds.
+//! Zig `elf_tool` helpers for ARM Cortex-M85 / Cortex-M33 firmware builds.
 
 const std = @import("std");
 

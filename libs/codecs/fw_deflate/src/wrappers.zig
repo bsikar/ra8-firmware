@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Zero-heap RFC 1950 (zlib) and RFC 1952 (gzip) container wrappers over
-//! first-party `inflate`, `deflate`, `crc32`, and `adler32`.
+//! `inflate`, `deflate`, `crc32`, and `adler32`.
 
 const std = @import("std");
 const adler32 = @import("adler32.zig");

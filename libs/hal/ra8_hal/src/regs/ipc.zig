@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `ipc` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `ipc` peripheral register definitions and MMIO accessors.
 
 pub const Ra8IpcAddr = usize;
 pub const ra8_ipc_base_addr: Ra8IpcAddr = 0x40020000;

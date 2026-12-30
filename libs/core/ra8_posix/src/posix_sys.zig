@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig POSIX OS syscall and libc helpers for Linux and Darwin.
+//! Zig POSIX OS syscall and libc helpers for Linux and Darwin.
 
 const builtin = @import("builtin");
 const std = @import("std");
@@ -62,7 +62,7 @@ pub const Tm = extern struct {
 
 pub extern "c" fn syscall(number: c_long, ...) c_long;
 pub extern "c" fn fstatvfs(fd: c_int, buf: *Statvfs) c_int;
-/// Pure-Zig UTC calendar breakdown replacing libc `gmtime_r`.
+/// Zig UTC calendar breakdown replacing libc `gmtime_r`.
 pub fn gmtime_r(timep: *const std.posix.system.time_t, result: *Tm) ?*Tm {
     const secs_per_400_years: i128 = 146_097 * @as(i128, std.time.epoch.secs_per_day);
     const raw_sec: i128 = timep.*;

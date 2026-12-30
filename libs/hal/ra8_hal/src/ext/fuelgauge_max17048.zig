@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig MAX17048 external fuel-gauge register definitions.
+//! Zig MAX17048 external fuel-gauge register definitions.
 
 pub const addr_7b: u8 = 0x36;
 

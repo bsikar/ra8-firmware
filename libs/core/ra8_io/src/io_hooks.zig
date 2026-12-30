@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig DI hook tables for `ra8_io`: replaces every link-time `extern fn`
+//! Zig DI hook tables for `ra8_io`: replaces every link-time `extern fn`
 //! across logging, filesystem, HAL buses, storage drivers, network drivers,
 //! and VFS compression with injectable Zig function pointers. Defaults bind
-//! directly to the real pure-Zig platform modules (`fw_core`, `fw_fs`,
+//! directly to the real Zig platform modules (`fw_core`, `fw_fs`,
 //! `ra8_hal`, `ra8_sdmmc_spi`, `ra8_usb_pal`, `ra8_net_pal`)
 //! when built in the workspace (`io_options.has_io_platform == true`).
 

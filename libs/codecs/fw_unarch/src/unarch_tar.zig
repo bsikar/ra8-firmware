@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Streaming tar walker over the shared read seam: probe / open / next /
-//! read. Pure-Zig implementation. (RA8FW-1197) behind the unchanged
+//! read. Zig implementation. (RA8FW-1197) behind the unchanged
 //! declarations in unarch_tar -- the C ABI callers and the host tests
 //! drive stays exactly as declared. Clean-room: no code from GNU tar /
 //! libarchive / busybox.

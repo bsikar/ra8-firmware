@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig ARM cross-build orchestration (`zig build arm`): compiles Zig
+//! Zig ARM cross-build orchestration (`zig build arm`): compiles Zig
 //! entry/boot/NSC/middleware objects, resolves workspace static archives, and
 //! links Cortex-M85, dual-core CPU1 Cortex-M33, TrustZone S+NS, and `.fwapp`
 //! firmware images.
@@ -211,7 +211,7 @@ pub fn addCrossAppWithExtra(
     const arm_target = b.resolveTargetQuery(cross_sources.zig_target_query);
     const opt = app_globals.configuration.zig_optimize;
 
-    // Zero legacy C-ABI `.a` archives: all first-party libraries are compiled
+    // Zero legacy C-ABI `.a` archives: all libraries are compiled
     // directly as native Zig modules into the single per-image entry object.
     const middlewares = middleware.resolve(b.allocator, app.uses);
     var uses_rtos = false;

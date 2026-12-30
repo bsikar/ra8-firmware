@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding, zero-heap FLAC frame & subframe decoder (RFC 9639;
+//! Zig freestanding, zero-heap FLAC frame & subframe decoder (RFC 9639;
 //! RA8FW-1667 & RA8FW-1668). Supports 8/12/16/20/24/32-bit PCM, 1..8 channels,
 //! CONSTANT/VERBATIM/FIXED(0..4)/LPC(1..32) subframes, 4/5-bit Rice residuals,
 //! left/right/mid-side stereo decorrelation, CRC-8/CRC-16 frame integrity,

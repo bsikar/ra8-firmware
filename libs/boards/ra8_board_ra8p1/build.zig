@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `ra8_board_ra8p1` (pure Zig RA8P1 board support package).
+//! Build graph for `ra8_board_ra8p1` (Zig RA8P1 board support package).
 //!
 //! The layer calls into the HAL (`ra8_gpio_*`, `ra8_pfs_route_peripheral`,
 //! `ra8_icu_configure_irq_pin`, `ra8_isr_register`, `ra8_sci_*`,

@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # `fw_deflate` (RA8FW-1605)
 
-Freestanding-capable, zero-heap, bounded-memory first-party Zig 0.17.0 implementation of:
+Freestanding-capable, zero-heap, bounded-memory Zig 0.17.0 implementation of:
 
 - **IEEE 802.3 CRC-32** (`src/crc32.zig`) -- 1 KiB comptime table, streaming + one-shot
 - **RFC 1950 Adler-32** (`src/adler32.zig`) -- streaming + one-shot

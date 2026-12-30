@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig dependency-injection hooks seam (`RtosHooks`) for `fw_rtos`
+//! Zig dependency-injection hooks seam (`RtosHooks`) for `fw_rtos`
 //! (zero `@extern`, zero weak C-ABI seams).
 
 const std = @import("std");

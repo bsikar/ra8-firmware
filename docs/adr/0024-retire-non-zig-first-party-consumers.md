@@ -6,8 +6,8 @@ Accepted -- 2026-12-14 (`RA8FW-1517`).
 
 ## Context
 
-Alongside first-party C/C++, the repository accrued ~4.8k lines of non-Zig
-first-party consumers across three additional languages:
+Alongside C/C++, the repository accrued ~4.8k lines of non-Zig
+consumers across three additional languages:
 
 - **Rust (~3.4k lines):** `examples/ek_ra8d2/hw_validated/hil/fw_box_pair_rs`
   (paired HIL example alongside `ra8_box_pair_zig`), cross-language ABI
@@ -32,7 +32,7 @@ harnesses works against the Zig-only toolchain and language ledger goals
 2. **Rust host tools:** Retire or port `tools/firmware_fingerprint`,
    `firmware_pipeline`, and `firmware_report` to Zig so Cargo is no longer
    required in CI or dev setups.
-3. **Go (`apps/host/cbz2jof/go`):** Port to pure Zig and remove the Go module
+3. **Go (`apps/host/cbz2jof/go`):** Port to Zig and remove the Go module
    (`RA8FW-1583`).
 4. **Objective-C (`tools/rabook_viewer/src/ra8_viewer_view.m`):** Port to Zig
    or retire the Objective-C shim so `tools/rabook_viewer` carries zero `.m`
@@ -42,7 +42,7 @@ harnesses works against the Zig-only toolchain and language ledger goals
 
 - Removes Rust/Cargo, Go, and Objective-C compiler dependencies from host and
   target CI workflows.
-- Simplifies `check_language_ledger.py` toward a pure-Zig codebase.
+- Simplifies `check_language_ledger.py` toward a Zig codebase.
 
 ## References
 

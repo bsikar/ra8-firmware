@@ -10,7 +10,7 @@
 ![RA8P1 (emulated)](https://img.shields.io/badge/RA8P1-emulated-lightgrey)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
 
-Pure-Zig bare-metal firmware for Renesas RA microcontrollers: a register-level HAL written directly from the Hardware User's Manuals (no Renesas FSP code), first-party RTOS, USB, TCP/IP, BLE, TLS 1.3, storage, graphics, and Ethos-U55 NPU stacks built with **Zig 0.17.0 + LLD**, and unmodified-ELF emulation via [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator).
+Bare-metal Zig firmware for Renesas RA microcontrollers: a register-level HAL written directly from the Hardware User's Manuals (no Renesas FSP code), RTOS, USB, TCP/IP, BLE, TLS 1.3, storage, graphics, and Ethos-U55 NPU stacks built with **Zig 0.17.0 + LLD**, and unmodified-ELF emulation via [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator).
 
 ## Architecture
 

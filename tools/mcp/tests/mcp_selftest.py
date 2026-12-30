@@ -262,7 +262,7 @@ def _app_info_uses_canonical_layout() -> list[tuple[str, bool]]:
 
 
 def _emu_app_uses_pure_zig_eil() -> list[tuple[str, bool]]:
-    """emu_app must dispatch to pure-Zig ra8_eil via run_just.sh (never smoke.sh)."""
+    """emu_app must dispatch to Zig ra8_eil via run_just.sh (never smoke.sh)."""
     with patch("mcp_tools.run_command", return_value="ok") as run:
         TOOL_INDEX["emu_app"]["handler"]({"app": "blink"})
         TOOL_INDEX["emu_app"]["handler"]({"app": "blink_ra8p1"})

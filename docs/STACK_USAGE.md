@@ -88,13 +88,13 @@ The stack-usage check builds every EVM-tier app (everything under
 The stack-usage check regenerates the report. This section describes the
 shape the report always has, rather than what it said on one day.
 
-The largest codec frames in the tree belong to the pure-Zig DEFLATE
+The largest codec frames in the tree belong to the Zig DEFLATE
 helpers in `libs/codecs/fw_deflate/`, which link only into the
 book-reading and compression apps. Where a worker thread runs them,
 size the consuming app's stack budget via its `app.zon` `stack_bytes`
 setting.
 
-The largest first-party frames are the RSIP protected-mode routines in
+The largest frames are the RSIP protected-mode routines in
 `libs/hal/ra8_hal/src/rsip_protected.zig`, and that is deliberate: each
 holds an unwrapped key or modulus scratch buffer plus a full
 `ra8_rsip_key_handle_t` on the stack, so the secret material is scrubbed

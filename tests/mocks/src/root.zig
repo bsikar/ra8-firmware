@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig host-test mock module (`ra8_test_mocks`).
+//! Zig host-test mock module (`ra8_test_mocks`).
 //!
 //! Exposes both structured sub-modules (`fake_mmap`, `fake_mmio`, `fake_time`,
 //! `fake_xspi_flash`, `fake_irq`, `fake_dma`, `fake_world`, `host_asm_stub`)

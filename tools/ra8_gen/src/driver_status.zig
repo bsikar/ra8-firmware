@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Generate `docs/DRIVER_STATUS.md` from pure-Zig tree truth (`RA8FW-1836`).
+//! Generate `docs/DRIVER_STATUS.md` from Zig tree truth (`RA8FW-1836`).
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");

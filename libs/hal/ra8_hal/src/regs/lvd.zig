@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `lvd` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `lvd` peripheral register definitions and MMIO accessors.
 
 pub const Ra8LvdBaseAddr = usize;
 pub const ra8_lvd_sysc_base_addr: Ra8LvdBaseAddr = 0x4001E000;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig `ra8_net_pal` implementation over `ra8_eth` with injectable
+//! Zig `ra8_net_pal` implementation over `ra8_eth` with injectable
 //! `Hooks` DI seam (zero internal `extern fn`s).
 
 const std = @import("std");
@@ -34,7 +34,7 @@ pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) void;
 pub const EthLink = ra8_hal.eth.Link;
 pub const EthHandler = ?*const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
-/// Pure-Zig DI hooks replacing link-time `ra8_eth_*` / `ra8_log_*` interposition.
+/// Zig DI hooks replacing link-time `ra8_eth_*` / `ra8_log_*` interposition.
 pub const Hooks = struct {
     eth_init: ?*const fn () u16 = null,
     eth_deinit: ?*const fn () u16 = null,

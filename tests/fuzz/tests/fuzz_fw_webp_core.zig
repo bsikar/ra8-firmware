@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `fw_webp` core (RA8FW-1715):
+//! Native Zig fuzz suite for `fw_webp` core (RA8FW-1715):
 //! exercises RIFF/WEBP container probing and VP8/VP8L/VP8X/ALPH decoding
 //! while enforcing full scratch-arena cursor rewind after every call.
 

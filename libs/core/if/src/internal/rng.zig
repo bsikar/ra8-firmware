@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig interface facade for `fw_rng`: the `fw_rng` facade exported to C.
+//! Zig interface facade for `fw_rng`: the `fw_rng` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_rng_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound

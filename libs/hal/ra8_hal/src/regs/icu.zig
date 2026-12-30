@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `icu` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `icu` peripheral register definitions and MMIO accessors.
 
 const common = @import("common.zig");
 

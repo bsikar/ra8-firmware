@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `port` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `port` peripheral register definitions and MMIO accessors.
 
 pub const common = @import("common.zig");
 

@@ -4,7 +4,7 @@
 //! Fixed-address RA8D2 host MMIO/memory backing windows and reset helper.
 //!
 //! Shared between the standalone `.init_array`/`.CRT$XCU` constructor object
-//! (`ra8_fake_mmap.zig`) and the pure-Zig `ra8_test_mocks` module (`root.zig`)
+//! (`ra8_fake_mmap.zig`) and the Zig `ra8_test_mocks` module (`root.zig`)
 //! so test binaries can call `reset()` without duplicating the init-section
 //! constructor symbol.
 

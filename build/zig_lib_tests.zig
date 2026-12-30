@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Wires migrated-library `test` steps whose redundant host C test suites were
-//! deleted (RA8FW-1563) and all archive-free Wave 1 pure-Zig libraries into
+//! deleted (RA8FW-1563) and all archive-free Wave 1 Zig libraries into
 //! the root `test-zig` step so `zig build test` preserves full coverage across
 //! every affected library.
 
@@ -56,7 +56,7 @@ const zig_only_test_deps = [_][]const u8{
     "ra8_rot",
 };
 
-/// Wire `test` steps for all pure-Zig workspace libraries.
+/// Wire `test` steps for all Zig workspace libraries.
 pub fn wire(
     b: *std.Build,
     zig_test_step: *std.Build.Step,

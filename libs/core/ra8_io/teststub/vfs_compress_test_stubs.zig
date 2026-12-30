@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig test stand-ins for `ra8_vfs_compress.zig`: a RAM-backed VFS/fs
+//! Zig test stand-ins for `ra8_vfs_compress.zig`: a RAM-backed VFS/fs
 //! pair and a reversible codec stub (zero `export fn`).
 
 const std = @import("std");

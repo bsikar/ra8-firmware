@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! First-party freestanding NAND block-mapped flash wear-leveling store
+//! freestanding NAND block-mapped flash wear-leveling store
 //! (`NandStore`), implementing:
 //! - Strict sequential page programming (`0 .. pages_per_block - 1`) with
 //! atomic copy-on-write (COW) block commits marked on the final page

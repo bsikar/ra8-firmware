@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the checkbox toggle leaf widget. It paints and routes
+//! Zig API for the checkbox toggle leaf widget. It paints and routes
 //! through the shared widget paint backend, with all mutable state kept in the
 //! caller-owned descriptor.
 

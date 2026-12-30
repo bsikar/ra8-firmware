@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the text-label leaf widget: what used to be
+//! Zig API for the text-label leaf widget: what used to be
 //! `fw_widget`. It owns the label descriptor, the one immutable
 //! label vtable, and the two published entry points. The widget tree's shared
 //! types live in `widget_abi_types.zig` and the geometry in `internal/paint.zig`,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig root module exposing all `fw_if_fs` contract and cursor test helpers.
+//! Zig root module exposing all `fw_if_fs` contract and cursor test helpers.
 
 pub const contract = @import("fw_if_fs_contract.zig");
 pub const cursor = @import("fw_if_fs_cursor.zig");

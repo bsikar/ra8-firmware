@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zero-heap pure-Zig FFT, IMDCT, and 32-point DCT-II kernels for `fw_audio`
+//! Zero-heap Zig FFT, IMDCT, and 32-point DCT-II kernels for `fw_audio`
 //! lossy codecs (AAC-LC f32 radix-2 IMDCT, Opus CELT pure fixed-point Q31
 //! mixed-radix 2/3/5 IMDCT, and MP3 polyphase 32-pt DCT-II).
 

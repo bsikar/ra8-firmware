@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig repository build and dependency graph parser for CI target
+//! Zig repository build and dependency graph parser for CI target
 //! selection (app.zon, build.zig.zon, build.zig, and tests/).
 
 const std = @import("std");

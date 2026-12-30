@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-heap DSD container parsers for Sony DSF and Philips
+//! Zig zero-heap DSD container parsers for Sony DSF and Philips
 //! DFF/DSDIFF with embedded ID3v2 tag and channel-map extraction (RA8FW-1671).
 
 const std = @import("std");

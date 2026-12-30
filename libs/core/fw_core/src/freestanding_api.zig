@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig facade over `freestanding.zig` (zero `@extern`, zero host `.a`).
+//! Zig facade over `freestanding.zig` (zero `@extern`, zero host `.a`).
 
 const fs = @import("freestanding_unit");
 

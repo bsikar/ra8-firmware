@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_drv_sensors`: standalone zero-dep pure-Zig touch and
+//! Build graph for `fw_drv_sensors`: standalone zero-dep Zig touch and
 //! environmental/motion sensor IC drivers (`TT21100`, `DRV5032` Hall cover,
 //! `OPT4001` ALS, `LIS2DTW12` 3-axis accelerometer). Host-testable via mock
 //! bus traits and freestanding Cortex-M85 compatible with zero dynamic allocation.

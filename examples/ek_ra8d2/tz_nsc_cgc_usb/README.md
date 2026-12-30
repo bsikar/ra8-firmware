@@ -13,7 +13,7 @@ Secure-Gateway stubs through that import library.
 Two Non-Secure `fw_rtos` threads share the core. USBFS on J11 is the CDC-ACM
 **device**, driven by polling `ra8_usb_dispatch`, with Chapter-9 and bulk
 auto-echo running inside the dispatch. USBHS on J7 is a polled **host** built on
-the first-party `ra8_usb_host_*` primitives: bus reset, GET_DESCRIPTOR,
+the `ra8_usb_host_*` primitives: bus reset, GET_DESCRIPTOR,
 SET_ADDRESS, SET_CONFIGURATION, open the CDC bulk pipes, then bulk round-trip a
 deterministic pattern and byte-check the echo forever. The host's polling
 windows are far longer than the thread time-slice, so the device dispatch gets

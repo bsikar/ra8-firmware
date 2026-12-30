@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig GT911 external capacitive touch controller register definitions.
+//! Zig GT911 external capacitive touch controller register definitions.
 
 pub const addr_low: u8 = 0x5D;
 pub const addr_high: u8 = 0x14;

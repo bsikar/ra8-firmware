@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig buffer-to-buffer DEFLATE/zlib compression and decompression backed
+//! Zig buffer-to-buffer DEFLATE/zlib compression and decompression backed
 //! directly by `fw_deflate` with caller-provided scratch memory.
 
 const std = @import("std");

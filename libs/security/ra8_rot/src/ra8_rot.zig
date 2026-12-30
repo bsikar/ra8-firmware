@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `ra8_rot` (zero `export fn` / `extern fn`).
+//! Zig module facade for `ra8_rot` (zero `export fn` / `extern fn`).
 
 pub const rot_api = @import("rot_api");
 pub const antirollback_api = @import("antirollback_api");

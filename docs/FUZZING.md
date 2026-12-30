@@ -1,6 +1,6 @@
 # Fuzzing
 
-This repository uses **100% pure-Zig native fuzzing** powered by Zig 0.17.0's
+This repository uses **100% Zig native fuzzing** powered by Zig 0.17.0's
 in-process coverage-guided fuzzer (`std.testing.fuzz` / `zig build host-tests --fuzz`).
 Zero `.c`, `.h`, `.c.in`, or `.h.in` files remain anywhere in the repository, and
 neither `clang` nor `libFuzzer` is required.
@@ -30,7 +30,7 @@ live under `tests/fuzz/corpus/<target>/` and are embedded at comptime through
 
 ## Registered Targets (`tests/fuzz/tests/`)
 
-### Pure-Zig Native Library Parser Suites (`RA8FW-1711`..`RA8FW-1716`)
+### Zig Native Library Parser Suites (`RA8FW-1711`..`RA8FW-1716`)
 
 | Target | Ticket | Module | Parser / State-Machine Surface |
 | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ live under `tests/fuzz/corpus/<target>/` and are embedded at comptime through
 
 ### HAL / Peripheral / Facade Suites (`fuzz_ra8_*`)
 
-The 14 existing pure-Zig facade/peripheral fuzz suites remain registered and
+The 14 existing Zig facade/peripheral fuzz suites remain registered and
 active in `fuzz_specs`: `fuzz_ra8_jpeg_sw`, `fuzz_ra8_jpeg_sw_block`,
 `fuzz_ra8_modem_at`, `fuzz_ra8_usb_pal`, `fuzz_ra8_tls`, `fuzz_ra8_canfd`,
 `fuzz_ra8_etha`, `fuzz_ra8_fs_fat`, `fuzz_ra8_stb_image`, `fuzz_ra8_stbtt`,

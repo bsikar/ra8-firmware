@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Canonical pure-Zig register package for all RA8 SoC peripherals.
+//! Canonical Zig register package for all RA8 SoC peripherals.
 
 const ext = @import("ra8_ext");
 

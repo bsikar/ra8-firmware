@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! TI TPS651851 E-Ink HV PMIC pure-Zig driver (`0x68` primary, `0x48` alt).
+//! TI TPS651851 E-Ink HV PMIC Zig driver (`0x68` primary, `0x48` alt).
 //!
 //! Enforces strict E-Ink Carta rail sequencing:
 //! - Power-up:   `V3P3` -> `VNEG` (-15V) -> `VEE` (-20V) -> `VPOS` (+15V) -> `VDDH` (+22V) -> `VCOM`

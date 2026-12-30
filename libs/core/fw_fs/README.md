@@ -1,6 +1,6 @@
 # fw_fs
 
-First-party FAT12/FAT16/FAT32 and exFAT filesystem (read/write, LFN, rename,
+FAT12/FAT16/FAT32 and exFAT filesystem (read/write, LFN, rename,
 unlink, truncate, timestamps, labels, free-space accounting, formatter, and
 read-only fsck) over a caller-supplied block-device seam. See
 [`libs/README.md`](../../README.md) for repo build/test conventions.

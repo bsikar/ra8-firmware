@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Native NOR flash wear-leveling entry points (`fw_wl_nor_*`) backed directly by
-//! first-party `ra8_wear_level.NorStore`. Zero heap allocation.
+//! `ra8_wear_level.NorStore`. Zero heap allocation.
 
 const std = @import("std");
 const builtin = @import("builtin");

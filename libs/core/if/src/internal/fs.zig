@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig portable filesystem interface (`libs/core/if`): dispatch over
+//! Zig portable filesystem interface (`libs/core/if`): dispatch over
 //! caller-supplied vtables with zero `export fn` or `extern fn` emissions.
 
 const std = @import("std");
@@ -813,7 +813,7 @@ pub fn fw_fs_transaction_abort(transaction: ?*Transaction) Err {
     return result;
 }
 
-/// Direct pure-Zig bindings preserving the `fw_if_api.fs.abi.*` surface
+/// Direct Zig bindings preserving the `fw_if_api.fs.abi.*` surface
 /// without any `extern fn` link-time bindings.
 pub const abi = struct {
     pub fn fw_fs_bind(

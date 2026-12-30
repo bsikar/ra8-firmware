@@ -1,4 +1,4 @@
-//! First-party Zig RTOS FPU context switch verification (`RA8FW-624` / `RA8FW-1621`).
+//! Zig RTOS FPU context switch verification (`RA8FW-624` / `RA8FW-1621`).
 
 const std = @import("std");
 const rtos = @import("fw_rtos");

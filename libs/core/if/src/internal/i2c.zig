@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig interface facade for `fw_i2c`: the `fw_i2c` facade exported to C.
+//! Zig interface facade for `fw_i2c`: the `fw_i2c` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_i2c_iface`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound

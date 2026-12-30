@@ -43,7 +43,7 @@ nothing in readiness depends on the one-shot INIT frame.
 ## Why parts of the vendored driver are restated rather than compiled
 
 The protobuf message and its codec are vendored and compiled. The TLV envelope
-and the payload header / checksum / transaction are first-party mirrors of
+and the payload header / checksum / transaction are mirrors of
 vendored code that cannot be built here: the vendored send path expands an
 allocation whose failure arm is a `goto` (NASA Rule 1), and the vendored
 transaction task is written against ESP-IDF's Wi-Fi API. Restating six bytes of
@@ -57,6 +57,6 @@ backed by the esp-hosted port's fixed `fw_rtos` byte pool, carved once at init,
 which is what keeps the decode inside NASA Power of 10 Rule 3. Every unpacked
 message is freed on every path.
 
-The RA8-side host protocol codec is implemented in pure Zig under `libs/net/ra8_c6proto/`;
+The RA8-side host protocol codec is implemented in Zig under `libs/net/ra8_c6proto/`;
 see [`docs/third_party/esp-hosted.md`](../../../docs/third_party/esp-hosted.md) for the
 ESP32-C6 co-processor firmware pin.

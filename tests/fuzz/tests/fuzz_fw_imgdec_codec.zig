@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `fw_imgdec` codecs (RA8FW-1715):
+//! Native Zig fuzz suite for `fw_imgdec` codecs (RA8FW-1715):
 //! exercises PNG, JPEG, BMP, and GIF sniff/probe/decode across bounded
 //! `ScratchArena` memory and verifies full cursor rewind on every call.
 

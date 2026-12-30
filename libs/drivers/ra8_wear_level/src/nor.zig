@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! First-party freestanding NOR sector-mapped flash wear-leveling store
+//! freestanding NOR sector-mapped flash wear-leveling store
 //! (`NorStore`), implementing:
 //! - Log-structured per-block sector slots respecting NOR `1 -> 0` physics
 //! - Two-phase atomic commit metadata with monotonic 64-bit sequence numbers

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zero-heap pure-Zig WebP (VP8 / VP8L) decode API over `fw_webp.core`.
+//! Zero-heap Zig WebP (VP8 / VP8L) decode API over `fw_webp.core`.
 
 const std = @import("std");
 const fw_core = @import("fw_core");

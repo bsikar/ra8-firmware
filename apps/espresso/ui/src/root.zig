@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public entry point for `espresso_ui` (RA8FW-2085): pure-Zig freestanding
+//! Public entry point for `espresso_ui` (RA8FW-2085): Zig freestanding
 //! RA8D2 Cortex-M85 1024x600 GLCDC espresso dashboard targeting ER-TFT070-6
 //! with zero external SDRAM.
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public pure-Zig module root for `fw_gfx`: text layout & bundled fonts,
+//! Public Zig module root for `fw_gfx`: text layout & bundled fonts,
 //! host RGBA `Surface`, e-ink `EinkSurface`, dithering, tone mapping, and
 //! direct rasteriser operations (zero C-ABI `extern fn` or archive exports).
 
@@ -36,7 +36,7 @@ pub const Accel = gfx.Accel;
 pub const font_8x16: *const Font = &font.font_8x16;
 pub const tone_lut_nominal: *const ToneLut = &gfx.tone_lut_nominal;
 
-/// Direct pure-Zig bindings matching the rasteriser entry points (no `extern fn`).
+/// Direct Zig bindings matching the rasteriser entry points (no `extern fn`).
 pub const abi = struct {
     pub const fw_gfx_font_8x16: *const Font = &font.font_8x16;
     pub const tone_lut_nominal_ref: *const ToneLut = &gfx.tone_lut_nominal;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Single-threaded host binding of the `fw_os` port (pure Zig, zero `export fn`).
+//! Single-threaded host binding of the `fw_os` port (Zig, zero `export fn`).
 
 const std = @import("std");
 const err_mod = @import("fw_core").err;

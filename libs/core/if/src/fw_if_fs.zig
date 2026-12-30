@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig archive root for `libs/core/if`. All production dispatch lives in
+//! Zig archive root for `libs/core/if`. All production dispatch lives in
 //! `internal/*.zig` (exposed via `fw_if_api`). Temporary C-ABI `export fn`
 //! wrappers are isolated in `compat_exports.zig` (to be deleted in W5C).
 

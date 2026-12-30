@@ -1,6 +1,6 @@
 # fw_drv_comms
 
-Standalone, zero-dependency, pure-Zig freestanding communications and storage
+Standalone, zero-dependency, Zig freestanding communications and storage
 driver library for RA8 handhelds. All hardware boundaries arrive as injected
 vtables (`LinkTransport`, `GpioPin`, `Clock`, `BlockIo`, `Transport`,
 `TlsPinVerifier`) so every state machine compiles cleanly on both host tests

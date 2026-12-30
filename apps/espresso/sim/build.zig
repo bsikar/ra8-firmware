@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone build graph for the pure-Zig Gaggia Classic E24 (SIN035R)
+//! Standalone build graph for the Zig Gaggia Classic E24 (SIN035R)
 //! thermal/hydraulic plant model and closed-loop profile sweeps (RA8FW-2082).
 
 const std = @import("std");

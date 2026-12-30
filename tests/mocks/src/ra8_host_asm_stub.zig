@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig host stubs for Armv8-M barrier/IRQ helpers (zero `export fn`).
+//! Zig host stubs for Armv8-M barrier/IRQ helpers (zero `export fn`).
 
 pub fn ra8_hw_wfi() void {}
 

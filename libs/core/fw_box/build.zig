@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_box`: pure-Zig box layout module and tests.
+//! Build graph for `fw_box`: Zig box layout module and tests.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

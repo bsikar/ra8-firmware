@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `ra8_usb_core` (RA8FW-1713):
+//! Native Zig fuzz suite for `ra8_usb_core` (RA8FW-1713):
 //! exercises Chapter 9 SETUP decoding, USB descriptor parsers/iterator,
 //! MSC BOT CBW/CSW + SCSI command handling, CDC-ACM line coding/control,
 //! HID class control/reports, and DFU download/manifest state transitions.

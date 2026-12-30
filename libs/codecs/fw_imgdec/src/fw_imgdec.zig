@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package root for `fw_imgdec`: exports stateless decoding, mux,
-//! scratch, sniffing, and pure-Zig codec modules directly.
+//! Zig package root for `fw_imgdec`: exports stateless decoding, mux,
+//! scratch, sniffing, and Zig codec modules directly.
 
 const fw_mem = @import("fw_mem");
 

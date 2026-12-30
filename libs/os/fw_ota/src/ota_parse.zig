@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig configuration validation and manifest decoding helpers for `fw_ota`.
+//! Zig configuration validation and manifest decoding helpers for `fw_ota`.
 
 const std = @import("std");
 const impl = @import("internal/root.zig");

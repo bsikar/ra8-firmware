@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_modem_at`: pure-Zig AT-command line accumulator,
+//! Build graph for `fw_modem_at`: Zig AT-command line accumulator,
 //! classifier table, and URC dispatcher (no static archive).
 
 const std = @import("std");

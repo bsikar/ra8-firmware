@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! First-party ThreadX C-ABI compatibility layer backed by `fw_rtos`
+//! ThreadX C-ABI compatibility layer backed by `fw_rtos`
 //! (`RA8FW-1621`). Allows remaining C middleware stacks (`usbx`, `netxduo`,
 //! `levelx`, `esp_hosted`, `nimble`) to execute deterministically on the
-//! first-party Zig RTOS kernel with zero Eclipse ThreadX source or binaries.
+//! Zig RTOS kernel with zero Eclipse ThreadX source or binaries.
 
 pub const std = @import("std");
 const builtin = @import("builtin");

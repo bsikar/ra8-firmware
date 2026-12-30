@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! First-party freestanding Zig 0.17.0 image decoder (`fw_imgdec`)
+//! freestanding Zig 0.17.0 image decoder (`fw_imgdec`)
 //! supporting BMP, PNG (all filter types + Adam7 + inflate + palette/alpha),
 //! and Baseline + Progressive JPEG over a caller-owned bounded `ScratchArena`.
 

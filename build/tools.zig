@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root build-graph wiring for first-party host tools (`ra8_gen`, `ra8_dev`,
+//! Root build-graph wiring for host tools (`ra8_gen`, `ra8_dev`,
 //! `ra8_ci_tools`, `ra8_emu_hil`, `ra8_dfu_tool`), standalone `tools/*`
 //! aggregation (`zig build tools`), and host test graph forwarding.
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Runtime-filtered pure-Zig log bridge from esp-hosted onto `fw_core` `ra8_log`.
+//! Runtime-filtered Zig log bridge from esp-hosted onto `fw_core` `ra8_log`.
 
 const std = @import("std");
 const abi = @import("esp_hosted_types.zig");

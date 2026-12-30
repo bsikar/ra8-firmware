@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding client of `libs/core/fw_box/src/`,
+//! Zig freestanding client of `libs/core/fw_box/src/`,
 //! exercising the shared behavior vectors in `vectors.json`.
 
 const builtin = @import("builtin");

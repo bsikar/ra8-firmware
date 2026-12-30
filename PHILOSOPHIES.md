@@ -7,8 +7,8 @@ SPDX-License-Identifier: MIT
 
 > [!NOTE]
 > **Historical framing.** This essay was originally written when the tree was
-> freestanding C with vendored third-party SOUP. First-party code is now 100%
-> pure Zig built by `build.zig` (see
+> freestanding C with vendored third-party SOUP. code is now 100%
+> Zig built by `build.zig` (see
 > [`docs/adr/0023-first-party-zig-module-boundary.md`](docs/adr/0023-first-party-zig-module-boundary.md)
 > through [`docs/adr/0027-portable-libraries-fw-prefix.md`](docs/adr/0027-portable-libraries-fw-prefix.md)
 > and [`docs/third_party/`](docs/third_party/)), and portable libraries now carry the explicit
@@ -40,7 +40,7 @@ counts or file paths. Operational coding rules and style gates live in
 Every package in the tree plays one of three roles:
 
 1. **Agnostic logic (portable `fw_*` packages under `libs/`, `libs/core/if/`).**
-   Freestanding pure-Zig logic solving a problem over an interface without
+   Freestanding Zig logic solving a problem over an interface without
    naming a peripheral: text reflow, book/PDF/comic readers, 2D graphics,
    FAT/exFAT filesystem, FTL, memory arenas, codecs, RTOS, TLS 1.3, audio DSP,
    and bus-agnostic sensor drivers. These move to another MCU or Linux host
@@ -133,7 +133,7 @@ but every line is read, cited, and auditable.
 In safety engineering (IEC 62304 / IEC 61508 / DO-178C), external code is
 **SOUP** (Software Of Unknown Provenance): every external dependency must be
 minimized, pinned hermetically, and justified. This codebase owns its core
-firmware stacks end-to-end in first-party Zig and limits SOUP to explicitly
+firmware stacks end-to-end in Zig and limits SOUP to explicitly
 excluded off-MCU tools and co-processor firmware documented in
 [`docs/third_party/`](docs/third_party/).
 
@@ -220,7 +220,7 @@ role and an automated gate:
 | Library, not framework | Apps own `main()` and boot; libraries are only called downward | Ring boundaries ([`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md)) and `tools/check_portability.py` |
 | Unix: one thing well | Small single-purpose `libs/` packages and `libs/core/if/` seams | `scripts/checks/check_file_size.py` and narrow vtable seams |
 | Mechanism, not policy | HAL drivers vs PAL seams vs application policy | Ring/world tags and injected PAL/port vtables |
-| Freestanding minimalism | Zero-heap pure-Zig cores + thin target/host adapters | Host test suite and `scripts/checks/check_freestanding_runtime.py` |
+| Freestanding minimalism | Zero-heap Zig cores + thin target/host adapters | Host test suite and `scripts/checks/check_freestanding_runtime.py` |
 | Worse is better / own HAL | Hand-written `ra8_hal` registers and drivers (no FSP) | HUM citation policy ([`docs/CITATION_POLICY.md`](docs/CITATION_POLICY.md)) |
-| Own your core / bounded SOUP | First-party pure-Zig firmware + excluded off-MCU SOUP | `scripts/checks/check_language_ledger.py`, SBOM, and [`docs/third_party/`](docs/third_party/) |
+| Own your core / bounded SOUP | Zig firmware + excluded off-MCU SOUP | `scripts/checks/check_language_ledger.py`, SBOM, and [`docs/third_party/`](docs/third_party/) |
 | Ports and adapters | `libs/core/if/` seams filled by `if_ra8_*`, `fw_board_*`, `ra8_posix` | `scripts/checks/check_portability_gate.py` and `tools/check_portability.py` |

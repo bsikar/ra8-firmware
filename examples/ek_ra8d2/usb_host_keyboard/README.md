@@ -1,6 +1,6 @@
 # usb_host_keyboard
 
-Validates the first-party USB **host** HID boot-keyboard path with no keyboard
+Validates the USB **host** HID boot-keyboard path with no keyboard
 in the room: the board hosts on one jack and emulates a boot-keyboard peripheral
 on the other over the loop cable (J7 HS host <-> J11 FS device), one image
 running both USB stacks.

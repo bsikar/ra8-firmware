@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig ABI types and constants for `libs/core/ra8_posix` (`ra8_posix`),
+//! Zig ABI types and constants for `libs/core/ra8_posix` (`ra8_posix`),
 //! matching `fw_if_fs*.h`, `ra8_io_stream*.h`, `fw_if_fs_posix*.h`, and `ra8_host`.
 
 const std = @import("std");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig PSA Crypto 1.x, AES-CTR / zeroize / buffer-alloc, and P-256 ECDH
+//! Zig PSA Crypto 1.x, AES-CTR / zeroize / buffer-alloc, and P-256 ECDH
 //! operations backed by `fw_tls.crypto`.
 
 const std = @import("std");

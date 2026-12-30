@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig Armv8-M SCB fault-status, VTOR, and trace-enable helpers.
+//! Zig Armv8-M SCB fault-status, VTOR, and trace-enable helpers.
 
 const scb = @import("fault_scb");
 const arch_options = @import("arch_options");

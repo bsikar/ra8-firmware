@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig stuck-register and stuck-interrupt fault detector for I2C/GPIO
+//! Zig stuck-register and stuck-interrupt fault detector for I2C/GPIO
 //! sensors (`TT21100`, `OPT4001`, `LIS2DTW12`, `DRV5032`).
 //!
 //! Detects silent sensor wedging that still ACKs on I2C (zero `BusError`):

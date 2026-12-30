@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig bounded freestanding formatter helpers shared directly via Zig
+//! Zig bounded freestanding formatter helpers shared directly via Zig
 //! `@import` by `ra8_esp_hosted_fmt.zig` and `ra8_esp_hosted_log.zig`.
 
 const std = @import("std");

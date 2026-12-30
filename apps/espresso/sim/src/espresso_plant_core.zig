@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig first-principles thermal and hydraulic plant model for Brighton's
+//! Zig first-principles thermal and hydraulic plant model for Brighton's
 //! Gaggia Classic E24 (SIN035R, 120 V / 60 Hz / 1,350 W, 108 mL brass boiler,
 //! ULKA EX5 60 Hz pump, Shades 9-bar OPV, 3-way solenoid).
 //!

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zero-heap compressed codec bridges wiring real `fw_audio` pure-Zig decoders
+//! Zero-heap compressed codec bridges wiring real `fw_audio` Zig decoders
 //! (FLAC, MP3, AAC-LC ADTS, and Ogg/Opus) directly into `fw_os_audio`'s
 //! `AudioDecoder` trait and `DspAudioPipeline` with exact gapless trim metadata.
 

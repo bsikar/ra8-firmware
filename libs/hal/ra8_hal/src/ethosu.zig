@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig adapter for the Arm ethos-u-core-driver over `ra8_npu`
+//! Zig adapter for the Arm ethos-u-core-driver over `ra8_npu`
 //! (`internal/ethosu.zig`, RA8FW-573) with injectable `Hooks` for host testing.
 
 const common = @import("hal_common.zig");

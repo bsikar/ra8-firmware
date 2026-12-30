@@ -63,8 +63,7 @@ LANGUAGE_EXCLUDED_PREFIXES: dict[str, tuple[str, ...]] = {}
 #
 # This used to be thirteen copies of the substring ``"/build/"``, one per
 # checker, and the substring is the defect. ``"/build/" in path`` cannot
-# tell ``external/build/`` -- genuine third-party output -- from a first-party
-# source directory that happens to be called ``build``. When the scripts/
+# tell ``external/build/`` -- genuine third-party output -- from a # source directory that happens to be called ``build``. When the scripts/
 # reorganisation created ``scripts/build/``, every file in it  # PATHREF-OK: reorg
 # became invisible to shellcheck, shfmt and the rest, while every gate still
 # reported
@@ -98,7 +97,7 @@ BUILD_TREE_ROOTS = frozenset(
     }
 )
 
-# Directory names owned by a tool, which can never be a first-party source
+# Directory names owned by a tool, which can never be a source
 # directory and are therefore matched at ANY depth. This is the ONLY
 # depth-agnostic rule left, and every name in it is reserved by the tool that
 # creates it: CMake writes CMakeFiles/ and _deps/, CPython writes __pycache__/,
@@ -318,7 +317,7 @@ def announce_unscanned(paths: list[str], *, caller: str, why: str, limit: int = 
 
 
 def _tracked() -> list[str]:
-    """Every present first-party candidate path in this checkout."""
+    """Every present candidate path in this checkout."""
     return repo_files()
 
 
@@ -379,7 +378,7 @@ def language_of(rel: str, root: Path = REPO_ROOT) -> str | None:
 
 
 def files_for(languages: tuple[str, ...] = LANGUAGES) -> dict[str, list[str]]:
-    """Map each requested language to its sorted first-party file list."""
+    """Map each requested language to its sorted file list."""
     out: dict[str, list[str]] = {lang: [] for lang in languages}
     for rel in _tracked():
         lang = language_of(rel)

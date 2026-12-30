@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-heap ESP32-C6 Wi-Fi bridge driver:
+//! Zig zero-heap ESP32-C6 Wi-Fi bridge driver:
 //! - Power/reset pin sequencing (`WIFI_PWR_EN`, `RADIO_RESET_REQ_N`)
 //! - AT/SPI command framing with strict injection & WPA2/WPA3 credential checks
 //! - Network scan (RSSI-sorted), connect/disconnect, RSSI telemetry

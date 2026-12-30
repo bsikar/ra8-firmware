@@ -8,7 +8,7 @@ At boot the device snapshots the card's FAT/exFAT boot region into RAM with
 `ra8_sdmmc_spi_read_block` and confirms the `0x55AA` boot signature. USBFS (J11)
 then exposes that window as a single read-only logical unit, serving media-read
 from the snapshot so the class thread never touches the live card. USBHS (J7) is
-the polled first-party host stack (`ra8_usb_hmsc`), which streams the window
+the polled host stack (`ra8_usb_hmsc`), which streams the window
 back over raw multi-block `READ(10)` and byte-checks every sector against the
 snapshot.
 

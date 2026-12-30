@@ -1,7 +1,7 @@
 # usb_cdc_echo
 
 Bare-metal USB CDC ACM echo on the board's on-board USB-FS receptacle (J11),
-built directly on the first-party `ra8_usb_cdc` class layer and `ra8_usb`
+built directly on the `ra8_usb_cdc` class layer and `ra8_usb`
 controller driver (HUM Ch 36 "USBFS") -- no `fw_rtos` and no `ra8_usb_core` class layer.
 
 Because the native `ra8_usb` / `ra8_usb_cdc` layers do not embed a chapter-9

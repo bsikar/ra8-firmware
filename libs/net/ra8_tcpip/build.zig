@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding package for `ra8_tcpip`:
+//! Zig freestanding package for `ra8_tcpip`:
 //!   - Core IPv4/IPv6/ARP/NDP/ICMP/UDP/DHCP/DNS/TCP/HTTP/WS/MQTT/mDNS/SNTP stack
 //!   - Unified NetX-compatible runtime, `ra8_ipif`, and Ethernet/C6/netif drivers
 

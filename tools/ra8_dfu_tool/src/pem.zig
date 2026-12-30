@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure Zig PEM / DER / raw NIST P-256 key codec and pubkey snippet formatter
+//! Zig PEM / DER / raw NIST P-256 key codec and pubkey snippet formatter
 //! (zero OpenSSL dependency).
 
 const std = @import("std");

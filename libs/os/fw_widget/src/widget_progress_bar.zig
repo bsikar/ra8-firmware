@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the progress-bar leaf widget: what used to be
+//! Zig API for the progress-bar leaf widget: what used to be
 //! `fw_widget`. It owns the bar descriptor, the one
 //! immutable bar vtable, and the two published entry points. The widget tree's
 //! shared types live in `widget_abi_types.zig` and the fill-fraction maths in

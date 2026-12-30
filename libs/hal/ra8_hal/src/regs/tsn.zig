@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `tsn` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `tsn` peripheral register definitions and MMIO accessors.
 
 pub const Ra8TsnAddr = usize;
 pub const ra8_tsn_ctrl_base_addr: Ra8TsnAddr = 0x40235000;

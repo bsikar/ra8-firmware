@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_os_sync`: Standalone zero-dependency pure-Zig offline sync queue,
+//! `fw_os_sync`: Standalone zero-dependency Zig offline sync queue,
 //! deterministic Lamport conflict resolver, battery/thermal/audio-aware sync
 //! scheduler, OPDS 1.2 catalog browser, CRC-32 `'FBK1'` backup archive, strict
 //! RFC 8259 KOSync JSON codec, and crash-safe CRC-32 delta WAL.

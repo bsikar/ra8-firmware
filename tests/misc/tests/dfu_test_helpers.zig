@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig DFU test helpers for `tests/misc/tests/ra8_dfu_*.zig`.
+//! Zig DFU test helpers for `tests/misc/tests/ra8_dfu_*.zig`.
 
 const std = @import("std");
 const err = @import("fw_core").err;

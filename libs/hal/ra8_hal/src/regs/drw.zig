@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `drw` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `drw` peripheral register definitions and MMIO accessors.
 
 pub const Ra8DrwAddr = usize;
 pub const ra8_drw_base_addr: Ra8DrwAddr = 0x40444000;

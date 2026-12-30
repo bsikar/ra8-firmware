@@ -1,4 +1,4 @@
-//! First-party Zig RTOS + Armv8-M MPU partition demo for RA8D2.
+//! Zig RTOS + Armv8-M MPU partition demo for RA8D2.
 
 const rtos = @import("fw_rtos");
 const board = @import("ra8_board");

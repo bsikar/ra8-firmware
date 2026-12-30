@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the push-button leaf widget: what used to be
+//! Zig API for the push-button leaf widget: what used to be
 //! `fw_widget`. The interactive counterpart to the label -- a
 //! bordered face that latches on a tap -- so unlike the label this vtable
 //! carries an `on_input`. The widget tree's shared types live in

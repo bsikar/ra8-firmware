@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `acmphs` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `acmphs` peripheral register definitions and MMIO accessors.
 
 pub const Ra8AcmphsAddr = usize;
 pub const ra8_acmphs0_base_addr: Ra8AcmphsAddr = 0x40236000;

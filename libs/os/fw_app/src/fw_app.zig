@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module API for `fw_app` (no C-ABI archive exports). The table arithmetic and
+//! Zig module API for `fw_app` (no C-ABI archive exports). The table arithmetic and
 //! the back-stack rule live in `internal/root.zig`; this file owns the
 //! caller-owned registry/nav structs, argument validation, status code
 //! mapping, and diagnostic error logging.

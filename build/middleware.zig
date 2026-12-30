@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig middleware (`USES`) registry for the root build graph.
+//! Zig middleware (`USES`) registry for the root build graph.
 
 const std = @import("std");
 const lld_toolchain = @import("lld_toolchain.zig");

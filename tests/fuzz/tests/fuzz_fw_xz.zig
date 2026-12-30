@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `fw_xz` (RA8FW-1715):
+//! Native Zig fuzz suite for `fw_xz` (RA8FW-1715):
 //! exercises XZ stream / LZMA2 decoding, VLI varint decoding, and ARM/Thumb
 //! BCJ filters under tight dictionary and output budget limits.
 

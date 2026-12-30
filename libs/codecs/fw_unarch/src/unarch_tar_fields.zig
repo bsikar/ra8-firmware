@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Untrusted-byte parsers for the tar walker: numerics, checksum, pax.
-//! Pure-Zig implementation. (RA8FW-1197) behind the unchanged
+//! Zig implementation. (RA8FW-1197) behind the unchanged
 //! declarations in unarch_tar_fields -- the internal tar-field parser API
 //! tests drive stays exactly as declared. Grammar sources: the POSIX.1-2017
 //! pax interchange format and the documented GNU tar base-256 numeric

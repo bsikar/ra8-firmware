@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig RA8P1 `ABS07-LR` 32.768 kHz RTC & VBATT backup-domain driver.
+//! Zig RA8P1 `ABS07-LR` 32.768 kHz RTC & VBATT backup-domain driver.
 //!
 //! Hardware contract (`bsikar/ra8-hardware` Rev 1.1 + RA8P1 HUM Ch 12 & Ch 26):
 //! - Crystal: Abracon `ABS07-LR-32.768KHZ-6-1-T` (6.0 pF load, 2x 4.0 pF NP0 caps)

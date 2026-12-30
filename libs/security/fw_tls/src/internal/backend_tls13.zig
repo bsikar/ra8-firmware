@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig on-target (`!off_target`) TLS backend for `fw_tls` backed
+//! Zig on-target (`!off_target`) TLS backend for `fw_tls` backed
 //! directly by the consolidated RFC 8446 TLS 1.3 stack and X.509 v3 verifier.
 
 const builtin = @import("builtin");
@@ -17,7 +17,7 @@ const vocab = @import("vocab.zig");
 const Err = vocab.Err;
 const Session = cfg.Session;
 
-/// Pure-Zig TLS 1.3 crypto provider backed by `std.crypto` primitives and
+/// Zig TLS 1.3 crypto provider backed by `std.crypto` primitives and
 /// hardware TRNG on freestanding targets (`std.crypto.random` on host targets).
 pub const TlsProvider = struct {
     sw: zcrypto.SoftwareProvider = .{},
@@ -155,7 +155,7 @@ fn currentNowUnix() i64 {
     return cb();
 }
 
-/// Bridges `cfg.Transport` callbacks into pure-Zig `zclient.Transport`.
+/// Bridges `cfg.Transport` callbacks into Zig `zclient.Transport`.
 const CTransportBridge = struct {
     transport: cfg.Transport = .{},
 

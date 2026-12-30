@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public pure-Zig module root for `fw_ui` (interaction core; no static
+//! Public Zig module root for `fw_ui` (interaction core; no static
 //! C-ABI archive).
 
 const core = @import("core");

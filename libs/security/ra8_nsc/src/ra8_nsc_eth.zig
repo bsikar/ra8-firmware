@@ -24,7 +24,7 @@ const ra8_net_pal_recv_frame = net_abi.ra8_net_pal_recv_frame;
 var s_netif: ?*const anyopaque = null;
 var s_ops: ?NetifOps = null;
 
-/// Pure-Zig DI seam for binding a network interface backend without C symbols.
+/// Zig DI seam for binding a network interface backend without C symbols.
 pub fn bindNetif(netif: ?*const anyopaque, ops: ?NetifOps) abi.Err {
     if (netif == null) {
         s_netif = null;
@@ -37,7 +37,7 @@ pub fn bindNetif(netif: ?*const anyopaque, ops: ?NetifOps) abi.Err {
     return abi.ok;
 }
 
-/// Bind a `ra8_io` netif handle directly (pure Zig, zero C-ABI symbols).
+/// Bind a `ra8_io` netif handle directly (Zig, zero C-ABI symbols).
 pub fn bindLegacyNetif(netif: ?*const anyopaque) abi.Err {
     if (netif == null) {
         s_netif = null;

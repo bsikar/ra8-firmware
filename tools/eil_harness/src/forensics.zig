@@ -7,7 +7,7 @@
 //! - `verdict.json` (failure_class, assertion diff, ELF SHA-256, 1-cmd reproducer)
 //! - `hardware_truth.json` (SCB fault regs, DWARF backtrace, device_metrics, counters)
 //! - `uart.log` & `rtt.log`
-//! - `display_final.png` & `display_diff.png` (encoded in pure Zig via `ra8.render.png`)
+//! - `display_final.png` & `display_diff.png` (encoded in Zig via `ra8.render.png`)
 //! - `repro.ra8trace`
 
 const std = @import("std");

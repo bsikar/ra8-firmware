@@ -73,7 +73,7 @@ pub const Backend = struct {
 };
 
 /// Direct `MmioBus`-backed MSTP/clock adapter for standalone register-bank tests
-/// and pure-Zig callers.
+/// and Zig callers.
 pub const MmioClockBackend = struct {
     bus: MmioBus,
     mstp_base: usize = 0x4020_3000,
@@ -130,7 +130,7 @@ pub const MmioClockBackend = struct {
     }
 };
 
-/// Pure-Zig clock operations parameterized over `Backend`.
+/// Zig clock operations parameterized over `Backend`.
 pub const ClockOps = struct {
     backend: Backend,
 

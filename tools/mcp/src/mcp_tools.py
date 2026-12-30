@@ -111,7 +111,7 @@ def tool_app_info(args: dict[str, Any]) -> str:
 
 
 def tool_search_code(args: dict[str, Any]) -> str:
-    """Search first-party source with ripgrep (falls back to grep -r)."""
+    """Search source with ripgrep (falls back to grep -r)."""
     pattern = str(args.get("pattern", "")).strip()
     if not pattern:
         msg = "pattern is required"

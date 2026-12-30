@@ -364,7 +364,7 @@ pub const FakeMmioHooks = struct {
 
 var fake_mmio_hooks: FakeMmioHooks = .{};
 
-/// Install host-side programmable MMIO fault hooks (pure-Zig DI seam).
+/// Install host-side programmable MMIO fault hooks (Zig DI seam).
 pub fn setFakeMmioHooks(hooks: FakeMmioHooks) void {
     fake_mmio_hooks = hooks;
 }

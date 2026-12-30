@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `gpt` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `gpt` peripheral register definitions and MMIO accessors.
 
 pub const Ra8GptAddr = usize;
 pub const ra8_gpt0_base_addr: Ra8GptAddr = 0x40322000;

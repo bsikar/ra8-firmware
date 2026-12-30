@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig box-model layout engine. Geometry only: no allocation, no
+//! Zig box-model layout engine. Geometry only: no allocation, no
 //! recursion, no framebuffer.
 
 const std = @import("std");

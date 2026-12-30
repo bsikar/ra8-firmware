@@ -51,7 +51,7 @@ pub const Queue = extern struct {
     storage: [queueStorageWords]u64 = @splat(0),
 };
 
-/// Pure-Zig DI hook table for OS critical section and clock services.
+/// Zig DI hook table for OS critical section and clock services.
 pub const Hooks = struct {
     irqLock: *const fn () IrqKey = defaultIrqLock,
     irqUnlock: *const fn (IrqKey) void = defaultIrqUnlock,

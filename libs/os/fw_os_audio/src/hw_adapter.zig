@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Hardware-sink adapter bridging `fw_os_audio.routing.AmpHardware` and
-//! `DspAudioPipeline` soft-mute to pure-Zig audio IC drivers (`fw_drv_audio`:
+//! `DspAudioPipeline` soft-mute to Zig audio IC drivers (`fw_drv_audio`:
 //! ES9039Q2M DAC + Omron K404/K405 / OPA1622 / OPA1656+BUF634A `AmpRelays`).
 //!
-//! Uses zero-dependency pure-Zig vtables and comptime structural adapters so
+//! Uses zero-dependency Zig vtables and comptime structural adapters so
 //! `libs/os/fw_os_audio` remains 100% standalone while dropping cleanly onto real
 //! `fw_drv_audio` drivers at integration time.
 
@@ -13,7 +13,7 @@ const protocol = @import("protocol.zig");
 const routing = @import("routing.zig");
 const dsp_pipeline = @import("dsp_pipeline.zig");
 
-/// Pure-Zig DAC control trait aligned with `fw_drv_audio.Es9039q2m`.
+/// Zig DAC control trait aligned with `fw_drv_audio.Es9039q2m`.
 pub const DacControl = struct {
     ptr: *anyopaque,
     setMute: *const fn (ctx: *anyopaque, muted: bool) bool,
@@ -55,7 +55,7 @@ pub const DacControl = struct {
     }
 };
 
-/// Pure-Zig relay and amplifier rail trait aligned with `fw_drv_audio.AmpRelays`.
+/// Zig relay and amplifier rail trait aligned with `fw_drv_audio.AmpRelays`.
 pub const RelayControl = struct {
     ptr: *anyopaque,
     setOutputRoute: *const fn (ctx: *anyopaque, route: protocol.OutputRoute) bool,

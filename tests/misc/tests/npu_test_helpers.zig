@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig NPU test fixture types, constants, and fake blob for `tests/misc/tests/ra8_npu*.zig`.
+//! Zig NPU test fixture types, constants, and fake blob for `tests/misc/tests/ra8_npu*.zig`.
 
 const soc = @import("ra8_regs");
 const err = @import("fw_core").err;

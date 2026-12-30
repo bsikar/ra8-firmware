@@ -3,7 +3,7 @@
 //!
 //! C ABI for the handle lifecycle: `fw_c6link_open`, `fw_c6link_close`,
 //! `fw_c6link_is_open` and `fw_c6link_last_fault`, as `fw_c6link`
-//! declares them. The handle comes from the pure-Zig `c6link_h` ABI module.
+//! declares them. The handle comes from the Zig `c6link_h` ABI module.
 
 const std = @import("std");
 const Err = @import("abi_err.zig");

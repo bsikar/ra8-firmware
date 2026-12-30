@@ -88,7 +88,7 @@ def _allowed_compiler_archives() -> set[str]:
 
 
 def _allowed_project_archives() -> set[str]:
-    """First-party build-product archives allowed to contribute live members."""
+    """build-product archives allowed to contribute live members."""
     return {
         "libfw_rtos.a",
         "libra8_shared_ek_ra8d2.a",

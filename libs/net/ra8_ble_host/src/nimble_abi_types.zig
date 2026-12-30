@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared pure-Zig NimBLE ABI types and constants used by `runtime`,
+//! Shared Zig NimBLE ABI types and constants used by `runtime`,
 //! `ble_hci_ra8_ble`, and `nimble_npl_threadx`.
 
 const fw_core = @import("fw_core");

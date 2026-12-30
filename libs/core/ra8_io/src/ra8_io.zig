@@ -126,7 +126,7 @@ pub const blockdev_vsource = blockdev_vsource_mod;
 pub const vfs_namespace = vfs_namespace_mod;
 pub const fsfmt = fsfmt_mod;
 
-/// Direct pure-Zig bindings preserving the `ra8_io.abi.*` surface without any
+/// Direct Zig bindings preserving the `ra8_io.abi.*` surface without any
 /// link-time extern declarations.
 pub const abi = struct {
     pub fn ra8_io_spi_bus_bind_sci_spi(bus: ?*anyopaque, channel: u8) Err {

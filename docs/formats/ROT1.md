@@ -15,7 +15,7 @@ run?**
 Every other format in this section is defended against *accidents and
 malformation* -- a truncated file, a corrupt index, a decompression bomb. Their
 threat model explicitly stops short of an attacker with intent. ROT1 is where
-that changes. It is the only first-party format here whose purpose is
+that changes. It is the only format here whose purpose is
 **authenticity**, and it is the thing standing between a device that runs the
 firmware you signed and a device that runs firmware someone else wrote.
 
@@ -216,7 +216,7 @@ part of the device, not part of the update.
   7. Write body || trailer
 ```
 
-The tool uses pure Zig stdlib crypto (`std.crypto.sign.ecdsa.EcdsaP256Sha256`)
+The tool uses Zig stdlib crypto (`std.crypto.sign.ecdsa.EcdsaP256Sha256`)
 with zero OpenSSL or third-party dependencies. It is a **build/release-time host
 tool and never a CI gate** -- CI has no access to the private key, by design.
 
@@ -365,7 +365,7 @@ ra8_dfu_tool: selftest OK
 ```
 
 `selftest` runs an end-to-end keygen, `ROT1` sign/verify, `R8EN` encrypt/decrypt,
-and tamper-rejection round trip in pure Zig, and `rot-verify` checks any signed
+and tamper-rejection round trip in Zig, and `rot-verify` checks any signed
 image offline against a public or private key.
 
 ---
@@ -452,7 +452,7 @@ Bump, update both halves, re-sign, delete the old path.
 
 - `libs/security/ra8_rot/src/internal/rot.zig` / `rot.zig` -- trailer struct, constants, `ra8_rot_verify_image()`
 - `libs/security/ra8_rot/src/internal/antirollback.zig` / `antirollback.zig` -- the monotonic counter check
-- `tools/ra8_dfu_tool` (`scripts/ci/ra8_dfu_tool.sh`) -- the pure-Zig signing, verification, and encryption tool and its `selftest`
+- `tools/ra8_dfu_tool` (`scripts/ci/ra8_dfu_tool.sh`) -- the Zig signing, verification, and encryption tool and its `selftest`
 - @ref md_docs_2formats_2NSR1 -- the 8-byte NS header that locates this trailer
   at the TrustZone boundary
 - @ref md_docs_2formats_2BINARY__FORMATS -- why the magic reads `1TOR` on disk

@@ -4,7 +4,7 @@
 //! FAT entry access: read or write one FAT entry for any of the four flavours,
 //! plus the cluster-to-LBA mapping.
 //!
-//! Pure-Zig FAT/exFAT implementation.
+//! Zig FAT/exFAT implementation.
 //! removes. MS FAT spec v1.03, Dec 6 2000; NASA Rules 2/3/5/7: one static
 //! scratch sector (two when a FAT12 entry straddles a sector boundary), zero
 //! malloc, every loop bounded by the mount geometry.

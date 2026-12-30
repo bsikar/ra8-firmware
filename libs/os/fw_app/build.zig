@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_app`: the app registry core, `.fwapp` container
-//! format, admission gate, and pure-Zig module API.
+//! format, admission gate, and Zig module API.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

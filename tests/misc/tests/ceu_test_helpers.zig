@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig CEU & camera test helpers for `tests/misc/tests/ra8_{camera,ceu}*.zig`.
+//! Zig CEU & camera test helpers for `tests/misc/tests/ra8_{camera,ceu}*.zig`.
 
 const err = @import("fw_core").err;
 const common = @import("hal_mock_common.zig");

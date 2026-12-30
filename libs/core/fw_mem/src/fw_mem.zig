@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package root for `fw_mem`: exposes the stateless allocator,
+//! Zig package root for `fw_mem`: exposes the stateless allocator,
 //! page-cache, stream, object-source, glyph-atlas, and tile-cache modules
 //! without exporting C symbols.
 
@@ -87,7 +87,7 @@ pub fn vsourceLoader(
     return vsource.load(self, object_id, offset, dst[0..frame_bytes]).code();
 }
 
-/// Direct pure-Zig wrappers preserving the legacy `fw_mem.abi.*` surface
+/// Direct Zig wrappers preserving the legacy `fw_mem.abi.*` surface
 /// without any `extern fn` link-time bindings.
 pub const abi = struct {
     pub fn ra8_slab_init(handle: ?*slab.Slab, buffer: ?*anyopaque, buffer_bytes: u32, cell_bytes: u32) u16 {

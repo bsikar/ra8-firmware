@@ -317,7 +317,7 @@ def emit_header(desc: dict, blob: bytes) -> str:
     # comment above it: scripts/checks/check-copyright.py requires @copyright and
     # the SPDX line INSIDE the file-header block, and the block has to be a
     # doxygen one (/**) so the generated golden documents itself like any other
-    # first-party header.
+    # header.
     lines = [
         "/**",
         f" * @file {desc['header_name']}",

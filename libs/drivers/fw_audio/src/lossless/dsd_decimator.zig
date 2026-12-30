@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding, zero-heap multi-stage half-band FIR decimator for
+//! Zig freestanding, zero-heap multi-stage half-band FIR decimator for
 //! DSD64 (2.8224 MHz), DSD128 (5.6448 MHz), and DSD256 (11.2896 MHz) to
 //! high-resolution PCM, with bit-exact scalar and Helium MVE `@Vector` paths
 //! (RA8FW-1672 & RA8FW-1674).

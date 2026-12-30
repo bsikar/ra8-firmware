@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `fw_secure_app`: key vault, OTA bank-swap commit
+//! Zig module facade for `fw_secure_app`: key vault, OTA bank-swap commit
 //! gate, TRNG, AES/CMAC, and key-import modules.
 
 pub const aes = @import("internal/aes.zig");

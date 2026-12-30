@@ -61,7 +61,7 @@ pub const DitherMode = enum {
     none,
     /// Rectangular PDF dither in `[-0.5, +0.5)` LSB.
     rpdf,
-    /// Standard audiophile Triangular PDF dither in `[-1.0, +1.0)` LSB.
+    /// Standard Triangular PDF dither in `[-1.0, +1.0)` LSB.
     tpdf,
     /// High-pass TPDF (`r[n] - r[n-1]`), tilting dither energy toward Nyquist.
     tpdf_highpass,

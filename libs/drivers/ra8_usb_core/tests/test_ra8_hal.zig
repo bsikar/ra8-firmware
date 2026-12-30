@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host test double for `ra8_hal` used by `ra8_usb_core` unit tests.
+//! Zig host test double for `ra8_hal` used by `ra8_usb_core` unit tests.
 
 const real = @import("real_ra8_hal");
 

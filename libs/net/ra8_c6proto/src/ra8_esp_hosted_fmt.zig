@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig bounded freestanding formatter entry points.
+//! Zig bounded freestanding formatter entry points.
 
 const std = @import("std");
 const abi = @import("esp_hosted_types.zig");

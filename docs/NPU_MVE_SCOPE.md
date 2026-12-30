@@ -130,5 +130,5 @@ require physical RA8P1 hardware bring-up before claiming production readiness:
 - [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) -- layered firmware architecture
   and freestanding runtime rules
 - [`docs/third_party/vela.md`](third_party/vela.md) -- offline Ethos-U Vela compiler qualification record
-  (on-target runtime is first-party Zig under `libs/core/fw_npu/`)
+  (on-target runtime is Zig under `libs/core/fw_npu/`)
 - [`docs/formats/NPU1.md`](formats/NPU1.md) -- `.npub` model container format

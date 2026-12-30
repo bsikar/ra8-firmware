@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding, zero-heap Apple Lossless (ALAC) magic-cookie parser
+//! Zig freestanding, zero-heap Apple Lossless (ALAC) magic-cookie parser
 //! and adaptive Golomb-Rice / adaptive LMS predictor decoder (RA8FW-1670).
 
 const std = @import("std");

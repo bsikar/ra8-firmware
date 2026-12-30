@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package facade for `fw_core`: zero `export fn`, zero `extern fn`.
+//! Zig package facade for `fw_core`: zero `export fn`, zero `extern fn`.
 
 const zig_api = @import("zig_api");
 const secure_internal = @import("secure");

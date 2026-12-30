@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig HAL ABI types for bus, clock, timer, display, and MIPI-CSI families
+//! Zig HAL ABI types for bus, clock, timer, display, and MIPI-CSI families
 //! (split from `hal_test_types.zig`).
 
 const fw_core = @import("fw_core");

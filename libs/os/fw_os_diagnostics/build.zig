@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_os_diagnostics`: standalone zero-dep pure-Zig library
+//! Build graph for `fw_os_diagnostics`: standalone zero-dep Zig library
 //! for ordered non-destructive hardware bringup/manufacturing diagnostics,
 //! JSON + E-Ink report formatters, soak/burn-in runner, and CRC-32 `'MFG1'`
 //! manufacturing certificates. Target-agnostic module export with consumer guard

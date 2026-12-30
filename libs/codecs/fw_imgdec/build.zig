@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_imgdec`: pure-Zig image decoder fabric, mux, scratch
+//! Build graph for `fw_imgdec`: Zig image decoder fabric, mux, scratch
 //! bump allocator, header sniff/dims, and PNG/JPEG/BMP/GIF codecs.
 
 const std = @import("std");

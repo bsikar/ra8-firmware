@@ -1,6 +1,6 @@
 # fw_os_sync
 
-Standalone, zero-dependency, pure-Zig offline sync queue, Lamport-clock
+Standalone, zero-dependency, Zig offline sync queue, Lamport-clock
 conflict resolver, battery/thermal/audio-aware sync scheduler, OPDS 1.2
 paginated catalog browser, CRC-32 `'FBK1'` user-data backup archive, strict
 RFC 8259 KOSync JSON codec, and crash-safe CRC-32 delta WAL. Zero dynamic

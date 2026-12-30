@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig session entry points for `fw_tls`:
+//! Zig session entry points for `fw_tls`:
 //! pointers they receive, and the log lines the C emitted. Everything below
 //! this file works in slices and optionals.
 //!

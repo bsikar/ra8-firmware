@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure Zig decompression policy and budget module.
+//! Zig decompression policy and budget module.
 
 pub const policy = @import("decomp_policy");
 pub const ratio = @import("decomp_ratio");

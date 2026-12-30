@@ -18,7 +18,7 @@ const worker_period_ticks: nt.ULONG = 1;
 const link_poll_period_ticks: u32 = 25;
 const max_rx_drain_burst: usize = 64;
 
-/// Pure-Zig DI seam for `ra8_eth` HAL calls, enabling isolated host unit tests
+/// Zig DI seam for `ra8_eth` HAL calls, enabling isolated host unit tests
 /// without link-time `export fn ra8_eth_*` symbol overrides.
 pub const EthOps = struct {
     open: ?*const fn (*const ra8_hal.eth.Cfg) u16 = null,

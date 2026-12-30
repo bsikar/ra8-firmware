@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Portable pure-Zig ESP-Hosted SPI transport framing and fixed-schema RPC
+//! Portable Zig ESP-Hosted SPI transport framing and fixed-schema RPC
 //! protobuf3 codec (`c6proto`, owned by `fw_c6link`).
 
 pub const spi_frame = @import("spi_frame.zig");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package facade for `libs/core/ra8_posix` (`ra8_posix`).
+//! Zig package facade for `libs/core/ra8_posix` (`ra8_posix`).
 
 pub const types = @import("posix_types.zig");
 const fs_common = @import("fs_posix_common.zig");

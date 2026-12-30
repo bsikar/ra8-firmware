@@ -1,6 +1,6 @@
 # fw_drv_audio
 
-Zero-dependency, freestanding-compatible pure-Zig audio IC driver library for
+Zero-dependency, freestanding-compatible Zig audio IC driver library for
 Cortex-M85 / Cortex-M33 firmware and deterministic mock-bus host testing.
 
 ## Modules

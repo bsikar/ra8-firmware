@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `ra8_usb_core`: First-party freestanding Zig 0.17.0 USB 2.0 Device & Host stack
+//! `ra8_usb_core`: freestanding Zig 0.17.0 USB 2.0 Device & Host stack
 //! over hardware-agnostic `Dcd` / `Hcd` traits and `ra8_hal` USB adapters.
 //! Zero heap allocation.
 

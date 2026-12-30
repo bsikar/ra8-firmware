@@ -8,7 +8,7 @@
 //! writes into caller-owned storage.
 //!
 //! External symbols: `ra8_log_emit_error` plus the five `ra8_io_blockdev_*`
-//! front-door helpers, all of which live in `ra8_io` (pure Zig).
+//! front-door helpers, all of which live in `ra8_io` (Zig).
 
 const std = @import("std");
 pub const core = @import("internal/root.zig");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-heap WAV/RIFF, RF64 (EBU Tech 3306), and AIFF/AIFC PCM and
+//! Zig zero-heap WAV/RIFF, RF64 (EBU Tech 3306), and AIFF/AIFC PCM and
 //! IEEE float container parser and streaming decoder with sample-accurate seek
 //! (RA8FW-1669).
 

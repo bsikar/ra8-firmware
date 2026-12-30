@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `fw_tls` (RA8FW-1711):
+//! Native Zig fuzz suite for `fw_tls` (RA8FW-1711):
 //! exercises TLS 1.3 record framing & AEAD open, handshake parsers
 //! (ClientHello, ServerHello, EncryptedExtensions, Certificate,
 //! CertificateVerify, Finished, KeyUpdate), ASN.1 DER recursive TLV

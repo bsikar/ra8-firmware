@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the book-grid leaf widget declared in
+//! Zig API for the book-grid leaf widget declared in
 //! `fw_widget_book`: `fw_widget_book_grid_vtable` and
 //! `fw_widget_book_grid_init`.
 //!

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the reflowed-reading-body leaf widget declared in
+//! Zig API for the reflowed-reading-body leaf widget declared in
 //! `fw_widget_reflow_view`: `fw_widget_reflow_view_vtable` and
 //! `fw_widget_reflow_view_init`.
 //!

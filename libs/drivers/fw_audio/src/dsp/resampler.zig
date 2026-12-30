@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RA8FW-1689: High-precision polyphase Kaiser-windowed sinc FIR resampler
-//! supporting all audiophile sample rates from 44.1 kHz to 192 kHz with
+//! supporting all audio sample rates from 44.1 kHz to 192 kHz with
 //! verified >120 dB (typically >130 dB) stopband attenuation.
 //!
 //! Design highlights:
@@ -305,7 +305,7 @@ pub fn PolyphaseResampler(comptime cfg: ResamplerConfig) type {
     };
 }
 
-/// Full-range audiophile resampler (`44.1 <-> 192 kHz`, >130 dB stopband).
+/// Full-range audio resampler (`44.1 <-> 192 kHz`, >130 dB stopband).
 pub const AudiophileResampler = PolyphaseResampler(.{
     .num_phases = 64,
     .max_taps = 256,

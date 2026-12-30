@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig time unit (zero `export fn`, zero `extern fn`, zero `@export`).
+//! Zig time unit (zero `export fn`, zero `extern fn`, zero `@export`).
 
 const reload_math = @import("time_reload");
 const tick = @import("time_tick");

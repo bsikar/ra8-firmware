@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Shared pure-Zig VIN ABI types and fixture helpers for the `test_ra8_vin_*` suites.
+//! Shared Zig VIN ABI types and fixture helpers for the `test_ra8_vin_*` suites.
 
 const vin_regs = @import("ra8_regs").vin;
 

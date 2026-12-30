@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 554" width="940" role="img" aria-label="Display and render pure-Zig dependency graph. The render and UI half (fw_widget, fw_keyboard, fw_reflow, fw_box, fw_ui, fw_gfx, fw_layout, fw_ttf) has 6 internal @import edges and zero edges to the display hardware half (ra8_display_pal, fw_fonts, fw_epd_cal, fw_touch_cal). Both halves meet only in the application owning the framebuffer.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 554" width="940" role="img" aria-label="Display and render Zig dependency graph. The render and UI half (fw_widget, fw_keyboard, fw_reflow, fw_box, fw_ui, fw_gfx, fw_layout, fw_ttf) has 6 internal @import edges and zero edges to the display hardware half (ra8_display_pal, fw_fonts, fw_epd_cal, fw_touch_cal). Both halves meet only in the application owning the framebuffer.">
   <defs>
     <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
@@ -62,13 +62,13 @@
     <text x="296" y="237" text-anchor="middle" fill="#57606a" font-size="9">hit-test, screens</text>
     <rect x="390" y="198" width="160" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
     <text x="470" y="221" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">fw_gfx</text>
-    <text x="470" y="237" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig 2D</text>
+    <text x="470" y="237" text-anchor="middle" fill="#57606a" font-size="9">Zig 2D</text>
     <rect x="564" y="198" width="160" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="644" y="221" text-anchor="middle" fill="#1b1f24" font-size="10">fw_layout</text>
     <text x="644" y="237" text-anchor="middle" fill="#57606a" font-size="9">line/block flow</text>
     <rect x="738" y="198" width="160" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="818" y="221" text-anchor="middle" fill="#1b1f24" font-size="10">fw_ttf</text>
-    <text x="818" y="237" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig TrueType</text>
+    <text x="818" y="237" text-anchor="middle" fill="#57606a" font-size="9">Zig TrueType</text>
     <line x1="36" y1="278" x2="904" y2="278" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="4 4"/>
     <rect x="330" y="270" width="280" height="16" fill="#fdfdfb"/>
     <text x="470" y="281" text-anchor="middle" fill="#57606a" font-size="9">no @import edge crosses this boundary</text>
@@ -89,7 +89,7 @@
     <text x="34" y="430" fill="#57606a" font-size="9">down: ra8_display_pal -&gt; fw_core (4), fw_reflow -&gt; fw_core (4), ra8_display_pal -&gt; ra8_hal (2), fw_reflow -&gt; fw_imgdec (2),</text>
     <text x="34" y="446" fill="#57606a" font-size="9">      ra8_display_pal -&gt; ra8_board_ek_ra8d2 (1), fw_reflow -&gt; fw_mem (1), fw_widget/fw_ui/fw_keyboard/fw_epd_cal -&gt; fw_core (1)</text>
     <text x="34" y="462" fill="#57606a" font-size="9">in:   fw_zoom -&gt; fw_gfx (4); fw_rabook_import -&gt; fw_reflow (zon)</text>
-    <text x="24" y="500" fill="#57606a" font-size="9">The honest finding holds in pure Zig: zero @import edges cross between the DISPLAY half (grey) and the RENDER half.</text>
+    <text x="24" y="500" fill="#57606a" font-size="9">The honest finding holds in Zig: zero @import edges cross between the DISPLAY half (grey) and the RENDER half.</text>
     <text x="24" y="516" fill="#57606a" font-size="9">ra8_display_pal reaches ra8_hal, ra8_board_ek_ra8d2, and fw_core only; fw_fonts is pure generated data with zero deps.</text>
     <text x="24" y="532" fill="#57606a" font-size="9">Both halves meet only in an application (e.g. examples/ek_ra8d2/photo_booth or sibling ra8-dap-ereader) owning the framebuffer. 6 direct edges across 12 packages.</text>
   </g>

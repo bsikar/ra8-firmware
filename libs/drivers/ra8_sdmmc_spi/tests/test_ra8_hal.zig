@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host test double for `ra8_hal` used by `ra8_sdmmc_spi` unit tests.
+//! Zig host test double for `ra8_hal` used by `ra8_sdmmc_spi` unit tests.
 
 pub const abi = struct {
     pub const SciSpiInitFn = *const fn (u8, ?*const anyopaque) u16;

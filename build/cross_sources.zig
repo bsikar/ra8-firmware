@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig app discovery, boot-unit resolution, NSC option selection, and
+//! Zig app discovery, boot-unit resolution, NSC option selection, and
 //! library-alias rules for Cortex-M cross-builds.
 
 const std = @import("std");

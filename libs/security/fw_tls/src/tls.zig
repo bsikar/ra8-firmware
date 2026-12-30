@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig TLS 1.3 (RFC 8446), X.509 v3 verifier, session facade, and
+//! Zig TLS 1.3 (RFC 8446), X.509 v3 verifier, session facade, and
 //! RSIP/software crypto provider module exported by `fw_tls`.
 
 pub const crypto = @import("internal/core/crypto.zig");

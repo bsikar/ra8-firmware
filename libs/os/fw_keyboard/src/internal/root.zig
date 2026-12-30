@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig layout and typing core for `fw_keyboard`, the iOS-style on-screen
+//! Zig layout and typing core for `fw_keyboard`, the iOS-style on-screen
 //! keyboard. Everything here is allocation-free and caller-owned.
 //!
 //! The half-unit grid is the whole geometry model: each row is 20 half-units

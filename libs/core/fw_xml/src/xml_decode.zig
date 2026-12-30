@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Zig implementation of the xml decode half (RA8FW-1157): the C-era
-//! Pure-Zig XML entity decoding and span comparison helpers.
+//! Zig XML entity decoding and span comparison helpers.
 //! The decode half is pure: canonical UTF-8 scalar validation and encoding,
 //! the five predefined entities plus decimal and hex character references,
 //! bounded span decoding into caller-owned storage, and the decoded

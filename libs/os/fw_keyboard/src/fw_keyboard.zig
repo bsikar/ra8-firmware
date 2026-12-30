@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Module entry point for `fw_keyboard` (re-exports pure-Zig API; no static
+//! Module entry point for `fw_keyboard` (re-exports Zig API; no static
 //! C-ABI symbols).
 
 pub const core = @import("core");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig fuzz harness for `fw_imgdec.codec`.
+//! Zig fuzz harness for `fw_imgdec.codec`.
 
 const std = @import("std");
 const codec = @import("fw_imgdec_codec");

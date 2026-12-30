@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for pure-Zig `fw_tls` (RFC 8446 TLS 1.3 stack, X.509 v3
+//! Build graph for Zig `fw_tls` (RFC 8446 TLS 1.3 stack, X.509 v3
 //! verifier, session facade, and RSIP/software crypto provider; no static archive).
 
 const std = @import("std");

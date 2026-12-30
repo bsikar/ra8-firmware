@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `ssie` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `ssie` peripheral register definitions and MMIO accessors.
 
 pub const Ra8SsieAddr = usize;
 pub const ra8_ssie0_base_addr: Ra8SsieAddr = 0x4025D000;

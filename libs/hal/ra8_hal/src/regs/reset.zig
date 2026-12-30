@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `reset` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `reset` peripheral register definitions and MMIO accessors.
 
 pub const Ra8ResetAddr = usize;
 pub const ra8_reset_sysc_base_addr: Ra8ResetAddr = 0x4001E000;

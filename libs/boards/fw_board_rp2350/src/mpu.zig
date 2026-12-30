@@ -4,7 +4,7 @@
 //! Armv8-M PMSAv8 MPU configuration for Raspberry Pi RP2350 (Cortex-M33,
 //! 8 hardware regions) (RA8FW-1828).
 //!
-//! Provides pure-Zig region encoding (`RBAR`/`RLAR`/`MAIR0`), 32-byte
+//! Provides Zig region encoding (`RBAR`/`RLAR`/`MAIR0`), 32-byte
 //! alignment, overlap and W^X enforcement, canonical RP2350 flash/SRAM/MMIO
 //! region map, and hardware programming gated on `is_cortex_m33`.
 

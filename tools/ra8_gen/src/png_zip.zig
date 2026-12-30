@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig deflate/gzip/zlib, grayscale/RGB PNG, and deterministic ZIP helpers.
+//! Zig deflate/gzip/zlib, grayscale/RGB PNG, and deterministic ZIP helpers.
 
 const std = @import("std");
 const flate = std.compress.flate;

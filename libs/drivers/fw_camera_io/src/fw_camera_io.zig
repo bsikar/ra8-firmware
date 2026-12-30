@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module root for `fw_camera_io`.
+//! Zig module root for `fw_camera_io`.
 
 const stream = @import("fw_camera_stream.zig");
 const core = @import("internal/root.zig");

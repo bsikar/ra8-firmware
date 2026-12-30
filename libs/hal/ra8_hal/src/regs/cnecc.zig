@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `cnecc` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `cnecc` peripheral register definitions and MMIO accessors.
 
 pub const Ra8CneccAddr = usize;
 pub const ra8_cnecc0_base_addr: Ra8CneccAddr = 0x4036F200;

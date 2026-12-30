@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig interaction core for `fw_ui`: rectangle hit-testing, a
+//! Zig interaction core for `fw_ui`: rectangle hit-testing, a
 //! fixed-depth screen-id stack, and a clamped page cursor.
 
 const std = @import("std");

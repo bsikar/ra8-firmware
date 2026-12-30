@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_wdt_supervisor`: pure-Zig watchdog supervisor module
+//! Build graph for `fw_wdt_supervisor`: Zig watchdog supervisor module
 //! and tests.
 
 const std = @import("std");

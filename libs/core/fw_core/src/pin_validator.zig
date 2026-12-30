@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig pin validator unit (zero `export fn`, zero `extern fn`).
+//! Zig pin validator unit (zero `export fn`, zero `extern fn`).
 
 const registry = @import("pin_validator_registry");
 const err = @import("err");

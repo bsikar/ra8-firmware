@@ -1,6 +1,6 @@
 # fw_ftl -- `fw_ftl` vs `ra8_wear_level`
 
-Two first-party wear-leveling layers split by storage medium (see
+Two wear-leveling layers split by storage medium (see
 [`libs/README.md`](../../README.md)):
 
 | | `fw_ftl` | `ra8_wear_level` |

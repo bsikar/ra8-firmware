@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig entry points for `fw_modem_at`: AT-command transport hooks,
+//! Zig entry points for `fw_modem_at`: AT-command transport hooks,
 //! line accumulator, classifier table, URC dispatch, and module state.
 
 const std = @import("std");
@@ -786,7 +786,7 @@ const abi_tests = struct {
         try std.testing.expectEqual(@as(u32, 0), urc_calls);
     }
 
-    // -- core helper unit tests (pure Zig) -----------------------------------
+    // -- core helper unit tests (Zig) -----------------------------------
 
     test "modem string helpers match contract" {
         try std.testing.expectEqual(@as(u16, 5), abi.core.strLen("+CSQ:"));

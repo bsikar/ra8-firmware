@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the module-private paint helpers declared in
+//! Zig API for the module-private paint helpers declared in
 //! `src/widget_paint.zig`. The geometry lives in `internal/paint.zig`;
 //! this file owns only the extern mirrors of the implementation types, the layout
 //! assertions that pin them, and the callback dispatch the sibling widget

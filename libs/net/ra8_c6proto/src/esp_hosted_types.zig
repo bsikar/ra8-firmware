@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared pure-Zig ABI types, constants, and external declarations for
+//! Shared Zig ABI types, constants, and external declarations for
 //! `libs/net/ra8_c6proto`'s `ra8_esp_hosted_*` port modules. Contains zero `export`s.
 
 const err_mod = @import("err");
@@ -432,7 +432,7 @@ const port_compat = struct {
     }
 };
 
-/// Pure-Zig DI hooks for the ESP-Hosted port substrate (logging, GPIO, SPI,
+/// Zig DI hooks for the ESP-Hosted port substrate (logging, GPIO, SPI,
 /// reset, clock). Unset fields fall back to `compat_exports.port` until W5C
 /// wires `fw_core`, `ra8_hal`, `ra8_io`, and `ra8_board_ek_ra8d2` directly.
 pub const PortHooks = struct {

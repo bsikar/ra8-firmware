@@ -15,7 +15,7 @@ by a zero-heap EPUB container parser (`fw_epub`, now in `bsikar/ra8-dap-ereader`
 
 ## 1. Container / package surface (accepted)
 
-Parsed by `fw_epub` (now in `bsikar/ra8-dap-ereader`; uses first-party Zig `fw_deflate` for ZIP and `fw_xml`
+Parsed by `fw_epub` (now in `bsikar/ra8-dap-ereader`; uses Zig `fw_deflate` for ZIP and `fw_xml`
 for XML), zero-heap:
 
 | Surface | Support |

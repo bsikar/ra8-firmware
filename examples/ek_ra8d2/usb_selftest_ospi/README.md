@@ -8,7 +8,7 @@ At boot the device erases and programs a 1 MiB OSPI region at offset `0x100000`
 with a deterministic, sector-derived pattern through `ra8_xspi`, so the flash
 genuinely holds known content. USBFS (J11) exposes that region as a read-only
 synthesized FAT16 volume whose media-read pulls each sector straight off the
-flash. USBHS (J7) is the polled first-party host stack (`ra8_usb_hmsc` +
+flash. USBHS (J7) is the polled host stack (`ra8_usb_hmsc` +
 `fw_fs`), which mounts the volume, streams the data region back over raw
 multi-block `READ(10)`, and checks every sector against the same pattern
 formula.

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig freestanding RFC 9110 / RFC 9112 HTTP/1.1 client with keep-alive
+//! Zig freestanding RFC 9110 / RFC 9112 HTTP/1.1 client with keep-alive
 //! connection pooling, stateful chunked transfer decoding, byte-range requests
 //! (206 Partial Content), redirect following, and pluggable TLS transport.
 

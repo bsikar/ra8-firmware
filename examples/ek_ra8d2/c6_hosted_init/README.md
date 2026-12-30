@@ -1,6 +1,6 @@
 # c6_hosted_init
 
-First consumer of `libs/net/fw_c6link/`, the first-party RA8D2 + RTOS transport for
+First consumer of `libs/net/fw_c6link/`, the RA8D2 + RTOS transport for
 the vendored esp-hosted host driver, and its bring-up harness. It initialises
 the port, prints the pin map and interrupt routing the port itself resolved,
 reads both side-band lines through the OS-abstraction vtable, clocks exactly one

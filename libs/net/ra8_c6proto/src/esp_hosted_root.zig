@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unified pure-Zig ESP-Hosted port module (zero internal C-ABI externs/exports).
+//! Unified Zig ESP-Hosted port module (zero internal C-ABI externs/exports).
 
 pub const types = @import("esp_hosted_types.zig");
 pub const tx = @import("esp_hosted_tx.zig");

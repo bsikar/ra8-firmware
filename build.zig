@@ -1,17 +1,17 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root Zig build graph for ra8-firmware (pure Zig).
+//! Root Zig build graph for ra8-firmware (Zig).
 //!
 //! Owns the library, host-tool, host-test, and ARM cross-build graph with zero
-//! first-party C sources or headers.
+//! C sources or headers.
 //!
 //! Steps (matching `zig build --help`):
 //!   install (default)     Copy the slice archives to the prefix path
 //!   uninstall             Remove build artifacts from the prefix path
 //!   test                  Build and run the whole migrated-library slice
 //!   test-zig              Run the Zig-native suites of the migrated libraries
-//!   test-codecs           Run pure-Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)
+//!   test-codecs           Run Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)
 //!   tcpip-host            Run the ra8_ipif host harness over posix_runtime and ra8_tcpip
 //!   arm                   Cross-build every app in build/app_table.zig
 //!   mod-hello-m33         Build the hello-world RMOD module for CPU1 as arm/mod_hello_m33.elf

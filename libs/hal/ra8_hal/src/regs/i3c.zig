@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `i3c` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `i3c` peripheral register definitions and MMIO accessors.
 
 pub const Ra8I3cAddr = usize;
 /// HUM R01UH1065EJ Ch 38: RA8D2/RA8P1 implement a single I3C0 instance at

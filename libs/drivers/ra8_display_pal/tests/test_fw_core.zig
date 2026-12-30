@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host test double for `fw_core` used by `ra8_display_pal` unit tests.
+//! Zig host test double for `fw_core` used by `ra8_display_pal` unit tests.
 
 pub const log = struct {
     pub const LogFn = *const fn ([*:0]const u8, [*:0]const u8) void;

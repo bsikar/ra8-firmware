@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `npu` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `npu` peripheral register definitions and MMIO accessors.
 
 pub const Ra8NpuAddr = usize;
 pub const ra8_npu_base_addr: Ra8NpuAddr = 0x40140000;

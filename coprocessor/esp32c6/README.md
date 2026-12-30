@@ -7,7 +7,7 @@ planned, not delivered -- the host `drivers/bt/` bridge is excluded from the
 build and the BLE HCI seam is on loopback.
 
 The C6 image is the stock pinned Espressif esp-hosted-mcu `network_adapter`,
-with no patches and no first-party components. The RA8-side host driver lives
+with no patches and no components. The RA8-side host driver lives
 in the pinned `esp_hosted` package (`build.zig.zon`), `port/esp-hosted/` and
 `libs/net/fw_c6link/`.
 

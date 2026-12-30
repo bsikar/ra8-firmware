@@ -3,7 +3,7 @@
 //!
 //! Build graph for `fw_jpeg`.
 //!
-//! Installs the pure-Zig `fw_jpeg` static archive (baseline encoder, decoder,
+//! Installs the Zig `fw_jpeg` static archive (baseline encoder, decoder,
 //! and `fw_imgdec` backend via `src/root.zig`) and exports the `fw_jpeg` module.
 //!
 //! The decision units are declared as modules here and imported by name

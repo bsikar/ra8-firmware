@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig facade for `ra8_sdmmc_spi` tests (zero `extern fn`).
+//! Zig facade for `ra8_sdmmc_spi` tests (zero `extern fn`).
 
 pub const fw_core = @import("fw_core");
 pub const sdmmc = @import("ra8_sdmmc_spi");

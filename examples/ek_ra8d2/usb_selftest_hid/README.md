@@ -5,7 +5,7 @@ streams input reports on its interrupt-IN endpoint and the host reads and
 byte-checks them, through a real HID class. The two USB ports are cabled to each
 other and one image runs both stacks -- USBFS (J11) is an `fw_rtos` + `ra8_usb_core` HID
 class with a vendor 8-byte input report, USBHS (J7) a self-contained polled host
-on the first-party `ra8_usb_host_*` primitives. No OS HID driver is involved.
+on the `ra8_usb_host_*` primitives. No OS HID driver is involved.
 
 Each report carries a rolling sequence byte plus a fixed pattern, so the host
 sees not just correct bodies but *fresh* ones rather than one stale buffer. The

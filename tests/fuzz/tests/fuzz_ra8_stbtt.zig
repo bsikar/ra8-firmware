@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig fuzz harness for `fw_ttf` .
+//! Zig fuzz harness for `fw_ttf` .
 //! Replays the committed crash regression fixtures under `tests/fuzz/corpus/fuzz_ra8_stbtt/`.
 
 const std = @import("std");

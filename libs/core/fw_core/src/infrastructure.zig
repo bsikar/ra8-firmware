@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig infrastructure bring-up unit (zero `export fn`, zero `extern fn`).
+//! Zig infrastructure bring-up unit (zero `export fn`, zero `extern fn`).
 
 const canary = @import("infrastructure_canary");
 const pin_validator = @import("pin_validator");

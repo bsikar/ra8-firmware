@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig leap-year/ISO-8601 UTC <-> Unix epoch converter (years 1970..2099),
+//! Zig leap-year/ISO-8601 UTC <-> Unix epoch converter (years 1970..2099),
 //! DST-safe local timezone rules, and human-readable E-Ink status bar and EXIF
 //! timestamp formatters. Zero dynamic allocation; Cortex-M85 freestanding-safe.
 

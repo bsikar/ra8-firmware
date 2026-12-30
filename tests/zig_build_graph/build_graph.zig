@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root Zig build-graph invariant test suite covering app discovery, pure-Zig
+//! Root Zig build-graph invariant test suite covering app discovery, Zig
 //! boot & NSC selection, middleware resolution, NS defines, device profiles,
 //! and sub-suite aggregation.
 

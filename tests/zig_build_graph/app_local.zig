@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for app_local.zig first-party Zig library wiring.
+//! Tests for app_local.zig Zig library wiring.
 
 const std = @import("std");
 const graph = @import("build_graph");

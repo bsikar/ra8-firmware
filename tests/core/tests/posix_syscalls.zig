@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig POSIX test file, output, and minimal unity helpers for `tests/core/tests/*`
+//! Zig POSIX test file, output, and minimal unity helpers for `tests/core/tests/*`
 //! (zero `extern fn`, zero `callconv(.c)`).
 
 const std = @import("std");
@@ -255,7 +255,7 @@ pub fn restoreSigpipe(prev: *const std.c.Sigaction) void {
     _ = std.c.sigaction(std.c.SIG.PIPE, prev, null);
 }
 
-// ---- Pure-Zig test output helpers ------------------------------------
+// ---- Zig test output helpers ------------------------------------
 pub const ra8_test_output_text_cap: usize = 65535;
 pub const ra8_test_output_dec_cap: usize = 20;
 pub const ra8_test_output_hex_cap: usize = 16;
@@ -481,7 +481,7 @@ pub fn internal_test_output_fixed2(output: ?*Ra8TestOutput, hundredths: u64) Ra8
     return status;
 }
 
-// ---- Pure-Zig unity_minimal helpers --------------------------------------
+// ---- Zig unity_minimal helpers --------------------------------------
 pub const unity_minimal_detail_cap: usize = 256;
 
 pub fn internal_test_mark_truncated(detail: ?[*]u8, formatted_length: c_int) void {

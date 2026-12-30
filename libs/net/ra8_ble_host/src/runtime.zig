@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Apache NimBLE C-ABI compatibility layer backed by first-party `ra8_ble_host`.
+//! Apache NimBLE C-ABI compatibility layer backed by `ra8_ble_host`.
 //! Zero heap allocation; runs on both host NPL shims and Cortex-M85 `fw_rtos`.
 
 const builtin = @import("builtin");

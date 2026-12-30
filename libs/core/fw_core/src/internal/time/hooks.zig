@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig SysTick subsystem callouts (zero `@extern` / weak C-ABI seams).
+//! Zig SysTick subsystem callouts (zero `@extern` / weak C-ABI seams).
 
 /// A subsystem's tick callout.
 pub const Hook = *const fn () void;

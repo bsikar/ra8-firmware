@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public umbrella for `fw_os_security`: zero-dependency pure-Zig TrustZone
+//! Public umbrella for `fw_os_security`: zero-dependency Zig TrustZone
 //! key-slot policy manager, Ed25519 + SHA-256 `.fwapp` and OTA verifier,
 //! XChaCha20-Poly1305 encrypted credential store, SHA-256 hash-chained security audit log,
 //! per-unit device identity & attestation, and SPKI SHA-256 TLS pinning.

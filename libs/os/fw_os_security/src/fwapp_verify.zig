@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig Ed25519 + SHA-256 `.fwapp` and OTA image verifier (`RA8FW-1977`).
+//! Zig Ed25519 + SHA-256 `.fwapp` and OTA image verifier (`RA8FW-1977`).
 //!
 //! Security properties:
 //! - Strict domain separation across `.fwapp` bundles, CPU0 OTA images, CPU1

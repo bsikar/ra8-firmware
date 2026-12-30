@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host test double for `usb_types` used by `ra8_usb_core` unit tests.
+//! Zig host test double for `usb_types` used by `ra8_usb_core` unit tests.
 //! Re-exports all types/constants from `usb_types.zig` and routes `_tx_*` through
 //! function-pointer hooks instead of `extern fn` C-ABI symbols.
 

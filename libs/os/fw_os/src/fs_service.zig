@@ -192,7 +192,7 @@ pub const FsService = struct {
         switch (caller) {
             .system => return,
             .first_party_app => {
-                // First-party apps can read/write media & tmp, read-only /fwapps, no raw /state delete.
+                // apps can read/write media & tmp, read-only /fwapps, no raw /state delete.
                 if (mount == .state and mode == .delete) {
                     self.denied_count +%= 1;
                     return FsError.PermissionDenied;

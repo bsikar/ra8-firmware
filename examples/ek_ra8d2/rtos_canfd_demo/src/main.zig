@@ -1,4 +1,4 @@
-//! First-party Zig RTOS CANFD heartbeat / RX-logger demo for RA8D2.
+//! Zig RTOS CANFD heartbeat / RX-logger demo for RA8D2.
 
 const rtos = @import("fw_rtos");
 const board = @import("ra8_board");

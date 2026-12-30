@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-heap MP3 (MPEG-1 / MPEG-2 / MPEG-2.5 Layer III) decoder:
+//! Zig zero-heap MP3 (MPEG-1 / MPEG-2 / MPEG-2.5 Layer III) decoder:
 //! frame header sync & CRC-16 check, side information, bit reservoir,
 //! scale-factor decoding, Huffman big_values + linbits + count1 decoding,
 //! requantization, short-block reordering, M/S & intensity stereo, antialias
@@ -185,7 +185,7 @@ pub const DecodedFrame = struct {
     bytes_consumed: usize,
 };
 
-/// Zero-heap pure-Zig MP3 (MPEG-1/2/2.5 Layer III) decoder state.
+/// Zero-heap Zig MP3 (MPEG-1/2/2.5 Layer III) decoder state.
 pub const Mp3Decoder = struct {
     reservoir: [reservoir_size]u8 = @splat(0),
     reservoir_len: usize = 0,

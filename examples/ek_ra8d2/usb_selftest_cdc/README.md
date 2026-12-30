@@ -4,7 +4,7 @@ The **bidirectional bulk** member of the USB self-loop matrix: host bulk-OUT ->
 device receive -> device echo -> host bulk-IN, through a real CDC-ACM class. The
 two USB ports are cabled to each other and one image runs both stacks -- USBFS
 (J11) is the `fw_rtos` + `ra8_usb_core` CDC-ACM device, USBHS (J7) a self-contained polled
-CDC host built straight on the first-party `ra8_usb_host_*` primitives. No
+CDC host built straight on the `ra8_usb_host_*` primitives. No
 serial terminal is involved; raw bulk transfers only. It is the on-bench
 evidence that the device bulk-OUT WRITE(10) driver fix carries over to a non-MSC
 class.

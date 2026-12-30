@@ -7,7 +7,7 @@ cabled to each other and one firmware image runs both stacks.
 USBFS on J11 is the **device**: an `fw_rtos` + `ra8_usb_core` Mass-Storage class exposing a
 single writable logical unit backed by a small RAM disk, whose `media_write`
 copies host data in and whose `media_read` serves it back. USBHS on J7 is the
-polled first-party **host**: it enumerates the device, `WRITE(10)`s a
+polled **host**: it enumerates the device, `WRITE(10)`s a
 deterministic per-LBA pattern across the whole disk in bursts, then `READ(10)`s
 it back and byte-checks every sector against the same pattern.
 

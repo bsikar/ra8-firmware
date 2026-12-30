@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for pure-Zig `ra8_rot` (root of trust, anti-rollback, encrypted
+//! Build graph for Zig `ra8_rot` (root of trust, anti-rollback, encrypted
 //! DFU envelope & key provisioning; no static archive).
 
 const std = @import("std");

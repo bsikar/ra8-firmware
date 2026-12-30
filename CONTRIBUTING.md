@@ -2,7 +2,7 @@
 
 Welcome. This is a personal exploration of the Renesas RA8 family targeting
 **IEC 61508 SIL 3** / **DO-178C Level B** / **ISO 26262 ASIL C** discipline:
-pure-Zig bare-metal firmware with no vendor FSP code, MIT-licensed
+bare-metal Zig firmware with no vendor FSP code, MIT-licensed
 ([`LICENSE.txt`](LICENSE.txt)), and developed from the command line (no vendor
 IDE artifacts).
 

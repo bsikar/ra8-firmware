@@ -56,7 +56,7 @@ pub const StepSummary = struct {
     playback_state: protocol.PlaybackState = .stopped,
 };
 
-/// Unified `cpu1` audiophile audio session engine orchestrating all subsystems
+/// Unified `cpu1` audio session engine orchestrating all subsystems
 /// in a single deterministic zero-heap `step()` loop.
 ///
 /// Must be initialized in place (`initInPlace`) so internal vtable back-pointers

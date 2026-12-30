@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared pure-Zig ABI types and constants for `ra8_io` blockdev, stream,
+//! Shared Zig ABI types and constants for `ra8_io` blockdev, stream,
 //! I2C, and SPI front-ends and backends (zero `export fn`, zero `extern fn`,
 //! Shared error codes come from `err.zig`).
 

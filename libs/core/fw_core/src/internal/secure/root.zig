@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure Zig constant-time comparison and volatile scrub primitives.
+//! Zig constant-time comparison and volatile scrub primitives.
 
 pub const compare = @import("secure_compare");
 pub const scrub = @import("secure_scrub");

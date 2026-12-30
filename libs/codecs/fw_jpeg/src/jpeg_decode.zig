@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig baseline JPEG decoder entry points over `fw_jpeg` internal units.
+//! Zig baseline JPEG decoder entry points over `fw_jpeg` internal units.
 
 const bitreader = @import("bitreader");
 const dec_ctx = @import("dec_ctx");

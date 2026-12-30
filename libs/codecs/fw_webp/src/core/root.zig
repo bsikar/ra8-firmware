@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! First-party freestanding Zig WebP (VP8 / VP8L / VP8X / ALPH) decoder
+//! freestanding Zig WebP (VP8 / VP8L / VP8X / ALPH) decoder
 //! with bounded caller-supplied scratch arena and zero dynamic heap allocation.
 
 const std = @import("std");

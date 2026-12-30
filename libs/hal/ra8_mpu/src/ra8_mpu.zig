@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `ra8_mpu` (zero `export fn`, zero `extern fn`).
+//! Zig module facade for `ra8_mpu` (zero `export fn`, zero `extern fn`).
 
 pub const internal = @import("internal/root.zig");
 const mpu = @import("mpu.zig");

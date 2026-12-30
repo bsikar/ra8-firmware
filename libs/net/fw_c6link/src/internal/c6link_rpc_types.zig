@@ -3,7 +3,7 @@
 //!
 //! Standalone type, constant and prototype stand-in for `c6link_rpc_h`
 //! during isolated production-source checks (`check_zig.py`). Real library
-//! pure-Zig `c6link_rpc_h` ABI module used by `fw_c6link`.
+//! Zig `c6link_rpc_h` ABI module used by `fw_c6link`.
 
 const c6 = @import("c6link_h");
 

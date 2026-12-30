@@ -3,7 +3,7 @@
 //!
 //! FAT12/16/32 formatter (mkfs) for the `fw_fs` adapter: geometry selection,
 //! BPB/FSInfo construction, FAT seeding, and the region-clear helpers shared
-//! with the exFAT formatter. Pure-Zig filesystem implementation.
+//! with the exFAT formatter. Zig filesystem implementation.
 //! (RA8FW-1121);
 
 const std = @import("std");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host test double for `ra8_hal` used by `ra8_usb_pal` unit tests.
+//! Zig host test double for `ra8_hal` used by `ra8_usb_pal` unit tests.
 
 pub const abi = struct {
     pub const DeviceInitFn = *const fn (u8) u16;

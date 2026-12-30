@@ -7,8 +7,8 @@ Accepted -- 2026-12-14 (`RA8FW-974`, resolving archived `ADR-0018` / `RA8FW-618`
 ## Context
 
 In Zig (`build.zig` + `build.zig.zon`), package module imports (`@import(...)`) are
-decoupled from repository layout, and the repository's pure-Zig architecture uses
-explicit package boundaries across 97 first-party libraries (80 under `libs/`,
+decoupled from repository layout, and the repository's Zig architecture uses
+explicit package boundaries across 97 libraries (80 under `libs/`,
 17 under `apps/shared_libs/`):
 
 - **23 RA8 silicon/board-coupled libraries** (`ra8_hal`, `ra8_nsc`, `ra8_mpu`,
@@ -19,7 +19,7 @@ explicit package boundaries across 97 first-party libraries (80 under `libs/`,
 - **73 chip-agnostic portable libraries** (including `libs/core/if`,
   6 `port-through-interface` libraries `fw_audio`,
   `fw_camera`, `fw_camera_io`, `fw_ftl`, `fw_lsm6dso`, `fw_ov5640` pending
-  the `libs/core/if` seam move, and the pure-Zig SOUP replacements) have no inherent
+  the `libs/core/if` seam move, and the Zig SOUP replacements) have no inherent
   silicon coupling, yet many carry misleading `ra8_` or redundant `ra8_zig_`
   prefixes alongside unprefixed `apps/shared_libs/` packages.
 

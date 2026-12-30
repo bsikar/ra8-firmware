@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public API root for `fw_audio` pure-Zig freestanding zero-heap lossy &
+//! Public API root for `fw_audio` Zig freestanding zero-heap lossy &
 //! audiobook decoders (RA8FW-1676..1685):
 //! - Ogg page/packet demuxer & OpusHead/OpusTags parser (`ogg`)
 //! - Opus RFC 6716 range coder, fixed-point CELT, SILK & Hybrid combiner (`opus*`)

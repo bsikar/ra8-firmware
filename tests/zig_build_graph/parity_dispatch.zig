@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for per-app selection filters and pure-Zig middleware records.
+//! Unit tests for per-app selection filters and Zig middleware records.
 
 const std = @import("std");
 const graph = @import("build_graph");

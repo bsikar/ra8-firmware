@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Compile a first-party `.zig` source listed in an app's `extra_sources` or
-//! `NsImage` into a Cortex-M relocatable object with pure-Zig module imports.
+//! Compile a `.zig` source listed in an app's `extra_sources` or
+//! `NsImage` into a Cortex-M relocatable object with Zig module imports.
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig EK-RA8D2 board test helpers for `tests/misc/tests/ra8_board_ek_ra8d2*.zig`.
+//! Zig EK-RA8D2 board test helpers for `tests/misc/tests/ra8_board_ek_ra8d2*.zig`.
 
 const err = @import("fw_core").err;
 const common = @import("hal_mock_common.zig");
@@ -544,7 +544,7 @@ pub const Ra8CeuPlane = ceu_h.Ra8CeuPlane;
 pub const ra8_ceu_plane_a = ceu_h.ra8_ceu_plane_a;
 pub const ra8_ceu_plane_b = ceu_h.ra8_ceu_plane_b;
 
-// ---- Pure-Zig board facade bindings (`ra8_board_ek_ra8d2`) -----------------
+// ---- Zig board facade bindings (`ra8_board_ek_ra8d2`) -----------------
 pub const board_glcdc_rgb565_pins = board.panel.glcdc_rgb565_pins.ptr;
 pub const board_glcdc_rgb565_pin_count: usize = board.panel.glcdc_rgb565_pins.len;
 pub const board_glcdc_rgb666_pins = board.panel.glcdc_rgb666_pins.ptr;
@@ -603,7 +603,7 @@ pub fn ra8_board_clock_profile_to_chip(mod: FwClockModule, out_chip: ?*FwClockMo
     return board.clock.profileToChip(.{ .kind = mod.kind, .index = mod.index }, @ptrCast(out_chip));
 }
 
-// ---- Pure-Zig fw_if_api.{clock,pwm,timer} bindings -------------------------
+// ---- Zig fw_if_api.{clock,pwm,timer} bindings -------------------------
 pub fn fw_clock_has_module(clk: anytype, mod: FwClockModule, out_present: ?*bool) Ra8Err {
     return fw_if_api.clock.hasModule(@ptrCast(clk), .{ .kind = mod.kind, .index = mod.index }, out_present);
 }
@@ -632,7 +632,7 @@ pub fn fw_timer_start(tmr: ?*const FwTimer, ch: FwTimerCh) Ra8Err {
     return fw_if_api.timer.start(@ptrCast(tmr), .{ .index = ch.index });
 }
 
-// ---- Pure-Zig fw_ov5640 bindings -------------------------------------------
+// ---- Zig fw_ov5640 bindings -------------------------------------------
 pub fn fw_ov5640_bind_i2c(out_dev: ?*FwOv5640, out_ctx: ?*FwOv5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: FwOv5640DelayFn) Ra8Err {
     return fw_ov5640.bindI2c(@ptrCast(out_dev), @ptrCast(out_ctx), @ptrCast(ops), delay_ms);
 }

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the navigation-strip leaf widget declared in
+//! Zig API for the navigation-strip leaf widget declared in
 //! `fw_widget_nav_bar`: `fw_widget_nav_bar_vtable` and
 //! `fw_widget_nav_bar_init`.
 //!

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig shared constants and ABI-mirror struct definitions for
+//! Zig shared constants and ABI-mirror struct definitions for
 //! `tests/mocks/tests/*` (zero `extern fn`, zero `export fn`, zero `priv_*`).
 //! Holds only HAL/board/protocol constants and config structs not yet
 //! re-exported directly on `ra8_hal` / `ra8_board_ek_ra8d2`.

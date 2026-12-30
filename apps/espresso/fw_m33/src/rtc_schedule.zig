@@ -112,7 +112,7 @@ pub fn bcdToBin(bcd: u8) u8 {
     return ((bcd >> 4) * 10) + (bcd & 0x0F);
 }
 
-/// Pure-Zig zero-heap IEEE 802.3 CRC32 (tableless bit-loop for tiny MRAM record).
+/// Zig zero-heap IEEE 802.3 CRC32 (tableless bit-loop for tiny MRAM record).
 pub fn crc32Ieee(data: []const u8) u32 {
     var crc: u32 = 0xFFFF_FFFF;
     for (data) |byte| {

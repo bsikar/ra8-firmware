@@ -41,8 +41,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint_targets import REPO_ROOT, TRACKED_FLOOR, is_build_output, repo_files
 
 DEFAULT_ALLOWLIST_REL: str | None = None
-# Pure-Zig cutoff (RA8FW-1856): the repository allowlist is permanently locked
-# at zero first-party non-Zig files. Synthetic fixture repos under --repo-root
+# Zig cutoff (RA8FW-1856): the repository allowlist is permanently locked
+# at zero non-Zig files. Synthetic fixture repos under --repo-root
 # keep max_entries=None unless explicitly overridden via --max-entries.
 MAX_ALLOWLIST_ENTRIES = 0
 NON_ZIG_SUFFIXES: tuple[str, ...] = (
@@ -117,7 +117,7 @@ def collect_first_party_non_zig(
     *,
     min_tracked: int | None = None,
 ) -> list[str]:
-    """Enumerate sorted first-party non-Zig files in ``root``."""
+    """Enumerate sorted non-Zig files in ``root``."""
     floor = TRACKED_FLOOR if min_tracked is None and root.resolve() == REPO_ROOT.resolve() else 0
     if min_tracked is not None:
         floor = min_tracked
@@ -484,7 +484,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entrypoint for the first-party language ledger gate."""
+    """CLI entrypoint for the language ledger gate."""
     args = _parse_args(sys.argv[1:] if argv is None else argv)
     if args.selftest:
         return _run_selftest()

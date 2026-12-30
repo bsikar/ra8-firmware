@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig HAL ABI types, enum/flag constants, and inline wait helpers
+//! Zig HAL ABI types, enum/flag constants, and inline wait helpers
 //! shared by `tests/hal/tests/*` (zero `extern fn`, zero `export fn`).
 //! Re-exports cohesive peripheral-family modules so importers stay unchanged.
 

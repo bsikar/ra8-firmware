@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Standalone Zig build and test graph for `ra8_box_pair_zig`, exercising
-//! the pure-Zig `fw_box` module against `vectors.json`.
+//! the Zig `fw_box` module against `vectors.json`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

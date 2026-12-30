@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host test double for `ux_dcd_ra8_usb` used by `ra8_usb_role_flip`
+//! Zig host test double for `ux_dcd_ra8_usb` used by `ra8_usb_role_flip`
 //! and `usb_role_flip_steps` (zero `export fn`, zero `extern fn`).
 
 const fw_err = @import("fw_core").err;

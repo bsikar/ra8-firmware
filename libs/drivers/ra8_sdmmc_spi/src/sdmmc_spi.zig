@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Exported SPI-mode SD card driver core (`ra8_sdmmc_spi`),
-//! pure-Zig SDMMC-over-SPI driver. This half owns the single driver-state
+//! Zig SDMMC-over-SPI driver. This half owns the single driver-state
 //! object and every low-level transport, framing and identification helper
 //! shared with the block-I/O helpers to the block-I/O
 //! translation unit, which is still C and still calls straight into these

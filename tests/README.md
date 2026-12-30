@@ -3,7 +3,7 @@
 Host-side tests, compiled with the host toolchain and never cross-compiled --
 the target build is the root `build.zig`. `just tests::local::run all` runs them.
 
-`tests/build.zig` and `tests/zig_host/*.zig` register pure-Zig host tests
+`tests/build.zig` and `tests/zig_host/*.zig` register Zig host tests
 under each category's `tests/` or `src/` directory.
 Example-local tests and suites needing special host fakes are defined in
 `tests/zig_host/*.zig`. The runner enforces a shrink-only test count floor
@@ -36,7 +36,7 @@ cell of each row below and fails if it drifts from the tree in either direction
 | `hal/` | Hardware Abstraction Layer peripheral tests: GPIO, Timer, RTC, WDT, SPI, I2C, SCI, DMAC, DTC, CAC, and POEG. |
 | `host/` | Portable host tests linking a narrow source subset -- `host/tests/exfat_fs.zig` exercises `fw_fs` across macOS and Linux. Registered in `tests/zig_host/storage_tests.zig`. |
 | `misc/` | Miscellaneous subsystem and helper unit tests. |
-| `mocks/` | Pure-Zig hardware fakes linked in place of real peripherals for host tests: a programmable MMIO fault seam, fake mmap'd register RAM, and fake DMA, IRQ, time, world, XSPI flash, and NOR wear-level backends. |
+| `mocks/` | Zig hardware fakes linked in place of real peripherals for host tests: a programmable MMIO fault seam, fake mmap'd register RAM, and fake DMA, IRQ, time, world, XSPI flash, and NOR wear-level backends. |
 | `net/` | Network stack and protocol tests: Ethernet MAC, `ra8_tcpip` / `ra8_net_pal` integrations, socket layers, and transport protocols. |
 | `security/` | Cryptography and security tests: RSIP engine, TRNG entropy, TrustZone NSC veneers, and memory protection. |
 | `storage/` | File system and storage driver tests: `fw_fs` FAT12/16/32/exFAT, SDHI controller, `fw_ftl` / `ra8_wear_level` NOR, and XSPI flash memory. |

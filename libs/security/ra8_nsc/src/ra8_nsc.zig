@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig facade module for `ra8_nsc` (zero `export fn`, zero `extern fn`).
+//! Zig facade module for `ra8_nsc` (zero `export fn`, zero `extern fn`).
 //! Calls the `ra8_nsc_*` veneer bodies directly in Zig.
 
 const types = @import("internal/types.zig");

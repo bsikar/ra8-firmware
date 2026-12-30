@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig build graph for `fw_core`.
+//! Zig build graph for `fw_core`.
 //!
 //! WHAT THIS LIBRARY SHIPS DEPENDS ON WHO LINKS IT:
 //!
@@ -9,7 +9,7 @@
 //! collide with the host libc:
 //! - `fw_core` (`src/freestanding_root.zig`): freestanding libc primitives
 //!   (`memcpy`, `memset`, `strlen`, `abs`, `rand`), exported only on
-//!   freestanding targets; host tests import the pure-Zig `ra8_freestanding`
+//!   freestanding targets; host tests import the Zig `ra8_freestanding`
 //!   module (`src/freestanding_api.zig`) without colliding with host libc.
 //! - `fw_core_zig` (`src/root.zig`): all `ra8_*` core units (time, log,
 //!   decomp, crashlog, error handler/sink, infrastructure, sbrk trap, boot

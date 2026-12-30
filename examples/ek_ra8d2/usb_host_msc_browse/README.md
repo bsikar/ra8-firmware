@@ -1,6 +1,6 @@
 # usb_host_msc_browse
 
-Validates the first-party USB **host** MSC stack (`ra8_usb_hmsc`) with no
+Validates the USB **host** MSC stack (`ra8_usb_hmsc`) with no
 external drive: the board hosts on one jack and emulates the peripheral on the
 other over the loop cable (J7 HS host <-> J11 FS device), one image running both
 roles.

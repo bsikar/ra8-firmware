@@ -10,11 +10,11 @@ and the console become host adapters (`libs/core/ra8_posix/`), and TrustZone / c
 leaves are disabled. Nothing above the arch tier changes: host execution
 costs an adapter, not a separate framework.
 
-## Current state in the pure-Zig tree
+## Current state in the Zig tree
 
 The host unit-test build replaces MCU MMIO with a fake peripheral map
 (`tests/mocks/src/ra8_fake_mmap.zig` and `tests/mocks/src/ra8_fake_mmio.zig`),
-runs the same pure-Zig driver logic that runs on target silicon, and reaches
+runs the same Zig driver logic that runs on target silicon, and reaches
 storage and console through `libs/core/if/` and `libs/core/ra8_posix/` seams rather than
 direct hardware registers.
 

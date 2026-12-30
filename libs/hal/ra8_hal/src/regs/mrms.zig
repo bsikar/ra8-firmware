@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `mrms` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `mrms` peripheral register definitions and MMIO accessors.
 
 pub const Ra8MrmsAddr = usize;
 pub const ra8_mrms_base_addr: Ra8MrmsAddr = 0x4013C000;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig fixed-point zero-heap Opus CELT decoder core (RFC 6716 Sec. 4.3,
+//! Zig fixed-point zero-heap Opus CELT decoder core (RFC 6716 Sec. 4.3,
 //! 48 kHz output): coarse/fine energy decoding, bit allocation, exact CWRS PVQ
 //! vector decoding + fixed-point L2 normalization, band denormalization,
 //! fixed-point long/short IMDCT with CELT power-sine window & overlap-add,

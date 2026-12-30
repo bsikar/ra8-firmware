@@ -1,4 +1,4 @@
-//! First-party Zig RTOS two-thread LED blink bring-up HIL test on the EK-RA8D2.
+//! Zig RTOS two-thread LED blink bring-up HIL test on the EK-RA8D2.
 
 const core = @import("fw_core");
 const board = @import("ra8_board");

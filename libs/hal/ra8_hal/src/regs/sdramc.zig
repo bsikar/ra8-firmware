@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `sdramc` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `sdramc` peripheral register definitions and MMIO accessors.
 
 pub const Ra8SdramcAddr = usize;
 pub const ra8_sdramc_base_addr: Ra8SdramcAddr = 0x40003C00;

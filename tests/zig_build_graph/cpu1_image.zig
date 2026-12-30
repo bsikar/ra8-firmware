@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for pure-Zig dual-core CPU1 (Cortex-M33) image wiring.
+//! Unit tests for Zig dual-core CPU1 (Cortex-M33) image wiring.
 
 const std = @import("std");
 const graph = @import("build_graph");

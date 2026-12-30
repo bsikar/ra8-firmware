@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public pure-Zig module root for `fw_wdt_supervisor` (no C-ABI exports).
+//! Public Zig module root for `fw_wdt_supervisor` (no C-ABI exports).
 
 const impl = @import("wdt_supervisor.zig");
 

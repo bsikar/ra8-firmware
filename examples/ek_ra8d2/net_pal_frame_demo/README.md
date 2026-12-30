@@ -16,7 +16,7 @@ in-tree callers were:
   application calls either; and
 - the host tests under `tests/net/`.
 
-The pure-Zig TCP/IP stack (`libs/net/ra8_tcpip/`) and `libs/net/ra8_net_pal/` deliberately
+The Zig TCP/IP stack (`libs/net/ra8_tcpip/`) and `libs/net/ra8_net_pal/` deliberately
 bypasses the PAL and calls `ra8_eth_*` directly, so on a board build the
 PAL was compiled and never brought up. This app is the first consumer that
 initialises it on hardware and drives the whole documented surface.

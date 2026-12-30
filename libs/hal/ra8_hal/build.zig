@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `ra8_hal` (pure Zig RA8 peripheral HAL archive and module).
+//! Build graph for `ra8_hal` (Zig RA8 peripheral HAL archive and module).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -389,7 +389,7 @@ pub fn build(b: *std.Build) void {
     }
     addFpuLoweringCheck(b, test_step);
 
-    // Pure-Zig register package inline unit and ABI/layout contract tests.
+    // Zig register package inline unit and ABI/layout contract tests.
     const regs_test_mod = b.createModule(.{
         .root_source_file = b.path("src/regs/root.zig"),
         .target = target,

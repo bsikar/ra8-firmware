@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `rsip_fields` register definitions and MMIO accessors.
+//! Zig RA8 `rsip_fields` register definitions and MMIO accessors.
 
 pub const offsets = @import("rsip_offsets.zig");
 

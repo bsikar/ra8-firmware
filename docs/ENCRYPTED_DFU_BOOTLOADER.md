@@ -250,7 +250,7 @@ pins `.min_build_type = .relwithdebinfo` in
 ### 4.2 Projected Option A Decryption Pipeline Overhead
 
 To preserve wide margin inside the 128 KiB bank, the decryption path MUST keep
-`libs/security/fw_crypto/` (pure-Zig P-256 + SHA-256 + AES-128-CTR)
+`libs/security/fw_crypto/` (Zig P-256 + SHA-256 + AES-128-CTR)
 minimal -- reusing P-256 and SHA-256 without pulling in multi-curve
 ECP/bignum, PK wrappers, or ASN.1 layers:
 
@@ -258,7 +258,7 @@ ECP/bignum, PK wrappers, or ASN.1 layers:
 |---|---|---:|
 | Key-slot abstraction + OTP read + boot probe | Already linked (`libs/security/ra8_rot`, measured above) | 2,496 B (measured) |
 | ECIES-P256 ECDH (`Z = ECDH(d_dev, Q_e)`) | `p256-m` (`PSA_WANT_ALG_ECDH` / `p256_ecdh_shared_secret`, reuses existing P-256 point math) | 1,500 -- 2,500 B |
-| `HKDF-SHA256` + `HMAC-SHA256` | Compact RFC 5869 + RFC 2104 over existing `ra8_rsip_sha256` / compact pure-Zig SHA-256 | 1,500 -- 2,500 B |
+| `HKDF-SHA256` + `HMAC-SHA256` | Compact RFC 5869 + RFC 2104 over existing `ra8_rsip_sha256` / compact Zig SHA-256 | 1,500 -- 2,500 B |
 | `AES-128-CTR` stream cipher | Compact forward-only AES-128 (encrypt key schedule + 16-byte CTR counter) | 2,000 -- 3,500 B |
 | Encrypted envelope parser + streaming copy-to-run decryptor | Decrypt-on-copy into `k_ra8_dfu_run_base` (`libs/security/ra8_rot_launch` + `libs/security/ra8_dfu`) | 2,000 -- 3,000 B |
 | **Total additional decryption pipeline** | | **7,000 -- 11,500 B** |
@@ -275,7 +275,7 @@ below the 128 KiB bank limit with >30 KiB of remaining headroom. Because
 unoptimized `-O0` `Debug` has only ~7 KiB left after the key-slot probe,
 `dfu_bootloader` retains its pinned `.min_build_type = .relwithdebinfo` policy
 and keeps the crypto primitives strictly scoped to P-256, `SHA-256`,
-and `AES-128-CTR` in pure Zig.
+and `AES-128-CTR` in Zig.
 
 ## 5. Related Files
 
@@ -283,7 +283,7 @@ and `AES-128-CTR` in pure Zig.
 - `libs/security/ra8_rot/src/internal/enc_key.zig` -- pure P-256 scalar bounds, CRC32, and record logic
 - `libs/security/ra8_rot/src/enc_key.zig` -- C ABI adapter and Extra-MRAM / RSIP provider seam
 - `tools/ra8_ci_tools/src/dfu_enc_key.zig` -- host key generation, OTP binary/HEX sealing, and verification CLI (`scripts/ci/ra8_ci_tools.sh dfu-enc-key`)
-- `tools/ra8_dfu_tool/` -- pure-Zig `keygen`, `rot-sign`, `rot-verify`, ECIES-P256 + AES-128-CTR `encrypt`/`decrypt`, and `stage-slot` CLI (`scripts/ci/ra8_dfu_tool.sh`)
+- `tools/ra8_dfu_tool/` -- Zig `keygen`, `rot-sign`, `rot-verify`, ECIES-P256 + AES-128-CTR `encrypt`/`decrypt`, and `stage-slot` CLI (`scripts/ci/ra8_dfu_tool.sh`)
 - `examples/ek_ra8d2/dfu_bootloader/scripts/stage_slot_image.py` -- DFU slot stager with `--encrypt-pubkey`
 - `examples/ek_ra8d2/secure_boot_ns_hil/scripts/sign_and_merge.py` -- NS signer/merger with `--encrypt-pubkey`
 - `docs/ROOT_OF_TRUST.md` -- signing key ceremony and trust boundaries

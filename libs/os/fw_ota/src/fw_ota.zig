@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public pure-Zig module root for `fw_ota` (no C-ABI exports or weak symbols).
+//! Public Zig module root for `fw_ota` (no C-ABI exports or weak symbols).
 
 const ota = @import("ota.zig");
 const impl = ota.internal;

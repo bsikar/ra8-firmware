@@ -12,7 +12,7 @@
 //! `display_backend_iface` rows a backend exported by address, so this
 //! translation unit names no controller and links against no driver, exactly
 //! as the C did. The GLCDC/LCD backend is Zig in the same archive and is
-//! reached through `lcd_backend` below; the IT8951 e-ink backend is pure Zig on
+//! reached through `lcd_backend` below; the IT8951 e-ink backend is Zig on
 //! this branch. Both bind here at run time through `Cfg.iface`.
 
 const std = @import("std");

@@ -1,4 +1,4 @@
-//! First-party Zig RTOS producer/consumer queue IPC demo over SCI8 for EK-RA8D2.
+//! Zig RTOS producer/consumer queue IPC demo over SCI8 for EK-RA8D2.
 
 const rtos = @import("fw_rtos");
 const board = @import("ra8_board");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig project skeleton generator for `app`, `host`, `lib`, `example`,
+//! Zig project skeleton generator for `app`, `host`, `lib`, `example`,
 //! and `shared_lib`.
 
 const std = @import("std");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig hardware bus traits (`I2cBus`, `GpioPin`, `Clock`) shared across
+//! Zig hardware bus traits (`I2cBus`, `GpioPin`, `Clock`) shared across
 //! all `fw_drv_sensors` IC drivers. All operations are synchronous, bounded,
 //! and allocation-free for identical host and Cortex-M85 freestanding builds.
 

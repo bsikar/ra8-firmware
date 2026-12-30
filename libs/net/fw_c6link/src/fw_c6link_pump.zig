@@ -4,7 +4,7 @@
 //! C ABI for the poll pump: `pumpAbi`, which
 //! `fw_c6link` uses internally for SPI pumping.
 //!
-//! `Link` comes from the pure-Zig `c6link_h` ABI module, so the
+//! `Link` comes from the Zig `c6link_h` ABI module, so the
 //! transport, the two frame buffers and the staged-payload fields are read at
 //! the offsets the C compiler gives them. Data frames go to the dispatcher in
 //! `fw_c6link_dispatch.zig`.

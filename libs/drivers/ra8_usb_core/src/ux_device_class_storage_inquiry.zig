@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! SPC-correct SCSI INQUIRY handler for the USBX device storage class
-//! (first-party pure-Zig SPC INQUIRY handler).
+//! (Zig SPC INQUIRY handler).
 
 const std = @import("std");
 const ux = @import("usb_types");

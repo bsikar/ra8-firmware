@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig core runtime backing `fw_core` (log, time, fatal/error_sink,
+//! Zig core runtime backing `fw_core` (log, time, fatal/error_sink,
 //! pin_validator, boot_region, infrastructure, sbrk) with zero `export fn`
 //! and zero `extern fn` emissions.
 

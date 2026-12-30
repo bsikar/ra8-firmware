@@ -120,7 +120,7 @@ pub const State = extern struct {
     removable_media: bool = false,
 };
 
-// Pure-Zig DI seams below the adapter: default to direct Zig calls into
+// Zig DI seams below the adapter: default to direct Zig calls into
 // `ra8_io`, `fw_fs`, and `fw_if_api.fs`, and allow test injection without
 // link-time symbol interposition.
 

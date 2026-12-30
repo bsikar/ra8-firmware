@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig fatal error handler unit (zero `export fn`, zero `extern fn`).
+//! Zig fatal error handler unit (zero `export fn`, zero `extern fn`).
 
 const fatal = @import("error_fatal");
 

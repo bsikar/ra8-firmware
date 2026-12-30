@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public entry point for `fw_ttf`: first-party freestanding Zig 0.17.0
+//! Public entry point for `fw_ttf`: freestanding Zig 0.17.0
 //! TrueType/OpenType outline parser and scanline glyph rasterizer (RA8FW-1609).
 //!
 //! Zero heap allocation: every outline decode and rasterization operation runs

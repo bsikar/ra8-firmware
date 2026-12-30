@@ -64,7 +64,7 @@ def _git(root: Path, *args: str) -> str:
 
 
 def _init_fixture_repo(root: Path) -> str:
-    """Create a synthetic git repository with initial first-party C/Zig files."""
+    """Create a synthetic git repository with initial C/Zig files."""
     _git(root, "init", "-b", "dev")
     _git(root, "config", "user.name", "RA8 Test")
     _git(root, "config", "user.email", "test@example.com")
@@ -138,7 +138,7 @@ class LanguageLedgerTests(unittest.TestCase):
         _expect_in("initial seed", out)
 
     def test_shrinking_allowlist_passes(self) -> None:
-        """Removing a first-party C file and shrinking the allowlist passes."""
+        """Removing a C file and shrinking the allowlist passes."""
         (self.root / "libs/core/fw_core/src/core.c").unlink()
         rc, out, err = _run_cli(
             ["--repo-root", str(self.root), "--allowlist", TEST_ALLOWLIST_REL, "--update"]
@@ -160,7 +160,7 @@ class LanguageLedgerTests(unittest.TestCase):
         _expect_in("+0 added, -1 removed", out)
 
     def test_unallowlisted_non_zig_files_fail(self) -> None:
-        """Adding any un-allowlisted first-party non-Zig file (untracked or tracked) fails."""
+        """Adding any un-allowlisted non-Zig file (untracked or tracked) fails."""
         for ext in ledger.NON_ZIG_SUFFIXES:
             with self.subTest(ext=ext):
                 candidate = self.root / f"libs/ra8_new/src/new_file{ext}"
@@ -262,7 +262,7 @@ class LanguageLedgerTests(unittest.TestCase):
         _expect_eq(rc, _EXIT_OK, err)
 
     def test_vendor_substring_in_first_party_name_not_excluded(self) -> None:
-        """A first-party directory like usb_printer_vendor is NOT excluded."""
+        """A directory like usb_printer_vendor is NOT excluded."""
         _write(self.root / "examples/ek_ra8d2/usb_printer_vendor/src/main.c", "void m(void) {}\n")
         rc, _, err = _run_cli(
             [
@@ -446,7 +446,7 @@ class LanguageLedgerTests(unittest.TestCase):
         _expect_in("0 allowlisted non-Zig files", out)
 
     def test_template_headers_and_sources_are_forbidden(self) -> None:
-        """First-party .h.in and .c.in templates are tracked and rejected at cap 0."""
+        """.h.in and .c.in templates are tracked and rejected at cap 0."""
         _write(self.root / "libs/core/fw_core/inc/legacy.h.in", "#pragma once\nvoid f(void);\n")
         _write(self.root / "libs/core/fw_core/src/legacy.c.in", "void f(void) {}\n")
         _git(self.root, "add", "libs/core/fw_core/inc/legacy.h.in", "libs/core/fw_core/src/legacy.c.in")

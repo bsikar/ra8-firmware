@@ -1,9 +1,9 @@
-# RA8 Pure-Zig Firmware Stack Conformance & Hardening Matrix
+# RA8 Zig Firmware Stack Conformance & Hardening Matrix
 
 > **Milestone 3 Reference (`RA8FW-1708` / `RA8FW-1758`).**
 > Authoritative summary of RFC conformance, protocol/kernel hardening,
 > adversarial resilience, fault-injection coverage, and honest HIL status across
-> the pure-Zig RA8 firmware stack (`bsikar/ra8-firmware`).
+> the Zig RA8 firmware stack (`bsikar/ra8-firmware`).
 
 ---
 
@@ -13,7 +13,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 | Invariant | Policy | Enforcement |
 |---|---|---|
-| Language purity | **100% first-party Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_language_ledger.py` |
+| Language purity | **100% Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_language_ledger.py` |
 | Production file size | `<= 1,000` lines above the first col-0 `test` block (no `pub` below it) | `scripts/checks/check_file_size.py` |
 | Formatting & headers | `zig fmt --check`, SPDX MIT + copyright header on every source/test file | `zig fmt --check` |
 | Freestanding readiness | Zero heap allocation on embedded hot paths; Cortex-M85 & Cortex-M33 cross-compile checks | `zig build arm-check` / `check-freestanding` / `freestanding-check` |
@@ -23,10 +23,10 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 ## 2. Subsystem Conformance & Hardening Coverage
 
-### 2.1 Pure-Zig Native Fuzzing (`RA8FW-1709..1717`)
+### 2.1 Zig Native Fuzzing (`RA8FW-1709..1717`)
 
 - **Paths:** `tests/fuzz/`, `tests/zig_host/fuzz_tests.zig`, `scripts/checks/run_fuzz.sh`, `docs/FUZZING.md`
-- **Engine:** Pure-Zig `std.testing.fuzz` / `zig build test --fuzz`.
+- **Engine:** Zig `std.testing.fuzz` / `zig build test --fuzz`.
 - **Target surface:**
   - `fw_tls`: TLS 1.3 record framing, handshake messages, extensions, X.509/ASN.1 DER (`RA8FW-1711`).
   - `ra8_tcpip`: Ethernet, ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS, HTTP parsers (`RA8FW-1712`).

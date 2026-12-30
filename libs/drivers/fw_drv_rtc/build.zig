@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone build definition for `fw_drv_rtc`: pure-Zig RA8P1 RTC, VBATT
+//! Standalone build definition for `fw_drv_rtc`: Zig RA8P1 RTC, VBATT
 //! backup-domain, and calendar/timezone driver library.
 
 const std = @import("std");

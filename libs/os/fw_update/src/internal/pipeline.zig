@@ -4,7 +4,7 @@
 //! Declarative update-pipeline state machine and stage engine shared by
 //! OTA (`fw_ota`) and DFU (`ra8_dfu` / `dfu_bootloader`).
 //!
-//! The module is pure Zig and dependency-inverted: callers supply storage,
+//! The module is Zig and dependency-inverted: callers supply storage,
 //! crypto, anti-rollback, and commit/confirm/rollback hooks, so both transports
 //! share identical staging bounds, constant-time digest checks, default-deny
 //! RoT/rollback gates, and trial-vs-confirmed activation transitions.

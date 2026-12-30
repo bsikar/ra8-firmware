@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig filesystem & POSIX test helpers for `tests/misc/tests/fw_if_fs*.zig`.
+//! Zig filesystem & POSIX test helpers for `tests/misc/tests/fw_if_fs*.zig`.
 
 const builtin = @import("builtin");
 const std = @import("std");

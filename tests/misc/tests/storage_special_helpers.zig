@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig storage, LevelX, VFS, and cache-store test helpers for `tests/misc/tests/`.
+//! Zig storage, LevelX, VFS, and cache-store test helpers for `tests/misc/tests/`.
 
 const fw_core = @import("fw_core");
 const err = fw_core.err;

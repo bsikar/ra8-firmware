@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public module root for `fw_os`: clean, zero-heap-in-tick pure-Zig OS
+//! Public module root for `fw_os`: clean, zero-heap-in-tick Zig OS
 //! library for E-Ink & dual-core audio handhelds.
 
 const std = @import("std");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `fw_npu` (RA8FW-1716):
+//! Native Zig fuzz suite for `fw_npu` (RA8FW-1716):
 //! exercises FlatBuffer `Reader`, `.tflite` `Model.parse` + subgraph/tensor/
 //! operator/quantization/metadata traversal, Vela `COP1` payload unwrapping,
 //! Ethos-U55 command-stream validation, `OfflineAlloc`, and `NPUB` parsing.

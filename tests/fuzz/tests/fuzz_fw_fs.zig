@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `fw_fs` (RA8FW-1716):
+//! Native Zig fuzz suite for `fw_fs` (RA8FW-1716):
 //! exercises FAT12/FAT16/FAT32/exFAT + GPT mount, file open/read, stat
 //! timestamp decoding, and malformed directory entry traversal over a
 //! fuzz-backed in-memory block device.

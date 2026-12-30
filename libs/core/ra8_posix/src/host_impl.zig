@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig composition of the host filesystem, standard streams, and arena
+//! Zig composition of the host filesystem, standard streams, and arena
 
 const std = @import("std");
 const t = @import("posix_types.zig");

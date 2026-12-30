@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_drv_display`: standalone pure-Zig display, touch, frontlight, and
+//! `fw_drv_display`: standalone Zig display, touch, frontlight, and
 //! camera flash IC driver library for the RA8P1 e-reader hardware.
 //!
 //! Zero heap allocation, zero libc/OS dependencies, freestanding Cortex-M85

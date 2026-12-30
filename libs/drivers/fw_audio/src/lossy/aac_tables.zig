@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig comptime-generated ISO/IEC 14496-3 AAC-LC tables: sample rates,
+//! Zig comptime-generated ISO/IEC 14496-3 AAC-LC tables: sample rates,
 //! long & short scale-factor band offsets, Sine and Kaiser-Bessel Derived (KBD)
 //! windows, TNS inverse-quantization tables, and complete prefix-free Huffman
 //! codebooks (`hcb_sf` + spectral codebooks 1..11). Zero runtime libm or heap.

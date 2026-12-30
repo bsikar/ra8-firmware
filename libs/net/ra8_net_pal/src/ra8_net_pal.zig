@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `ra8_net_pal` (zero internal C-ABI externs/exports).
+//! Zig module facade for `ra8_net_pal` (zero internal C-ABI externs/exports).
 
 const net_pal = @import("net_pal.zig");
 

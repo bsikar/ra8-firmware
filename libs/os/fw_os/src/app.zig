@@ -166,7 +166,7 @@ pub const App = struct {
     ptr: *anyopaque,
     vtable: *const AppVTable,
 
-    /// Zero-boilerplate comptime wrapper: converts any Zig struct `T` with
+    /// comptime wrapper: converts any Zig struct `T` with
     /// optional `init`, `onEvent`, `onFrame`, `onSuspend`, `onResume`, `deinit`
     /// methods into an `os.App`.
     pub fn from(comptime T: type, self: *T, desc: AppDescriptor) App {

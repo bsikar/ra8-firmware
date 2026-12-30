@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `etha` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `etha` peripheral register definitions and MMIO accessors.
 
 pub const ether = @import("ether.zig");
 

@@ -1,6 +1,6 @@
 # Binary Format Specifications -- Overview
 
-This section specifies every **first-party binary format** this firmware
+This section specifies every **binary format** this firmware
 produces or consumes. It exists because the code alone is a poor teacher: you
 can read a parser and learn *what* the bytes are without ever learning *why*
 they are arranged that way, and the "why" is where all the device constraints
@@ -69,7 +69,7 @@ backlight-enable **signal name** in the EK-RA8D2 board pin table.
 
 ## Why bespoke containers exist here
 
-Every first-party container in this tree moves a **variable, input-dependent,
+Every container in this tree moves a **variable, input-dependent,
 or signing/compilation cost** off the microcontroller permanently, paying it
 once on a host with an operating system and gigabytes of RAM:
 
@@ -90,7 +90,7 @@ standard format directly rather than inventing a custom container.
 
 ### Endianness
 
-**Every multi-byte integer in every first-party format is little-endian.** The
+**Every multi-byte integer in every format is little-endian.** The
 Cortex-M85 runs little-endian, so this is a zero-cost choice on device and the
 producers (Zig and Python host tools) match it explicitly. There is no
 byte-swapping anywhere in the read paths.

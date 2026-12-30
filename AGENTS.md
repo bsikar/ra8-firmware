@@ -20,9 +20,9 @@ stays in one place.
 - **Additional targets:** **FPB-RA8E1** (CM85), **FPB-RA4T1** (CM33), and
   emulated **RA8P1** (CM85 + CM33 + Ethos-U55 NPU).
 
-## Pure-Zig Baseline
+## Zig Baseline
 
-- First-party code is **100% Zig** (0 `.c`, 0 `.h`, 0 `.h.in`, 0 `.c.in`),
+- code is **100% Zig** (0 `.c`, 0 `.h`, 0 `.h.in`, 0 `.c.in`),
   enforced by `scripts/checks/check_language_ledger.py`.
 - Toolchain: **Zig 0.17.0 + LLD** (`zig build`). No vendor FSP code is copied;
   register definitions in `libs/hal/ra8_hal/src/regs/` are hand-written from the

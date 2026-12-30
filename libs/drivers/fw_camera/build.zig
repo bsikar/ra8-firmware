@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_camera`: pure-Zig camera facade and backends (no static archive).
+//! Build graph for `fw_camera`: Zig camera facade and backends (no static archive).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

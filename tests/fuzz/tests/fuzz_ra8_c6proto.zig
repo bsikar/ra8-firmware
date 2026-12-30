@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `ra8_c6proto` (RA8FW-1716):
+//! Native Zig fuzz suite for `ra8_c6proto` (RA8FW-1716):
 //! exercises ESP-Hosted SPI frame classification, SerialTlv, PrivInit,
 //! fragment Reassembler, protobuf3 `wire.Decoder`, `decodeRpc`,
 //! `decodeRpcSpiFrame`, and full `Transport.processRxFrame`.

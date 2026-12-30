@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host test double for `fw_core` used by `ra8_sdmmc_spi` unit tests.
+//! Zig host test double for `fw_core` used by `ra8_sdmmc_spi` unit tests.
 
 pub const log = struct {
     pub const ErrorFn = *const fn (?[*:0]const u8, ?[*:0]const u8) void;

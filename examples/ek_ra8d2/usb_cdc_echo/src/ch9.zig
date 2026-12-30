@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig USB chapter-9 descriptors and EP0 routing for `usb_cdc_echo`.
+//! Zig USB chapter-9 descriptors and EP0 routing for `usb_cdc_echo`.
 
 pub const UsbSetup = extern struct {
     bm_request_type: u8 = 0,

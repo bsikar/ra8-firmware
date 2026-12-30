@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! `fw_os_diagnostics`: standalone, zero-dependency, freestanding-compatible
-//! pure-Zig hardware bringup, manufacturing POST, burn-in soak runner,
+//! Zig hardware bringup, manufacturing POST, burn-in soak runner,
 //! CRC-32 `'MFG1'` certificate, black-box flight recorder, thermal/rail
 //! telemetry, and boot-metrics library for Cortex-M85 / M33.
 

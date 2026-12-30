@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `fw_c6link` (zero internal C-ABI externs/exports).
+//! Zig module facade for `fw_c6link` (zero internal C-ABI externs/exports).
 
 pub const lib = @import("fw_c6link_lib.zig");
 pub const types = @import("c6link_h");

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 584" width="900" role="img" aria-label="Audio and camera pure-Zig dependency graph. fw_camera_io imports fw_camera (1 file), fw_camera imports fw_jpeg (1 file) and declares fw_ov5640 in build.zig.zon. fw_audio has zero internal edges; sensor and bus transports enter via libs/if vtables.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 584" width="900" role="img" aria-label="Audio and camera Zig dependency graph. fw_camera_io imports fw_camera (1 file), fw_camera imports fw_jpeg (1 file) and declares fw_ov5640 in build.zig.zon. fw_audio has zero internal edges; sensor and bus transports enter via libs/if vtables.">
   <defs>
     <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
@@ -42,7 +42,7 @@
     <text x="450" y="213" text-anchor="middle" fill="#57606a" font-size="9">source + codec facade</text>
     <rect x="80" y="262" width="340" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="250" y="285" text-anchor="middle" fill="#1b1f24" font-size="10">fw_jpeg</text>
-    <text x="250" y="301" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig software JPEG</text>
+    <text x="250" y="301" text-anchor="middle" fill="#57606a" font-size="9">Zig software JPEG</text>
     <rect x="480" y="262" width="340" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="650" y="285" text-anchor="middle" fill="#1b1f24" font-size="10">fw_ov5640</text>
     <text x="650" y="301" text-anchor="middle" fill="#57606a" font-size="9">OV5640 sensor driver</text>
@@ -53,7 +53,7 @@
     <text x="34" y="458" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
     <text x="34" y="476" fill="#57606a" font-size="9">down: fw_jpeg -&gt; fw_core (3), fw_ov5640 -&gt; fw_core (2), fw_ov5640 -&gt; if (1), fw_jpeg -&gt; fw_imgdec (1), fw_camera_io -&gt; if (1)</text>
     <text x="34" y="492" fill="#57606a" font-size="9">in:   fw_rabook_compile -&gt; fw_jpeg (2), fw_jof -&gt; fw_jpeg (2); ra8_hal declares fw_camera + fw_audio in build.zig.zon</text>
-    <text x="24" y="530" fill="#57606a" font-size="9">Two direct @import edges across five pure-Zig packages, and that is dependency inversion working rather than a gap.</text>
+    <text x="24" y="530" fill="#57606a" font-size="9">Two direct @import edges across five Zig packages, and that is dependency inversion working rather than a gap.</text>
     <text x="24" y="546" fill="#57606a" font-size="9">fw_ov5640 never imports fw_camera and fw_audio imports nothing here: bus/stream transports arrive via libs/if vtables.</text>
     <text x="24" y="562" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/ (8 domains; no C or vendor wrappers).</text>
   </g>

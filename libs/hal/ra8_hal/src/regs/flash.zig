@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `flash` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `flash` peripheral register definitions and MMIO accessors.
 
 pub const Ra8FlashMap = usize;
 pub const ra8_flash_code_start: Ra8FlashMap = 0x02000000;

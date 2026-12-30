@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-dependency hardware bus traits (`I2cBus`, `GpioPin`,
+//! Zig zero-dependency hardware bus traits (`I2cBus`, `GpioPin`,
 //! `PwmOut`, `Clock`) shared across all display/touch/frontlight/flash IC
 //! drivers. Designed for both deterministic host mock-bus testing and
 //! freestanding Cortex-M85 firmware bindings.

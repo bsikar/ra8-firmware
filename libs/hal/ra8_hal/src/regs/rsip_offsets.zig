@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `rsip_offsets` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `rsip_offsets` peripheral register definitions and MMIO accessors.
 
 pub const Ra8RsipAddr = usize;
 pub const ra8_rsip_base_addr: Ra8RsipAddr = 0x403B0000;

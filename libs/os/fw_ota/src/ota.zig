@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig OTA orchestration state machine and signature-verification engine.
+//! Zig OTA orchestration state machine and signature-verification engine.
 //!
 //! Pipeline contract alignment (`docs/design/unified_update_pipeline.md`):
 //! - `checkForUpdate` -> PREFLIGHT (HTTPS/RAM JSON manifest pull)

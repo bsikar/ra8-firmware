@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host parity tests pinning the pure-Zig `ra8_target_model` package to `ra8_regs`
+//! Host parity tests pinning the Zig `ra8_target_model` package to `ra8_regs`
 //! and board linker-script memory geometry (`ek_ra8d2`, `ra8p1`, `fpb_ra8e1`, `fpb_ra4t1`).
 
 const std = @import("std");

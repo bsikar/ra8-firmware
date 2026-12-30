@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 564" width="920" role="img" aria-label="I/O fabric pure-Zig dependency graph. Adapters (if_ra8_vfs, ra8_posix, ra8_wear_level) converge onto ra8_io and fw_fs; ra8_usb_core depends on ra8_usb_pal. fw_ftl and ra8_sdmmc_spi are decoupled leaves with zero internal edges to the filesystem layer.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 564" width="920" role="img" aria-label="I/O fabric Zig dependency graph. Adapters (if_ra8_vfs, ra8_posix, ra8_wear_level) converge onto ra8_io and fw_fs; ra8_usb_core depends on ra8_usb_pal. fw_ftl and ra8_sdmmc_spi are decoupled leaves with zero internal edges to the filesystem layer.">
   <defs>
     <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
@@ -51,13 +51,13 @@
     <text x="567" y="127" text-anchor="middle" fill="#57606a" font-size="9">NOR wear-level backend</text>
     <rect x="685" y="88" width="192" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="781" y="111" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_usb_core</text>
-    <text x="781" y="127" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig USB stack</text>
+    <text x="781" y="127" text-anchor="middle" fill="#57606a" font-size="9">Zig USB stack</text>
     <rect x="90" y="200" width="230" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
     <text x="205" y="223" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">ra8_io</text>
     <text x="205" y="239" text-anchor="middle" fill="#57606a" font-size="9">block + stream fabric</text>
     <rect x="370" y="200" width="240" height="52" rx="5" fill="#fdfdfb" stroke="#0969da" stroke-width="1.4"/>
     <text x="490" y="223" text-anchor="middle" fill="#0969da" font-size="10" font-weight="bold">fw_fs</text>
-    <text x="490" y="239" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig FAT + exFAT</text>
+    <text x="490" y="239" text-anchor="middle" fill="#57606a" font-size="9">Zig FAT + exFAT</text>
     <rect x="685" y="200" width="192" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="781" y="223" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_usb_pal</text>
     <text x="781" y="239" text-anchor="middle" fill="#57606a" font-size="9">RA8 USBHS/FS PAL</text>
@@ -72,7 +72,7 @@
     <text x="34" y="440" fill="#57606a" font-size="9">down: ra8_io -&gt; if (6), ra8_wear_level -&gt; fw_core (3), ra8_io -&gt; fw_compress (2), fw_ftl -&gt; if/fw_core (1),</text>
     <text x="34" y="456" fill="#57606a" font-size="9">      ra8_wear_level/ra8_usb_core/ra8_usb_pal/ra8_sdmmc_spi -&gt; ra8_hal (1), ra8_posix -&gt; if/fw_mem/fw_core (1)</text>
     <text x="34" y="472" fill="#57606a" font-size="9">in:   fw_rabook_import -&gt; fw_fs (4), fw_rabook_compile -&gt; fw_fs (3), ra8_tcpip -&gt; ra8_io (2), ra8_sdfont/fw_epub -&gt; fw_fs (2)</text>
-    <text x="24" y="510" fill="#57606a" font-size="9">Pure-Zig refactoring removed the old upward layer leak: ra8_sdmmc_spi no longer touches fw_fs and reaches only ra8_hal + fw_core.</text>
+    <text x="24" y="510" fill="#57606a" font-size="9">Zig refactoring removed the old upward layer leak: ra8_sdmmc_spi no longer touches fw_fs and reaches only ra8_hal + fw_core.</text>
     <text x="24" y="526" fill="#57606a" font-size="9">fw_ftl is now chip-agnostic (libs/if + fw_core only), while ra8_io and fw_fs form the two-node waist for VFS, POSIX, and wear-leveling.</text>
     <text x="24" y="542" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/ (8 domains; sibling ra8-dap-ereader imports fw_fs).</text>
   </g>

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_drv_rtc`: Standalone zero-dependency pure-Zig RA8P1 RTC, VBATT
+//! `fw_drv_rtc`: Standalone zero-dependency Zig RA8P1 RTC, VBATT
 //! backup-domain, and calendar/timezone library.
 
 pub const bus = @import("bus.zig");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public facade for `fw_drv_sensors`: standalone zero-dep pure-Zig touch,
+//! Public facade for `fw_drv_sensors`: standalone zero-dep Zig touch,
 //! magnetic cover, ambient light, 3-axis accelerometer drivers (`TT21100`,
 //! `DRV5032` Hall cover, `OPT4001` ALS, `LIS2DTW12` Accel), CRC-32 `'SCAL'`
 //! NVM calibration (`calibration`), and unified fault-isolated `SensorHub`

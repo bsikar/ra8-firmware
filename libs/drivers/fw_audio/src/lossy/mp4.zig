@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-heap ISO BMFF / MP4 (M4A/M4B) demuxer with sample-accurate
+//! Zig zero-heap ISO BMFF / MP4 (M4A/M4B) demuxer with sample-accurate
 //! seek (`stts`/`stsc`/`stsz`/`stco`/`co64`/`elst`), AAC `esds` descriptor
 //! extraction, iTunes `ilst` metadata/cover-art parser, and M4B audiobook
 //! chapter parser supporting both Nero `chpl` and QuickTime `tref/chap` tracks.

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module facade for `ra8_dfu` (zero `export fn` / `extern fn` in
+//! Zig module facade for `ra8_dfu` (zero `export fn` / `extern fn` in
 //! production sources; MRAM `linksection` placements preserved).
 
 pub const crc32 = @import("crc32");

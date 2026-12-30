@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig build graph for `libs/boards/fw_board_rp2350` (Raspberry Pi RP2350 /
+//! Zig build graph for `libs/boards/fw_board_rp2350` (Raspberry Pi RP2350 /
 //! Armv8-M Cortex-M33 board package + bootable freestanding ELF demo).
 
 const std = @import("std");

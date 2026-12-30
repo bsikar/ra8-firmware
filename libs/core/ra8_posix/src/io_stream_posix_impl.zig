@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig implementation of the raw-descriptor byte-stream backend
+//! Zig implementation of the raw-descriptor byte-stream backend
 
 const std = @import("std");
 const t = @import("posix_types.zig");

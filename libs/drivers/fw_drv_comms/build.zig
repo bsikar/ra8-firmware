@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_drv_comms`: standalone zero-dep pure-Zig library for
+//! Build graph for `fw_drv_comms`: standalone zero-dep Zig library for
 //! ESP32-C6 Wi-Fi bridge, reconnect/captive-portal policy, HTTP/1.1 chunked
 //! keep-alive streaming client, OPDS TLS pinning, SDHI block device, LAN drop
 //! server, and FAT32 reader + atomic temp-file writer. Target-agnostic module

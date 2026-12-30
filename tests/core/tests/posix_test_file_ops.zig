@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig POSIX `Ra8TestFile*` helpers (split from `posix_test_helpers.zig`).
+//! Zig POSIX `Ra8TestFile*` helpers (split from `posix_test_helpers.zig`).
 
 const std = @import("std");
 const sys = @import("posix_syscalls.zig");
@@ -34,7 +34,7 @@ const fsync = sys.fsync;
 const renameat = sys.renameat;
 const unlinkat = sys.unlinkat;
 const close = sys.close;
-// ---- Pure-Zig POSIX test file helpers --------------
+// ---- Zig POSIX test file helpers --------------
 pub const ra8_test_file_path_cap: usize = 4096;
 pub const ra8_test_file_leaf_cap: usize = 240;
 pub const ra8_test_file_temp_cap: usize = 256;

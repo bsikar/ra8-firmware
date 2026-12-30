@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `dmac` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `dmac` peripheral register definitions and MMIO accessors.
 
 pub const Ra8DmacAddr = usize;
 pub const ra8_dmac0_base_addr: Ra8DmacAddr = 0x4000A000;

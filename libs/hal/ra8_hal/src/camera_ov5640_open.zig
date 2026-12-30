@@ -20,7 +20,7 @@ pub const Source = abi.Source;
 /// `fw_ov5640_mode_t`: the sensor output mode's ABI width.
 pub const Mode = u8;
 
-/// Optional pure-Zig DI hooks for host tests verifying bring-up order and fault
+/// Optional Zig DI hooks for host tests verifying bring-up order and fault
 /// short-circuiting without linker symbol interposition.
 pub const Hooks = struct {
     probe: *const fn (dev: ?*anyopaque, out_id: ?*u16) u16,

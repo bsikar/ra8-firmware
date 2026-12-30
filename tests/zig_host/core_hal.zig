@@ -3,7 +3,7 @@
 
 //! Core + HAL + mocks host build bundle.
 //!
-//! Collects `ra8_fake_mmap.o`, pure-Zig mock/support modules, and all standard
+//! Collects `ra8_fake_mmap.o`, Zig mock/support modules, and all standard
 //! host Zig archives into a single `CoreHalBundle` that every host test target
 //! attaches to.
 
@@ -24,7 +24,7 @@ pub const CoreHalBundle = struct {
     zig_archives: zig_libs.ZigArchives,
     c6proto: workspace.Package,
 
-    /// Build `ra8_fake_mmap.o`, pure-Zig mock/support modules, and all Zig archives once.
+    /// Build `ra8_fake_mmap.o`, Zig mock/support modules, and all Zig archives once.
     pub fn init(
         b: *std.Build,
         target: std.Build.ResolvedTarget,
@@ -82,7 +82,7 @@ pub const CoreHalBundle = struct {
         };
     }
 
-    /// Attach `ra8_fake_mmap.o`, pure-Zig mock module, all standard Zig archives,
+    /// Attach `ra8_fake_mmap.o`, Zig mock module, all standard Zig archives,
     /// libc/libm, and the Linux host image base pin to a test executable.
     pub fn attach(
         self: CoreHalBundle,

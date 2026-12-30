@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig dependency-injection seams for `fw_core`: `Logger`, `Clock`,
+//! Zig dependency-injection seams for `fw_core`: `Logger`, `Clock`,
 //! `Assert`, and `ErrorSink`.
 //!
 //! Each seam supports BOTH:
@@ -359,7 +359,7 @@ pub const Assert = struct {
         @trap();
     }
 
-    /// Pure-Zig trap handler with zero link-time C symbol dependencies.
+    /// Zig trap handler with zero link-time C symbol dependencies.
     pub const trap: Assert = .{ .ctx = null, .vtable = &trap_vtable };
 
     pub fn fail(self: Assert, tag: []const u8, message: []const u8, code: u32) noreturn {
@@ -437,7 +437,7 @@ pub const Assert = struct {
     }
 };
 
-/// Pure-Zig non-fatal error sink replacing `g_ra8_error_sink_log`.
+/// Zig non-fatal error sink replacing `g_ra8_error_sink_log`.
 pub const ErrorSink = struct {
     ctx: ?*anyopaque = null,
     report_fn: Assert.ReportFn,

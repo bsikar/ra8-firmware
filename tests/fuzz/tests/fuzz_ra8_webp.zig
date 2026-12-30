@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Pure-Zig fuzz harness for `fw_webp.core`.
+//! Zig fuzz harness for `fw_webp.core`.
 
 const std = @import("std");
 const webp_core = @import("fw_webp_core");

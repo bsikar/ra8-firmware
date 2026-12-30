@@ -1,6 +1,6 @@
 # c6_ble_nimble
 
-First-party `ra8_ble_host` GATT peripheral running on EK-RA8D2 + `fw_rtos` over the
+`ra8_ble_host` GATT peripheral running on EK-RA8D2 + `fw_rtos` over the
 ESP32-C6 BLE controller (`ble_hci_c6link` -> `fw_c6link` -> `ESP_HCI_IF`).
 
 ## Behaviour

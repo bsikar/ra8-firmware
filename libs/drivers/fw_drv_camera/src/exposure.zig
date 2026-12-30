@@ -5,7 +5,7 @@
 //! with 50/60 Hz mains anti-banding, highlight-clip protection, and `TPS61052`
 //! flash pre-fire exposure scaling.
 //!
-//! 100% pure-Zig, zero-heap, zero runtime floating-point (`libm`) dependencies.
+//! 100% Zig, zero-heap, zero runtime floating-point (`libm`) dependencies.
 
 const std = @import("std");
 const bus_mod = @import("bus.zig");

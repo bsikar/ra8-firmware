@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone pure-Zig 0.17.0 build graph for `ra8_verify` (RFC 0002 Rev 2 §2):
+//! Standalone Zig 0.17.0 build graph for `ra8_verify` (RFC 0002 Rev 2 §2):
 //! unified `<app>/verify.zon` schema, `hil.conf` converter, `check-parity`,
 //! `manifest export-json`, `diff-legacy`, and `affected` closure engine.
 

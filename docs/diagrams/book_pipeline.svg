@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 682" width="1040" role="img" aria-label="Book pipeline pure-Zig dependency graph. Top-level readers and compilers (fw_rabook_import, fw_comic, fw_zoom, fw_longstrip, fw_rabook_compile, fw_epub, fw_unarch) converge onto containers (fw_book, fw_jof) and first-party pure-Zig codecs (fw_imgdec, fw_webp, fw_xml, fw_compress, fw_deflate, fw_xz).">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 682" width="1040" role="img" aria-label="Book pipeline Zig dependency graph. Top-level readers and compilers (fw_rabook_import, fw_comic, fw_zoom, fw_longstrip, fw_rabook_compile, fw_epub, fw_unarch) converge onto containers (fw_book, fw_jof) and Zig codecs (fw_imgdec, fw_webp, fw_xml, fw_compress, fw_deflate, fw_xz).">
   <defs>
     <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
@@ -119,10 +119,10 @@
     <text x="640" y="353" text-anchor="middle" fill="#57606a" font-size="9">band-tile atlas</text>
     <rect x="772" y="314" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="880" y="337" text-anchor="middle" fill="#1b1f24" font-size="10">fw_webp</text>
-    <text x="880" y="353" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig WebP codec</text>
+    <text x="880" y="353" text-anchor="middle" fill="#57606a" font-size="9">Zig WebP codec</text>
     <rect x="52" y="432" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="160" y="455" text-anchor="middle" fill="#1b1f24" font-size="10">fw_deflate</text>
-    <text x="160" y="471" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig inflate/deflate</text>
+    <text x="160" y="471" text-anchor="middle" fill="#57606a" font-size="9">Zig inflate/deflate</text>
     <rect x="292" y="432" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="400" y="455" text-anchor="middle" fill="#1b1f24" font-size="10">fw_compress</text>
     <text x="400" y="471" text-anchor="middle" fill="#57606a" font-size="9">compression facade</text>
@@ -131,13 +131,13 @@
     <text x="640" y="471" text-anchor="middle" fill="#57606a" font-size="9">unified image decode</text>
     <rect x="772" y="432" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
     <text x="880" y="455" text-anchor="middle" fill="#1b1f24" font-size="10">fw_xz</text>
-    <text x="880" y="471" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig LZMA2 / XZ</text>
+    <text x="880" y="471" text-anchor="middle" fill="#57606a" font-size="9">Zig LZMA2 / XZ</text>
     <rect x="20" y="522" width="1000" height="84" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
     <text x="34" y="540" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
     <text x="34" y="558" fill="#57606a" font-size="9">down: fw_book -&gt; fw_core (15), fw_unarch -&gt; fw_core (11), fw_rabook_compile -&gt; fw_core (11), fw_epub -&gt; fw_core (7),</text>
     <text x="34" y="574" fill="#57606a" font-size="9">      fw_book -&gt; fw_mem (7), fw_rabook_import -&gt; fw_core (5), fw_zoom -&gt; fw_gfx (4), fw_rabook_import -&gt; fw_fs (4), fw_jof -&gt; fw_jpeg (2)</text>
     <text x="34" y="590" fill="#57606a" font-size="9">in:   ra8_io -&gt; fw_compress (2), fw_reflow -&gt; fw_imgdec (2), fw_jpeg -&gt; fw_imgdec (1), fw_fmt -&gt; fw_book/fw_jof/fw_webp/fw_imgdec (1)</text>
-    <text x="24" y="628" fill="#57606a" font-size="9">All 15 packages are first-party pure Zig: legacy C codecs (miniz, xz, WebP wrappers) are retired into fw_deflate, fw_xz, and fw_webp.</text>
+    <text x="24" y="628" fill="#57606a" font-size="9">All 15 packages are Zig: legacy C codecs (miniz, xz, WebP wrappers) are retired into fw_deflate, fw_xz, and fw_webp.</text>
     <text x="24" y="644" fill="#57606a" font-size="9">fw_imgdec (21 inbound @imports across 6 callers) and fw_book / fw_jof form the convergence waist; top readers stay decoupled from raw codecs.</text>
     <text x="24" y="660" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/codecs/ and sibling ra8-dap-ereader/packages/.</text>
   </g>

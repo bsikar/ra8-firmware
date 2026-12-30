@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig zero-heap FLAC metadata parser (RFC 9639 / RA8FW-1666):
+//! Zig zero-heap FLAC metadata parser (RFC 9639 / RA8FW-1666):
 //! STREAMINFO, SEEKTABLE (with sample lookup), VORBIS_COMMENT zero-copy
 //! iterator/lookup, embedded PICTURE extractor, and optional ID3v2 prefix skip.
 

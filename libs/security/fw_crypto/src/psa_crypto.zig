@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig entry points for `fw_crypto` over the Zig implementation
+//! Zig entry points for `fw_crypto` over the Zig implementation
 //! behind it. This is the only file that speaks in raw pointers: it turns
 //! each `(ptr, len)` pair into a slice, preserves the "null out the output
 //! first" ordering, and hands the rest to `internal/facade.zig`.

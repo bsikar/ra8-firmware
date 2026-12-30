@@ -1,8 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone freestanding-capable Zig 0.17.0 package implementing a first-party
-//! TrueType/OpenType outline parser and scanline glyph rasterizer (`fw_ttf`).
+//! Standalone freestanding-capable Zig 0.17.0 package implementing a //! TrueType/OpenType outline parser and scanline glyph rasterizer (`fw_ttf`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

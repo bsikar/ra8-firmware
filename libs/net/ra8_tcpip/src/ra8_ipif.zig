@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig facade for `ra8_ipif` (delegates directly to `net_types.ipif`).
+//! Zig facade for `ra8_ipif` (delegates directly to `net_types.ipif`).
 
 const fw_wifi = @import("fw_wifi");
 const nt = @import("net_types");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the container panel declared in `fw_widget`:
+//! Zig API for the container panel declared in `fw_widget`:
 //! `fw_widget_panel_vtable`, `fw_widget_panel_init` and
 //! `fw_widget_panel_compose`.
 //!
@@ -71,7 +71,7 @@ pub const Panel = extern struct {
 };
 
 /// Test-only seam allowing `tests/panel.zig` to record flat-op sequencing in
-/// pure Zig without link-time `export fn` overrides. Dead-code eliminated in
+/// Zig without link-time `export fn` overrides. Dead-code eliminated in
 /// all non-test builds.
 pub const TestOps = struct {
     layout_stack: *const fn (widgets: []Widget, frame: *const Rect, axis: Axis, gap: i16, pad: i16, box_scratch: ?*Box, box_cap: u16) u16,

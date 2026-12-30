@@ -1,7 +1,7 @@
 # ra8-firmware Documentation
 
-Reference shelf for `bsikar/ra8-firmware` (pure-Zig bare-metal firmware for
-Renesas RA microcontrollers). Every first-party library is documented inline
+Reference shelf for `bsikar/ra8-firmware` (bare-metal Zig firmware for
+Renesas RA microcontrollers). Every library is documented inline
 with Zig `//!` / `///` doc comments (`zig build-lib -femit-docs` ->
 `/api/zig/<lib>/`; doc helpers live in `just/docs.just`).
 
@@ -30,13 +30,13 @@ and `STYLE_GUIDE.md` before changing shipping code.
 
 - [`READER_FORMATS.md`](READER_FORMATS.md) -- e-reader codecs, typography, storage stack, and out-of-repo format ownership
 - [`EPUB_CONFORMANCE.md`](EPUB_CONFORMANCE.md) -- EPUB supported subset and degradation contract
-- [`AUDIO_CONFORMANCE.md`](AUDIO_CONFORMANCE.md) -- pure-Zig `fw_audio` codecs, DSP, `AudioSink` ABI, and HIL plan
+- [`AUDIO_CONFORMANCE.md`](AUDIO_CONFORMANCE.md) -- Zig `fw_audio` codecs, DSP, `AudioSink` ABI, and HIL plan
 - [`STACK_CONFORMANCE.md`](STACK_CONFORMANCE.md) -- fuzzing, TLS/crypto, TCP/IP, USB, BLE, RTOS, and flash hardening matrix
-- [`formats/BINARY_FORMATS.md`](formats/BINARY_FORMATS.md) -- first-party binary format specs (`NPU1`, `ROT1`, `NSR1`, `FWAP`)
+- [`formats/BINARY_FORMATS.md`](formats/BINARY_FORMATS.md) -- binary format specs (`NPU1`, `ROT1`, `NSR1`, `FWAP`)
 
 ## Style, Tooling, and Policies
 
-- [`STYLE_GUIDE.md`](STYLE_GUIDE.md) -- pure-Zig style guide, inline test marker, and file-size rules
+- [`STYLE_GUIDE.md`](STYLE_GUIDE.md) -- Zig style guide, inline test marker, and file-size rules
 - [`ZIG_ABI.md`](ZIG_ABI.md) -- `callconv(.c)` boundary representation and safety contract
 - [`TOOLCHAIN.md`](TOOLCHAIN.md) -- pinned compilers, environment matrix, and local validation
 - [`PYTHON_ENVIRONMENTS.md`](PYTHON_ENVIRONMENTS.md) -- repository-local `uv`/`.venv` lock ownership
@@ -57,6 +57,6 @@ and `STYLE_GUIDE.md` before changing shipping code.
 - [`adr/`](adr/README.md) -- Architectural Decision Records (ADRs)
 - [`third_party/`](third_party/README.md) -- third-party component qualification records
 - [`reference/`](reference/README.md) -- committed datasheets, Hardware User's Manuals, and generated `CHAPTER_MAP.md`
-- [`diagrams/`](diagrams/) -- pure-Zig architectural and subsystem blueprint SVGs
+- [`diagrams/`](diagrams/) -- Zig architectural and subsystem blueprint SVGs
 - [`pinouts/`](pinouts/README.md) -- generated RA8D2/RA8P1 pinout matrices
 - [`sbom/`](sbom/patches/README.md) -- CycloneDX SBOM and patch registry

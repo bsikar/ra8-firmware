@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig host test double for `ra8_board_ek_ra8d2` used by `ra8_display_pal` unit tests.
+//! Zig host test double for `ra8_board_ek_ra8d2` used by `ra8_display_pal` unit tests.
 
 pub const abi = struct {
     pub const PowerOnFn = *const fn () u16;

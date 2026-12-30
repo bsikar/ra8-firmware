@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root of the `ra8_io` archive. Production units are pure Zig; temporary
+//! Root of the `ra8_io` archive. Production units are Zig; temporary
 //! C-ABI compatibility exports are isolated in `compat_exports.zig` (W5C).
 
 const std = @import("std");

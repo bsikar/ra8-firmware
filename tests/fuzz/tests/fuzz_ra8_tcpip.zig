@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `ra8_tcpip` (RA8FW-1712):
+//! Native Zig fuzz suite for `ra8_tcpip` (RA8FW-1712):
 //! exercises Ethernet, ARP, IPv4, ICMP, UDP, TCP wire/state machine,
 //! DHCP, DNS name & response parsing, and live `Stack.onRxFrame` ingress
 //! (including HTTP/1.1-shaped TCP stream segments).

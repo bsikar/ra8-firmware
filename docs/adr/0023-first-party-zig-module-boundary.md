@@ -6,10 +6,10 @@ Accepted -- 2026-12-14 (`RA8FW-1516`).
 
 ## Context
 
-Under the C-to-Zig incremental migration, roughly 53k lines of first-party C/C++
+Under the C-to-Zig incremental migration, roughly 53k lines of C/C++
 headers and the `docs/ZIG_ABI.md` representation contract existed so C callers
 could consume Zig libraries through `*_abi.zig` wrappers (`export fn` +
-`@cImport` / `translate-c`). With `RA8FW-1432` moving all first-party firmware,
+`@cImport` / `translate-c`). With `RA8FW-1432` moving all firmware,
 libraries, shared libraries, and tests to Zig, maintaining internal C headers
 and `*_abi.zig` shims between two Zig modules duplicates every interface,
 forces `translate-c` overhead across internal boundaries, and hides Zig type
@@ -18,7 +18,7 @@ C types.
 
 ## Decision
 
-1. **Direct Zig `@import` for internal boundaries:** First-party packages under
+1. **Direct Zig `@import` for internal boundaries:** packages under
    `libs/` and `apps/shared_libs/` expose native Zig modules in `build.zig` and
    consume one another via direct `@import(...)`.
 2. **Restrict `export fn` / C ABI to external boundaries:** The `docs/ZIG_ABI.md`
@@ -37,7 +37,7 @@ C types.
 
 ## Consequences
 
-- Eliminates duplicate C header + `*_abi.zig` maintenance for first-party Zig
+- Eliminates duplicate C header + `*_abi.zig` maintenance for Zig
   code.
 - `translate-c` is no longer needed on internal library-to-library edges.
 - `ZIG_ABI` boundary audits narrow to genuine SOUP, NSC, and external FFI seams.

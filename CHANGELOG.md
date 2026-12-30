@@ -18,7 +18,7 @@ pure 7-bit ASCII per the project character-encoding policy.
   asserted CFSR cause and reports MMFAR or BFAR as fault addresses only when
   their architectural validity bits are set.
 - **Task runner and source-layout migration** -- developer and CI task entry
-  points now use Just, and first-party applications, examples, tests, and
+  points now use Just, and applications, examples, tests, and
   compiled tools use `src/` and `inc/` ownership conventions. The repository
   has no authored Make-family build metadata; all 13 files named `Makefile`
   and the sole `.mk` input live under `libs/third_party/` as part of pinned

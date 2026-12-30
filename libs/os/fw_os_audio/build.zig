@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_os_audio`: pure-Zig Cortex-M33 (`cpu1`) always-running
-//! audiophile Audio Daemon, typed `fw_rpc` wire protocol, real `fw_audio` DSP
+//! Build graph for `fw_os_audio`: Zig Cortex-M33 (`cpu1`) always-running
+//! audio Daemon, typed `fw_rpc` wire protocol, real `fw_audio` DSP
 //! pipeline backend, WAV/DSD/DoP & FLAC/MP3/AAC/Opus decoders, ID3v2/FLAC/CUE
 //! metadata parsers, TLV320ADC5120 WAV recorder, dual-oscillator clock bank
 //! switcher, DC-offset/underrun watchdog, hardware-sink adapter, lock-free

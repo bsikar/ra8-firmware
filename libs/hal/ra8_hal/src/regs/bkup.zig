@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `bkup` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `bkup` peripheral register definitions and MMIO accessors.
 
 pub const Ra8BkupAddr = usize;
 pub const ra8_bkup_base_addr: Ra8BkupAddr = 0x4001E000;

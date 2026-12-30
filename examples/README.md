@@ -1,7 +1,7 @@
 # examples/
 
 Per-library demos that double as hardware-in-the-loop vehicles. Every app keeps
-pure-Zig sources under `src/` and its manifest (`app.zon`), optional linker
+Zig sources under `src/` and its manifest (`app.zon`), optional linker
 override, docs, and assets at the app root; boot code and linker scripts default
 to the board layer. From the repo root, use `just apps::example::list`,
 `just apps::build <appname>`, and `just apps::emulator::only <appname>`.

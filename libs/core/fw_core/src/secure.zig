@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig constant-time compare and memory scrub unit (zero `export fn`).
+//! Zig constant-time compare and memory scrub unit (zero `export fn`).
 
 const compare = @import("secure_compare");
 const scrub = @import("secure_scrub");

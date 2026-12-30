@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig module root for `ra8_dfu_device` (USBX DFU device class glue).
+//! Zig module root for `ra8_dfu_device` (USBX DFU device class glue).
 
 pub const device = @import("device_api");
 pub const abi = device;

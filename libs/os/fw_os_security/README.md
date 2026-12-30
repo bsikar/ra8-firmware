@@ -1,6 +1,6 @@
 # fw_os_security
 
-Zero-dependency pure-Zig freestanding security library for `fw_os` on
+Zero-dependency Zig freestanding security library for `fw_os` on
 Cortex-M85 (`cpu0`): TrustZone-aware key-slot policy manager, domain-separated
 Ed25519 + SHA-256 `.fwapp` and OTA verifier, encrypted credential store, audit
 log, device identity, TLS pinning, and sealed backups. A/B boot metadata lives
@@ -12,7 +12,7 @@ in `fw_os.OtaManager`; signed N-image update bundles live in `fw_update`.
   `KeyHandle`s, `SecurityDomain` isolation across `non_secure`/`secure_only`/
   `nsc_callable`, `KeyPurpose` bitmasks, `std.crypto.secureZero` scrubbing on
   revoke/zeroize) and monotonic CRC-32 `EpochStore` anti-rollback counter bank.
-- `src/fwapp_verify.zig`: Domain-separated pure-Zig Ed25519 + SHA-256 verifier
+- `src/fwapp_verify.zig`: Domain-separated Zig Ed25519 + SHA-256 verifier
   (`ArtifactVerifier`, `KeyRing` rotation/retirement, `RevocationList` for keys
   and digests, anti-rollback floor checks, and comptime `FwappVerifierBinding`
   / `OtaVerifierBinding` adapters matching `fw_os`).

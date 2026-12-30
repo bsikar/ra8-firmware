@@ -20,7 +20,7 @@ registered series cannot reconstruct exactly.
 
 `functional` patches change runtime or build behavior. `metadata` is deliberately
 narrow: it may change only `.gitattributes`, `.gitignore`, or `.gitmodules`.
-First-party integration files and generated configuration headers belong in the
+integration files and generated configuration headers belong in the
 SBOM registry's `local_files`; they are not represented as fictitious upstream
 patches.
 

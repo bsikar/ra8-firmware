@@ -5,7 +5,7 @@ corresponding to `apps/espresso/sim/src/espresso_plant_core.zig` (RA8FW-2082).
 
 ## Why `.matlab` instead of `.m`?
 
-`ra8-firmware` enforces a zero-tolerance pure-Zig language ledger
+`ra8-firmware` enforces a zero-tolerance Zig language ledger
 (`scripts/checks/check_language_ledger.py`, `MAX_ALLOWLIST_ENTRIES = 0`) that
 treats `.m` as Objective-C. Storing the MATLAB source with the `.matlab`
 extension keeps the repository compliant with CI while preserving the exact
@@ -19,7 +19,7 @@ cp apps/espresso/sim/matlab/espresso_plant_e24.matlab /tmp/espresso_plant_e24.m
 matlab -batch "addpath('/tmp'); espresso_plant_e24"
 ```
 
-## Parity Verification Against Pure Zig
+## Parity Verification Against Zig
 
 Run the cross-model parity gate (requires `zig` on PATH or a pre-captured JSON
 from `zig build run` in `apps/espresso/sim/`):

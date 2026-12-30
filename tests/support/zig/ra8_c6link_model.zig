@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Shared pure-Zig implementation of the bounded C6 link model-test fixture.
+//! Shared Zig implementation of the bounded C6 link model-test fixture.
 
 const std = @import("std");
 const err = @import("fw_core").err;

@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! First-party freestanding Zig 0.17.0 ESP-Hosted SPI transport framing and
+//! freestanding Zig 0.17.0 ESP-Hosted SPI transport framing and
 //! fixed-schema RPC protobuf3 codec (`ra8_c6proto`, RA8FW-1613).
-//! Pure-Zig codec modules live in portable `fw_c6link` (`c6proto` module)
+//! Zig codec modules live in portable `fw_c6link` (`c6proto` module)
 //! and are re-exported here alongside RA8-specific `rpc_types`.
 
 pub const c6proto = @import("c6proto");

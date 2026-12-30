@@ -3,7 +3,7 @@
 
 //! Host fuzzing smoke runners and microbenchmark targets.
 //!
-//! Wires pure-Zig bench targets directly onto `bench_output`, `fw_core`,
+//! Wires Zig bench targets directly onto `bench_output`, `fw_core`,
 //! `ra8_hal`, `fw_gfx`, and `fw_jpeg`.
 
 const std = @import("std");

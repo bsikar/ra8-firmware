@@ -4,7 +4,7 @@ The **non-volatile write-path** member of the USB self-loop matrix: it exercises
 the host-to-device bulk-OUT data phase (SCSI `WRITE(10)`) landing on the onboard
 OSPI flash. The two USB ports are cabled to each other and one image runs both
 stacks -- USBFS (J11) exposes a single writable logical unit backed by a 32 KiB
-window of the IS25LX512M at xSPI CS1, USBHS (J7) is the polled first-party host
+window of the IS25LX512M at xSPI CS1, USBHS (J7) is the polled host
 stack, which writes a deterministic per-LBA pattern across the window in bursts
 and then reads it back and byte-checks every sector. Because the host writes the
 data and reads it back off real flash, this is the validation that the device

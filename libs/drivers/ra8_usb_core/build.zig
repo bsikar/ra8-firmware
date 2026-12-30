@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Standalone freestanding Zig 0.17.0 USB 2.0 Device & Host stack (`ra8_usb_core`).
-//! Exports first-party stack and USBX C-ABI compatibility archive (`ra8_usb_core_runtime`).
+//! Exports stack and USBX C-ABI compatibility archive (`ra8_usb_core_runtime`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

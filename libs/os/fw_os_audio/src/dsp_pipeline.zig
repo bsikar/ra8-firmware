@@ -32,7 +32,7 @@ pub const SourceRead = struct {
     codec_error: bool = false,
 };
 
-/// Pure-Zig vtable supplying decoded normalized stereo `[-1.0, 1.0]` PCM frames
+/// Zig vtable supplying decoded normalized stereo `[-1.0, 1.0]` PCM frames
 /// (implemented by `fw_audio` lossless/lossy decoders or host test generators).
 pub const PcmSource = struct {
     ptr: *anyopaque,
@@ -43,7 +43,7 @@ pub const PcmSource = struct {
     seekMs: *const fn (ctx: *anyopaque, position_ms: u32) bool,
 };
 
-/// Pure-Zig vtable receiving quantized stereo PCM frames ready for I2S/DAC DMA.
+/// Zig vtable receiving quantized stereo PCM frames ready for I2S/DAC DMA.
 pub const PcmSink = struct {
     ptr: *anyopaque,
     /// Consumes stereo 24-bit (sign-extended in `i32`), 16-bit, or 32-bit PCM frames.

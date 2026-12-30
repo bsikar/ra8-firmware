@@ -12,7 +12,7 @@ checkout (mode `0600`).
 `rot_provision.sh`, `rot_keystore.py`, and `rot_patch_pubkey.py` handle the
 firmware signing key ceremony and versioned keystore. Image keygen, `ROT1`
 signing/verification, and `R8EN` ECIES-P256 + AES-128-CTR image
-encryption/decryption live in the pure-Zig host tool `tools/ra8_dfu_tool`
+encryption/decryption live in the Zig host tool `tools/ra8_dfu_tool`
 (invoked via `/bin/bash -p scripts/ci/ra8_dfu_tool.sh`). Run
 `/bin/bash -p scripts/ci/ra8_dfu_tool.sh selftest` to verify the full round-trip
 and tamper-rejection contract locally.

@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `doc` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `doc` peripheral register definitions and MMIO accessors.
 
 pub const Ra8DocAddr = usize;
 pub const ra8_doc_base_addr: Ra8DocAddr = 0x40311000;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig API for the flat container ops of `fw_widget`: the core
+//! Zig API for the flat container ops of `fw_widget`: the core
 //! every widget in this library dispatches through. Five published entry
 //! points live here, `fw_widget_layout_stack`, `_dispatch`, `_invalidate`,
 //! `_damage` and `_render_dirty`, and nothing else does.

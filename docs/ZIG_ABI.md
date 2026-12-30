@@ -3,7 +3,7 @@
 ## Scope
 
 This contract governs every `export fn ... callconv(.c)` boundary in the
-pure-Zig build (`build.zig` + `build.zig.zon`, 0 first-party `.c`/`.h` files).
+Zig build (`build.zig` + `build.zig.zon`, 0 `.c`/`.h` files).
 Internal Zig packages compose via direct `@import`; this ABI contract applies
 only at linker, ISR, TrustZone NSC, and cross-unit `callconv(.c)` boundaries.
 Native Zig slices, error unions, optionals, and allocators never cross this

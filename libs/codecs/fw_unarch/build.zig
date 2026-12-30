@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_unarch`: pure-Zig read seam, tar walker, gzip decoder,
+//! Build graph for `fw_unarch`: Zig read seam, tar walker, gzip decoder,
 //! and XZ container decoder.
 
 const std = @import("std");

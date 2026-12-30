@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! tools/glyph_bench -- pure-Zig host build of the glyph-cache budget sweep.
+//! tools/glyph_bench -- Zig host build of the glyph-cache budget sweep.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

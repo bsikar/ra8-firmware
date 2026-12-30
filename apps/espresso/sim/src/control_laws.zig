@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig deterministic control laws validated against the E24 plant model:
+//! Zig deterministic control laws validated against the E24 plant model:
 //! - Full-cycle Bresenham / sigma-delta mains modulator (zero DC component)
 //! - PID + pump-coupled cold-water inlet enthalpy feedforward
 //! - Full-cycle Bresenham ULKA EX5 pressure/flow PSM controller

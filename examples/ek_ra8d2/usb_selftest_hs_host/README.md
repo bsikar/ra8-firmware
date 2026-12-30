@@ -4,7 +4,7 @@ The board's two USB ports are cabled to each other and ONE image runs BOTH sides
 of the link, then verifies itself on-chip -- no PC in the loop. USBFS (J11) is
 the `usb_msc_mram` Mass-Storage class exposing the 1 MiB MRAM window at
 `0x02000000` as a read-only synthesized FAT16 volume, IRQ-driven through the
-`ux_dcd_ra8_usb` device bridge; USBHS (J7) is the first-party polled host MSC
+`ux_dcd_ra8_usb` device bridge; USBHS (J7) is the polled host MSC
 stack (`ra8_usb_hmsc` + `fw_fs`) in a low-priority `fw_rtos` thread, which mounts
 the volume and memcmp's every raw multi-block `READ(10)` burst against the same
 MRAM bytes read directly. WRITE(10) into the read-only LUN must be rejected, and
@@ -12,7 +12,7 @@ the MRAM is never touched.
 
 The FS device is the speed ceiling, so the HS host serves a full-speed
 downstream device (RHST = FS) -- a path the Mac-attached ladders never exercise.
-What it proves is that the `ra8_usb_core` device stack and the first-party host stack run
+What it proves is that the `ra8_usb_core` device stack and the host stack run
 concurrently in one image, one controller each, and that the SCSI transport
 returns the chip's flash byte for byte with no external host in the loop.
 

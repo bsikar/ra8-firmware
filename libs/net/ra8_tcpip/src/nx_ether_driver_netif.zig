@@ -14,7 +14,7 @@ const worker_stack_bytes: usize = 4096;
 const worker_priority: nt.UINT = 4;
 const worker_period_ticks: nt.ULONG = 1;
 
-/// Pure-Zig DI seam for `ra8_io_netif` calls, enabling isolated host unit tests
+/// Zig DI seam for `ra8_io_netif` calls, enabling isolated host unit tests
 /// without link-time `export fn ra8_io_netif_*` symbol overrides.
 pub const IoOps = struct {
     send: ?*const fn (?*const ra8_io.Netif, ?[*]const u8, u16) u16 = null,

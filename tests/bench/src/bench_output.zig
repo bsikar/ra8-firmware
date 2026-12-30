@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig benchmark output and monotonic timing helper for `tests/bench/*`.
+//! Zig benchmark output and monotonic timing helper for `tests/bench/*`.
 
 const std = @import("std");
 

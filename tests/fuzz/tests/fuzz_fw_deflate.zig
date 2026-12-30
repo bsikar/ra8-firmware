@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native pure-Zig fuzz suite for `fw_deflate` (RA8FW-1715):
+//! Native Zig fuzz suite for `fw_deflate` (RA8FW-1715):
 //! exercises raw RFC 1951 inflate, RFC 1950 zlib, RFC 1952 gzip, and
 //! streaming ZIP central-directory / entry extraction with bounded buffers.
 

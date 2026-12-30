@@ -362,7 +362,7 @@ def _selftest_shared_libs_zig_archive_provenance(
     build: pathlib.Path,
     root: pathlib.Path,
 ) -> list[str]:
-    """Verify libs/codecs Zig archives require a first-party build.zig recipe."""
+    """Verify libs/codecs Zig archives require a build.zig recipe."""
     failures: list[str] = []
     shared_lib = root / "libs" / "codecs" / "longstrip"
     shared_lib.mkdir(parents=True)
@@ -382,7 +382,7 @@ def _selftest_shared_libs_zig_archive_provenance(
     shared_recipe.unlink()
     if core.parse_map_file(shared_map, map_dir=build, repo_root=root)["project_zig_archives"]:
         failures.append("libs/codecs Zig archive without recipe gained approval")
-    # First-party packages in arch/ or multi-archive build.zig recipes (where
+    # packages in arch/ or multi-archive build.zig recipes (where
     # `.name = "<archive>"` differs from the package directory) must be admitted
     # while undeclared sibling names under zig/ continue to fail closed.
     arch_dir = root / "arch" / "armv8m"
@@ -626,7 +626,7 @@ def _selftest_source_asserts(repo_root: pathlib.Path) -> list[str]:
     ):
         failures.append("macro redirect #define assert(...) incorrectly flagged")
 
-    # Pure-Zig POSIX backend check: verify the consolidated Zig module exists
+    # Zig POSIX backend check: verify the consolidated Zig module exists
     # with zero legacy C headers left in libs/core/ra8_posix/.
     posix_dir = repo_root / "libs" / "core" / "ra8_posix"
     posix_zig = posix_dir / "src" / "io_stream_posix.zig"

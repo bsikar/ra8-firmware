@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Public Zig API root for `ra8_wear_level`: first-party freestanding
+//! Public Zig API root for `ra8_wear_level`: freestanding
 //! NOR/NAND flash wear-leveling block storage (`RA8FW-1611`).
 
 pub const types = @import("types.zig");

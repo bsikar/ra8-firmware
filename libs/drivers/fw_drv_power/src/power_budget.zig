@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Real-time Rev 1.1 subsystem power estimator (mW), remaining E-Ink reading
-//! and audiophile playback runtime calculator backed by `MAX17261` telemetry,
+//! and audio playback runtime calculator backed by `MAX17261` telemetry,
 //! and Rev 1.1 `3.0 A` (`3000 mA`) `J201` (JST B4B-XH-A) continuous battery
 //! discharge cap assertion and load-shedding guard. All math is pure integer
 //! fixed-point for deterministic Cortex-M85 freestanding execution.
