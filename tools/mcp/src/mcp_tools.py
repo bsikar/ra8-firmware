@@ -144,7 +144,9 @@ def tool_search_code(args: dict[str, Any]) -> str:
             "-rnI",
             "--exclude-dir=third_party",
             "--exclude-dir=build",
+            "-e",
             pattern,
+            "--",
             *roots,
         ]
     result = run_command(argv, timeout=30)

@@ -35,7 +35,7 @@ edit -> zig fmt -> checks -> git commit
 * Format edited Zig files with `zig fmt`, then run `just checks::local` and
   `just tests::ci_scripts` before pushing.
 * Cross-compiled firmware iteration: `just apps::build blink`,
-  `just apps::emulator::run blink`, `just apps::hardware::flash blink`,
+  `just apps::emulator::only blink`, `just apps::hardware::flash blink`,
   `just apps::hardware::debug blink`.
 * **New applications & tests:** Follow "Adding a New Application" in
   [`AGENTS.md`](AGENTS.md). Place 1:1 package unit tests inline starting at the

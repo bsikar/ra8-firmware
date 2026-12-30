@@ -1,6 +1,6 @@
 # `fw_audio_hil`
 
-EK-RA8D2 (`R7KA8D2KF_CPU0`, 1 GHz, `001086567198`) `fw_audio` PCM source
+EK-RA8D2 (`R7KA8D2KF_CPU0`, 1 GHz) `fw_audio` PCM source
 throughput HIL validation (`RA8FW-1706`).
 
 ## Live Silicon Result (2026-12-19)

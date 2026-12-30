@@ -40,7 +40,7 @@ just                                # grouped target reference
 just setup                          # local Python env and git hooks
 just apps::example::list            # list discovered firmware examples
 just apps::build <app>              # cross-compile one example
-just apps::emulator::run <app>      # boot an example on ra8-emulator
+just apps::emulator::only <app>     # boot an example on ra8-emulator (ra8_eil)
 just tests::build                   # host unit tests
 just tests::ci_scripts              # CI/HIL configuration self-tests
 zig build shapes                    # verify app shape ledger
@@ -88,35 +88,40 @@ Full conventions live in [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md). Key gates
 ## Repository Layout
 
 ```text
-libs/                  Platform libraries, SoC registers, HAL, and portable stacks
-  ra8_hal/             HAL drivers, SoC registers (src/regs/), ext chips (src/ext/), boot (src/boot/)
-  fw_arch_armv8m/      Armv8-M core primitives (SCB, SysTick, exception handling)
-  ra8_posix/           Host-side POSIX filesystem and stream adapters
-  ra8_board_*/         Board profiles, vector tables, and linker scripts
-  if/, if_ra8_*        Hardware-neutral interfaces and RA8 chip adapters
-  fw_*/                Portable firmware subsystems (RTOS, TLS, FS, gfx, NPU, audio)
+libs/                  Domain-grouped platform libraries, SoC registers, HAL, and portable stacks
+  hal/                 RA8 HAL drivers (`ra8_hal/`), MPU (`ra8_mpu/`), and chip adapters (`if_ra8_*`)
+  boards/              Board profiles (`ra8_board_*`, `fw_board_rp2350`), vector tables, linker scripts
+  core/                Core primitives (`fw_arch_armv8m/`, `fw_core/`, `fw_fs/`, `ra8_posix/`, `if/`)
+  os/                  RTOS (`fw_rtos/`), fonts (`fw_fonts/`), graphics (`fw_gfx/`, `fw_widget/`), sync/OTA
+  drivers/             Display, camera, audio, USB, storage, sensor, and power drivers
+  codecs/              Compression, image, font, and layout codecs
+  net/                 TCP/IP (`ra8_tcpip/`), BLE (`ra8_ble_host/`), Wi-Fi, and URL policy (`fw_net_policy/`)
+  security/            TLS 1.3 (`fw_tls/`), PSA crypto (`fw_crypto/`), DFU/RoT/TrustZone NSC
 apps/                  Standalone reference apps (never shared back into libs/)
-examples/              Per-library and per-board demos (auto-discovered via app.zon)
-tests/                 Host-side unit, integration, and build-graph tests
-tools/                 Host tooling (ra8_dev, ra8_gen, ra8_size_gates, check_portability)
+examples/              Flattened per-board demos (`ek_ra8d2/`, `fpb_ra8e1/`, `fpb_ra4t1/`, `ra8p1_foundation/`, `rtos_modules/`)
+tests/                 Host-side unit, integration, fuzz, EIL, and build-graph tests
+tools/                 Host tooling (`ra8_dev`, `ra8_gen`, `ra8_verify`, `ra8_size_gates`, `eil_harness`, `ra8_build_checks`)
 scripts/               builders/, checks/, ci/, dev/, emu/, gen/, git/, hil/, lib/, report/, secrets/
 coprocessor/           ESP32-C6 co-processor build recipe and pins
-docs/                  Durable reference docs, architecture, diagrams, and PDFs
+docs/                  Durable reference docs, architecture, diagrams, SBOM, and vendor PDF index
 ```
 
 ### Adding a New Application
 
-1. Create `examples/<board>/<tier>/.../<newapp>/` with `src/main.zig`,
-   `app.zon` (`.name`, `.stack_bytes`, `.description`, `.libs`/`.uses`), and
-   `README.md` (add `hil.conf` only for HIL/EIL).
+1. Create `examples/<board>/<newapp>/` with `src/main.zig`,
+   `app.zon` (`.name`, `.stack_bytes`, `.description`, `.libs`/`.uses`),
+   `verify.zon` (EIL/HIL verification manifest), and `README.md`.
 2. Reuse `libs/boards/ra8_board_<board>/` for vector tables, boot code, and linker
    scripts.
 3. Run `just apps::build <newapp>` -- discovery is automatic without editing
    the root `build.zig`.
 
-## Key Reference Documents (`docs/reference/`)
+## Key Reference Documents (`docs/reference/README.md`)
 
-- `ra8d2-datasheet.pdf` (R01DS0493EJ) -- electrical specs, pin lists, summary
-- `ra8d2-hardware-user-manual.pdf` (R01UH1065EJ) -- **primary** register reference
-- `ra8d2-technical-brief.pdf` (R01TB0104EJ) -- high-level overview
-- `ra8d2-high-temperature-operation.pdf` (R01AN8060EJ) -- application note
+Proprietary Renesas and Espressif PDFs are gitignored and downloaded locally
+from official vendor links (with SHA-256 checksums in `docs/reference/README.md`):
+
+- `ra8d2-datasheet.pdf` (`R01DS0493EJ0130`) -- electrical specs, pin lists, summary
+- `ra8d2-hardware-user-manual.pdf` (`R01UH1065EJ0130`) -- **primary** register reference
+- `ra8d2-technical-brief.pdf` (`R01TB0104EJ0100`) -- high-level overview
+- `ra8d2-high-temperature-operation.pdf` (`R01AN8060EJ0100`) -- application note

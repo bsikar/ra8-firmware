@@ -225,13 +225,13 @@ RA8P1**, so it is not part of the delta set at all, and the M33 has two caches.
 | M33 (CPU1) C-Cache (code bus) | 16 KB | yes | HUM 2.1.1 p 112 / 2.16.1.1 Table 2.34 p 160 |
 | M33 (CPU1) S-Cache (system bus) | 16 KB | yes | HUM 2.1.1 p 112 / 2.16.1.1 Table 2.34 p 160 |
 
-`DS` is the RA8P1 datasheet R01DS0439EJ0130 Rev.1.30, committed as
-[`ra8p1-datasheet.pdf`](ra8p1-datasheet.pdf), so every DS row above is
-re-checkable from this tree.
+`DS` is the RA8P1 datasheet R01DS0439EJ0130 Rev.1.30 (`ra8p1-datasheet.pdf`;
+see [`docs/reference/README.md`](README.md) for the official Renesas download
+and SHA-256 checksum).
 
 `HUM` is the per-bank split. **Read the substitution note below before citing
 it.** It is re-derived here from the **RA8D2** HUM R01UH1065EJ0130 Rev.1.30,
-committed as [`ra8d2-hardware-user-manual.pdf`](ra8d2-hardware-user-manual.pdf),
+referenced as `ra8d2-hardware-user-manual.pdf` (see [`docs/reference/README.md`](README.md)),
 section 2.1.1 "CPU", printed pp 111-112 (corroborated by section 2.3
 "Implementation Options", `TCM` row p 115 and `CACHE` row p 116) -- because the
 RA8P1 HUM is ~49 MB and is **not** in the tree (see RA8P1 HUM
@@ -343,9 +343,10 @@ here would be region churn outside this reconciliation. Recorded, not changed.
 RA8P1 HUM R01UH1064EJ0130 Rev.1.30 and datasheet R01DS0439EJ0130 Rev.1.30 (both
 read directly and full-text searched -- see the two "Correction" sections above).
 
-> **Verify per claim, not per document.** The RA8P1 **datasheet** is now
-> committed as `docs/reference/ra8p1-datasheet.pdf`, so any claim sourced from
-> it is re-checkable from the tree. The RA8P1 **HUM** is not (it is ~49 MB), so
+> **Verify per claim, not per document.** Proprietary vendor PDFs are not
+> committed to the repository (see [`docs/reference/README.md`](README.md) for
+> official download URLs and SHA-256 checksums for `ra8p1-datasheet.pdf` and
+> `ra8d2-hardware-user-manual.pdf`). The RA8P1 **HUM** is not (it is ~49 MB), so
 > "the manual was searched" is still not something a reader can re-check for
 > HUM-sourced claims. Both corrections above are cases where a
 > line in this file cited the RA8P1 HUM for something the RA8P1 HUM does not say

@@ -287,11 +287,34 @@ pub fn run(alloc: std.mem.Allocator, io: std.Io, args: []const []const u8, out: 
     }
 
     const root = try fs_util.findRepoRoot(a, io);
+    const out_dir = try fs_util.joinRel(a, root, model.out_dir_rel);
+    if (check_only) {
+        var missing_pdf = false;
+        for (model.groups) |grp| {
+            const pdf_full = try fs_util.joinRel(a, root, grp.pdf_rel);
+            if (!fs_util.fileExists(io, pdf_full)) {
+                missing_pdf = true;
+                break;
+            }
+        }
+        if (missing_pdf) {
+            const readme_path = try fs_util.joinRel(a, out_dir, "README.md");
+            const cur = fs_util.readFileAlloc(a, io, readme_path, 8 * 1024 * 1024) catch {
+                try err_out.print("pinouts: missing {s}/README.md\n", .{model.out_dir_rel});
+                return 1;
+            };
+            if (cur.len == 0) {
+                try err_out.print("pinouts: empty {s}/README.md\n", .{model.out_dir_rel});
+                return 1;
+            }
+            try out.print("pinouts: SKIP (vendor datasheet PDFs not present locally; committed {s}/ verified present)\n", .{model.out_dir_rel});
+            return 0;
+        }
+    }
     const files = buildAll(a, io, root) catch |err| {
         try err_out.print("pinouts: {s}\n", .{@errorName(err)});
         return 1;
     };
-    const out_dir = try fs_util.joinRel(a, root, model.out_dir_rel);
 
     if (check_only) {
         var problems: usize = 0;

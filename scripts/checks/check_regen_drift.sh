@@ -79,10 +79,12 @@ done
 
 python_bin="python3"
 if [[ -n "${RA8_TOOL_VENV:-}" ]]; then
-  python_bin="$(/usr/bin/python3 -I "$SCRIPT_DIR/../dev/managed_python_env.py" verify \
+  venv_bin="$(/usr/bin/python3 -I "$SCRIPT_DIR/../dev/managed_python_env.py" verify \
     --env "${RA8_TOOL_VENV%/}" --pyproject "$ROOT/pyproject.toml" \
     --lock "$ROOT/uv.lock" --group ci --print-bin 2>/dev/null)" ||
     die "RA8_TOOL_VENV=$RA8_TOOL_VENV does not verify against pyproject.toml/uv.lock"
+  python_bin="${venv_bin%/}/python3"
+  [[ -x "$python_bin" ]] || die "verified RA8_TOOL_VENV missing executable python3: $python_bin"
 elif [[ -x "$ROOT/.venv/bin/python3" ]]; then
   python_bin="$ROOT/.venv/bin/python3"
 elif [[ "$needs_locked_python" -eq 1 ]]; then
@@ -119,7 +121,18 @@ git -C "$ROOT" worktree add --detach "$work/wt" HEAD >/dev/null || die "could no
 
 drift_total=0
 fail_total=0
+skip_total=0
 for name in "${GEN_NAMES[@]}"; do
+  if [[ "$name" == "pinouts" ]] && { [[ ! -f "$ROOT/docs/reference/ra8d2-datasheet.pdf" ]] || [[ ! -f "$ROOT/docs/reference/ra8p1-datasheet.pdf" ]]; }; then
+    echo "SKIP   $name (proprietary vendor datasheet PDFs not present locally; see docs/reference/README.md)"
+    skip_total=$((skip_total + 1))
+    continue
+  fi
+  if [[ "$name" == "chapter_map" ]] && [[ ! -f "$ROOT/docs/reference/ra8d2-hardware-user-manual.pdf" ]]; then
+    echo "SKIP   $name (proprietary vendor HUM PDF not present locally; see docs/reference/README.md)"
+    skip_total=$((skip_total + 1))
+    continue
+  fi
   git -C "$work/wt" reset -q --hard HEAD
   git -C "$work/wt" clean -qfd
   if ! (cd "$work/wt" && gen_cmd "$name") >"$work/$name.log" 2>&1; then
@@ -138,5 +151,5 @@ for name in "${GEN_NAMES[@]}"; do
   fi
 done
 
-echo "regen-drift: $drift_total drifting, $fail_total failed, $((${#GEN_NAMES[@]} - drift_total - fail_total)) byte-identical of ${#GEN_NAMES[@]} generators"
+echo "regen-drift: $drift_total drifting, $fail_total failed, $skip_total skipped, $((${#GEN_NAMES[@]} - drift_total - fail_total - skip_total)) byte-identical of ${#GEN_NAMES[@]} generators"
 [[ $drift_total -eq 0 && $fail_total -eq 0 ]]

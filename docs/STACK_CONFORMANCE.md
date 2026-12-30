@@ -174,7 +174,7 @@ python3 scripts/checks/check_language_ledger.py
 
 ## EK-RA8D2 Silicon HIL (`RA8FW-1726` / `RA8FW-1756`, 2026-12-19)
 
-Validated on `star` EK-RA8D2 (`001086567198`, 1 GHz):
+Validated on EK-RA8D2 silicon (1 GHz):
 
 - **`fw_tls_endurance_hil` (`RA8FW-1726`)**: `TLS_METRIC|cpu_hz=1000000000|sessions=1000|mss=1460|cyccnt=226035598|cyc_per_session=226035` (`226.0 us/session`, `PASS`)
 - **`fw_rtos_latency_hil` (`RA8FW-1756`)**: `context_switch` p50=`121` cyc, `mpu_module_switch` p50=`628` cyc, `mutex_uncontended` p50=`190` cyc, `mutex_pi_boost_unwind` p50=`982` cyc, `isr_sem_wakeup` p50=`206` cyc, `systick_wheel` p50=`55` cyc, `ipc_ring_roundtrip` p50=`40` cyc (`PASS`)

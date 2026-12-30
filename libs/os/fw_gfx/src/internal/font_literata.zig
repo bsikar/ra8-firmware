@@ -1,5 +1,6 @@
-//! SPDX-License-Identifier: MIT
-//! Copyright (c) 2026 Brighton Sikarskie
+//! SPDX-License-Identifier: MIT AND OFL-1.1
+//! Copyright (c) 2026 Brighton Sikarskie (Zig wrapper, MIT)
+//! Copyright 2017 The Literata Project Authors (embedded glyph atlas derived from Literata under SIL OFL 1.1; see literata_atlas.NOTICE and libs/os/fw_fonts/Literata-OFL.txt)
 //!
 //! Constant-time access to the generated, compact Literata glyph atlas.
 

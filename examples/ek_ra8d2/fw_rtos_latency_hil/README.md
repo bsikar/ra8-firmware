@@ -1,6 +1,6 @@
 # `fw_rtos_latency_hil`
 
-EK-RA8D2 (`R7KA8D2KF_CPU0`, 1 GHz, `001086567198`) Cortex-M85 `DWT->CYCCNT`
+EK-RA8D2 (`R7KA8D2KF_CPU0`, 1 GHz) Cortex-M85 `DWT->CYCCNT`
 characterization of `fw_rtos` (`RA8FW-1756`).
 
 ## Live Silicon Result (2026-12-19)

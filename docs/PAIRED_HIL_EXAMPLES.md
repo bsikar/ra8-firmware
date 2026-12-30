@@ -79,6 +79,6 @@ examples/ek_ra8d2/<app>/
   `115200` baud that does not collide with failure/panic literals, paired with
   negative markers so failing builds abort immediately instead of timing out.
 - **Emulator parity:** Run the built ELF through `ra8-emulator`
-  (`zig build eil -Dboard=ek-ra8d2` or `just apps::emulator::run <app>`) to
+  (`zig build eil -Dboard=ek-ra8d2` or `just apps::emulator::only <app>`) to
   verify the expected verdict line is emitted cleanly on SCI8 with zero
   negative matches or CPU faults before bench runs.

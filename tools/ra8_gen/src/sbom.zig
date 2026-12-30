@@ -428,7 +428,11 @@ pub fn serializeBom(ctx: *Context) ![]u8 {
     try writeKvStr(w, 3, "type", "application", true);
     try writeKvStr(w, 3, "bom-ref", project_name, true);
     try writeKvStr(w, 3, "name", project_name, true);
-    try writeKvStr(w, 3, "version", "unversioned", true);
+    const version_path = try fs_util.joinRel(ctx.alloc, ctx.root, "VERSION");
+    const raw_version = fs_util.readFileAlloc(ctx.alloc, ctx.io, version_path, 256) catch "unversioned";
+    const trimmed_version = std.mem.trim(u8, raw_version, " \t\r\n");
+    const app_version = if (trimmed_version.len > 0) trimmed_version else "unversioned";
+    try writeKvStr(w, 3, "version", app_version, true);
     try writeKvStr(w, 3, "description", "Renesas RA8D2 (Cortex-M85) bare-metal firmware.", false);
     try writeIndent(w, 2);
     try w.writeAll("},\n");

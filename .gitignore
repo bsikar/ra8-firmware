@@ -83,8 +83,9 @@ coverage.out
 # GCC RTL dump files
 *.expand
 
-# Per-page PDF splits of the reference manuals (local browsing aid;
-# derived from the committed parent PDFs, 2+ GB if expanded).
+# Proprietary vendor reference PDFs (never committed; see docs/reference/README.md)
+# and local per-page PDF splits (2+ GB if expanded).
+docs/reference/*.pdf
 docs/reference/ra8d2-datasheet/
 docs/reference/ra8d2-hardware-user-manual/
 docs/reference/ra8d2-high-temperature-operation/
@@ -164,18 +165,9 @@ ra8_emulator_profile.*
 # Host SD-card images built by tools/mkbookimg (test fixtures).
 *.img
 
-# tools/reader_vmem host build artifacts (binary + dSYM + generated page-cache traces)
-tools/reader_vmem/reader_vmem
-tools/reader_vmem/*.trace
-tools/reader_vmem/*.dSYM/
-
 # tools/glyph_bench host build artifacts (binary + dSYM)
 tools/glyph_bench/glyph_bench
 tools/glyph_bench/*.dSYM/
-
-# tools/cache_bench host build artifacts (binary + dSYM) -- were mistakenly tracked
-tools/cache_bench/cache_bench
-tools/cache_bench/*.dSYM/
 
 # Root-of-trust signing keys must never be committed (see scripts/secrets/rot_provision.sh).
 *rot-signing-key*.pem
@@ -213,9 +205,9 @@ tests/fuzz/corpus/**
 /.codegraph/
 
 # Generated fw_widget and fw_gfx font/icon atlases are checked in as source data.
-!libs/fw_widget/src/icons_atlas.bin
-!libs/fw_gfx/src/internal/literata_atlas.bin
-!libs/fw_gfx/src/internal/display_atlases/*.bin
+!libs/os/fw_widget/src/icons_atlas.bin
+!libs/os/fw_gfx/src/internal/literata_atlas.bin
+!libs/os/fw_gfx/src/internal/display_atlases/*.bin
 
 # build logs (never commit)
 .build*.log

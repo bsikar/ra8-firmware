@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:c7af10d4-c07e-519a-ba1a-87904a474a7c",
+  "serialNumber": "urn:uuid:71d4ec93-21ba-5b15-8a91-c5fa90770f00",
   "version": 1,
   "metadata": {
     "tools": [
@@ -14,7 +14,7 @@
       "type": "application",
       "bom-ref": "ra8-firmware",
       "name": "ra8-firmware",
-      "version": "unversioned",
+      "version": "0.1.1",
       "description": "Renesas RA8D2 (Cortex-M85) bare-metal firmware."
     },
     "properties": [
@@ -180,7 +180,7 @@
         },
         {
           "name": "ra8:copyright",
-          "value": "Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. DejaVu changes are in public domain."
+          "value": "Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Copyright (c) 2006 by Tavmjong Bah. All Rights Reserved. DejaVu changes are in public domain."
         },
         {
           "name": "ra8:modified",
@@ -268,6 +268,58 @@
         {
           "name": "ra8:note2",
           "value": "Replaces the previously bundled proprietary Adobe Arno Pro face (a redistribution blocker); see THIRD_PARTY_LICENSES.md."
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "fonts/Ahem",
+      "name": "W3C Ahem (host test fixture font)",
+      "group": "w3c",
+      "version": "WPT",
+      "description": "Deterministic metric test font used strictly in host-side font and layout unit tests.",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC0-1.0"
+          }
+        }
+      ],
+      "copyright": "CC0-1.0 Public Domain Dedication (W3C CSS Test Suite Ahem font); host test fixture only, never linked into firmware.",
+      "purl": "pkg:github/web-platform-tests/wpt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6b9766520466381ecc9a13475fefeb740843ed8fff698c3e54fcd21aaebfccda"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/web-platform-tests/wpt"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ra8:provenance",
+          "value": "open-asset-versioned"
+        },
+        {
+          "name": "ra8:path",
+          "value": "tests/fixtures/ahem.ttf"
+        },
+        {
+          "name": "ra8:fileCount",
+          "value": "1"
+        },
+        {
+          "name": "ra8:modified",
+          "value": "false"
+        },
+        {
+          "name": "ra8:note0",
+          "value": "Embedded in host tests via tests/fixtures/ahem_fixture.zig (SPDX-License-Identifier: MIT AND CC0-1.0)."
         }
       ]
     }

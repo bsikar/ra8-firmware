@@ -192,7 +192,7 @@ SH
 
   # 1. Recovers on attempt 2 after attempt 1 fails
   RA8_POWER_CYCLE_SKIP_SUDO=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
-    "$0" --board ek-ra8d2 --recovery-elf "$fake_elf" --attempts 3 --power-cycle-cmd "$fake_por" >/dev/null
+    "$0" --board ek-ra8d2 --serial 000000000001 --recovery-elf "$fake_elf" --attempts 3 --power-cycle-cmd "$fake_por" >/dev/null
   [ "$(wc -l <"${tmp_dir}/por_calls.log")" -eq 1 ]
 
   # 2. Fails when J-Link always rejects halt within max_attempts
@@ -204,7 +204,7 @@ printf 'ERROR: Cannot connect to the probe\n'
 SH
   chmod +x "$fake_jlink_fail"
   if RA8_POWER_CYCLE_SKIP_SUDO=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink_fail" \
-    "$0" --board ek-ra8d2 --recovery-elf "$fake_elf" --attempts 2 --power-cycle-cmd "$fake_por" >/dev/null 2>&1; then
+    "$0" --board ek-ra8d2 --serial 000000000001 --recovery-elf "$fake_elf" --attempts 2 --power-cycle-cmd "$fake_por" >/dev/null 2>&1; then
     echo "FAIL: always-failing POR recovery did not exit non-zero" >&2
     exit 1
   fi

@@ -212,11 +212,24 @@ pub fn run(alloc: std.mem.Allocator, io: std.Io, args: []const []const u8, out: 
     }
 
     const root = try fs_util.findRepoRoot(a, io);
+    const target = out_override orelse try fs_util.joinRel(a, root, out_rel);
+    const pdf = try fs_util.joinRel(a, root, pdf_rel);
+    if (check_only and !fs_util.fileExists(io, pdf)) {
+        const cur = fs_util.readFileAlloc(a, io, target, 4 * 1024 * 1024) catch {
+            try err_out.print("chapter-map: {s} missing\n", .{target});
+            return 1;
+        };
+        if (cur.len == 0) {
+            try err_out.print("chapter-map: {s} is empty\n", .{target});
+            return 1;
+        }
+        try out.print("chapter-map: SKIP ({s} not present locally; committed {s} verified present)\n", .{ pdf_rel, out_rel });
+        return 0;
+    }
     const md = generateMarkdown(a, io, root) catch |err| {
         try err_out.print("chapter-map: {s}\n", .{@errorName(err)});
         return 1;
     };
-    const target = out_override orelse try fs_util.joinRel(a, root, out_rel);
 
     if (check_only) {
         const cur = fs_util.readFileAlloc(a, io, target, 4 * 1024 * 1024) catch {

@@ -16,6 +16,8 @@
         },
     },
     .paths = .{
+        "LICENSE.txt",
+        "README.md",
         "build.zig",
         "build.zig.zon",
         "libs",

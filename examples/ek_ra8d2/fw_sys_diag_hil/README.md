@@ -1,6 +1,6 @@
 # `fw_sys_diag_hil`
 
-EK-RA8D2 (`R7KA8D2KF_CPU0`, 1 GHz, `001086567198`) `fw_log` + `fw_diag` HIL
+EK-RA8D2 (`R7KA8D2KF_CPU0`, 1 GHz) `fw_log` + `fw_diag` HIL
 validation (`RA8FW-1818`: ring log panic-flush, CRC crashdump, wake-lock power
 governor, interactive shell dispatch).
 

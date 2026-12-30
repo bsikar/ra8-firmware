@@ -42,8 +42,8 @@ ARC_SEC_COUNTER_ADDR = 0x02F2_7E00
 BOOT_STATE_COPY1 = emu.BOOT_STATE_COPY0 + 0x20
 DEFAULT_IMG_VERSION = 7
 DEFAULT_TRIES = 3
-DEFAULT_UART = "/dev/serial/by-id/usb-SEGGER_J-Link_001086567198-if00"
-DEFAULT_JLINK_SN = "1086567198"
+DEFAULT_UART = os.environ.get("RA8_CONSOLE_TTY", "/dev/serial/by-id/usb-SEGGER_J-Link_000000000001-if00")
+DEFAULT_JLINK_SN = os.environ.get("JLINK_SN", os.environ.get("RA8_HIL_SERIAL", "000000000001"))
 DEFAULT_JLINK_DEVICE = "R7KA8D2KF_CPU0"
 DEFAULT_HIL_ROOT = Path(os.environ.get("RA8_CI_ROOT", "/opt/ra8-ci"))
 _HEX_REC_DATA = 0
@@ -57,7 +57,7 @@ def _find_repo_root() -> Path:
     """Walk parents until the repository build.zig marker is found."""
     cur = Path(__file__).resolve()
     for parent in cur.parents:
-        if (parent / "build.zig").is_file() and (parent / "libs" / "ra8_rot").is_dir():
+        if (parent / "build.zig").is_file() and (parent / "libs" / "security" / "ra8_rot").is_dir():
             return parent
     msg = "cannot locate repository root"
     raise RuntimeError(msg)
@@ -466,7 +466,7 @@ def main() -> int:
     ap.add_argument("--key", type=Path, default=None, help="optional RoT private PEM key")
     ap.add_argument("--img-version", type=int, default=DEFAULT_IMG_VERSION)
     ap.add_argument("--hil-root", type=Path, default=DEFAULT_HIL_ROOT)
-    ap.add_argument("--star-host", default="star")
+    ap.add_argument("--star-host", default=os.environ.get("PI_HOST", "hil-host.example"))
     ap.add_argument("--uart", default=DEFAULT_UART)
     ap.add_argument("--jlink-sn", default=DEFAULT_JLINK_SN)
     ap.add_argument("--jlink-device", default=DEFAULT_JLINK_DEVICE)

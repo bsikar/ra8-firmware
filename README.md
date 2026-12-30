@@ -23,15 +23,15 @@ The pure-Zig repository is organized around domain-grouped reusable libraries un
 ```sh
 just apps::example::list  # list the firmware examples
 just apps::build <app>  # cross-compile one, e.g. just apps::build blink
-just apps::emulator::run <app>  # boot it on the emulator, no board
+just apps::emulator::only <app>  # boot it on the emulator (ra8_eil), no board
 just tests::build  # host unit tests
 ```
 
-Run `just` for the grouped target reference. Building requires **Zig 0.17.0** (`zig build` + LLD); on a fresh clone run `just setup` for the repo-local Python environment and git hooks (see [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md)). The emulator package is pinned in `tools/eil_harness/build.zig.zon` and run via `zig build eil` (`just apps::emulator::eil`; see [`docs/DEBUG.md`](docs/DEBUG.md) for GDB, DAP, `--debug`, and `serve`).
+Run `just` for the grouped target reference. Prerequisites: **Zig 0.17.0** (`zig build` + LLD), **`just`** (task runner), and **`uv`** (managed automatically by `just setup` for the repo-local Python environment and git hooks; see [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md)). The `ra8-emulator` package is pinned in `tools/eil_harness/build.zig.zon` (for `zig build eil` / `just apps::emulator::eil` / `just apps::emulator::only <app>`) and `tests/eil/build.zig.zon` (for Tier-2 EIL suites); build the standalone emulator CLI via `just apps::emulator::cli-canary` (see [`docs/DEBUG.md`](docs/DEBUG.md) for GDB, DAP, and `--debug`).
 
 ## Hardware
 
-Board profiles for the four targets live under `libs/boards/ra8_board_*` (detailed specs in [`docs/HARDWARE_BRINGUP.md`](docs/HARDWARE_BRINGUP.md) and [`docs/reference/ra8p1_vs_ra8d2.md`](docs/reference/ra8p1_vs_ra8d2.md)), with all three physical boards exercised across EIL and live HIL. Flashing and debugging physical hardware use SEGGER J-Link (or OpenOCD for RAM-resident debug); configure probe settings in `.env` (`.env.example`) and run `just apps::hardware` to list hardware recipes.
+Board profiles live under `libs/boards/` -- four Renesas RA targets (`ra8_board_ek_ra8d2`, `ra8_board_fpb_ra8e1`, `ra8_board_fpb_ra4t1`, `ra8_board_ra8p1`) plus a portable multi-architecture smoke profile (`fw_board_rp2350`) -- with detailed specs in [`docs/HARDWARE_BRINGUP.md`](docs/HARDWARE_BRINGUP.md) and [`docs/reference/ra8p1_vs_ra8d2.md`](docs/reference/ra8p1_vs_ra8d2.md). All three physical RA boards are exercised across EIL and live HIL. Flashing and debugging physical hardware use SEGGER J-Link (or OpenOCD for RAM-resident debug); configure probe settings in `.env` (`.env.example`) and run `just apps::hardware` to list hardware recipes.
 
 ## RA8 Ecosystem
 

@@ -227,13 +227,13 @@ SH
   local dump_ok=$'2200003C = 72 74 74 5F 6C 6F 67 5F  64 65 6D 6F 3A 20 33 0A  rtt_log_demo: 3\n2200004C = 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  ........'
   RA8_OBJCOPY="$fake_objcopy" RA8_NM="$fake_nm" RA8_JLINK_EXE="$fake_jlink" \
     FAKE_RTT_DUMP="$dump_ok" \
-    "$0" --board ek-ra8d2 --elf "$fake_elf" --expect "rtt_log_demo: 3" \
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "rtt_log_demo: 3" \
     --expect-negative "HardFault|FAIL" --timeout 1 --short-ok >/dev/null
 
   local dump_neg=$'2200003C = 72 74 74 5F 6C 6F 67 5F  64 65 6D 6F 3A 20 33 0A  rtt_log_demo: 3 HardFault'
   if RA8_OBJCOPY="$fake_objcopy" RA8_NM="$fake_nm" RA8_JLINK_EXE="$fake_jlink" \
     FAKE_RTT_DUMP="$dump_neg" \
-    "$0" --board ek-ra8d2 --elf "$fake_elf" --expect "rtt_log_demo: 3" \
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "rtt_log_demo: 3" \
     --expect-negative "HardFault|FAIL" --timeout 1 --short-ok >/dev/null 2>&1; then
     echo "FAIL: negative RTT regex did not fail" >&2
     exit 1
@@ -242,14 +242,14 @@ SH
   local dump_miss=$'2200003C = 00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  rtt_log_demo: 0'
   if RA8_OBJCOPY="$fake_objcopy" RA8_NM="$fake_nm" RA8_JLINK_EXE="$fake_jlink" \
     FAKE_RTT_DUMP="$dump_miss" \
-    "$0" --board ek-ra8d2 --elf "$fake_elf" --expect "rtt_log_demo: 3" \
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "rtt_log_demo: 3" \
     --timeout 1 --short-ok >/dev/null 2>&1; then
     echo "FAIL: missing RTT string did not fail" >&2
     exit 1
   fi
 
   # Missing ELF must fail cleanly before invoking nm/J-Link.
-  if "$0" --board ek-ra8d2 --elf "${tmp_dir}/missing.elf" --expect "rtt_log_demo: 3"     --timeout 1 --short-ok >/dev/null 2>&1; then
+  if "$0" --board ek-ra8d2 --serial 000000000001 --elf "${tmp_dir}/missing.elf" --expect "rtt_log_demo: 3"     --timeout 1 --short-ok >/dev/null 2>&1; then
     echo "FAIL: missing ELF did not fail" >&2
     exit 1
   fi
@@ -261,7 +261,7 @@ SH
 printf '         U s_rtt_up_buf\n'
 SH
   chmod +x "$fake_nm_undef"
-  if RA8_OBJCOPY="$fake_objcopy" RA8_NM="$fake_nm_undef" RA8_JLINK_EXE="$fake_jlink"     FAKE_RTT_DUMP="$dump_ok"     "$0" --board ek-ra8d2 --elf "$fake_elf" --expect "rtt_log_demo: 3"     --timeout 1 --short-ok >/dev/null 2>&1; then
+  if RA8_OBJCOPY="$fake_objcopy" RA8_NM="$fake_nm_undef" RA8_JLINK_EXE="$fake_jlink"     FAKE_RTT_DUMP="$dump_ok"     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "rtt_log_demo: 3"     --timeout 1 --short-ok >/dev/null 2>&1; then
     echo "FAIL: undefined nm symbol did not fail" >&2
     exit 1
   fi
