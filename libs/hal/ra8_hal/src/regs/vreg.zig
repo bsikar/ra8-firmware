@@ -6,6 +6,8 @@ pub const Ra8VregAddr = usize;
 pub const ra8_vreg_sysc_base_addr: Ra8VregAddr = 0x4001E000;
 
 pub const Ra8VregOff = usize;
+/// Legacy RA8M1/D1 DCDCCTL/VCCSEL offsets (absent on RA8D2/RA8P1 silicon, where
+/// OFS2.DCDCEN selects DCDC vs Ext VDD; only LVOCR at 0xAB0 exists under PRCR.PRC1).
 pub const ra8_vreg_off_dcdcctl: Ra8VregOff = 0x440;
 pub const ra8_vreg_off_vccsel: Ra8VregOff = 0x441;
 pub const ra8_vreg_off_lvocr: Ra8VregOff = 0xAB0;

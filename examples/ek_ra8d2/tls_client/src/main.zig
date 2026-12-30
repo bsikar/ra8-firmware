@@ -284,7 +284,9 @@ fn demoSetupOrHalt() void {
     if (board.bringup.run(@ptrCast(&bringup_cfg), @ptrCast(&bringup_out)) != ok) demoPanicHalt();
     if (board.ethernet.init() != ok) demoPanicHalt();
     const rsip_cfg = Ra8RsipConfig{ .run_bist = true };
-    if (hal.rsip.init(@ptrCast(&rsip_cfg)) != ok) demoPanicHalt();
+    const rsip_not_supported: Ra8Err = 0x10B;
+    const rsip_rc = hal.rsip.init(@ptrCast(&rsip_cfg));
+    if (rsip_rc != ok and rsip_rc != rsip_not_supported) demoPanicHalt();
 }
 
 fn demoPrint(s: []const u8) void {

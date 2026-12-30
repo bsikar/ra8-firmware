@@ -19,6 +19,7 @@ pub const off_pllcr: usize = 0x02A;
 pub const off_moscr: usize = 0x032;
 pub const off_hococr: usize = 0x036;
 pub const off_oscsf: usize = 0x03C;
+pub const off_ostdcr: usize = 0x040;
 pub const off_pllccr2: usize = 0x04C;
 pub const off_scickdivcr: usize = 0x054;
 const off_scickcr: usize = 0x055;
@@ -37,6 +38,7 @@ pub const null_ptr: u16 = 0x504;
 
 pub const clock_count: usize = 10;
 pub const moco_hz: u32 = 8_000_000;
+pub const hoco_hz: u32 = 48_000_000;
 pub const cpuclk0_hz: u32 = 1_000_000_000;
 pub const cpuclk1_hz: u32 = 250_000_000;
 pub const iclk_hz: u32 = 250_000_000;
@@ -68,16 +70,36 @@ pub const oscsf_pll1sf: u8 = 5;
 pub const moscwtcr_default: u8 = 0x09;
 pub const moscr_mostp_mask: u8 = 1 << 0;
 pub const hococr_hcstp_mask: u8 = 1 << 0;
-pub const vscr_vscm: u32 = 1 << 0;
-pub const vscr_vscmtsf: u32 = 1 << 4;
+/// VSCR is an 8-bit register at SYSC+0x014 protected by PRCR.PRC1 (HUM Ch 11/13, RA8FW-2457).
+pub const vscr_vscm: u8 = 1 << 0;
+pub const vscr_vscmtsf: u8 = 1 << 4;
+pub const unlock_cgc_lpm: u16 = prcr.key | prcr.grp0_cgc | prcr.grp1_lpm;
+
+/// SYSC.OSTDCR (0x040, PRCR.PRC0): OSTDE[7] enables main oscillation stop
+/// detection; OSTDIE[0] enables the oscillation stop interrupt (HUM p 346, RA8FW-2462).
+pub const ostdcr_ostde: u8 = 1 << 7;
+pub const ostdcr_ostdie: u8 = 1 << 0;
+pub const ostdcr_enable: u8 = ostdcr_ostde | ostdcr_ostdie;
 
 pub const pllcr_run: u8 = 0x00;
 pub const pllcr_stop: u8 = 0x01;
 
-const pllccr_quickstart: u32 = 0xFA02;
+/// Exact 1000 MHz PLL1P from 24 MHz XTAL: PLIDIV=/3 (0x2 -> 8 MHz ref),
+/// PLLMUL = 249 (0xF9 -> x250 = 2000 MHz VCO), PLL1P=/2 -> 1000 MHz (RA8FW-2457).
+const pllccr_quickstart: u32 = 0xF902;
 pub const pllccr2_quickstart: u16 = 0x0451;
 const sckdivcr_quickstart: u32 = 0x3223_3432;
-const sckdivcr2_quickstart: u16 = 0x2020;
+/// SCKDIVCR2: MRICK=/4 (2), [11:8]=/4 (2, matching MRICK rule & safe 250 MHz NPUCLK),
+/// CPUCK1=/4 (2), CPUCK=/1 (0) (RA8FW-2457).
+const sckdivcr2_quickstart: u16 = 0x2220;
+const sckdivcr2_cpuck_mask: u16 = 0x000F;
+const pllccr_pllmul_shift: u5 = 8;
+const pllccr_pllmul_mask: u32 = 0x03FF << pllccr_pllmul_shift;
+const pll1_ref_hz: u32 = 8_000_000;
+const pll1p_div: u32 = 2;
+const pll1_step_hz: u32 = pll1_ref_hz / pll1p_div; // 4 MHz per PLLMUL step
+const pll1_mul_min: u32 = 149; // 150 * 8 MHz = 1200 MHz VCO -> 600 MHz PLL1P
+const pll1_mul_max: u32 = 299; // 300 * 8 MHz = 2400 MHz VCO -> 1200 MHz PLL1P
 pub const sckdivcr2_npuclk_shift: u4 = 8;
 pub const sckdivcr2_npuclk_mask: u16 = 0x0F00;
 /// RA8P1 NPUCLK divider code /2 (500 MHz from 1 GHz PLL1P, R01DS0439EJ0130).
@@ -109,6 +131,44 @@ pub fn defaultTree() [clock_count]u32 {
         pclke_hz,
         fclk_hz,
         mriclk_hz,
+    };
+}
+
+pub fn dividerValue(code: u4) u32 {
+    return switch (code) {
+        0 => 1,
+        1 => 2,
+        2 => 4,
+        3 => 8,
+        4 => 16,
+        5 => 32,
+        6 => 64,
+        else => 1,
+    };
+}
+
+pub fn publishTreeFromSource(state: *State, src_hz: u32, sckdivcr: u32, sckdivcr2: u16) void {
+    const fck_div = dividerValue(@truncate(sckdivcr >> 28));
+    const ick_div = dividerValue(@truncate(sckdivcr >> 24));
+    const pcke_div = dividerValue(@truncate(sckdivcr >> 20));
+    const pcka_div = dividerValue(@truncate(sckdivcr >> 16));
+    const pckb_div = dividerValue(@truncate(sckdivcr >> 8));
+    const pckc_div = dividerValue(@truncate(sckdivcr >> 4));
+    const pckd_div = dividerValue(@truncate(sckdivcr));
+    const cpuck0_div = dividerValue(@truncate(sckdivcr2));
+    const cpuck1_div = dividerValue(@truncate(sckdivcr2 >> 4));
+    const mrick_div = dividerValue(@truncate(sckdivcr2 >> 12));
+    state.clock_hz = .{
+        src_hz / cpuck0_div,
+        src_hz / cpuck1_div,
+        src_hz / ick_div,
+        src_hz / pcka_div,
+        src_hz / pckb_div,
+        src_hz / pckc_div,
+        src_hz / pckd_div,
+        src_hz / pcke_div,
+        src_hz / fck_div,
+        src_hz / mrick_div,
     };
 }
 
@@ -194,11 +254,15 @@ fn stopPll1(regs: anytype) u16 {
     return waitOscsf(regs, oscsf_pll1sf, false);
 }
 
-fn programAndStartPll1(regs: anytype) u16 {
-    regs.writeSys32(off_pllccr, pllccr_quickstart);
+fn programAndStartPll1With(regs: anytype, pllccr_val: u32) u16 {
+    regs.writeSys32(off_pllccr, pllccr_val);
     regs.writeSys16(off_pllccr2, pllccr2_quickstart);
     regs.writeSys8(off_pllcr, pllcr_run);
     return waitOscsf(regs, oscsf_pll1sf, true);
+}
+
+fn programAndStartPll1(regs: anytype) u16 {
+    return programAndStartPll1With(regs, pllccr_quickstart);
 }
 
 fn routeSciclk(regs: anytype) u16 {
@@ -214,8 +278,8 @@ fn routeSciclk(regs: anytype) u16 {
 fn initProtected(regs: anytype, ops: anytype) u16 {
     var err = startMainOsc(regs);
     if (err != ok) return err;
-    regs.writeSys32(off_vscr, vscr_vscm);
-    err = waitSysFlagClear32(regs, off_vscr, vscr_vscmtsf);
+    regs.writeSys8(off_vscr, vscr_vscm);
+    err = waitSysFlag8(regs, off_vscr, vscr_vscmtsf, false);
     if (err != ok) return err;
     err = stopPll1(regs);
     if (err != ok) return err;
@@ -237,7 +301,8 @@ pub fn init(regs: anytype, ops: anytype, state: *State) u16 {
 
     var err: u16 = ok;
     {
-        regs.writeSys16(off_prcr, prcr.unlock_cgc);
+        // Unlock both PRC0 (CGC) and PRC1 (VSCR) across initProtected (RA8FW-2457).
+        regs.writeSys16(off_prcr, unlock_cgc_lpm);
         defer regs.writeSys16(off_prcr, prcr.lock_all);
         err = initProtected(regs, ops);
     }
@@ -274,7 +339,7 @@ pub fn initNpuclk(regs: anytype, ops: anytype) u16 {
     return ok;
 }
 
-pub fn useHoco(regs: anytype, ops: anytype) u16 {
+pub fn useHoco(regs: anytype, ops: anytype, state: *State) u16 {
     {
         regs.writeSys16(off_prcr, prcr.unlock_cgc);
         defer regs.writeSys16(off_prcr, prcr.lock_all);
@@ -288,12 +353,46 @@ pub fn useHoco(regs: anytype, ops: anytype) u16 {
         defer regs.writeSys16(off_prcr, prcr.lock_all);
         regs.writeSys8(off_sckscr, cksel_hoco);
     }
+    publishTreeFromSource(state, hoco_hz, regs.readSys32(off_sckdivcr), regs.readSys16(off_sckdivcr2));
     ops.info("switched to HOCO");
     return ok;
 }
 
+const Pll1Plan = struct {
+    pllccr: u32,
+    cpuck_div_code: u4,
+    pll1p_hz: u32,
+};
+
+/// Solve for a valid PLL1P + SCKDIVCR2.CPUCLK0 divider achieving `target_hz`.
+/// Prefers keeping PLL1P at 1 GHz when an exact power-of-2 CPUCLK0 divider
+/// exists (preserving all bus clocks); otherwise retunes PLLMUL within the
+/// VCO envelope [1200 MHz, 2400 MHz] (PLL1P [600 MHz, 1000 MHz], 4 MHz step).
+pub fn planPll1Target(target_hz: u32) ?Pll1Plan {
+    if (target_hz == 0 or target_hz > cpuclk0_hz) return null;
+    var code: u4 = 0;
+    while (code <= 6) : (code += 1) {
+        const div = dividerValue(code);
+        if (cpuclk0_hz / div == target_hz and cpuclk0_hz % div == 0) {
+            return .{ .pllccr = pllccr_quickstart, .cpuck_div_code = code, .pll1p_hz = cpuclk0_hz };
+        }
+    }
+    code = 0;
+    while (code <= 6) : (code += 1) {
+        const div = dividerValue(code);
+        const need_pll1p: u64 = @as(u64, target_hz) * @as(u64, div);
+        if (need_pll1p < @as(u64, pll1_mul_min + 1) * pll1_step_hz or need_pll1p > cpuclk0_hz) continue;
+        const mul_plus_1: u32 = @intCast((need_pll1p + pll1_step_hz / 2) / pll1_step_hz);
+        if (mul_plus_1 < pll1_mul_min + 1 or mul_plus_1 > pll1_mul_max + 1) continue;
+        const pllmul: u32 = mul_plus_1 - 1;
+        const pllccr_val = (pllccr_quickstart & ~pllccr_pllmul_mask) | ((pllmul << pllccr_pllmul_shift) & pllccr_pllmul_mask);
+        return .{ .pllccr = pllccr_val, .cpuck_div_code = code, .pll1p_hz = mul_plus_1 * pll1_step_hz };
+    }
+    return null;
+}
+
 pub fn switchPll1Target(regs: anytype, ops: anytype, state: *State, new_cpuclk_hz: u32) u16 {
-    if (new_cpuclk_hz == 0) return invalid_arg;
+    const plan = planPll1Target(new_cpuclk_hz) orelse return invalid_arg;
     ops.infoVal("switch pll1 target", new_cpuclk_hz);
 
     {
@@ -307,7 +406,7 @@ pub fn switchPll1Target(regs: anytype, ops: anytype, state: *State, new_cpuclk_h
         regs.writeSys16(off_prcr, prcr.unlock_cgc);
         defer regs.writeSys16(off_prcr, prcr.lock_all);
         pll_err = stopPll1(regs);
-        if (pll_err == ok) pll_err = programAndStartPll1(regs);
+        if (pll_err == ok) pll_err = programAndStartPll1With(regs, plan.pllccr);
         if (pll_err != ok) ops.errVal("pll1 retune failed", pll_err);
     }
     if (pll_err != ok) {
@@ -315,26 +414,42 @@ pub fn switchPll1Target(regs: anytype, ops: anytype, state: *State, new_cpuclk_h
         return pll_err;
     }
 
+    const cur_div1 = regs.readSys32(off_sckdivcr);
+    const sckdivcr_val = if (cur_div1 == 0) sckdivcr_quickstart else cur_div1;
+    const cur_div2 = regs.readSys16(off_sckdivcr2);
+    const base_div2 = if (cur_div2 == 0) sckdivcr2_quickstart else cur_div2;
+    const new_div2 = (base_div2 & ~sckdivcr2_cpuck_mask) | @as(u16, plan.cpuck_div_code);
     {
         regs.writeSys16(off_prcr, prcr.unlock_cgc);
         defer regs.writeSys16(off_prcr, prcr.lock_all);
+        regs.writeSys32(off_sckdivcr, sckdivcr_val);
+        regs.writeSys16(off_sckdivcr2, new_div2);
         regs.writeSys8(off_sckscr, cksel_pll1);
     }
-    publishClocks(state);
-    state.clock_hz[0] = new_cpuclk_hz;
+    publishTreeFromSource(state, plan.pll1p_hz, sckdivcr_val, new_div2);
     return ok;
 }
 
-pub fn enableStopDetection(ops: anytype, state: *State, handler: ?OstdFn, ctx: ?*anyopaque) u16 {
+pub fn enableStopDetection(regs: anytype, ops: anytype, state: *State, handler: ?OstdFn, ctx: ?*anyopaque) u16 {
     const cb = handler orelse return null_ptr;
     state.ostd_handler = cb;
     state.ostd_ctx = ctx;
     state.ostd_enabled = true;
+    {
+        regs.writeSys16(off_prcr, prcr.unlock_cgc);
+        defer regs.writeSys16(off_prcr, prcr.lock_all);
+        regs.writeSys8(off_ostdcr, ostdcr_enable);
+    }
     ops.info("stop detection armed");
     return ok;
 }
 
-pub fn disableStopDetection(ops: anytype, state: *State) u16 {
+pub fn disableStopDetection(regs: anytype, ops: anytype, state: *State) u16 {
+    {
+        regs.writeSys16(off_prcr, prcr.unlock_cgc);
+        defer regs.writeSys16(off_prcr, prcr.lock_all);
+        regs.writeSys8(off_ostdcr, 0);
+    }
     state.ostd_handler = null;
     state.ostd_ctx = null;
     state.ostd_enabled = false;
@@ -385,6 +500,7 @@ const Regs = struct {
     }
     pub fn evalSys8(self: *Regs, off: usize, iter: u32, cond: bool) bool {
         if (off == test_sut.off_oscsf) return !self.stuck_oscsf and iter == 0;
+        if (off == test_sut.off_vscr) return !self.stuck_vscr and iter == 0;
         if (off == test_sut.off_scickcr) {
             if (iter == 0) self.scick_calls += 1;
             if (self.stuck_scick_phase) |p| {
@@ -450,7 +566,12 @@ test "cgc init configures PLL1 tree, MRMS, PFB, and publishes clocks" {
     try std.testing.expectEqual(test_sut.sckdivcr_quickstart, regs.readSys32(test_sut.off_sckdivcr));
     try std.testing.expectEqual(test_sut.cksel_pll1, regs.readSys8(test_sut.off_sckscr));
     try std.testing.expectEqual(@as(u32, 1), regs.readMrm32(test_sut.off_mrcpfb));
-    const want_prcr = [_]u16{ 0xA501, 0xA500, 0xA501, 0xA500 };
+    try std.testing.expectEqual(@as(u32, 0xF902), regs.readSys32(test_sut.off_pllccr));
+    try std.testing.expectEqual(@as(u16, 0x2220), regs.readSys16(test_sut.off_sckdivcr2));
+    try std.testing.expectEqual(test_sut.vscr_vscm, regs.readSys8(test_sut.off_vscr));
+    // Adjacent bytes at 0x015..0x017 must not be clobbered by an 8-bit VSCR write.
+    try std.testing.expectEqual(@as(u8, 0), regs.readSys8(test_sut.off_vscr + 1));
+    const want_prcr = [_]u16{ 0xA503, 0xA500, 0xA501, 0xA500 };
     try std.testing.expectEqualSlices(u16, &want_prcr, regs.prcr[0..regs.np]);
 }
 
@@ -472,21 +593,35 @@ test "useHoco, switchPll1Target, and stop detection guards" {
     var regs = Regs{};
     var ops = Ops{};
     var state = test_sut.State{};
-    try std.testing.expectEqual(test_sut.ok, test_sut.useHoco(&regs, &ops));
+    try std.testing.expectEqual(test_sut.ok, test_sut.useHoco(&regs, &ops, &state));
     try std.testing.expectEqual(test_sut.cksel_hoco, regs.readSys8(test_sut.off_sckscr));
-
-    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.switchPll1Target(&regs, &ops, &state, 0));
-    try std.testing.expectEqual(test_sut.ok, test_sut.switchPll1Target(&regs, &ops, &state, 500_000_000));
     var hz: u32 = 0;
     try std.testing.expectEqual(test_sut.ok, test_sut.getClockHz(&state, 0, &hz));
+    try std.testing.expectEqual(test_sut.hoco_hz, hz);
+
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.switchPll1Target(&regs, &ops, &state, 0));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.switchPll1Target(&regs, &ops, &state, 1_500_000_000));
+    try std.testing.expectEqual(test_sut.ok, test_sut.switchPll1Target(&regs, &ops, &state, 500_000_000));
+    try std.testing.expectEqual(test_sut.ok, test_sut.getClockHz(&state, 0, &hz));
     try std.testing.expectEqual(@as(u32, 500_000_000), hz);
+    try std.testing.expectEqual(@as(u16, 0x2221), regs.readSys16(test_sut.off_sckdivcr2));
+
+    // Non-power-of-two target retunes PLLMUL and updates all derived bus clocks.
+    try std.testing.expectEqual(test_sut.ok, test_sut.switchPll1Target(&regs, &ops, &state, 800_000_000));
+    try std.testing.expectEqual(test_sut.ok, test_sut.getClockHz(&state, 0, &hz));
+    try std.testing.expectEqual(@as(u32, 800_000_000), hz);
+    try std.testing.expectEqual(@as(u32, (199 << 8) | 0x02), regs.readSys32(test_sut.off_pllccr));
+    try std.testing.expectEqual(test_sut.ok, test_sut.getClockHz(&state, 2, &hz));
+    try std.testing.expectEqual(@as(u32, 200_000_000), hz);
 
     var count: u32 = 0;
-    try std.testing.expectEqual(test_sut.null_ptr, test_sut.enableStopDetection(&ops, &state, null, &count));
-    try std.testing.expectEqual(test_sut.ok, test_sut.enableStopDetection(&ops, &state, testOstdCb, &count));
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.enableStopDetection(&regs, &ops, &state, null, &count));
+    try std.testing.expectEqual(test_sut.ok, test_sut.enableStopDetection(&regs, &ops, &state, testOstdCb, &count));
+    try std.testing.expectEqual(test_sut.ostdcr_enable, regs.readSys8(test_sut.off_ostdcr));
     test_sut.fakeTriggerStopDetection(&state);
     try std.testing.expectEqual(@as(u32, 1), count);
-    try std.testing.expectEqual(test_sut.ok, test_sut.disableStopDetection(&ops, &state));
+    try std.testing.expectEqual(test_sut.ok, test_sut.disableStopDetection(&regs, &ops, &state));
+    try std.testing.expectEqual(@as(u8, 0), regs.readSys8(test_sut.off_ostdcr));
     test_sut.fakeTriggerStopDetection(&state);
     try std.testing.expectEqual(@as(u32, 1), count);
 }
@@ -505,8 +640,9 @@ test "cgc initNpuclk sets SCKDIVCR2.NPUCLK to /2 under PRCR" {
 test "useHoco unlocks PRCR around HOCOCR and switchPll1Target propagates PLL timeout" {
     var regs = Regs{};
     var ops = Ops{};
+    var hoco_state = test_sut.State{};
     regs.writeSys8(test_sut.off_hococr, 1);
-    try std.testing.expectEqual(test_sut.ok, test_sut.useHoco(&regs, &ops));
+    try std.testing.expectEqual(test_sut.ok, test_sut.useHoco(&regs, &ops, &hoco_state));
     try std.testing.expectEqual(@as(u8, 0), regs.readSys8(test_sut.off_hococr));
     const want_prcr = [_]u16{ 0xA501, 0xA500, 0xA501, 0xA500 };
     try std.testing.expectEqualSlices(u16, &want_prcr, regs.prcr[0..regs.np]);

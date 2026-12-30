@@ -529,3 +529,56 @@ test "fw_fs facade exposes typed wrappers and BlockDevice DI seam" {
     try std.testing.expectEqual(types.ra8_ok, be.read_block.?(be.ctx, 0, 1, &dst));
     try std.testing.expectEqualSlices(u8, &src, &dst);
 }
+
+test "write_file preserves existing file intact when replacement hits ENOSPC (RA8FW-2513)" {
+    const RamDisk = struct {
+        sectors: [64][512]u8 = @splat(@splat(0)),
+        pub fn readBlocks(self: *@This(), lba: u64, count: u32, dst: []u8) Error!void {
+            if (lba + count > self.sectors.len) return error.OutOfRange;
+            var i: u32 = 0;
+            while (i < count) : (i += 1) {
+                @memcpy(dst[i * 512 .. (i + 1) * 512], &self.sectors[@intCast(lba + i)]);
+            }
+        }
+        pub fn writeBlocks(self: *@This(), lba: u64, count: u32, src: []const u8) Error!void {
+            if (lba + count > self.sectors.len) return error.OutOfRange;
+            var i: u32 = 0;
+            while (i < count) : (i += 1) {
+                @memcpy(&self.sectors[@intCast(lba + i)], src[i * 512 .. (i + 1) * 512]);
+            }
+        }
+        pub fn getGeometry(self: *@This()) Error!BlockDevice.Geometry {
+            return .{ .block_count = self.sectors.len, .block_size = 512 };
+        }
+    };
+
+    var disk = RamDisk{};
+    const bd = BlockDevice.init(&disk);
+    const be = bd.asBackend();
+    var fmt_cfg = types.FsFormatCfg{
+        .type = types.ra8_fs_type_fat12,
+        .label = "TESTVOL",
+    };
+    try std.testing.expectEqual(types.ra8_ok, abi.ra8_fs_format(&be, &fmt_cfg));
+
+    var vol: ?*anyopaque = null;
+    try std.testing.expectEqual(types.ra8_ok, abi.ra8_fs_mount(&be, &vol));
+    defer _ = abi.ra8_fs_unmount(vol);
+
+    const orig = "precious-original-config-bytes";
+    try std.testing.expectEqual(types.ra8_ok, abi.ra8_fs_write_file(vol, "CONFIG.TXT", orig.ptr, orig.len));
+
+    // Attempt an oversized replacement (64 KiB > 32 KiB disk) -> must fail with no_mem
+    // AND leave CONFIG.TXT with its original bytes completely intact.
+    var huge: [40 * 1024]u8 = @splat(0x5A);
+    const rc = abi.ra8_fs_write_file(vol, "CONFIG.TXT", &huge, huge.len);
+    try std.testing.expect(rc != types.ra8_ok);
+
+    var fh: ?*anyopaque = null;
+    try std.testing.expectEqual(types.ra8_ok, abi.ra8_fs_open(vol, "CONFIG.TXT", types.ra8_fs_mode_read, &fh));
+    defer _ = abi.ra8_fs_close(fh);
+    var got: [64]u8 = @splat(0);
+    var got_len: u32 = 0;
+    try std.testing.expectEqual(types.ra8_ok, abi.ra8_fs_read(fh, &got, got.len, &got_len));
+    try std.testing.expectEqualStrings(orig, got[0..got_len]);
+}

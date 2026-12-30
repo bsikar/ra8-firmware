@@ -5,6 +5,8 @@
 //! RA8FW-570). Built as its own object in libra8_hal.a (RA8FW-542).
 
 const common = @import("../hal_common.zig");
+const lpm = @import("../internal/lpm.zig");
+const lpm_direct = @import("lpm.zig");
 const pwr = @import("../internal/pwr.zig");
 
 const tag = "PWR";
@@ -75,13 +77,15 @@ pub fn ra8_pwr_enter_sleep() void {
 }
 
 /// `ra8_err_t ra8_pwr_enter_software_standby(void)`.
+/// On RA8D2/RA8P1, Software Standby is entered via LPSCR.LPMD = 0x5 (PRCR.PRC1)
+/// and SCB.SCR.SLEEPDEEP = 1 before DSB+WFI (HUM Ch 11.2.18/11.2.20), not
+/// legacy SBYCR.SSBY (RA8FW-2455).
 pub fn ra8_pwr_enter_software_standby() u16 {
     if (!block.anyArmed()) {
         common.logError(tag, "software_standby with no wake source armed");
         return common.err_invalid_state;
     }
-    pwr.waitForInterrupt();
-    return common.ok;
+    return lpm_direct.enterSleepMasked(lpm.software_standby);
 }
 
 /// `ra8_err_t ra8_pwr_get_clock_hz(ra8_clock_id_t id, uint32_t* out_hz)`.

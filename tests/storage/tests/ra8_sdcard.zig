@@ -96,6 +96,8 @@ fn sdcardSrvRespond(reg: anytype, cmd: u32) void {
 fn sdcardHook() void {
     const reg = soc.sdhi.ra8_sdhi(srv_inst);
     if (reg == null) return;
+    // SD_INFO2.SD_CLK_CTRLEN (bit 13) is a hardware RO status bit asserted when idle.
+    reg.?.*.SD_INFO2 = reg.?.*.SD_INFO2 | (1 << 13);
     reg.?.*.SD_INFO2 = reg.?.*.SD_INFO2 | sdcard_srv_brebwe;
     const cmd: u32 = reg.?.*.SD_CMD;
     if (cmd <= sdcard_srv_cmd_max) {

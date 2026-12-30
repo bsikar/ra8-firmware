@@ -4,6 +4,7 @@
 //! HAL exports for ACMPHS (RA8FW-578). Module-stop control is reached
 //! via `mstp.zig` externs.
 
+const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const acmphs = @import("internal/acmphs.zig");
 
@@ -86,10 +87,29 @@ pub fn ra8_acmphs_channel_deinit(channel: u8) u16 {
     return common.ok;
 }
 
+/// Minimum 200 ns input-switch settle delay (HUM Table 56.3 p 3514):
+/// >= 200 nops at 1 GHz CPUCLK0.
+fn waitInputSettle200ns() void {
+    if (comptime builtin.cpu.arch != .thumb) return;
+    var i: u32 = 0;
+    while (i < 250) : (i += 1) asm volatile ("nop");
+}
+
+/// Switch comparator inputs per HUM Table 56.3 (p 3514, RA8FW-2463): disable
+/// COE, clear CMPSEL0/CMPSEL1 to 0, wait >= 200 ns, program new inputs, and
+/// restore COE if previously enabled.
 pub fn ra8_acmphs_set_inputs(channel: u8, ivpsel: u8, ivrefsel: u8) u16 {
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
+    const ctl_reg = reg(channel, acmphs.off_cmpctl);
+    const saved_ctl = ctl_reg.*;
+    const had_coe = (saved_ctl & acmphs.mask_coe) != 0;
+    if (had_coe) ctl_reg.* = saved_ctl & ~acmphs.mask_coe;
+    reg(channel, acmphs.off_cmpsel0).* = 0;
+    reg(channel, acmphs.off_cmpsel1).* = 0;
+    waitInputSettle200ns();
     reg(channel, acmphs.off_cmpsel0).* = ivpsel;
     reg(channel, acmphs.off_cmpsel1).* = ivrefsel;
+    if (had_coe) ctl_reg.* = saved_ctl;
     return common.ok;
 }
 
@@ -100,9 +120,11 @@ pub fn ra8_acmphs_get_status(channel: u8, out_mask: ?*u8) u16 {
     return common.ok;
 }
 
+/// ACMPHS has no peripheral-side sticky status register (comparator edge
+/// interrupts latch in ICU/NVIC). Do NOT zero CMPCTL here — that would
+/// disable HCEN/CEG/CDFS/COE (RA8FW-2463).
 pub fn ra8_acmphs_clear_status(channel: u8) u16 {
     if (!acmphs.channelOk(channel)) return common.err_invalid_arg;
-    reg(channel, acmphs.off_cmpctl).* = 0;
     return common.ok;
 }
 

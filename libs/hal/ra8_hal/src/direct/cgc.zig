@@ -77,7 +77,7 @@ pub fn ra8_cgc_npuclk_init() u16 {
 }
 
 pub fn ra8_cgc_use_hoco() u16 {
-    return cgc.useHoco(Regs{}, Ops{});
+    return cgc.useHoco(Regs{}, Ops{}, &state);
 }
 
 pub fn ra8_cgc_get_clock_hz(id: u8, out_hz: ?*u32) u16 {
@@ -89,11 +89,11 @@ pub fn ra8_cgc_switch_pll1_target(new_cpuclk_hz: u32) u16 {
 }
 
 pub fn ra8_cgc_enable_stop_detection(handler: ?cgc.OstdFn, ctx: ?*anyopaque) u16 {
-    return cgc.enableStopDetection(Ops{}, &state, handler, ctx);
+    return cgc.enableStopDetection(Regs{}, Ops{}, &state, handler, ctx);
 }
 
 pub fn ra8_cgc_disable_stop_detection() u16 {
-    return cgc.disableStopDetection(Ops{}, &state);
+    return cgc.disableStopDetection(Regs{}, Ops{}, &state);
 }
 
 pub fn ra8_cgc_fake_trigger_stop_detection() void {

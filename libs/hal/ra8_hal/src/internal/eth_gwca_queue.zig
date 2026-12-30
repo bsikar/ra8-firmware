@@ -6,6 +6,19 @@
 //! value so host tests run on in-memory registers. HUM chapter 34.
 //! reloadQueue (RA8FW-764) finished the port and the C file is gone.
 
+/// Non-cacheable shared SRAM window configured in the boot MPU Region 4
+/// (0x2210_0000..0x2219_FFFF, AttrIdx 1). GWCA descriptor rings placed here
+/// avoid 32B cache-line false sharing across 8B/16B descriptors (RA8FW-2197).
+pub const nc_sram_base: usize = 0x2210_0000;
+pub const nc_sram_end: usize = 0x221A_0000;
+
+pub fn isNonCacheableSpan(addr: usize, len: usize) bool {
+    if (len == 0) return false;
+    const end = @addWithOverflow(addr, len);
+    if (end[1] != 0) return false;
+    return addr >= nc_sram_base and end[0] <= nc_sram_end;
+}
+
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 pub const no_data: u16 = 0x10A;
@@ -198,8 +211,29 @@ pub fn txFrame(ops: anytype, chain: ?[*]volatile Desc, depth: u32, tail: ?*u32, 
     if (err != ok) return err;
     const buf = decodePtr(&ch[slot]) orelse return invalid_arg;
     @memcpy(buf[0..len], f[0..len]);
+    const OpsT = switch (@typeInfo(@TypeOf(ops))) {
+        .pointer => |p| p.child,
+        else => @TypeOf(ops),
+    };
+    // Flush TX payload buffer from D-cache and order writes before publishing
+    // DT = FSINGLE so GWCA DMA never reads stale RAM (RA8FW-2197).
+    if (@hasDecl(OpsT, "dcacheClean")) {
+        if (!isNonCacheableSpan(@intFromPtr(buf), len)) {
+            const cln_err = ops.dcacheClean(buf, len);
+            if (cln_err != ok) return cln_err;
+        }
+    }
+    if (@hasDecl(OpsT, "dsb")) ops.dsb();
     setDs(&ch[slot], len);
     setDt(&ch[slot], dt_fsingle);
+    if (@hasDecl(OpsT, "dcacheClean")) {
+        const desc_ptr: *const anyopaque = @ptrCast(@volatileCast(&ch[slot]));
+        if (!isNonCacheableSpan(@intFromPtr(desc_ptr), @sizeOf(Desc))) {
+            const desc_err = ops.dcacheClean(desc_ptr, @sizeOf(Desc));
+            if (desc_err != ok) return desc_err;
+        }
+    }
+    if (@hasDecl(OpsT, "dsb")) ops.dsb();
     t.* = (slot + 1) % (depth - 1);
     return ok;
 }
@@ -427,4 +461,38 @@ test "reloadQueue times out and logs when BALR never clears" {
     try std.testing.expectEqual(test_sut.balr_spin, f.polls);
     try std.testing.expectEqual(test_sut.gwdcc_balr, f.gwdcc_regs[0]);
     try std.testing.expectEqual(@as(u8, 1), f.errors);
+}
+
+test "txFrame cleans payload+descriptor and orders dsb before/after DT=FSINGLE (RA8FW-2197)" {
+    const TxOps = struct {
+        events: [8]u8 = @splat(0),
+        n: usize = 0,
+        pub fn nullPtr(_: *@This(), _: [:0]const u8) u16 {
+            return test_sut.null_ptr;
+        }
+        pub fn dcacheClean(self: *@This(), _: ?*const anyopaque, _: u32) u16 {
+            self.events[self.n] = 'C';
+            self.n += 1;
+            return test_sut.ok;
+        }
+        pub fn dsb(self: *@This()) void {
+            self.events[self.n] = 'D';
+            self.n += 1;
+        }
+    };
+    const S = struct {
+        var tx_buf: [64]u8 = @splat(0);
+    };
+    if (@intFromPtr(&S.tx_buf) >= (@as(usize, 1) << 40)) return error.SkipZigTest;
+    var chain: [3]test_sut.Desc = @splat(.{});
+    var ops = TxOps{};
+    try std.testing.expectEqual(test_sut.ok, test_sut.initRing(&ops, &chain, 3, 32));
+    try std.testing.expectEqual(test_sut.ok, test_sut.attachBuffers(&ops, &chain, 3, 32, &S.tx_buf));
+    var tail: u32 = 0;
+    const payload = "eth-tx-ok";
+    try std.testing.expectEqual(test_sut.ok, test_sut.txFrame(&ops, &chain, 3, &tail, payload.ptr, payload.len, 32));
+    try std.testing.expectEqualStrings("CDCD", ops.events[0..ops.n]);
+    try std.testing.expectEqual(test_sut.dt_fsingle, test_sut.getDt(&chain[0]));
+    try std.testing.expect(test_sut.isNonCacheableSpan(test_sut.nc_sram_base, 64));
+    try std.testing.expect(!test_sut.isNonCacheableSpan(0x2200_0000, 64));
 }

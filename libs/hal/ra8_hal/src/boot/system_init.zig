@@ -124,8 +124,11 @@ fn enableIcache() void {
 
 /// Run the CCSIDR-driven set/way invalidate (libs/hal/ra8_hal ra8_cache) BEFORE
 /// setting CCR.DC, so no random power-on line content is ever treated as
-/// valid once the cache is enabled.
+/// valid once the cache is enabled. Guard against re-entry when CCR.DC is
+/// already set (e.g. bootloader handoff) so live dirty lines are never
+/// silently discarded by DCISW (RA8FW-2229).
 fn enableDcache() void {
+    if ((read32(scb_ccr) & ccr_dc) != 0) return;
     ra8_cache_dcache_invalidate_all();
     write32(scb_ccr, read32(scb_ccr) | ccr_dc);
     dsb();
@@ -186,8 +189,9 @@ fn setPriorityGrouping() void {
 
 // RBAR attribute bits[4:0] = { SH[4:3], AP[2:1], XN[0] }. The memory TYPE is
 // NOT here: it is the RLAR AttrIndx, which selects the MAIR byte.
-const rbar_attr_ro_x: u32 = 0x06;
-const rbar_attr_rw_xn: u32 = 0x03;
+const rbar_attr_ro_x: u32 = 0x06; // AP=11 (RO any), X
+const rbar_attr_priv_rw_xn: u32 = 0x01; // AP=00 (RW priv only), XN
+const rbar_attr_rw_xn: u32 = 0x03; // AP=01 (RW any), XN
 const mpu_rlar_enable: u32 = 1 << 0;
 const mpu_rlar_attridx_shift: u5 = 1;
 
@@ -248,9 +252,9 @@ fn std_assert_aligned(base: u32, size: u32) void {
 pub fn buildMpuRegions(comptime map: MemoryMap) [5]Region {
     return .{
         Region.fromSpan(map.mram_base, map.mram_size, rbar_attr_ro_x, attridx_normal_wbwa),
-        Region.fromSpan(map.sram_base, map.sram_size, rbar_attr_rw_xn, attridx_normal_wbwa),
+        Region.fromSpan(map.sram_base, map.sram_size, rbar_attr_priv_rw_xn, attridx_normal_wbwa),
         Region.fromSpan(map.sdram_base, map.sdram_size, rbar_attr_rw_xn, attridx_normal_wbwa),
-        Region.fromSpan(map.peri_base, map.peri_size, rbar_attr_rw_xn, attridx_device),
+        Region.fromSpan(map.peri_base, map.peri_size, rbar_attr_priv_rw_xn, attridx_device),
         Region.fromSpan(map.shram_base, map.shram_size, rbar_attr_rw_xn, attridx_noncacheable),
     };
 }
@@ -267,28 +271,40 @@ fn mpuSetRegion(region: u32, r: Region) void {
     write32(mpu_rlar, r.limit | mpu_rlar_enable | (r.attridx << mpu_rlar_attridx_shift));
 }
 
-/// Programme and enable the Cortex-M85 core MPU.
-fn mpuInit() void {
+/// Programme and enable the Cortex-M85 core MPU with full PMSAv8 teardown:
+/// verify DREGION, disable MPU_CTRL between barriers, clear any stale high
+/// regions (e.g. inherited from a bootloader), program the five canonical
+/// regions, and re-enable between barriers (RA8FW-2192).
+fn mpuInit() bool {
+    const dregion = (read32(mpu_type) >> 8) & 0xFF;
+    if (dregion < mpu_regions.len) return false;
+    dsb();
+    write32(mpu_ctrl, 0);
+    dsb();
+    isb();
     write32(mpu_mair0, mpu_mair0_default);
     write32(mpu_mair1, 0);
+    var idx: u32 = mpu_regions.len;
+    while (idx < dregion) : (idx += 1) {
+        write32(mpu_rnr, idx);
+        write32(mpu_rlar, 0);
+    }
     for (mpu_regions, 0..) |r, i| mpuSetRegion(@intCast(i), r);
     dsb();
     write32(mpu_ctrl, mpu_ctrl_enable | mpu_ctrl_privdefena);
     dsb();
     isb();
+    return true;
 }
 
-/// Install the canonical boot memory-attribute map, HAL or raw poke. The two
-/// spellings program byte-identical registers for all five regions; the HAL
-/// additionally disables the MPU before reprogramming and clears stale
-/// high-index regions, neither of which changes a from-reset boot. Returns
-/// false when the part implements fewer regions than the map needs, so the
-/// caller leaves the caches off (a D-cache enabled with no map would see
-/// MMIO as Normal cacheable).
+/// Install the canonical boot memory-attribute map, HAL or raw poke. Both
+/// paths enforce identical permissions, barrier ordering, and stale-region
+/// cleanup. Returns false when the part implements fewer regions than the
+/// map needs, so the caller leaves the caches off (a D-cache enabled with
+/// no map would see MMIO as Normal cacheable).
 fn bootMapInstall() bool {
     if (boot_options.mpu_via_hal) return ra8_mpu.applyBootMap() == 0;
-    mpuInit();
-    return true;
+    return mpuInit();
 }
 
 /// Park forever after a Secure clock-tree bring-up failure so a failed boot

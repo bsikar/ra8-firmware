@@ -7,6 +7,7 @@
 
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
+const prcr = @import("internal/prcr.zig");
 const lvd = @import("internal/lvd.zig");
 const lvd_events = @import("internal/lvd_events.zig");
 
@@ -61,14 +62,20 @@ pub fn ra8_lvd_channel_init(channel: u8, cfg: ?*const lvd.Cfg) u16 {
     const m = mapOf(channel, "lvd_init: bad channel") orelse return lvd.codes.invalid_arg;
     const rc = lvd.validate(m, c.*);
     if (failed(rc, "lvd_init: bad cfg")) return rc;
-    lvd.programCmpcr(hw, m, c.*);
-    lvd.programCr0Chain(hw, m, c.*);
+    {
+        const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+        defer window.close();
+        lvd.programCmpcr(hw, m, c.*);
+        lvd.programCr0Chain(hw, m, c.*);
+    }
     common.logInfoVal(tag, "lvd_init ch", channel);
     return ok;
 }
 
 pub fn ra8_lvd_channel_deinit(channel: u8) u16 {
     const m = mapOf(channel, "lvd_deinit: bad channel") orelse return lvd.codes.invalid_arg;
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     lvd.deinit(hw, m);
     return ok;
 }
@@ -79,6 +86,8 @@ pub fn ra8_lvd_set_threshold(channel: u8, threshold: u8) u16 {
         _ = failed(lvd.codes.invalid_arg, "lvd_set_threshold: bad threshold");
         return lvd.codes.invalid_arg;
     }
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     lvd.setThreshold(hw, m, threshold);
     return ok;
 }
@@ -90,6 +99,8 @@ pub fn ra8_lvd_set_irq_edge(channel: u8, edge: u8) u16 {
         return lvd.codes.invalid_arg;
     }
     if (!m.has_irq) return lvd.codes.not_supported;
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     lvd.setEdge(hw, m, edge);
     return ok;
 }
@@ -97,6 +108,8 @@ pub fn ra8_lvd_set_irq_edge(channel: u8, edge: u8) u16 {
 pub fn ra8_lvd_set_irq_kind(channel: u8, kind: u8) u16 {
     const m = mapOf(channel, "lvd_set_irq_kind: bad channel") orelse return lvd.codes.invalid_arg;
     if (!m.has_irq) return lvd.codes.not_supported;
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     lvd.setKind(hw, m, kind);
     return ok;
 }

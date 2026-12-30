@@ -70,8 +70,9 @@ pub fn validate(req: *const Request) u16 {
     return ok;
 }
 
-/// Only the fields ra8_dma packed; mode, block count and repeat area
-/// stay zero (normal single-shot transfer).
+/// Pack request fields into the DMAC channel config; arm DTIE whenever a
+/// completion callback is requested so the transfer-end interrupt fires
+/// (RA8FW-2212).
 pub fn pack(req: *const Request) Config {
     return .{
         .src = @truncate(req.src_addr),
@@ -80,6 +81,7 @@ pub fn pack(req: *const Request) Config {
         .width = req.width,
         .src_inc = req.src_inc,
         .dst_inc = req.dst_inc,
+        .enable_dtie = req.on_complete != null,
     };
 }
 
@@ -145,7 +147,10 @@ pub const State = struct {
             else => @TypeOf(ops),
         };
         if (@hasDecl(OpsT, "dsb")) ops.dsb();
-        const derr = ops.dmacStart(ch, &cfg);
+        const derr = if (@hasDecl(OpsT, "dmacStartTriggered"))
+            ops.dmacStartTriggered(ch, &cfg, r.trigger)
+        else
+            ops.dmacStart(ch, &cfg);
         if (derr != ok) {
             self.channels[ch] = .{};
             self.requests[ch] = .{};
@@ -403,4 +408,20 @@ test "fast DMA completion during dmacStart sees registered callback and dsb orde
     try std.testing.expectEqual(@as(?*const dma.Request, null), s.peek(1));
     s.dispatch(1);
     try std.testing.expectEqual(@as(u32, 1), hits);
+}
+
+test "pack sets enable_dtie iff on_complete is non-null (RA8FW-2212)" {
+    const no_cb = dma.Request{ .src_addr = 0x2000_0000, .dst_addr = 0x2000_0100, .count = 4 };
+    try std.testing.expect(!dma.pack(&no_cb).enable_dtie);
+    const dummy = struct {
+        fn cb(_: ?*anyopaque) void {}
+    }.cb;
+    const with_cb = dma.Request{
+        .src_addr = 0x2000_0000,
+        .dst_addr = 0x2000_0100,
+        .count = 4,
+        .trigger = 0x42,
+        .on_complete = dummy,
+    };
+    try std.testing.expect(dma.pack(&with_cb).enable_dtie);
 }

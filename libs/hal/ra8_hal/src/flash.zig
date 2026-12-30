@@ -190,6 +190,89 @@ pub fn ra8_flash_set_rww_disable(disable: bool) u16 {
     return ok;
 }
 
+// SCB / MPU addresses for inline SRAM/ITCM cache & MPU maintenance during
+// Code-MRAM writes (must stay inline so no branch returns to MRAM while the
+// program gate is open, RA8FW-2193).
+const scb_ccr_addr: usize = 0xE000_ED14;
+const scb_ctr_addr: usize = 0xE000_ED7C;
+const mpu_ctrl_addr: usize = 0xE000_ED94;
+const scb_iciallu_addr: usize = 0xE000_EF50;
+const scb_dcimvac_addr: usize = 0xE000_EF5C;
+const scb_dccmvac_addr: usize = 0xE000_EF68;
+const scb_ccr_dc_bit: u32 = 1 << 16;
+const scb_ccr_ic_bit: u32 = 1 << 17;
+const mpu_ctrl_enable_bit: u32 = 1 << 0;
+
+inline fn sramDsb() void {
+    if (comptime builtin.os.tag == .freestanding) {
+        asm volatile ("dsb 0xF" ::: .{ .memory = true });
+    }
+}
+
+inline fn sramIsb() void {
+    if (comptime builtin.os.tag == .freestanding) {
+        asm volatile ("isb 0xF" ::: .{ .memory = true });
+    }
+}
+
+inline fn mpuSaveAndDisableSram() u32 {
+    if (comptime builtin.os.tag != .freestanding) return 0;
+    const reg: *volatile u32 = @ptrFromInt(mpu_ctrl_addr);
+    const saved = reg.*;
+    if ((saved & mpu_ctrl_enable_bit) != 0) {
+        sramDsb();
+        reg.* = 0;
+        sramDsb();
+        sramIsb();
+    }
+    return saved;
+}
+
+inline fn mpuRestoreSram(saved: u32) void {
+    if (comptime builtin.os.tag != .freestanding) return;
+    if ((saved & mpu_ctrl_enable_bit) != 0) {
+        const reg: *volatile u32 = @ptrFromInt(mpu_ctrl_addr);
+        sramDsb();
+        reg.* = saved;
+        sramDsb();
+        sramIsb();
+    }
+}
+
+inline fn dcacheLineBytesSram() usize {
+    if (comptime builtin.os.tag != .freestanding) return 32;
+    const ctr = @as(*const volatile u32, @ptrFromInt(scb_ctr_addr)).*;
+    const dminline: u5 = @truncate((ctr >> 16) & 0x0F);
+    return @as(usize, 4) << dminline;
+}
+
+inline fn dcacheMaintRangeSram(reg_addr: usize, addr: u32, len: usize) void {
+    if (comptime builtin.os.tag != .freestanding) return;
+    if (len == 0) return;
+    const ccr = @as(*const volatile u32, @ptrFromInt(scb_ccr_addr)).*;
+    if ((ccr & scb_ccr_dc_bit) == 0) return;
+    const line = dcacheLineBytesSram();
+    const mask = line - 1;
+    var cur: usize = @as(usize, addr) & ~mask;
+    const end: usize = @as(usize, addr) + len;
+    const maint_reg: *volatile u32 = @ptrFromInt(reg_addr);
+    sramDsb();
+    while (cur < end) : (cur += line) {
+        maint_reg.* = @truncate(cur);
+    }
+    sramDsb();
+}
+
+inline fn icacheInvalidateAllSram() void {
+    if (comptime builtin.os.tag != .freestanding) return;
+    const ccr = @as(*const volatile u32, @ptrFromInt(scb_ccr_addr)).*;
+    if ((ccr & scb_ccr_ic_bit) == 0) return;
+    sramDsb();
+    @as(*volatile u32, @ptrFromInt(scb_iciallu_addr)).* = 0;
+    sramDsb();
+    sramIsb();
+}
+
 fn waitCommitDoneSram(limit: u32) linksection(sram_text) u16 {
     return pollWaitCommitDone(limit);
 }
@@ -198,6 +281,12 @@ fn programWindowSram(mram_addr: u32, src: []const u8, world: u8) linksection(sra
     const irq = common.irqSave();
     defer common.irqRestore(irq);
     const saved_prefetch = ra8_flash_rt.prefetch_on;
+
+    // Region 0 of the boot MPU maps Code MRAM read-only; temporarily disable
+    // the MPU while interrupts are masked so programming stores do not fault
+    // with DACCVIOL, then restore MPU_CTRL before returning (RA8FW-2193).
+    const saved_mpu = mpuSaveAndDisableSram();
+    defer mpuRestoreSram(saved_mpu);
 
     setPrefetchInline(false);
     setHspModeInline(true);
@@ -208,13 +297,21 @@ fn programWindowSram(mram_addr: u32, src: []const u8, world: u8) linksection(sra
         dst[i] = byte;
     }
 
-    common.dsb();
+    // Code MRAM is Normal WBWA; clean D-cache lines covering the write window
+    // before pulsing MRCFLR so written bytes reach the MRAM write buffer.
+    dcacheMaintRangeSram(scb_dccmvac_addr, mram_addr, src.len);
+    sramDsb();
     mramReg16(flash.off_mrcflr).* = flash.mrcflr_key_flush;
 
     const err = waitCommitDoneSram(flash.busy_spin_limit);
     setProgramGateInline(world, false);
     setHspModeInline(false);
     setPrefetchInline(saved_prefetch);
+
+    // Invalidate D-cache over the committed range and I-cache globally so
+    // subsequent reads and fetches observe the newly programmed MRAM words.
+    dcacheMaintRangeSram(scb_dcimvac_addr, mram_addr, src.len);
+    icacheInvalidateAllSram();
     return err;
 }
 

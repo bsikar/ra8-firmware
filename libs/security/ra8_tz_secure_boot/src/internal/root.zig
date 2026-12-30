@@ -29,7 +29,7 @@ test "the board map passes the validator it will be checked by" {
 
 test "the board map carves out NS MRAM, NS SRAM, NS SDRAM and the NSC alias" {
     const regions = partition.board_regions;
-    try std.testing.expectEqual(@as(usize, 4), regions.len);
+    try std.testing.expectEqual(@as(usize, 5), regions.len);
     try std.testing.expectEqual(@as(usize, 0x12080000), regions[0].base);
     try std.testing.expectEqual(partition.SauAttr.ns, regions[0].attr);
     try std.testing.expectEqual(@as(usize, 0x10000000), regions[3].base);

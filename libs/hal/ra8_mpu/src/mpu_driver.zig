@@ -183,6 +183,7 @@ pub const Driver = struct {
         const verdict = self.validateCfg(config);
         if (verdict != .ok) return verdict;
 
+        self.barrier_dsb();
         self.writeReg(off_ctrl, 0);
         self.barrier_dsb();
         self.barrier_isb();
@@ -242,7 +243,10 @@ pub const Driver = struct {
         const implemented = self.dregionCount();
         if (implemented < implementation.boot_region_count) return .invalid_arg;
 
+        self.barrier_dsb();
         self.writeReg(off_ctrl, 0);
+        self.barrier_dsb();
+        self.barrier_isb();
         self.writeReg(off_mair0, implementation.boot_mair0);
         self.writeReg(off_mair1, implementation.boot_mair1);
 
@@ -389,7 +393,10 @@ pub fn applyBootMap() u16 {
         if (implemented < implementation.boot_region_count) {
             return @backingInt(MpuError.invalid_arg);
         }
+        dsb();
         mpu.CTRL = 0;
+        dsb();
+        isb();
         mpu.MAIR0 = implementation.boot_mair0;
         mpu.MAIR1 = implementation.boot_mair1;
         for (implementation.boot_region_count..implemented) |i| {

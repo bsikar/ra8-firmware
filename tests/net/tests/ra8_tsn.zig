@@ -180,9 +180,10 @@ test "tsn get + clear status" {
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_get_status(&mask));
     try std.testing.expectEqual(tsn_regs.ra8_tscr_mask_all, mask);
 
+    // RA8FW-2464: clear_status must NOT zero TSCR (would turn off TSEN/TSOE).
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_clear_status());
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_get_status(&mask));
-    try std.testing.expectEqual(@as(u8, 0), mask);
+    try std.testing.expectEqual(tsn_regs.ra8_tscr_mask_all, mask);
 
     try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_tsn_get_status(null));
 }

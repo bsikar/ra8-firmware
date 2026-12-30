@@ -142,8 +142,9 @@ pub fn ra8_tsn_get_status(out_tscr: ?*u8) u16 {
     return common.ok;
 }
 
+/// TSN has no sticky status flags in TSCR (TSCR only holds TSEN and TSOE
+/// control bits). Do NOT write 0 to TSCR — that powers off the sensor (RA8FW-2464).
 pub fn ra8_tsn_clear_status() u16 {
-    tscr().* = 0;
     return common.ok;
 }
 

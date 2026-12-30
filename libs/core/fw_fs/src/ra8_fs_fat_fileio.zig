@@ -19,10 +19,12 @@ const c = @import("standalone_fs_types.zig");
 const fs_exfat_stream = @import("ra8_fs_exfat_stream.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
 const fs_fat_core = @import("ra8_fs_fat_core.zig");
+const fs_fat_dir = @import("ra8_fs_fat_dir.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 const fs_file = @import("ra8_fs_file.zig");
 const fs_lock = @import("ra8_fs_lock.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
+const fs_stat = @import("ra8_fs_stat.zig");
 const fs_time = @import("ra8_fs_time.zig");
 
 const Mount = c.FsMount;
@@ -32,6 +34,10 @@ const ok: u16 = c.ra8_ok;
 const err_null_ptr: u16 = c.ra8_err_null_ptr;
 const err_invalid_state: u16 = c.ra8_err_invalid_state;
 const err_invalid_size: u16 = c.ra8_err_invalid_size;
+const err_invalid_arg: u16 = c.ra8_err_invalid_arg;
+const err_not_found: u16 = c.ra8_err_not_found;
+const err_access_denied: u16 = c.ra8_err_access_denied;
+const attr_read_only: u8 = @intCast(c.ra8_fs_attr_read_only);
 
 const first_data: u32 = @intCast(c.cluster_first_data);
 const max_file_bytes: u64 = @intCast(c.ra8_fs_fat_max_file_bytes);
@@ -385,6 +391,25 @@ pub fn write_locked(file_opt: ?*File, buf_opt: ?[*]const u8, len: u32) u16 {
 /// calls now that `ra8_fs_open` accepts a writing mode on it -- two
 /// implementations of one verb are two places for it to mean different
 /// things.
+/// Build a sibling 8.3 temporary filename in the same parent directory as `path`
+/// (e.g. `dir/file.bin` -> `dir/~FWFS00.TMP`) for atomic replacement (RA8FW-2513).
+fn build_temp_path(path: [*:0]const u8, attempt: u8, out: *[260]u8) ?[*:0]const u8 {
+    const slice = std.mem.sliceTo(path, 0);
+    var dir_len: usize = 0;
+    for (slice, 0..) |ch, i| {
+        if (ch == '/' or ch == '\\') dir_len = i + 1;
+    }
+    const suffix_len: usize = 11; // "~FWFS00.TMP"
+    if (dir_len + suffix_len + 1 > out.len) return null;
+    if (dir_len > 0) @memcpy(out[0..dir_len], slice[0..dir_len]);
+    var suffix = "~FWFS00.TMP".*;
+    suffix[5] = @intCast('0' + (attempt / 10));
+    suffix[6] = @intCast('0' + (attempt % 10));
+    @memcpy(out[dir_len .. dir_len + suffix_len], &suffix);
+    out[dir_len + suffix_len] = 0;
+    return @ptrCast(out[0 .. dir_len + suffix_len :0].ptr);
+}
+
 pub fn write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) u16 {
     const m = handle orelse return err_null_ptr;
     const p = path orelse return err_null_ptr;
@@ -392,6 +417,57 @@ pub fn write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const 
     if (m.in_use == 0) {
         return err_invalid_state;
     }
+
+    // Check if the target already exists BEFORE opening in write mode so we do
+    // not truncate and destroy existing data on ENOSPC or I/O failure (RA8FW-2513).
+    var st: c.FsStat = .{};
+    const serr = fs_stat.stat_locked(m, p, &st);
+    if (serr == ok) {
+        if (st.is_directory) {
+            return err_invalid_arg;
+        }
+        if ((st.attr & attr_read_only) != 0) {
+            return err_access_denied;
+        }
+        var tmp_buf: [260]u8 = undefined;
+        var tmp_path: ?[*:0]const u8 = null;
+        var attempt: u8 = 0;
+        while (attempt < 16) : (attempt += 1) {
+            const cand = build_temp_path(p, attempt, &tmp_buf) orelse break;
+            var tmp_st: c.FsStat = .{};
+            if (fs_stat.stat_locked(m, cand, &tmp_st) == err_not_found) {
+                tmp_path = cand;
+                break;
+            }
+        }
+        if (tmp_path) |tp| {
+            var tf: ?*File = null;
+            const oe = fs_file.open_locked(m, tp, mode_write, &tf);
+            if (oe != ok) {
+                return oe;
+            }
+            const werr = write_locked(tf, d, len);
+            const cerr = fs_file.close_locked(tf);
+            if (werr != ok or cerr != ok) {
+                _ = fs_fat_dir.unlink_locked(m, tp);
+                return if (werr != ok) werr else cerr;
+            }
+            const uerr = fs_fat_dir.unlink_locked(m, p);
+            if (uerr != ok) {
+                _ = fs_fat_dir.unlink_locked(m, tp);
+                return uerr;
+            }
+            const rerr = fs_fat_dir.rename_locked(m, tp, p);
+            if (rerr != ok) {
+                _ = fs_fat_dir.unlink_locked(m, tp);
+                return rerr;
+            }
+            return ok;
+        }
+    } else if (serr != err_not_found) {
+        return serr;
+    }
+
     var f: ?*File = null;
     const e = fs_file.open_locked(m, p, mode_write, &f);
     if (e != ok) {
@@ -400,6 +476,7 @@ pub fn write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const 
     const werr = write_locked(f, d, len);
     const cerr = fs_file.close_locked(f);
     if (werr != ok) {
+        _ = fs_fat_dir.unlink_locked(m, p);
         return werr;
     }
     return cerr;

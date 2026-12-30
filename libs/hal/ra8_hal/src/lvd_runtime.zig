@@ -4,6 +4,7 @@
 //! HAL exports for the LVD runtime controls (RA8FW-739). The channel map and helpers are in lvd.zig.
 
 const common = @import("hal_common.zig");
+const prcr = @import("internal/prcr.zig");
 const rt = @import("internal/lvd_runtime.zig");
 const lvd_events = @import("internal/lvd_events.zig");
 
@@ -56,38 +57,56 @@ const Lvd = struct {
 };
 
 pub fn ra8_lvd_enable_irq(channel: u8) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.enableIrq(Lvd{}, channel);
 }
 
 pub fn ra8_lvd_disable_irq(channel: u8) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.disableIrq(Lvd{}, channel);
 }
 
 pub fn ra8_lvd_enable_reset(channel: u8) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.enableReset(Lvd{}, channel);
 }
 
 pub fn ra8_lvd_disable_reset(channel: u8) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.disableReset(Lvd{}, channel);
 }
 
 pub fn ra8_lvd_enable_cmpe(channel: u8) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.enableCmpe(Lvd{}, channel);
 }
 
 pub fn ra8_lvd_disable_cmpe(channel: u8) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.disableCmpe(Lvd{}, channel);
 }
 
 pub fn ra8_lvd_set_filter(channel: u8, filter_div: u8, filter_en: bool) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.setFilter(Lvd{}, channel, filter_div, filter_en);
 }
 
 pub fn ra8_lvd_set_hysteresis_mode(channel: u8, hyst: u8) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.setHysteresisMode(Lvd{}, channel, hyst);
 }
 
 pub fn ra8_lvd_set_negate_mode(channel: u8, negate: u8) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.setNegateMode(Lvd{}, channel, negate);
 }
 
@@ -96,5 +115,7 @@ pub fn ra8_lvd_get_status(channel: u8, out: ?*rt.Status) u16 {
 }
 
 pub fn ra8_lvd_clear_status(channel: u8) u16 {
+    const window = prcr.open(@ptrFromInt(prcr.addr), prcr.unlock_pvd);
+    defer window.close();
     return rt.clearStatus(Lvd{}, channel);
 }

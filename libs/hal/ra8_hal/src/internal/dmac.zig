@@ -177,8 +177,15 @@ fn programChannel(reg: *volatile ChannelRegs, cfg: *const Config) void {
     reg.dmint = dmintValue(cfg);
 }
 
-/// `ra8_dmac_start`.
-pub fn start(ops: anytype, channel: u8, cfg_opt: ?*const Config) u16 {
+/// DMTMD.DCTG = 01b: hardware event trigger via ICU.DELSRn (HUM Ch 17.2.10).
+pub const dmtmd_dctg_hw: u16 = 1 << 0;
+/// ICU.DELSRn.DELS[8:0] 9-bit ELC event link mask (HUM Ch 14.2.14).
+pub const delsr_event_mask: u32 = 0x1FF;
+
+/// `ra8_dmac_start` with optional ELC hardware trigger (`trigger == 0` -> software
+/// trigger; `trigger != 0` -> routes `DELSR[ch]` and sets `DMTMD.DCTG = 01b`,
+/// RA8FW-2212).
+pub fn startWithTrigger(ops: anytype, channel: u8, cfg_opt: ?*const Config, trigger: u16) u16 {
     const cfg = cfg_opt orelse return ops.nullPtr("cfg must not be nullptr");
     const verr = validateCfg(cfg);
     if (verr != ok) return verr;
@@ -189,6 +196,18 @@ pub fn start(ops: anytype, channel: u8, cfg_opt: ?*const Config) u16 {
         return mst_err;
     }
     programChannel(reg, cfg);
+    const OpsT = switch (@typeInfo(@TypeOf(ops))) {
+        .pointer => |p| p.child,
+        else => @TypeOf(ops),
+    };
+    if (trigger != 0) {
+        reg.dmtmd |= dmtmd_dctg_hw;
+        if (@hasDecl(OpsT, "delsr")) {
+            ops.delsr(channel).* = @as(u32, trigger) & delsr_event_mask;
+        }
+    } else if (@hasDecl(OpsT, "delsr")) {
+        ops.delsr(channel).* = 0;
+    }
     ops.dmast().* = dmast_dmst;
     ops.dsb();
     reg.dmcnt = dmcnt_dte;
@@ -196,9 +215,14 @@ pub fn start(ops: anytype, channel: u8, cfg_opt: ?*const Config) u16 {
     return ok;
 }
 
+/// `ra8_dmac_start`.
+pub fn start(ops: anytype, channel: u8, cfg_opt: ?*const Config) u16 {
+    return startWithTrigger(ops, channel, cfg_opt, 0);
+}
+
 /// `ra8_dmac_stop`: barrier, clear DTE, wait for DMSTS.ACT == 0 so no
-/// in-flight bus transfer is truncated, then drop the MSTP reference from
-/// start (HUM Ch 17.2.14 DMCNT, Ch 17.2.16 DMSTS, R01UH1065EJ).
+/// in-flight bus transfer is truncated, clear DELSRn, then drop the MSTP
+/// reference from start (HUM Ch 17.2.14 DMCNT, Ch 17.2.16 DMSTS, R01UH1065EJ).
 pub fn stop(ops: anytype, channel: u8) u16 {
     const reg = ops.channel(channel) orelse return out_of_range;
     ops.dsb();
@@ -207,6 +231,13 @@ pub fn stop(ops: anytype, channel: u8) u16 {
     if (idle_err != ok) {
         ops.fail("dmac_stop: DMSTS.ACT timeout", idle_err);
         return idle_err;
+    }
+    const OpsT = switch (@typeInfo(@TypeOf(ops))) {
+        .pointer => |p| p.child,
+        else => @TypeOf(ops),
+    };
+    if (@hasDecl(OpsT, "delsr")) {
+        ops.delsr(channel).* = 0;
     }
     return ops.mstpDisable(mstp_dmac0_dtc0);
 }
@@ -539,4 +570,44 @@ test "callback slots attach and dispatch per channel" {
 test "channel register block layout" {
     try expectEqual(@as(usize, 0x40), @sizeOf(dmac.ChannelRegs));
     try expectEqual(@as(usize, 0x20), @offsetOf(dmac.ChannelRegs, "dmsrr"));
+}
+
+test "startWithTrigger routes DELSR and sets DMTMD.DCTG=1 before DTE (RA8FW-2212)" {
+    const TriggerFake = struct {
+        regs: [dmac.channel_count]dmac.ChannelRegs = @splat(.{}),
+        delsr_regs: [dmac.channel_count]u32 = @splat(0),
+        dmast_reg: u8 = 0,
+        pub fn channel(self: *@This(), ch: u8) ?*volatile dmac.ChannelRegs {
+            if (ch >= dmac.channel_count) return null;
+            return &self.regs[ch];
+        }
+        pub fn delsr(self: *@This(), ch: u8) *volatile u32 {
+            return &self.delsr_regs[ch];
+        }
+        pub fn dmast(self: *@This()) *volatile u8 {
+            return &self.dmast_reg;
+        }
+        pub fn mstpEnable(_: *@This(), _: u16) u16 {
+            return dmac.ok;
+        }
+        pub fn mstpDisable(_: *@This(), _: u16) u16 {
+            return dmac.ok;
+        }
+        pub fn nullPtr(_: *@This(), _: [:0]const u8) u16 {
+            return dmac.null_ptr;
+        }
+        pub fn fail(_: *@This(), _: [:0]const u8, _: u16) void {}
+        pub fn infoVal(_: *@This(), _: [:0]const u8, _: u32) void {}
+        pub fn dsb(_: *@This()) void {}
+    };
+    var f = TriggerFake{};
+    const cfg = dma.Config{ .src = 0x2000_0000, .dst = 0x4000_0000, .count = 8, .width = 2, .enable_dtie = true };
+    try std.testing.expectEqual(dmac.ok, dmac.startWithTrigger(&f, 2, &cfg, 0x0134));
+    try std.testing.expectEqual(@as(u32, 0x0134), f.delsr_regs[2]);
+    try std.testing.expect((f.regs[2].dmtmd & dmac.dmtmd_dctg_hw) != 0);
+    try std.testing.expect((f.regs[2].dmint & 0x10) != 0);
+    try std.testing.expectEqual(@as(u8, 1), f.regs[2].dmcnt);
+
+    try std.testing.expectEqual(dmac.ok, dmac.stop(&f, 2));
+    try std.testing.expectEqual(@as(u32, 0), f.delsr_regs[2]);
 }
