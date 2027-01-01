@@ -71,7 +71,7 @@ pub fn build(b: *std.Build) void {
     });
     addWidgetModules(b);
     // As a dependency, those modules are all this package offers: stop before any lazy dependency.
-    if (b.pkg_hash.len != 0) return;
+    if (b.dep_prefix.len != 0) return;
 
     const target = thumb_freestanding_target(b, b.standardTargetOptions(.{}));
     const optimize = b.standardOptimizeOption(.{});

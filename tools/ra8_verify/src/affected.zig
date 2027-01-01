@@ -47,7 +47,7 @@ const full_prefixes = [_][]const u8{
 const skip_exact = [_][]const u8{
     "CHANGELOG.md",
     "LICENSE",
-    "LICENSE.txt",
+    "LICENSE",
     "THIRD_PARTY_LICENSES.md",
 };
 

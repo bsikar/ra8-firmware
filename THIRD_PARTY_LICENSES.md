@@ -14,7 +14,7 @@ and the component qualification notes under [`docs/third_party/`](docs/third_par
   and pinned host build tools (`ethos-u-vela`, `uv`).
 - **(MIT):** All firmware, application, tool, test, and script
   code under `libs/`, `apps/`, `examples/`, `tools/`, `tests/`, and
-  `scripts/` is MIT software covered by [`LICENSE.txt`](LICENSE.txt).
+  `scripts/` is MIT software covered by [`LICENSE`](LICENSE).
   Zig wrapper files that `@embedFile` third-party font data carry dual SPDX
   identifiers (`MIT AND OFL-1.1` or `MIT AND CC0-1.0`).
 

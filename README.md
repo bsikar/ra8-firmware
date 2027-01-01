@@ -8,7 +8,7 @@
 ![FPB-RA8E1 (CM85)](https://img.shields.io/badge/FPB--RA8E1-CM85-informational)
 ![FPB-RA4T1 (CM33)](https://img.shields.io/badge/FPB--RA4T1-CM33-informational)
 ![RA8P1 (emulated)](https://img.shields.io/badge/RA8P1-emulated-lightgrey)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Bare-metal Zig firmware for Renesas RA microcontrollers: a register-level HAL written directly from the Hardware User's Manuals (no Renesas FSP code), RTOS, USB, TCP/IP, BLE, TLS 1.3, storage, graphics, and Ethos-U55 NPU stacks built with **Zig 0.17.0 + LLD**, and unmodified-ELF emulation via [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator).
 
@@ -64,4 +64,4 @@ Part of the [RA8 ecosystem](https://github.com/search?q=user%3Absikar+topic%3Ara
 
 ## License
 
-MIT. See [`LICENSE.txt`](LICENSE.txt).
+MIT. See [`LICENSE`](LICENSE).
