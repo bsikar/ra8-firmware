@@ -551,3 +551,84 @@ assert_file_exact "${scen_i_fail}/lp.log" \
   "--board ek-ra8d2 --recovery-elf ${scen_i_fail}/blink.elf" \
   "scenario I-fail still triggered POR recovery"
 echo "PASS: scenario I (rtt_scrape, hil_eth_tcp, and pass/fail POR recovery)"
+
+# Scenario J: deployment.yml probe_serial and by-id UART propagate to child probe/uart scripts.
+scen_j="${tmp_dir}/j"
+mkdir -p "${scen_j}/by-id"
+: >"${scen_j}/blink.elf"
+: >"${scen_j}/uart.elf"
+: >"${scen_j}/by-id/usb-SEGGER_J-Link_000000004242-if00"
+cat >"${scen_j}/deploy.yml" <<'YAML_EOF'
+version: 1
+targets:
+  ek-ra8d2:
+    emulator_target: ek-ra8d2
+    probe_serial: "000000004242"
+YAML_EOF
+cat >"${scen_j}/hil-manifest.json" <<JSON_EOF
+{
+  "schema_version": 1,
+  "board": "ek-ra8d2",
+  "uart_device": null,
+  "uart_baud": 115200,
+  "lease_duration": "30m",
+  "cases": [
+    {
+      "id": "examples/ek_ra8d2/blink",
+      "elf": "blink.elf",
+      "mode": "jlink_memprobe",
+      "symbol": "g_blink_tick",
+      "min_advance": 5,
+      "seconds": 3
+    },
+    {
+      "id": "examples/ek_ra8d2/uart_hello",
+      "elf": "uart.elf",
+      "mode": "uart_scrape",
+      "expect": "hello from ra8",
+      "timeout_s": 5
+    }
+  ]
+}
+JSON_EOF
+
+env_probe="${scen_j}/env_probe.sh"
+cat >"$env_probe" <<'SH_EOF'
+#!/bin/bash -p
+set -euo pipefail
+printf '%s\n' "${RA8_HIL_SERIAL:-}" >>"${FAKE_ENV_PROBE_LOG:?}"
+SH_EOF
+chmod +x "$env_probe"
+
+env_uart="${scen_j}/env_uart.sh"
+cat >"$env_uart" <<'SH_EOF'
+#!/bin/bash -p
+set -euo pipefail
+printf '%s|%s|%s\n' "${RA8_HIL_SERIAL:-}" "${RA8_CONSOLE_TTY:-}" "${RA8_HIL_UART_DEV:-}" >>"${FAKE_ENV_UART_LOG:?}"
+SH_EOF
+chmod +x "$env_uart"
+
+env -u RA8_HIL_SERIAL -u RA8_HIL_SERIAL_EK_RA8D2 -u RA8_PROBE_SERIAL -u JLINK_SN -u RA8_CONSOLE_TTY -u RA8_HIL_UART_DEV \
+  FAKE_RA8_CI_LOG="${scen_j}/ra8_ci.log" \
+  FAKE_ENV_PROBE_LOG="${scen_j}/env_probe.log" \
+  FAKE_ENV_UART_LOG="${scen_j}/env_uart.log" \
+  RA8_CI_BIN="$fake_ra8_ci" \
+  RA8_HIL_PROBE_SCRIPT="$env_probe" \
+  RA8_HIL_UART_SCRIPT="$env_uart" \
+  RA8_HIL_POST_RUN_CHECK="$fake_post_check" \
+  RA8_HIL_DEPLOYMENT_FILE="${scen_j}/deploy.yml" \
+  RA8_HIL_SERIAL_BY_ID_DIR="${scen_j}/by-id" \
+  "${script_dir}/run_main_hil.sh" \
+  --board ek-ra8d2 \
+  --sw4-confirmed default \
+  --manifest "${scen_j}/hil-manifest.json" \
+  --state-file "${scen_j}/suite.state" \
+  --why "scenario-j" >/dev/null
+
+assert_file_exact "${scen_j}/env_probe.log" \
+  "000000004242" \
+  "scenario J probe receives RA8_HIL_SERIAL from deployment.yml"
+assert_file_exact "${scen_j}/env_uart.log" \
+  "000000004242|${scen_j}/by-id/usb-SEGGER_J-Link_000000004242-if00|${scen_j}/by-id/usb-SEGGER_J-Link_000000004242-if00" \
+  "scenario J uart receives serial and by-id tty from deployment.yml"
+echo "PASS: scenario J (deployment.yml probe_serial and by-id UART propagation)"

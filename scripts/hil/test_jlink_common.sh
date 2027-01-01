@@ -133,4 +133,48 @@ assert_rc 1 "flash log error fail" ra8_hil_check_flash_log "${TMP_DIR}/err.log" 
 printf 'Connecting to J-Link...\n' >"${TMP_DIR}/incomplete.log"
 assert_rc 1 "flash log missing marker fail" ra8_hil_check_flash_log "${TMP_DIR}/incomplete.log" "test"
 
+# 7. deployment.yml probe_serial and UART device resolution
+cat >"${TMP_DIR}/deployment.yml" <<'YAML'
+version: 1
+board_repositories:
+  ek-ra8d2: bsikar/ra8-firmware
+targets:
+  ek-ra8d2:
+    emulator_target: ek-ra8d2
+    probe_serial: "000000000101"
+  fpb-ra8e1:
+    emulator_target: fpb-ra8e1
+    probe_serial: 000000000202 # inline comment
+    uart_device: "/dev/ttyACM99"
+  fpb-ra4t1:
+    emulator_target: fpb-ra4t1
+    probe_serial: '000000000303'
+YAML
+
+assert_eq "$(ra8_hil_deployment_field "${TMP_DIR}/deployment.yml" "ek-ra8d2" "probe_serial")" "000000000101" "deployment ek-ra8d2 probe_serial"
+assert_eq "$(ra8_hil_deployment_field "${TMP_DIR}/deployment.yml" "fpb-ra8e1" "probe_serial")" "000000000202" "deployment fpb-ra8e1 probe_serial with comment"
+assert_eq "$(ra8_hil_deployment_field "${TMP_DIR}/deployment.yml" "fpb-ra4t1" "probe_serial")" "000000000303" "deployment fpb-ra4t1 single-quoted probe_serial"
+assert_eq "$(ra8_hil_deployment_field "${TMP_DIR}/deployment.yml" "fpb-ra8e1" "uart_device")" "/dev/ttyACM99" "deployment fpb-ra8e1 uart_device"
+assert_rc 1 "deployment missing field returns 1" ra8_hil_deployment_field "${TMP_DIR}/deployment.yml" "ek-ra8d2" "uart_device"
+assert_rc 1 "deployment missing board returns 1" ra8_hil_deployment_field "${TMP_DIR}/deployment.yml" "no-such-board" "probe_serial"
+assert_rc 1 "deployment missing file returns 1" ra8_hil_deployment_field "${TMP_DIR}/missing.yml" "ek-ra8d2" "probe_serial"
+
+mkdir -p "${TMP_DIR}/by-id"
+: >"${TMP_DIR}/by-id/usb-SEGGER_J-Link_000000000101-if00"
+# shellcheck disable=SC2016  # child bash expands vars
+got_dep="$(env -u RA8_HIL_SERIAL -u RA8_HIL_SERIAL_EK_RA8D2 -u RA8_PROBE_SERIAL -u JLINK_SN -u RA8_CONSOLE_TTY -u RA8_HIL_UART_DEV \
+  RA8_HIL_SERIAL_BY_ID_DIR="${TMP_DIR}/by-id" \
+  bash -c '. "$1"; ra8_hil_apply_deployment_env "$2" "ek-ra8d2"; printf "%s|%s|%s\n" "${RA8_HIL_SERIAL:-}" "${RA8_CONSOLE_TTY:-}" "${RA8_HIL_UART_DEV:-}"' \
+  _ "${SCRIPT_DIR}/lib/jlink_common.sh" "${TMP_DIR}/deployment.yml")"
+assert_eq "$got_dep" "000000000101|${TMP_DIR}/by-id/usb-SEGGER_J-Link_000000000101-if00|${TMP_DIR}/by-id/usb-SEGGER_J-Link_000000000101-if00" "apply_deployment_env resolves serial and by-id UART"
+
+# Explicit env serial and UART take precedence over deployment.yml
+# shellcheck disable=SC2016  # child bash expands vars
+got_ovr="$(env -u RA8_HIL_SERIAL -u RA8_PROBE_SERIAL -u JLINK_SN -u RA8_HIL_UART_DEV \
+  RA8_HIL_SERIAL_EK_RA8D2="000000009999" RA8_CONSOLE_TTY="/dev/ttyCUSTOM0" \
+  RA8_HIL_SERIAL_BY_ID_DIR="${TMP_DIR}/by-id" \
+  bash -c '. "$1"; ra8_hil_apply_deployment_env "$2" "ek-ra8d2"; printf "%s|%s|%s\n" "${RA8_HIL_SERIAL:-}" "${RA8_CONSOLE_TTY:-}" "${RA8_HIL_UART_DEV:-}"' \
+  _ "${SCRIPT_DIR}/lib/jlink_common.sh" "${TMP_DIR}/deployment.yml")"
+assert_eq "$got_ovr" "|/dev/ttyCUSTOM0|" "apply_deployment_env preserves explicit overrides"
+
 echo "test_jlink_common.sh: PASS (${pass} assertions)"

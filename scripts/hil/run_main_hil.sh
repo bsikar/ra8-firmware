@@ -7,6 +7,8 @@ set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 default_repo_root="$(cd -- "${script_dir}/../.." && pwd -P)"
+# shellcheck source=scripts/hil/lib/jlink_common.sh
+. "${script_dir}/lib/jlink_common.sh"
 
 usage() {
   cat <<'USAGE'
@@ -272,6 +274,8 @@ if [ ! -f "$deployment_file" ]; then
   echo "run_main_hil.sh: deployment file not found: $deployment_file" >&2
   exit 1
 fi
+
+ra8_hil_apply_deployment_env "$deployment_file" "$board"
 
 if [ -n "$manifest" ] || { [ -n "$lane" ] && [ -z "$elf" ]; }; then
   if [ -n "$manifest" ] && [ ! -f "$manifest" ]; then

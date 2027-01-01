@@ -7,6 +7,8 @@ set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 default_repo_root="$(cd -- "${script_dir}/../.." && pwd -P)"
+# shellcheck source=scripts/hil/lib/jlink_common.sh
+. "${script_dir}/lib/jlink_common.sh"
 
 usage() {
   cat <<'EOF'
@@ -250,6 +252,8 @@ case "$board" in
     exit 2
     ;;
 esac
+
+ra8_hil_apply_deployment_env "$deployment_file" "$board"
 
 case "$lease_class" in
   human | ci | agent) ;;
