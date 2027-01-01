@@ -59,8 +59,8 @@ const M85Node = struct {
     }
 
     fn resetSessions(self: *M85Node) void {
-        self.client = shared.ClientT.init(self.p0.transport(), &self.client_rx, shared.pair0_caps);
-        self.server = M85ServerT.init(self.p1.transport(), &self.server_rx, &self.svc, shared.pair1_caps);
+        self.client = shared.ClientT.init(self.p0.transport(), &self.client_rx, shared.pair0_caps) catch unreachable;
+        self.server = M85ServerT.init(self.p1.transport(), &self.server_rx, &self.svc, shared.pair1_caps) catch unreachable;
     }
 
     fn pumpIncoming(self: *M85Node) !void {

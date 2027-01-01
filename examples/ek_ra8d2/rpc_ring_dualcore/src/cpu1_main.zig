@@ -52,8 +52,8 @@ const M33Node = struct {
 
     fn resetSessions(self: *M33Node) void {
         self.svc.round_calls = 0;
-        self.server = M33ServerT.init(self.p0.transport(), &self.server_rx, &self.svc, shared.pair0_caps);
-        self.client = shared.ClientT.init(self.p1.transport(), &self.client_rx, shared.pair1_caps);
+        self.server = M33ServerT.init(self.p0.transport(), &self.server_rx, &self.svc, shared.pair0_caps) catch unreachable;
+        self.client = shared.ClientT.init(self.p1.transport(), &self.client_rx, shared.pair1_caps) catch unreachable;
     }
 
     fn pumpPair0(self: *M33Node, epoch: u32) !void {

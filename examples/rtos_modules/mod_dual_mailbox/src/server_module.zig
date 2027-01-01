@@ -87,7 +87,7 @@ fn connect() void {
     replies = ModuleQueue.init(reply_ref.handle(), service.message_bytes) catch fail(Stage.bind, 1);
     wire = rpc.QueueTransport.init(replies.queue(), requests.queue(), &tx_message, &rx_message) catch
         fail(Stage.bind, 2);
-    server = Server.init(wire.transport(), &rx, &answers, service.caps);
+    server = Server.init(wire.transport(), &rx, &answers, service.caps) catch fail(Stage.bind, 3);
 }
 
 export fn demo_module_start(id: u32) callconv(.c) noreturn {

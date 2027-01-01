@@ -62,7 +62,7 @@ fn connect() void {
     down = ModuleQueue.init(down_ref.handle(), service.message_bytes) catch fail(Stage.bind, 1);
     wire = rpc.QueueTransport.init(up.queue(), down.queue(), &tx_message, &rx_message) catch
         fail(Stage.bind, 2);
-    client = Client.init(wire.transport(), &rx, service.caps);
+    client = Client.init(wire.transport(), &rx, service.caps) catch fail(Stage.bind, 3);
 }
 
 /// The next thing the server sends, waiting a tick at a time.
