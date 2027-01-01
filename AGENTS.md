@@ -45,7 +45,7 @@ just tests::build                   # host unit tests
 just tests::ci_scripts              # CI/HIL configuration self-tests
 zig build shapes                    # verify app shape ledger
 zig build parity                    # verify parity checks
-zig build test-codecs               # verify codec checks (alias: test-soup)
+zig build test-codecs               # verify codec checks
 ```
 
 ## Coding Rules
@@ -109,12 +109,15 @@ docs/                  Durable reference docs, architecture, diagrams, SBOM, and
 ### Adding a New Application
 
 1. Create `examples/<board>/<newapp>/` with `src/main.zig`,
-   `app.zon` (`.name`, `.board` — defaults to `"ek_ra8d2"`, also supports `"ra8p1"`, `"fpb_ra8e1"`, `"fpb_ra4t1"`; CPU target and standalone board build path are derived automatically from `.board` — `.stack_bytes`, `.description`, `.libs`/`.uses`),
+   `app.zon` (`.name`, `.board` -- defaults to `"ek_ra8d2"`, also supports `"ra8p1"`, `"fpb_ra8e1"`, `"fpb_ra4t1"`; CPU target and standalone board build path are derived automatically from `.board` -- `.stack_bytes`, `.description`, `.libs`/`.uses`),
    `verify.zon` (EIL/HIL verification manifest), and `README.md`.
 2. Reuse `libs/boards/ra8_board_<board>/` for vector tables, boot code, and linker
    scripts.
 3. Run `just apps::build <newapp>` -- discovery is automatic without editing
    the root `build.zig`.
+4. Run `zig build shapes` and update `build/app_shape_ledger.tsv` (copy
+   `zig-out/app_shape_ledger.tsv` to `build/app_shape_ledger.tsv`) whenever you
+   add or modify an `app.zon` manifest so the app-shape ledger gate stays in sync.
 
 ## Key Reference Documents (`docs/reference/README.md`)
 

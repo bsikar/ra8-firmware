@@ -18,7 +18,7 @@ default:
     @echo "ZIG - Root Zig build graph"
     @echo ""
     @echo "COMMANDS:"
-    @echo "  just zig::build             Build the migrated Zig archives"
+    @echo "  just zig::build             Build and install the default Zig library archives"
     @echo "  just zig::test              Run every suite in the slice"
     @echo "  just zig::test_zig          Run the Zig-native suites only"
     @echo "  just zig::test_codecs       Run the pure-Zig codec suites"
@@ -35,7 +35,7 @@ default:
     @echo "  just zig::tcpip-host          Run the ra8_ipif host harness over posix_runtime and ra8_tcpip"
     @echo "  just zig::tools               Build and test every host app and developer tool"
     @echo "  just zig::host-tests          Run the full host test suite via tests/build.zig"
-    @echo "  just zig::rtos-module-check    Build Zig module probes via C, check relocations"
+    @echo "  just zig::rtos-module-check    Build RMOD PIC relocation probes (optional Arm GNU GCC 13.3+)"
     @echo "  just zig::checks               Run native Zig build, file-size, freestanding, and path checks"
     @echo "  just zig::stack-usage          Enforce STACK_BYTES budgets across .su files"
     @echo "  just zig::app-sizes            Print ELF text/data/bss size report"
@@ -56,11 +56,11 @@ _zig:
         exit 1
     fi
 
-# Build the migrated Zig archives of the slice
+# Build and install the default Zig library archives to zig-out/lib/
 build: _zig
     "${RA8_ZIG}" build
 
-# Build and run every suite in the slice: Zig-native, C, and vendored
+# Build and run every suite in the root Zig build graph
 test: _zig
     "${RA8_ZIG}" build test
 
@@ -111,8 +111,8 @@ mod-touch-led-m33: _zig
 tcpip-host: _zig
     "${RA8_ZIG}" build tcpip-host
 
-# Zig RTOS module objects through the C backend and gcc, with the
-# data-relocation check on the linked probes (RA8FW-540).
+# Optional RMOD PIC relocation probes (requires Arm GNU GCC 13.3+ on PATH
+# or -Darm-gnu-toolchain=<dir> for GCC-only -msingle-pic-base; RA8FW-540).
 rtos-module-check: _zig
     "${RA8_ZIG}" build rtos-module-check
 

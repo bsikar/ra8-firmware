@@ -143,12 +143,12 @@ portable libraries for `riscv32-freestanding-none` and
 | `fw_diag` | portable | fw_log only; chip-agnostic diagnostics helpers |
 | `fw_log` | portable | no library imports; Zig logging facade |
 | `ra8_posix` | RA8-only | imports ra8_io alongside if, fw_mem, fw_core |
-| `libs/codecs/fw_compress` | portable | fw_deflate only |
-| `libs/codecs/fw_unarch` | portable | fw_core, fw_imgdec, fw_compress, fw_xz |
-| `libs/codecs/fw_webp` | portable | fw_core, fw_imgdec, fw_mem |
-| `libs/codecs/fw_deflate` | portable | freestanding Zig DEFLATE core |
-| `libs/codecs/fw_layout` | portable | freestanding text layout engine |
-| `libs/codecs/fw_xz` | portable | freestanding XZ/LZMA2 decoder |
+| `fw_compress` | portable | fw_deflate only |
+| `fw_unarch` | portable | fw_core, fw_imgdec, fw_compress, fw_xz |
+| `fw_webp` | portable | fw_core, fw_imgdec, fw_mem |
+| `fw_deflate` | portable | freestanding Zig DEFLATE core |
+| `fw_layout` | portable | freestanding text layout engine |
+| `fw_xz` | portable | freestanding XZ/LZMA2 decoder |
 
 ## Adding a Library
 

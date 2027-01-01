@@ -320,12 +320,8 @@ pub fn add(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step) Sum
     };
 }
 
-pub fn addParityRow(b: *std.Build, parity_step: *std.Build.Step, summary: Summary) void {
-    const print = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
-    print.addArg("app_shapes");
-    print.addArg(ledger_path);
-    print.addArg(b.fmt("{d} declarations, {d} kinds, {d} not cross-built, {d} refused", .{
-        summary.rows, summary.kinds, summary.uncovered, summary.refusals,
-    }));
-    parity_step.dependOn(&print.step);
+pub fn formatParityRow(b: *std.Build, summary: Summary) []const u8 {
+    return b.fmt("app_shapes\t{s}\t{d} declarations, {d} kinds, {d} not cross-built, {d} refused\n", .{
+        ledger_path, summary.rows, summary.kinds, summary.uncovered, summary.refusals,
+    });
 }

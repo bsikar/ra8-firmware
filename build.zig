@@ -7,7 +7,7 @@
 //! C sources or headers.
 //!
 //! Steps (matching `zig build --help`):
-//!   install (default)     Copy the slice archives to the prefix path
+//!   install (default)     Build and install the default Zig library archives to the prefix path
 //!   uninstall             Remove build artifacts from the prefix path
 //!   test                  Build and run the whole migrated-library slice
 //!   test-zig              Run the Zig-native suites of the migrated libraries
@@ -23,9 +23,9 @@
 //!   parity                Print the cross-build app manifest
 //!
 //! The `arm` step cross-builds every app in build/app_table.zig
-//! (plus app_table_tail.zig and app_table_m85_mod.zig): RA8D2 and RA8P1
-//! Cortex-M85 images, dual-core CPU1 Cortex-M33 images, TrustZone Secure and
-//! Non-Secure image pairs, and vendored middleware stacks.
+//! (plus app_table_tail.zig and app_table_m85_mod.zig): EK-RA8D2, RA8P1, and
+//! FPB-RA8E1 Cortex-M85 images, FPB-RA4T1 and dual-core CPU1 Cortex-M33 images,
+//! TrustZone Secure and Non-Secure image pairs, and middleware stacks.
 
 const std = @import("std");
 pub const app_local = @import("build/app_local.zig");
@@ -76,15 +76,15 @@ pub fn build(b: *std.Build) void {
     const target = thumb_freestanding_target(b, b.standardTargetOptions(.{}));
     const optimize = b.standardOptimizeOption(.{});
 
-    // Build configuration name (Debug, Release, RelWithDebInfo). Debug by
-    // default; an unrecognised name is refused rather than silently built as
-    // Debug.
+    // Build configuration name (Debug, Release, RelWithDebInfo). RelWithDebInfo
+    // by default (aligned with `zig build eil` and `just apps::build`); an
+    // unrecognised name is refused rather than silently built.
     const explicit_build_type = b.option(
         []const u8,
         "build-type",
-        b.fmt("Build configuration: {s} (default Debug)", .{build_type.names(b.allocator)}),
+        b.fmt("Build configuration: {s} (default RelWithDebInfo)", .{build_type.names(b.allocator)}),
     );
-    const build_type_name = explicit_build_type orelse "Debug";
+    const build_type_name = explicit_build_type orelse "RelWithDebInfo";
     const selected = build_type.parse(build_type_name) orelse std.debug.panic(
         "ra8: -Dbuild-type={s} is not a configuration this graph declares; it knows {s}",
         .{ build_type_name, build_type.names(b.allocator) },
@@ -101,11 +101,8 @@ pub fn build(b: *std.Build) void {
     const toolchain = b.option(
         cross_image.lld_toolchain.Toolchain,
         "toolchain",
-        "ARM C/C++/linker toolchain: gcc (when arm-none-eabi-gcc is on PATH) or zigcc",
-    ) orelse if (cross_build.findProgram(b, "arm-none-eabi-gcc") != null)
-        cross_image.lld_toolchain.Toolchain.gcc
-    else
-        cross_image.lld_toolchain.Toolchain.zigcc;
+        "ARM linker/C toolchain: zigcc (default, Zig + LLD) or gcc (legacy arm-none-eabi-gcc)",
+    ) orelse cross_image.lld_toolchain.Toolchain.zigcc;
     const zigcc_opt = b.option(cross_image.lld_toolchain.OptOverride, "zigcc-opt", "Optimization override for zigcc toolchain: default (Release=-Os, Debug/RelWithDebInfo=-Oz), og, os, oz") orelse .default;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
@@ -113,6 +110,8 @@ pub fn build(b: *std.Build) void {
     arm.dlm_lockdown_opt_in = dlm_lockdown_opt_in;
     arm.allow_test_signing_key = allow_test_signing_key;
     arm.appimg_pubkey_hex = appimg_pubkey_hex;
+
+    installDefaultArchives(b, target, optimize);
 
     const test_step = b.step("test", "Build and run the whole migrated-library slice");
     const zig_test_step = b.step("test-zig", "Run the Zig-native suites of the migrated libraries");
@@ -222,7 +221,7 @@ pub fn build(b: *std.Build) void {
     host_tools.add(b, tools_step, tool_filter);
 
     const all_apps = cross_sources.allCrossApps(b);
-    const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{all_apps.len}));
+    const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for EK-RA8D2, RA8P1, FPB-RA8E1 (CM85) and FPB-RA4T1 (CM33)", .{all_apps.len}));
     cross_image.addCrossBuild(b, arm_step, arm, app_filter, toolchain, zigcc_opt);
 
     const eil_board = b.option([]const u8, "board", "Target board for zig build eil (ek-ra8d2, fpb-ra8e1, fpb-ra4t1, ra8p1)") orelse "ek-ra8d2";
@@ -234,10 +233,7 @@ pub fn build(b: *std.Build) void {
     const eil_jobs = b.option([]const u8, "eil-jobs", "Optional worker count (-j) passed to ra8_eil");
     const eil_emu_opt = b.option([]const u8, "emu-optimize", "Emulator optimize mode when building ra8_eil on demand") orelse "ReleaseFast";
     const eil_step = b.step("eil", eil.step_description);
-    const eil_arm = if (explicit_build_type != null)
-        arm
-    else
-        build_type.globalsWithProduction(b.allocator, .relwithdebinfo, cross_image.base(), production_build);
+    const eil_arm = arm;
     eil.add(b, eil_step, eil_arm, toolchain, zigcc_opt, .{
         .board = eil_board,
         .only = eil_only,
@@ -263,14 +259,15 @@ pub fn build(b: *std.Build) void {
     const mod_touch_led_m33_step = b.step("mod-touch-led-m33", "Build the touch-to-LED demo module for CPU1 (Cortex-M33) as arm/mod_touch_led_m33.elf");
     cross_image.addModTouchLedM33(b, mod_touch_led_m33_step, arm);
 
-    // Not PATH: the cortex-m85 half needs Arm GNU 13.3, and an older
-    // arm-none-eabi-gcc found first would reject the core.
+    // Optional override for `rtos-module-check`, which needs Arm GNU GCC 13.3+
+    // for the GCC-only `-msingle-pic-base` relocation probe. Defaults to PATH
+    // lookup with `/opt/arm-gnu-toolchain-*` fallbacks.
     const arm_gnu_dir = b.option(
         []const u8,
         rtos_module_target.toolchain_option,
-        "Arm GNU Toolchain 13.3 bin directory for " ++ rtos_module_check.step_name ++
-            " (default " ++ rtos_module_target.default_toolchain_dir ++ ")",
-    ) orelse rtos_module_target.default_toolchain_dir;
+        "Optional Arm GNU Toolchain 13.3+ bin directory for " ++ rtos_module_check.step_name ++
+            " (default: PATH, then /opt/arm-gnu-toolchain-*)",
+    );
     const rtos_module_check_step = b.step("rtos-module-check", rtos_module_check.step_description);
     cross_image.addRtosModuleCheck(b, rtos_module_check_step, arm, arm_gnu_dir);
 
@@ -291,50 +288,12 @@ pub fn build(b: *std.Build) void {
     const shape_summary = app_shapes.add(b, shapes_step, test_step);
 
     const parity_step = b.step("parity", "Print the cross-build app manifest");
-
-    // One manifest row per cross-built app: app, linker script, and the count
-    // of translation units its ELF compiles.
-    for (all_apps) |app| {
-        const print_app = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
-        print_app.addArg(app.name);
-        print_app.addArg(app.linker_script);
-        print_app.addArg(b.fmt("{d} TUs", .{cross_sources.crossSources(b, app).len}));
-        parity_step.dependOn(&print_app.step);
-
-        // A dual-core app gets a second row: the embedded M33 image, the
-        // linker script that places it, and the units it compiles.
-        if (app.cpu1) |image| {
-            const app_ref = cpu1_image.App{ .name = app.name, .dir = app.dir, .board = app.board };
-            const print_cpu1 = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
-            print_cpu1.addArg(cpu1_image.imageName(b.allocator, app_ref));
-            print_cpu1.addArg(b.pathJoin(&.{ app.dir, image.linker_script }));
-            print_cpu1.addArg(b.fmt("1 Zig entry -> {s}", .{image.section}));
-            parity_step.dependOn(&print_cpu1.step);
-        }
-
-        // A two-project TrustZone app gets a row for its Non-Secure image: the
-        // script it links with (the app's override, else the configured board
-        // template) and the units it compiles. Without it the manifest
-        // describes one of the app's two images and nothing says so.
-        if (app.ns) |image| {
-            const print_ns = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
-            print_ns.addArg(image.name);
-            print_ns.addArg(if (image.linker_script) |named|
-                b.pathJoin(&.{ app.dir, named })
-            else
-                b.pathJoin(&.{ ns_linker_script.board_dir, ns_linker_script.template_name }));
-            print_ns.addArg(b.fmt("{d} Zig units", .{image.app_sources.len + image.zig_sources.len}));
-            parity_step.dependOn(&print_ns.step);
-        }
-    }
-
-    // The app tree's row. Its third number is how many kinds of app the
-    // cross-build table has never built: the distance left to RA8FW-332.
-    app_shapes.addParityRow(b, parity_step, shape_summary);
+    addParityPrintStep(b, parity_step, all_apps, shape_summary);
 }
 
 // ARM cross-build slice
-// Example apps cross-built for RA8D2 and RA8P1 (Cortex-M85, plus dual-core
+// Example apps cross-built for EK-RA8D2, RA8P1, FPB-RA8E1 (Cortex-M85), and
+// FPB-RA4T1 (Cortex-M33, plus dual-core
 // CPU1 Cortex-M33 and TrustZone NS images) directly through `zig build`. Each
 // row in `cross_apps` produces .elf / .hex / .bin artifacts using the board
 // linker scripts and selected build type.
@@ -425,4 +384,95 @@ fn addWidgetModules(b: *std.Build) void {
     exportModule(b, "fw_gfx", gfx_dep.module("fw_gfx"));
     exportModule(b, "panel_paint", widget_dep.module("panel_paint"));
     exportModule(b, "fw_widget_host", widget_dep.module("fw_widget_host"));
+}
+
+fn installDefaultArchives(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+) void {
+    const dep_opts: workspace.Options = .{ .target = target, .optimize = optimize };
+    const archives = [_]struct { name: []const u8, mod: *std.Build.Module }{
+        .{ .name = "fw_core", .mod = workspace.dependency(b, "fw_core", dep_opts).module("fw_core") },
+        .{ .name = "fw_deflate", .mod = b.createModule(.{
+            .root_source_file = b.path("libs/codecs/fw_deflate/src/root.zig"),
+            .target = target,
+            .optimize = optimize,
+        }) },
+        .{ .name = "fw_mem", .mod = workspace.dependency(b, "fw_mem", dep_opts).module("fw_mem") },
+    };
+    const is_freestanding = target.result.os.tag == .freestanding;
+    for (archives) |entry| {
+        const lib = b.addLibrary(.{
+            .name = entry.name,
+            .linkage = .static,
+            .root_module = entry.mod,
+        });
+        lib.link_function_sections = true;
+        lib.link_data_sections = true;
+        lib.bundle_compiler_rt = !is_freestanding;
+        b.installArtifact(lib);
+    }
+}
+
+fn addParityPrintStep(
+    b: *std.Build,
+    parity_step: *std.Build.Step,
+    all_apps: []const cross_sources.CrossApp,
+    shape_summary: app_shapes.Summary,
+) void {
+    var out: std.Io.Writer.Allocating = .init(b.allocator);
+    for (all_apps) |app| {
+        out.writer.print("{s}\t{s}\t{d} TUs\n", .{
+            app.name,
+            app.linker_script,
+            cross_sources.crossSources(b, app).len,
+        }) catch @panic("OOM");
+
+        if (app.cpu1) |image| {
+            const app_ref = cpu1_image.App{ .name = app.name, .dir = app.dir, .board = app.board };
+            out.writer.print("{s}\t{s}\t1 Zig entry -> {s}\n", .{
+                cpu1_image.imageName(b.allocator, app_ref),
+                b.pathJoin(&.{ app.dir, image.linker_script }),
+                image.section,
+            }) catch @panic("OOM");
+        }
+
+        if (app.ns) |image| {
+            const ns_ld = if (image.linker_script) |named|
+                b.pathJoin(&.{ app.dir, named })
+            else
+                b.pathJoin(&.{ ns_linker_script.board_dir, ns_linker_script.template_name });
+            out.writer.print("{s}\t{s}\t{d} Zig units\n", .{
+                image.name,
+                ns_ld,
+                image.app_sources.len + image.zig_sources.len,
+            }) catch @panic("OOM");
+        }
+    }
+    out.writer.writeAll(app_shapes.formatParityRow(b, shape_summary)) catch @panic("OOM");
+
+    const wf = b.addWriteFiles();
+    const manifest_file = wf.add("parity_manifest.tsv", out.toOwnedSlice() catch @panic("OOM"));
+    const printer_src = wf.add("parity_print.zig",
+        \\const std = @import("std");
+        \\const manifest = @embedFile("manifest");
+        \\pub fn main(init: std.process.Init) !void {
+        \\    var buf: [4096]u8 = undefined;
+        \\    var stdout = std.Io.File.stdout().writer(init.io, &buf);
+        \\    try stdout.interface.writeAll(manifest);
+        \\    try stdout.interface.flush();
+        \\}
+        \\
+    );
+    const printer_mod = b.createModule(.{
+        .root_source_file = printer_src,
+        .target = b.graph.host,
+    });
+    printer_mod.addAnonymousImport("manifest", .{ .root_source_file = manifest_file });
+    const printer = b.addExecutable(.{
+        .name = "parity_print",
+        .root_module = printer_mod,
+    });
+    parity_step.dependOn(&b.addRunArtifact(printer).step);
 }

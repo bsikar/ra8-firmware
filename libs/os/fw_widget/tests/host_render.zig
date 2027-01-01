@@ -7,27 +7,54 @@
 const std = @import("std");
 const abi = @import("abi");
 const host = @import("host");
+const fw_deflate = @import("fw_deflate");
 
-const expected = @embedFile("golden/font_faces.ppm");
-const expected_weights = @embedFile("golden/font_weights.ppm");
-const pager_expected = @embedFile("golden/pager.ppm");
-const pager_range_expected = @embedFile("golden/pager_range.ppm");
-const toggle_segmented_expected = @embedFile("golden/toggle_segmented.ppm");
-const expected_image = @embedFile("golden/image_widget.ppm");
-const list_expected = @embedFile("golden/list.ppm");
-const list_two_buttons_expected = @embedFile("golden/list_two_buttons.ppm");
-const list_value_chevron_expected = @embedFile("golden/list_value_chevron.ppm");
-const list_toggle_help_expected = @embedFile("golden/list_toggle_help.ppm");
-const reading_sizes_expected = @embedFile("golden/reading_sizes.ppm");
-const display_sizes_expected = @embedFile("golden/display_sizes.ppm");
-const level_bar_expected = @embedFile("golden/level_bar.ppm");
-const ui_button_expected = @embedFile("golden/ui_button.ppm");
-const ui_list_expected = @embedFile("golden/ui_list.ppm");
-const ui_nav_bar_expected = @embedFile("golden/ui_nav_bar.ppm");
-const ui_pager_expected = @embedFile("golden/ui_pager.ppm");
-const ui_segmented_expected = @embedFile("golden/ui_segmented.ppm");
-const ui_toggle_expected = @embedFile("golden/ui_toggle.ppm");
-const label_wrap_expected = @embedFile("golden/label_wrap_clip.ppm");
+const expected = @embedFile("golden/font_faces.ppm.gz");
+const expected_weights = @embedFile("golden/font_weights.ppm.gz");
+const pager_expected = @embedFile("golden/pager.ppm.gz");
+const pager_range_expected = @embedFile("golden/pager_range.ppm.gz");
+const toggle_segmented_expected = @embedFile("golden/toggle_segmented.ppm.gz");
+const expected_image = @embedFile("golden/image_widget.ppm.gz");
+const list_expected = @embedFile("golden/list.ppm.gz");
+const list_two_buttons_expected = @embedFile("golden/list_two_buttons.ppm.gz");
+const list_value_chevron_expected = @embedFile("golden/list_value_chevron.ppm.gz");
+const list_toggle_help_expected = @embedFile("golden/list_toggle_help.ppm.gz");
+const reading_sizes_expected = @embedFile("golden/reading_sizes.ppm.gz");
+const display_sizes_expected = @embedFile("golden/display_sizes.ppm.gz");
+const level_bar_expected = @embedFile("golden/level_bar.ppm.gz");
+const ui_button_expected = @embedFile("golden/ui_button.ppm.gz");
+const ui_list_expected = @embedFile("golden/ui_list.ppm.gz");
+const ui_nav_bar_expected = @embedFile("golden/ui_nav_bar.ppm.gz");
+const ui_pager_expected = @embedFile("golden/ui_pager.ppm.gz");
+const ui_segmented_expected = @embedFile("golden/ui_segmented.ppm.gz");
+const ui_toggle_expected = @embedFile("golden/ui_toggle.ppm.gz");
+const label_wrap_expected = @embedFile("golden/label_wrap_clip.ppm.gz");
+
+fn expectGoldenPpm(allocator: std.mem.Allocator, sub_path: ?[]const u8, compressed: []const u8, rendered: []const u8) !void {
+    if (sub_path) |path| {
+        if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
+            defer allocator.free(update);
+            const deflater = try allocator.create(fw_deflate.Deflater);
+            defer allocator.destroy(deflater);
+            deflater.* = .{};
+            const out_cap = fw_deflate.maxCompressedSize(rendered.len) + 32;
+            const out_buf = try allocator.alloc(u8, out_cap);
+            defer allocator.free(out_buf);
+            const n = try fw_deflate.gzipCompressWith(deflater, rendered, out_buf, .{ .level = .best });
+            try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = path, .data = out_buf[0..n] });
+            return;
+        } else |_| {}
+    }
+    if (compressed.len < 18) return error.InvalidGoldenGzip;
+    const isize_len: usize = std.mem.readInt(u32, compressed[compressed.len - 4 ..][0..4], .little);
+    const decoded = try allocator.alloc(u8, isize_len);
+    defer allocator.free(decoded);
+    const inflater = try allocator.create(fw_deflate.Inflater);
+    defer allocator.destroy(inflater);
+    inflater.* = .{};
+    const res = try fw_deflate.gzipDecompressWith(inflater, compressed, decoded);
+    try std.testing.expectEqualSlices(u8, decoded[0..res.written], rendered);
+}
 
 fn widget(rect: abi.label.Rect) abi.label.Widget {
     return .{ .vt = null, .ctx = null, .rect = rect, .fixed = 0, .flex = 0, .action_id = 0, .refresh = 0, .visible = false, .dirty = false };
@@ -63,12 +90,7 @@ test "host backend renders selectable serif and sans faces into panel golden" {
     try temp.dir.writeFile(std.testing.io, .{ .sub_path = "rendered.ppm", .data = rendered });
     const written = try temp.dir.readFileAlloc(std.testing.io, "rendered.ppm", allocator, .limited(rendered.len + 1));
     defer allocator.free(written);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/font_faces.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, expected, written);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/font_faces.ppm.gz", expected, written);
 }
 
 test "host backend writes panel PPM matching pager golden" {
@@ -82,7 +104,7 @@ test "host backend writes panel PPM matching pager golden" {
     pager_widget.vt.?.render.?(&pager_widget);
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    try std.testing.expectEqualSlices(u8, pager_expected, rendered);
+    try expectGoldenPpm(allocator, null, pager_expected, rendered);
 }
 
 test "host backend writes panel PPM matching pager range golden" {
@@ -112,12 +134,7 @@ test "host backend writes panel PPM matching pager range golden" {
     }
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/pager_range.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, pager_range_expected, rendered);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/pager_range.ppm.gz", pager_range_expected, rendered);
 }
 
 test "host backend writes panel PPM matching toggle and segmented golden" {
@@ -144,7 +161,7 @@ test "host backend writes panel PPM matching toggle and segmented golden" {
     try temp.dir.writeFile(std.testing.io, .{ .sub_path = "rendered.ppm", .data = rendered });
     const written = try temp.dir.readFileAlloc(std.testing.io, "rendered.ppm", allocator, .limited(rendered.len + 1));
     defer allocator.free(written);
-    try std.testing.expectEqualSlices(u8, toggle_segmented_expected, written);
+    try expectGoldenPpm(allocator, null, toggle_segmented_expected, written);
 }
 
 test "host backend writes panel PPM matching the image-widget golden" {
@@ -179,12 +196,7 @@ test "host backend writes panel PPM matching the image-widget golden" {
 
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/image_widget.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, expected_image, rendered);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/image_widget.ppm.gz", expected_image, rendered);
 }
 
 test "host backend writes panel PPM matching list widget golden" {
@@ -229,7 +241,7 @@ test "host backend writes panel PPM matching list widget golden" {
     try temp.dir.writeFile(std.testing.io, .{ .sub_path = "rendered.ppm", .data = rendered });
     const written = try temp.dir.readFileAlloc(std.testing.io, "rendered.ppm", allocator, .limited(rendered.len + 1));
     defer allocator.free(written);
-    try std.testing.expectEqualSlices(u8, list_expected, written);
+    try expectGoldenPpm(allocator, null, list_expected, written);
 }
 test "host backend renders regular and bold headings beside each other" {
     const allocator = std.testing.allocator;
@@ -273,12 +285,7 @@ test "host backend renders regular and bold headings beside each other" {
     try temp.dir.writeFile(std.testing.io, .{ .sub_path = "rendered.ppm", .data = rendered });
     const written = try temp.dir.readFileAlloc(std.testing.io, "rendered.ppm", allocator, .limited(rendered.len + 1));
     defer allocator.free(written);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/font_weights.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, expected_weights, written);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/font_weights.ppm.gz", expected_weights, written);
 }
 
 test "host backend renders both reader faces at five native sizes" {
@@ -346,12 +353,7 @@ test "host backend renders both reader faces at five native sizes" {
     }
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/reading_sizes.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, reading_sizes_expected, rendered);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/reading_sizes.ppm.gz", reading_sizes_expected, rendered);
 }
 
 test "zero reader size renders exactly like step three and body 38" {
@@ -483,12 +485,7 @@ test "host backend renders native display text sizes into panel golden" {
     }
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/display_sizes.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, display_sizes_expected, rendered);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/display_sizes.ppm.gz", display_sizes_expected, rendered);
 }
 
 fn styledPaint(canvas: *host.Canvas) abi.types.Paint {
@@ -507,12 +504,7 @@ fn styledPaint(canvas: *host.Canvas) abi.types.Paint {
 fn compareUiGolden(allocator: std.mem.Allocator, canvas: *host.Canvas, golden: []const u8, path: []const u8) !void {
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = path, .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, golden, rendered);
-    }
+    try expectGoldenPpm(allocator, path, golden, rendered);
 }
 
 test "host backend renders buttons with native UI text sizes" {
@@ -530,7 +522,7 @@ test "host backend renders buttons with native UI text sizes" {
     try std.testing.expectEqual(abi.button.err.ok, abi.button.fw_widget_button_init(&second, &bold));
     first.vt.?.render.?(&first);
     second.vt.?.render.?(&second);
-    try compareUiGolden(allocator, &canvas, ui_button_expected, "tests/golden/ui_button.ppm");
+    try compareUiGolden(allocator, &canvas, ui_button_expected, "tests/golden/ui_button.ppm.gz");
 }
 
 test "host backend renders list rows with native UI text sizes" {
@@ -549,7 +541,7 @@ test "host backend renders list rows with native UI text sizes" {
     try std.testing.expectEqual(abi.list.err.ok, abi.list.fw_widget_list_init(&second, &bold));
     first.vt.?.render.?(&first);
     second.vt.?.render.?(&second);
-    try compareUiGolden(allocator, &canvas, ui_list_expected, "tests/golden/ui_list.ppm");
+    try compareUiGolden(allocator, &canvas, ui_list_expected, "tests/golden/ui_list.ppm.gz");
 }
 
 test "host backend renders navigation bars with native UI text sizes" {
@@ -568,7 +560,7 @@ test "host backend renders navigation bars with native UI text sizes" {
     try std.testing.expectEqual(abi.nav_bar.err.ok, abi.nav_bar.fw_widget_nav_bar_init(&second, &bold));
     first.vt.?.render.?(&first);
     second.vt.?.render.?(&second);
-    try compareUiGolden(allocator, &canvas, ui_nav_bar_expected, "tests/golden/ui_nav_bar.ppm");
+    try compareUiGolden(allocator, &canvas, ui_nav_bar_expected, "tests/golden/ui_nav_bar.ppm.gz");
 }
 
 test "host backend renders pagers with native UI text sizes" {
@@ -586,7 +578,7 @@ test "host backend renders pagers with native UI text sizes" {
     try std.testing.expectEqual(abi.pager.err.ok, abi.pager.fw_widget_pager_init(&second, &bold));
     first.vt.?.render.?(&first);
     second.vt.?.render.?(&second);
-    try compareUiGolden(allocator, &canvas, ui_pager_expected, "tests/golden/ui_pager.ppm");
+    try compareUiGolden(allocator, &canvas, ui_pager_expected, "tests/golden/ui_pager.ppm.gz");
 }
 
 test "host backend renders segmented controls with native UI text sizes" {
@@ -605,7 +597,7 @@ test "host backend renders segmented controls with native UI text sizes" {
     try std.testing.expectEqual(abi.segmented.err.ok, abi.segmented.fw_widget_segmented_init(&second, &bold));
     first.vt.?.render.?(&first);
     second.vt.?.render.?(&second);
-    try compareUiGolden(allocator, &canvas, ui_segmented_expected, "tests/golden/ui_segmented.ppm");
+    try compareUiGolden(allocator, &canvas, ui_segmented_expected, "tests/golden/ui_segmented.ppm.gz");
 }
 
 test "host backend renders toggles with native UI text sizes" {
@@ -623,7 +615,7 @@ test "host backend renders toggles with native UI text sizes" {
     try std.testing.expectEqual(abi.toggle.err.ok, abi.toggle.fw_widget_toggle_init(&second, &bold));
     first.vt.?.render.?(&first);
     second.vt.?.render.?(&second);
-    try compareUiGolden(allocator, &canvas, ui_toggle_expected, "tests/golden/ui_toggle.ppm");
+    try compareUiGolden(allocator, &canvas, ui_toggle_expected, "tests/golden/ui_toggle.ppm.gz");
 }
 
 test "a serif label survives the image widget below it clearing its own rect" {
@@ -676,7 +668,7 @@ test "a serif label survives the image widget below it clearing its own rect" {
     try std.testing.expect(inked_label_pixels > 0);
 }
 
-const panel_recompose_expected = @embedFile("golden/panel_recompose.ppm");
+const panel_recompose_expected = @embedFile("golden/panel_recompose.ppm.gz");
 
 test "full panel compose clears gaps left by the previous screen" {
     const allocator = std.testing.allocator;
@@ -738,13 +730,8 @@ test "full panel compose clears gaps left by the previous screen" {
     defer allocator.free(rendered);
     const expected_ppm = try expected_canvas.ppm(allocator);
     defer allocator.free(expected_ppm);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/panel_recompose.ppm", .data = expected_ppm });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, panel_recompose_expected, expected_ppm);
-    }
-    try std.testing.expectEqualSlices(u8, panel_recompose_expected, rendered);
+    try expectGoldenPpm(allocator, "tests/golden/panel_recompose.ppm.gz", panel_recompose_expected, expected_ppm);
+    try expectGoldenPpm(allocator, null, panel_recompose_expected, rendered);
     try std.testing.expectEqual(frame, damage);
 
     first.bg = 0x222222;
@@ -787,23 +774,13 @@ test "host backend renders word-wrapped and clipped labels at reading and title 
     }
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/label_wrap_clip.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, label_wrap_expected, rendered);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/label_wrap_clip.ppm.gz", label_wrap_expected, rendered);
 }
 
 fn checkListGolden(allocator: std.mem.Allocator, rendered: []const u8, expected_bytes: []const u8, name: []const u8) !void {
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        const path = try std.fmt.allocPrint(allocator, "tests/golden/{s}.ppm", .{name});
-        defer allocator.free(path);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = path, .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, expected_bytes, rendered);
-    }
+    const path = try std.fmt.allocPrint(allocator, "tests/golden/{s}.ppm.gz", .{name});
+    defer allocator.free(path);
+    try expectGoldenPpm(allocator, path, expected_bytes, rendered);
 }
 
 fn listPaint(canvas: *host.Canvas) abi.types.Paint {
@@ -908,10 +885,5 @@ test "host backend renders negative, neutral and positive level bars to a golden
     }
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/level_bar.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, level_bar_expected, rendered);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/level_bar.ppm.gz", level_bar_expected, rendered);
 }

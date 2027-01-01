@@ -9,11 +9,11 @@
         .fw_gfx = .{ .path = "../fw_gfx" },
         .fw_box = .{ .path = "../../core/fw_box" },
         .fw_ui = .{ .path = "../fw_ui" },
+        .fw_deflate = .{ .path = "../../codecs/fw_deflate" },
     },
     .paths = .{
         "build.zig",
         "build.zig.zon",
         "src",
-        "tests",
     },
 }

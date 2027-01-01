@@ -6,17 +6,17 @@ bare-metal Zig firmware with no vendor FSP code, MIT-licensed
 ([`LICENSE.txt`](LICENSE.txt)), and developed from the command line (no vendor
 IDE artifacts).
 
-Read [`AGENTS.md`](AGENTS.md) (canonical rules, hardware targets, commands, and
-repo layout; `CLAUDE.md` and `GEMINI.md` redirect there),
-[`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md), and [`docs/IDE.md`](docs/IDE.md)
-before contributing non-trivial code.
+See [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md), [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md),
+and [`docs/IDE.md`](docs/IDE.md) for coding conventions and editor setup (and
+[`AGENTS.md`](AGENTS.md) for the full repository-wide checklist).
 
 ## 1. First-time setup
 
 ```bash
 git clone https://github.com/<your-fork>/ra8-firmware.git
 cd ra8-firmware
-/bin/bash -p scripts/dev/setup_python.sh
+/bin/bash -p scripts/dev/setup_python.sh setup
+just hooks
 ```
 
 Prerequisites: Git, `just`, **Zig 0.17.0**, and Python 3.11-3.14 (Windows
@@ -49,7 +49,7 @@ edit -> zig fmt -> checks -> git commit
 CI enforces the coding, citation, ring/world, stack-budget, freestanding
 zero-heap (`scripts/checks/check_freestanding_runtime.py`), and zero AI
 attribution rules summarized in [`AGENTS.md`](AGENTS.md). Open PRs against
-`dev` using one logical conventional commit per change (`feat:`, `fix:`,
+`dev` (the active integration branch; `main` tracks tagged releases) using one logical conventional commit per change (`feat:`, `fix:`,
 `docs:`, `test:`, `chore:`, `refactor:`), and update all call sites rather than
 leaving backward-compatibility shims.
 

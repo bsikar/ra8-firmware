@@ -4,19 +4,27 @@
 //! What an RTOS module is built with and for: the Arm GNU toolchain, by
 //! path, and the two cores.
 //!
-//! The toolchain is found by path, not on PATH: the cortex-m85 half needs
-//! Arm GNU 13.3, and an older `arm-none-eabi-gcc` earlier on PATH rejects
-//! `-mcpu=cortex-m85`.
+//! Normal firmware builds use Zig 0.17.0 + LLD (`-Dtoolchain=zigcc`).
+//! Only the optional `rtos-module-check` relocation probe requires Arm GNU GCC
+//! 13.3+ because `-msingle-pic-base` / `-mno-pic-data-is-text-relative` are
+//! GCC-only flags not supported by Clang / `zig cc`.
+//!
+//! When `-Darm-gnu-toolchain=<dir>` is omitted, `findGnu` resolves
+//! `arm-none-eabi-gcc` from `PATH` first and then checks common `/opt` install
+//! paths.
 
 const std = @import("std");
 const arm_flags = @import("arm_flags.zig");
 const cpu1_image = @import("cpu1_image.zig");
+const cross_build = @import("cross_build.zig");
 const src_tree = @import("src_tree.zig");
 
-/// Where the Arm GNU Toolchain lives unless `-Darm-gnu-toolchain` says
-/// otherwise.
-pub const default_toolchain_dir = "/opt/arm-gnu-toolchain-15.2/bin";
-pub const fallback_toolchain_dir = "/opt/arm-gnu-toolchain-13.3/bin";
+/// Optional fallback search directories when `arm-none-eabi-gcc` is not on PATH
+/// and `-Darm-gnu-toolchain` was not specified.
+pub const fallback_toolchain_dirs = [_][]const u8{
+    "/opt/arm-gnu-toolchain-15.2/bin",
+    "/opt/arm-gnu-toolchain-13.3/bin",
+};
 pub const toolchain_option = "arm-gnu-toolchain";
 
 /// The tools this recipe drives, each by its full path.
@@ -26,27 +34,32 @@ pub const Gnu = struct {
     objcopy: []const u8,
 };
 
-/// The toolchain in `dir`, or null when its gcc is not there.
-pub fn findGnu(b: *std.Build, dir: []const u8) ?Gnu {
+fn gnuInDir(b: *std.Build, dir: []const u8) ?Gnu {
     const gcc = b.pathJoin(&.{ dir, "arm-none-eabi-gcc" });
-    if (!src_tree.existsOutside(b, gcc)) {
-        if (std.mem.eql(u8, dir, default_toolchain_dir)) {
-            const fallback_gcc = b.pathJoin(&.{ fallback_toolchain_dir, "arm-none-eabi-gcc" });
-            if (src_tree.existsOutside(b, fallback_gcc)) {
-                return .{
-                    .gcc = fallback_gcc,
-                    .ar = b.pathJoin(&.{ fallback_toolchain_dir, "arm-none-eabi-ar" }),
-                    .objcopy = b.pathJoin(&.{ fallback_toolchain_dir, "arm-none-eabi-objcopy" }),
-                };
-            }
-        }
-        return null;
-    }
+    if (!src_tree.existsOutside(b, gcc)) return null;
     return .{
         .gcc = gcc,
         .ar = b.pathJoin(&.{ dir, "arm-none-eabi-ar" }),
         .objcopy = b.pathJoin(&.{ dir, "arm-none-eabi-objcopy" }),
     };
+}
+
+/// Resolve the Arm GNU toolchain from explicit `dir`, else `PATH`, else `/opt`
+/// fallbacks; returns null when unavailable.
+pub fn findGnu(b: *std.Build, explicit_dir: ?[]const u8) ?Gnu {
+    if (explicit_dir) |dir| return gnuInDir(b, dir);
+    if (cross_build.findProgram(b, "arm-none-eabi-gcc")) |gcc| {
+        const dir = std.fs.path.dirname(gcc) orelse return null;
+        return .{
+            .gcc = gcc,
+            .ar = b.pathJoin(&.{ dir, "arm-none-eabi-ar" }),
+            .objcopy = b.pathJoin(&.{ dir, "arm-none-eabi-objcopy" }),
+        };
+    }
+    for (fallback_toolchain_dirs) |dir| {
+        if (gnuInDir(b, dir)) |gnu| return gnu;
+    }
+    return null;
 }
 
 /// The two cores a module can be built for.

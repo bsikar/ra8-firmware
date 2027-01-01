@@ -27,10 +27,13 @@ if [ -z "${ZIG}" ]; then
   exit 2
 fi
 
-"${ZIG}" build \
-  --build-file "${TOOL_DIR}/build.zig" \
-  --cache-dir "${TOOL_DIR}/build/cache" \
-  --prefix "${TOOL_DIR}/build" \
-  -Doptimize=ReleaseSafe >/dev/null
+TOOL_BIN="${TOOL_DIR}/build/bin/ra8_dev"
+if [ ! -x "${TOOL_BIN}" ] || [ -n "$(find "${TOOL_DIR}/build.zig" "${TOOL_DIR}/build.zig.zon" "${TOOL_DIR}/src" -type f -newer "${TOOL_BIN}" -print -quit 2>/dev/null)" ]; then
+  "${ZIG}" build \
+    --build-file "${TOOL_DIR}/build.zig" \
+    --cache-dir "${TOOL_DIR}/build/cache" \
+    --prefix "${TOOL_DIR}/build" \
+    -Doptimize=ReleaseSafe >/dev/null
+fi
 
-RA8_REPO_ROOT="${RA8_REPO_ROOT:-${ROOT}}" exec "${TOOL_DIR}/build/bin/ra8_dev" "$@"
+RA8_REPO_ROOT="${RA8_REPO_ROOT:-${ROOT}}" exec "${TOOL_BIN}" "$@"

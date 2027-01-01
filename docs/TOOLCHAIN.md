@@ -13,6 +13,7 @@ fails in CI.
 |-------------|------|--------|-----------|
 | **Mac** (Apple Silicon) | ARM cross-builds, authoring | `zig`, `git`, `just` | Low-address host unit tests require Linux (`mmap MAP_FIXED <4 GiB`) |
 | **Linux host** | Host unit tests, static checks, ARM cross-builds | Full host + cross toolchain | -- |
+| **Windows (WSL2)** | Local development via Ubuntu/Linux WSL2 | Full Linux host + ARM cross toolchain | Native Win32 bash/just recipes are unsupported; run inside WSL2 |
 | **CI** (`.github/workflows/`) | Push/PR verification | Pinned runner toolchain (`ci/toolchain.json`) | -- |
 | **HIL rig** (Linux + J-Link) | Live silicon validation (EK-RA8D2, FPB-RA8E1, FPB-RA4T1) | Oracle for cache/power/TZ/timing | -- |
 
@@ -24,7 +25,7 @@ physical-hardware scripts ignore caller `BASH_ENV` and exported shell functions.
 
 ### Bootstrap
 
-Run `scripts/dev/setup_python.sh` (or `just setup`) on macOS, Linux, or WSL2 to
+Run `scripts/dev/setup_python.sh setup` (or `just setup`) on macOS, Linux, or WSL2 to
 create the repo-local `.venv` from `pyproject.toml`/`uv.lock`, and `just hooks`
 for git hooks. See [`PYTHON_ENVIRONMENTS.md`](PYTHON_ENVIRONMENTS.md) for lock
 maintenance and managed-environment ownership, and [`CONTRIBUTING.md`](../CONTRIBUTING.md)

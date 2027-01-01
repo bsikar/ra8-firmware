@@ -6,6 +6,7 @@
 
 set dotenv-load := true
 set shell := ["/bin/bash", "-puc"]
+set windows-shell := ["bash", "-puc"]
 
 export BASH_ENV := "/dev/null"
 export ENV := "/dev/null"
@@ -13,7 +14,7 @@ export PYTHONHOME := ""
 export PYTHONPATH := ""
 export PATH := `/bin/bash -p scripts/dev/setup_python.sh --print-path`
 export RA8_JUST := env('RA8_JUST', just_executable())
-export RA8_MAX_JOBS := env('RA8_MAX_JOBS', `/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash -p -c 'if [[ -x /usr/bin/nproc ]]; then /usr/bin/nproc; elif [[ -x /usr/sbin/sysctl ]]; then /usr/sbin/sysctl -n hw.ncpu 2>/dev/null || echo 4; elif [[ -x /usr/bin/sysctl ]]; then /usr/bin/sysctl -n hw.ncpu 2>/dev/null || echo 4; else echo 4; fi'`)
+export RA8_MAX_JOBS := env('RA8_MAX_JOBS', `/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash -p -c 'if [[ -x /usr/bin/nproc ]]; then /usr/bin/nproc; elif [[ -x /usr/sbin/sysctl ]]; then /usr/sbin/sysctl -n hw.ncpu 2>/dev/null || echo 4; elif [[ -x /sbin/sysctl ]]; then /sbin/sysctl -n hw.ncpu 2>/dev/null || echo 4; elif [[ -x /usr/bin/sysctl ]]; then /usr/bin/sysctl -n hw.ncpu 2>/dev/null || echo 4; else echo 4; fi'`)
 
 mod apps 'just/apps.just'
 mod libs 'just/libs.just'
@@ -41,22 +42,21 @@ default:
     @echo "  just setup_python      Install only the uv-locked Python environment"
     @echo "  just build_all         Build absolutely everything in the repository"
     @echo "  just checks            Pre-commit verification: format, unit tests"
-    @echo "  just hooks             Install tracked git hooks into .git/hooks"
+    @echo "  just hooks             Configure git core.hooksPath for tracked repository hooks"
     @echo "  just search <keyword>  Search across commands, apps, libs, tests, gates, and tools"
     @echo ""
 
 # Prepare the repository-local venv and hooks.
-setup: setup_python
+setup: setup_python hooks
 
-# Install only the pinned repository-local Python environment and hooks
+# Install only the pinned repository-local Python environment
 setup_python:
     /bin/bash -p scripts/dev/setup_python.sh setup
-    "{{ just_executable() }}" hooks
 
 # Install immutable-HEAD hook launchers under the shared Git common directory
 hooks:
     @/bin/bash -p scripts/git/install-hooks.sh
-    @echo "git hooks active: core.hooksPath = $(/usr/bin/git config core.hooksPath)"
+    @echo "git hooks active: core.hooksPath = $(git config core.hooksPath)"
 
 # Build everything in the repository: firmware examples and host tests
 build_all:
