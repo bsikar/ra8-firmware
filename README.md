@@ -58,7 +58,7 @@ my_mod.addImport("fw_widget", ra8_fw.module("fw_widget"));
 
 ## Hardware
 
-Board profiles live under `libs/boards/` -- four Renesas RA targets (`ra8_board_ek_ra8d2`, `ra8_board_fpb_ra8e1`, `ra8_board_fpb_ra4t1`, `ra8_board_ra8p1`) plus a portable smoke profile (`fw_board_rp2350`) -- with detailed specs in [`docs/HARDWARE_BRINGUP.md`](docs/HARDWARE_BRINGUP.md) and [`docs/reference/ra8p1_vs_ra8d2.md`](docs/reference/ra8p1_vs_ra8d2.md). All three physical RA boards run across EIL and live HIL; configure SEGGER J-Link or OpenOCD in `.env` (`.env.example`) and run `just apps::hardware` for flashing and debug recipes.
+Board profiles live under `libs/boards/` -- four Renesas RA targets (`ra8_board_ek_ra8d2`, `ra8_board_fpb_ra8e1`, `ra8_board_fpb_ra4t1`, `ra8_board_ra8p1`) plus a portable smoke profile (`fw_board_rp2350`) -- with detailed specs in [`docs/HARDWARE_BRINGUP.md`](docs/HARDWARE_BRINGUP.md) and [`docs/reference/ra8p1_vs_ra8d2.md`](docs/reference/ra8p1_vs_ra8d2.md). All three physical RA boards run across EIL and live HIL using [`bsikar/ra8-probe`](https://github.com/bsikar/ra8-probe) (`ra8_probe`) over on-board J-Link OB USB or CMSIS-DAP probes (with OpenOCD and SEGGER Ozone available as optional alternatives); configure probe settings in `.env` (`.env.example`) and run `just apps::hardware` for flashing and debug recipes.
 
 Part of the [RA8 ecosystem](https://github.com/search?q=user%3Absikar+topic%3Ara8&type=repositories).
 

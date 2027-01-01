@@ -2,8 +2,8 @@
 
 The command line and Just recipes remain authoritative. Checked-in editor
 configs select Just/Zig targets dynamically so adding or renaming an app needs
-no launch-entry edit. See [`DEBUG.md`](DEBUG.md) for J-Link, OpenOCD, and
-`ra8-emulator` (`--gdb`, `--debug`, `serve`) details.
+no launch-entry edit. See [`DEBUG.md`](DEBUG.md) for `ra8_probe`, OpenOCD,
+SEGGER Ozone, and `ra8-emulator` (`--gdb`, `--debug`, `serve`) details.
 
 ## Build Configurations
 
@@ -22,6 +22,10 @@ no launch-entry edit. See [`DEBUG.md`](DEBUG.md) for J-Link, OpenOCD, and
 Install the recommendations in `.vscode/extensions.json` and choose one of the
 checked-in launch configurations in `.vscode/launch.json`:
 
+- `RA8: local board (ra8_probe)` -- runs `RA8: prepare ra8_probe debug session`
+  (builds `zig-out/arm/<app>.elf` and starts `ra8_probe gdb --target ek-ra8d2
+  --host 127.0.0.1 --port 2331 --once`) and attaches Cortex-Debug over GDB RSP
+  with built-in MRAM/FACI flash loading and Option-Setting/OTP safety fences.
 - `RA8: local board (OpenOCD)` -- runs `RA8: build firmware app (zig build arm)`
   and launches Cortex-Debug against `zig-out/arm/<app>.elf` on a locally
   attached board using `scripts/dev/openocd/ek-ra8d2.cfg`.
@@ -36,8 +40,9 @@ checked-in launch configurations in `.vscode/launch.json`:
 CLion consumes the same Just/Zig recipes without committing user-local
 `.idea/workspace.xml` or `.run` files. Use `zig build test` for native host
 tests/tools, or `zig build arm -Dapp=<name> -Dbuild-type=Debug` with an
-Embedded GDB Server entry pointing at `scripts/dev/openocd/ek-ra8d2.cfg` and
-`zig-out/arm/<name>.elf` for local boards.
+Embedded GDB Server entry pointing at `ra8_probe gdb --target ek-ra8d2 --host
+127.0.0.1 --port 2331 --once` and `zig-out/arm/<name>.elf` for local boards
+(or `scripts/dev/openocd/ek-ra8d2.cfg` for OpenOCD).
 
 Remote HIL bench debugging runs in external lab automation rather than
 checked-in IDE launch configs (`hil::remote_gdb` is retired).

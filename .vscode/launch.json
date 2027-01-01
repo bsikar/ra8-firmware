@@ -2,6 +2,18 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "RA8: local board (ra8_probe)",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "external",
+      "gdbTarget": "127.0.0.1:2331",
+      "cwd": "${workspaceFolder}",
+      "executable": "${workspaceFolder}/zig-out/arm/${input:firmwareApp}.elf",
+      "preLaunchTask": "RA8: prepare ra8_probe debug session",
+      "runToEntryPoint": "main",
+      "showDevDebugOutput": "none"
+    },
+    {
       "name": "RA8: local board (OpenOCD)",
       "type": "cortex-debug",
       "request": "launch",

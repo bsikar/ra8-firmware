@@ -17,9 +17,11 @@ scale, and it produced at least one false bug report (see "What a
 halt-PC sample proves", below).
 
 **Probing convention.** Bench diagnostics are `volatile` globals read
-over SWD after a halt. Always resolve the address with
-`llvm-nm` (or `nm` / `zig objdump`) against the `.elf` you actually flashed; an address
-written down anywhere moves with the next build.
+over SWD after a halt (via `ra8_probe memprobe`). Always resolve the address
+with `llvm-nm` (or `nm` / `zig objdump`) against the `.elf` you actually
+flashed, or let `ra8_probe memprobe --elf <app.elf> --symbol <name>` resolve
+the symbol directly from the ELF; an address written down anywhere moves with
+the next build.
 
 ---
 
@@ -134,12 +136,13 @@ The J-Link OB VCOM bridge is on **SCI8** (PD02/PD03 under the
 `sci_async` PSEL), not SCI3. This was found by sweeping channels 0..9 on
 silicon; a wrong channel is silent, not an error.
 
-The host-side node (`/dev/serial/by-id/usb-SEGGER_J-Link_*` on Linux or
-`/dev/cu.usbmodem*` on macOS) whose digits match the probe's own serial is the
-VCOM port -- the other node on the bus is a different interface. Set `JLINK_SN`,
-`JLINK_DEVICE`, and `RA8_CONSOLE_TTY` in `.env` (copied from `.env.example`),
-and use `just apps::hardware` (`flash`, `debug`, `ozone`, `monitor`) for local
-bench runs. Bench-specific serials stay out of the tree.
+The host-side node (`/dev/serial/by-id/usb-SEGGER_J-Link_*` or
+`/dev/serial/by-id/usb-*CMSIS-DAP*` on Linux, or `/dev/cu.usbmodem*` on macOS)
+whose digits match the probe's own serial is the VCOM port -- the other node
+on the bus is a different interface. Set `RA8_PROBE_SERIAL`, `RA8_TARGET`,
+`RA8_PROBE_BIN` (optional), and `RA8_CONSOLE_TTY` in `.env` (copied from
+`.env.example`), and use `just apps::hardware` (`flash`, `debug`, `ozone`,
+`monitor`) for local bench runs. Bench-specific serials stay out of the tree.
 
 At 115200 8N1 the BRR divisor lands about 2.7% off the nominal baud,
 which the J-Link OB CDC bridge accepts. That is at the edge of UART

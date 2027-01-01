@@ -57,14 +57,15 @@ examples/ek_ra8d2/<app>/
 
 ### Local EK-RA8D2 Bench (`just/hw.just`)
 
-- J-Link build and flash: `just apps::hardware::flash <app>` (invokes
-  `scripts/dev/flash.sh` on `<app_dir>/build/<app>.hex`).
-- OpenOCD build and flash: `just apps::hardware::flash <app> ocd=1` (invokes
-  `scripts/dev/openocd_flash.sh`).
+- `ra8_probe` build and flash (default): `just apps::hardware::flash <app>`
+  (invokes `scripts/dev/flash.sh` on `<app_dir>/build/<app>.hex` with
+  Option-Setting/OTP safety fencing and byte-exact verification).
+- OpenOCD build and flash (optional): `just apps::hardware::flash <app> ocd=1`
+  (invokes `scripts/dev/openocd_flash.sh`).
 - Build, flash, and stream SCI8 UART (`115200` baud):
   `just apps::hardware::monitor app=<app>`.
-- Flash a prebuilt image directly from `zig-out/`:
-  `scripts/dev/flash.sh <path-to-hex>`.
+- Flash a prebuilt image (`.elf`, `.hex`, or `.bin`) directly from `zig-out/`:
+  `scripts/dev/flash.sh <path-to-image>`.
 
 ### Automated EIL & HIL Verification
 

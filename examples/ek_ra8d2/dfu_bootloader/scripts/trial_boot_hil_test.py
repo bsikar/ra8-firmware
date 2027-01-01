@@ -6,10 +6,10 @@
 Stages confirmed Slot A (seq=1) + unconfirmed WFI Slot B (seq=2) +
 ``boot_state`` (tries_left=3, confirmed=0) into a stripped Code-MRAM-only
 Intel HEX image (``0x0200_0000..0x020F_FFFF``), validates it through
-``preflash_guard.sh``, flashes the EK-RA8D2 bench over J-Link inside a held
-``bench.sh`` reservation, captures SCI8 UART across the 4-boot exhaustion and
-Slot A revert sequence, and verifies ``0x2201_0000 == 0x9710C0DE`` plus the
-exhausted ``boot_state`` copy via J-Link ``mem32``.
+``preflash_guard.sh``, flashes the EK-RA8D2 bench over ``ra8_probe`` inside a
+held ``bench.sh`` reservation, captures SCI8 UART across the 4-boot exhaustion
+and Slot A revert sequence, and verifies ``0x2201_0000 == 0x9710C0DE`` plus
+the exhausted ``boot_state`` copy via ``ra8_probe memprobe read32``.
 
 Run:
     python3 examples/ek_ra8d2/dfu_bootloader/scripts/trial_boot_hil_test.py
@@ -42,9 +42,15 @@ ARC_SEC_COUNTER_ADDR = 0x02F2_7E00
 BOOT_STATE_COPY1 = emu.BOOT_STATE_COPY0 + 0x20
 DEFAULT_IMG_VERSION = 7
 DEFAULT_TRIES = 3
-DEFAULT_UART = os.environ.get("RA8_CONSOLE_TTY", "/dev/serial/by-id/usb-SEGGER_J-Link_000000000001-if00")
-DEFAULT_JLINK_SN = os.environ.get("JLINK_SN", os.environ.get("RA8_HIL_SERIAL", "000000000001"))
-DEFAULT_JLINK_DEVICE = "R7KA8D2KF_CPU0"
+DEFAULT_UART = os.environ.get(
+    "RA8_CONSOLE_TTY", "/dev/serial/by-id/usb-SEGGER_J-Link_000000000001-if00"
+)
+DEFAULT_PROBE_BIN = os.environ.get("RA8_PROBE_BIN", "/usr/local/bin/ra8_probe")
+DEFAULT_PROBE_SERIAL = os.environ.get(
+    "RA8_PROBE_SERIAL",
+    os.environ.get("JLINK_SN", os.environ.get("RA8_HIL_SERIAL", "000000000001")),
+)
+DEFAULT_TARGET = os.environ.get("RA8_TARGET", "ek-ra8d2")
 DEFAULT_HIL_ROOT = Path(os.environ.get("RA8_CI_ROOT", "/opt/ra8-ci"))
 _HEX_REC_DATA = 0
 _HEX_REC_EXT_LINEAR = 4
@@ -193,9 +199,34 @@ def build_composite_hex(
     return ranges
 
 
+def parse_probe_mem32(probe_text: str, base_addr: int, count: int) -> list[int]:
+    """Parse ``count`` consecutive u32 words starting at ``base_addr`` from ``ra8_probe``."""
+    word_map: dict[int, int] = {}
+    line_re = re.compile(r"^\s*(?:0[xX])?([0-9A-Fa-f]{8})\s*=\s*(.+)$")
+    for line in probe_text.splitlines():
+        match = line_re.match(line)
+        if match is None:
+            continue
+        addr = int(match.group(1), 16)
+        for token in match.group(2).split():
+            cleaned = token[2:] if token.startswith(("0x", "0X")) else token
+            if re.fullmatch(r"[0-9A-Fa-f]{8}", cleaned):
+                word_map[addr] = int(cleaned, 16)
+                addr += 4
+
+    out: list[int] = []
+    for idx in range(count):
+        target = base_addr + (idx * 4)
+        if target not in word_map:
+            msg = f"missing probe read32 word at 0x{target:08X}"
+            raise RuntimeError(msg)
+        out.append(word_map[target])
+    return out
+
+
 def verify_hil_transcript(
     uart_text: str,
-    jlink_text: str,
+    probe_text: str,
     *,
     tries: int = DEFAULT_TRIES,
 ) -> None:
@@ -211,40 +242,52 @@ def verify_hil_transcript(
         msg = f"expected 1 Slot A revert and run banner, saw revert={reverts} runs={slot_a_runs}"
         raise RuntimeError(msg)
 
-    marker_pat = rf"{emu.MARKER_ADDR:08X}\s*=\s*{emu.SLOT_A_MARKER:08X}"
-    if not re.search(marker_pat, jlink_text, re.IGNORECASE):
-        msg = f"missing Slot A SRAM marker {emu.SLOT_A_MARKER:08X} at {emu.MARKER_ADDR:08X}"
+    marker = parse_probe_mem32(probe_text, emu.MARKER_ADDR, 1)[0]
+    if marker != emu.SLOT_A_MARKER:
+        msg = (
+            f"missing Slot A SRAM marker 0x{emu.SLOT_A_MARKER:08X} "
+            f"at 0x{emu.MARKER_ADDR:08X} (saw 0x{marker:08X})"
+        )
         raise RuntimeError(msg)
 
-    copy1_pat = rf"{BOOT_STATE_COPY1:08X}\s*=\s*52413842\s+{tries + 1:08X}\s+00000001\s+00000002"
-    if not re.search(copy1_pat, jlink_text, re.IGNORECASE):
+    copy1_words = parse_probe_mem32(probe_text, BOOT_STATE_COPY1, 4)
+    expected_copy1 = [0x52413842, tries + 1, 0x00000001, 0x00000002]
+    if copy1_words != expected_copy1:
         msg = (
-            f"expected exhausted boot_state copy1 (tries=0, confirmed=0) at {BOOT_STATE_COPY1:08X}"
+            f"expected exhausted boot_state copy1 (tries=0, confirmed=0) "
+            f"at 0x{BOOT_STATE_COPY1:08X}, saw {copy1_words!r}"
         )
         raise RuntimeError(msg)
 
 
 def _star_runner_source(args: argparse.Namespace, hex_text: str) -> str:
-    """Generate a self-contained Python runner using a clean TemporaryDirectory on star."""
+    """Generate a self-contained Python runner using ``ra8_probe`` in a TemporaryDirectory."""
     return (
-        "import os, select, subprocess, tempfile, threading, time\n"
+        "import os, select, subprocess, sys, tempfile, threading, time\n"
         "from pathlib import Path\n"
         f"PORT = {args.uart!r}\n"
         f"HEX_TEXT = {hex_text!r}\n"
-        f"JLINK = ['JLinkExe', '-USB', {args.jlink_sn!r}, '-Device', {args.jlink_device!r}, "
-        "'-If', 'SWD', '-Speed', '1000', '-AutoConnect', '1', '-ExitOnError', '1']\n"
+        f"PROBE_BIN = {args.probe_bin!r}\n"
+        f"TARGET = {args.target!r}\n"
+        f"SERIAL = {args.serial!r}\n"
+        "PROBE = [PROBE_BIN]\n"
+        "if os.geteuid() != 0:\n"
+        "    if subprocess.run(['sudo', '-n', 'true'], check=False).returncode == 0:\n"
+        "        PROBE = ['sudo', '-n', PROBE_BIN]\n"
+        "def run_probe(argv):\n"
+        "    proc = subprocess.run(\n"
+        "        [*PROBE, *argv], capture_output=True, text=True, check=False\n"
+        "    )\n"
+        "    out = proc.stdout + proc.stderr\n"
+        "    if proc.returncode != 0:\n"
+        "        sys.stdout.write(out)\n"
+        "        raise SystemExit(proc.returncode)\n"
+        "    return out\n"
         "subprocess.run(['stty', '-F', PORT, '115200', 'raw', '-echo'], check=True)\n"
         "with tempfile.TemporaryDirectory() as td:\n"
-        "    tdir = Path(td)\n"
-        "    hex_file = tdir / 'composite.hex'\n"
-        "    run_cmd = tdir / 'run.jlink'\n"
-        "    post_cmd = tdir / 'post.jlink'\n"
+        "    hex_file = Path(td) / 'composite.hex'\n"
         "    hex_file.write_text(HEX_TEXT, encoding='ascii')\n"
-        "    run_cmd.write_text(f'r\\nerase\\nloadfile {hex_file}\\nr\\ng\\nq\\n')\n"
-        "    post_cmd.write_text(\n"
-        f"        'h\\nmem32 0x{emu.MARKER_ADDR:08X} 4\\n'\n"
-        f"        'mem32 0x{emu.BOOT_STATE_COPY0:08X} 16\\n'\n"
-        f"        'mem32 0x{ARC_SEC_COUNTER_ADDR:08X} 2\\nq\\n')\n"
+        "    print(run_probe(['erase', '--target', TARGET, '--serial', SERIAL, '--chip']))\n"
         "    fd = open(PORT, 'rb', buffering=0)\n"
         "    chunks = []\n"
         "    stop_ev = threading.Event()\n"
@@ -259,31 +302,35 @@ def _star_runner_source(args: argparse.Namespace, hex_text: str) -> str:
         "    t.start()\n"
         "    time.sleep(0.2)\n"
         "    chunks.clear()\n"
-        "    flash = subprocess.run(JLINK + ['-CommandFile', str(run_cmd)], "
-        "capture_output=True, text=True, check=False)\n"
-        "    print(flash.stdout)\n"
-        "    if flash.returncode != 0:\n"
+        "    try:\n"
+        "        print(run_probe([\n"
+        "            'flash', str(hex_file), '--target', TARGET, '--serial', SERIAL,\n"
+        "            '--verify', '--reset', '--run',\n"
+        "        ]))\n"
+        f"        deadline = time.monotonic() + {float(args.timeout)}\n"
+        "        while time.monotonic() < deadline:\n"
+        "            joined = b''.join(chunks)\n"
+        "            if b'dfu-payload: Slot A active' in joined:\n"
+        "                time.sleep(0.5)\n"
+        "                break\n"
+        "            if b'awaiting DFU_DNLOAD' in joined:\n"
+        "                break\n"
+        "            time.sleep(0.2)\n"
+        "    finally:\n"
         "        stop_ev.set()\n"
         "        t.join(timeout=1.0)\n"
         "        fd.close()\n"
-        "        raise SystemExit(flash.returncode)\n"
-        f"    deadline = time.monotonic() + {float(args.timeout)}\n"
-        "    while time.monotonic() < deadline:\n"
-        "        joined = b''.join(chunks)\n"
-        "        if b'dfu-payload: Slot A active' in joined:\n"
-        "            time.sleep(0.5)\n"
-        "            break\n"
-        "        if b'awaiting DFU_DNLOAD' in joined:\n"
-        "            break\n"
-        "        time.sleep(0.2)\n"
-        "    stop_ev.set()\n"
-        "    t.join(timeout=1.0)\n"
-        "    fd.close()\n"
-        "    post = subprocess.run(JLINK + ['-CommandFile', str(post_cmd)], "
-        "capture_output=True, text=True, check=True)\n"
-        "    print('===HIL_JLINK_BEGIN===')\n"
-        "    print(post.stdout)\n"
-        "    print('===HIL_JLINK_END===')\n"
+        "    post_parts = [\n"
+        f"        run_probe(['memprobe', 'read32', '0x{emu.MARKER_ADDR:08X}', '4',\n"
+        "                   '--target', TARGET, '--serial', SERIAL, '--text']),\n"
+        f"        run_probe(['memprobe', 'read32', '0x{emu.BOOT_STATE_COPY0:08X}', '16',\n"
+        "                   '--target', TARGET, '--serial', SERIAL, '--text']),\n"
+        f"        run_probe(['memprobe', 'read32', '0x{ARC_SEC_COUNTER_ADDR:08X}', '2',\n"
+        "                   '--target', TARGET, '--serial', SERIAL, '--text']),\n"
+        "    ]\n"
+        "    print('===HIL_PROBE_BEGIN===')\n"
+        "    print(''.join(post_parts))\n"
+        "    print('===HIL_PROBE_END===')\n"
         "    print('===HIL_UART_BEGIN===')\n"
         "    print(b''.join(chunks).decode('utf-8', errors='replace'))\n"
         "    print('===HIL_UART_END===')\n"
@@ -373,15 +420,10 @@ def run_hil_bench(args: argparse.Namespace, repo_root: Path) -> None:
                 [ssh_bin, "-n", args.star_host, f"rm -rf {qdir}"],
                 check=False,
             )
-        combined = proc.stdout + proc.stderr
-        sys.stdout.write(combined)
-        if proc.returncode != 0:
-            msg = f"HIL bench runner exited with code {proc.returncode}"
-            raise RuntimeError(msg)
 
     uart_text = _extract_block(combined, "===HIL_UART_BEGIN===", "===HIL_UART_END===")
-    jlink_text = _extract_block(combined, "===HIL_JLINK_BEGIN===", "===HIL_JLINK_END===")
-    verify_hil_transcript(uart_text, jlink_text, tries=DEFAULT_TRIES)
+    probe_text = _extract_block(combined, "===HIL_PROBE_BEGIN===", "===HIL_PROBE_END===")
+    verify_hil_transcript(uart_text, probe_text, tries=DEFAULT_TRIES)
     print(
         f"HIL PASS: {DEFAULT_TRIES}x Slot B trial reset -> Slot A revert "
         f"(0x{emu.MARKER_ADDR:08X}=0x{emu.SLOT_A_MARKER:08X})."
@@ -424,12 +466,30 @@ def run_selftest() -> None:
             "dfu-payload: Slot A active",
         ]
     )
-    sample_jlink = (
-        "22010000 = 9710C0DE 00000000 00000000 00000000\n"
-        "020FE000 = 52413842 00000003 00000101 00000002\n"
-        "020FE020 = 52413842 00000004 00000001 00000002\n"
+    sample_probe = (
+        "22010000 = 9710C0DE\n"
+        "020FE000 = 52413842\n"
+        "020FE004 = 00000003\n"
+        "020FE008 = 00000101\n"
+        "020FE00C = 00000002\n"
+        "020FE020 = 52413842\n"
+        "020FE024 = 00000004\n"
+        "020FE028 = 00000001\n"
+        "020FE02C = 00000002\n"
     )
-    verify_hil_transcript(sample_uart, sample_jlink, tries=DEFAULT_TRIES)
+    verify_hil_transcript(sample_uart, sample_probe, tries=DEFAULT_TRIES)
+
+    dummy_args = argparse.Namespace(
+        uart=DEFAULT_UART,
+        timeout=15,
+        probe_bin=DEFAULT_PROBE_BIN,
+        serial=DEFAULT_PROBE_SERIAL,
+        target=DEFAULT_TARGET,
+    )
+    runner_src = _star_runner_source(dummy_args, ":00000001FF\n")
+    if "ra8_probe" not in runner_src or "memprobe" not in runner_src or "JLinkExe" in runner_src:
+        msg = "generated star runner must use ra8_probe without JLinkExe"
+        raise RuntimeError(msg)
     print("selftest PASS: Intel HEX encoding, MRAM bounds guard, and HIL log verifier passed.")
 
 
@@ -468,8 +528,9 @@ def main() -> int:
     ap.add_argument("--hil-root", type=Path, default=DEFAULT_HIL_ROOT)
     ap.add_argument("--star-host", default=os.environ.get("PI_HOST", "hil-host.example"))
     ap.add_argument("--uart", default=DEFAULT_UART)
-    ap.add_argument("--jlink-sn", default=DEFAULT_JLINK_SN)
-    ap.add_argument("--jlink-device", default=DEFAULT_JLINK_DEVICE)
+    ap.add_argument("--probe-bin", default=DEFAULT_PROBE_BIN)
+    ap.add_argument("--serial", default=DEFAULT_PROBE_SERIAL)
+    ap.add_argument("--target", default=DEFAULT_TARGET)
     ap.add_argument("--timeout", type=int, default=30)
     args = ap.parse_args()
 

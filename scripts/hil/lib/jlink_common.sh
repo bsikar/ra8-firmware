@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-# Shared board/serial resolution, ELF MRAM stripping, and JLinkExe runner helpers.
+# Shared board/serial resolution, native ra8_probe runner helpers, ELF MRAM stripping,
+# and optional JLinkExe helpers.
 
 ra8_hil_resolve_board() {
   local board="$1" hint="$2"
@@ -23,9 +24,9 @@ ra8_hil_default_serial() {
     return 0
   fi
   case "$board" in
-    ek-ra8d2) env_serial="${RA8_HIL_SERIAL_EK_RA8D2:-${RA8_HIL_SERIAL:-${JLINK_SN:-}}}" ;;
-    fpb-ra8e1) env_serial="${RA8_HIL_SERIAL_FPB_RA8E1:-${RA8_HIL_SERIAL:-${JLINK_SN:-}}}" ;;
-    fpb-ra4t1) env_serial="${RA8_HIL_SERIAL_FPB_RA4T1:-${RA8_HIL_SERIAL:-${JLINK_SN:-}}}" ;;
+    ek-ra8d2) env_serial="${RA8_HIL_SERIAL_EK_RA8D2:-${RA8_HIL_SERIAL:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}}" ;;
+    fpb-ra8e1) env_serial="${RA8_HIL_SERIAL_FPB_RA8E1:-${RA8_HIL_SERIAL:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}}" ;;
+    fpb-ra4t1) env_serial="${RA8_HIL_SERIAL_FPB_RA4T1:-${RA8_HIL_SERIAL:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}}" ;;
     *)
       printf 'jlink_common.sh: unknown board %s (specify --serial)\n' "$board" >&2
       return 2
@@ -35,8 +36,86 @@ ra8_hil_default_serial() {
     printf '%s\n' "$env_serial"
     return 0
   fi
-  printf 'jlink_common.sh: J-Link serial required for board %s (pass --serial or set RA8_HIL_SERIAL / JLINK_SN)\n' "$board" >&2
+  printf 'jlink_common.sh: probe serial required for board %s (pass --serial or set RA8_HIL_SERIAL / RA8_PROBE_SERIAL / JLINK_SN)\n' "$board" >&2
   return 2
+}
+
+ra8_hil_probe_target() {
+  local board="$1"
+  case "$board" in
+    ek-ra8d2 | ra8d2) printf 'ra8d2\n' ;;
+    fpb-ra8e1 | ra8e1) printf 'ra8e1\n' ;;
+    fpb-ra4t1 | ra4t1) printf 'ra4t1\n' ;;
+    ra8p1) printf 'ra8p1\n' ;;
+    *)
+      printf 'jlink_common.sh: unsupported board %s\n' "$board" >&2
+      return 2
+      ;;
+  esac
+}
+
+ra8_hil_probe_bin() {
+  if [ -n "${RA8_PROBE_BIN:-}" ]; then
+    if [ -x "$RA8_PROBE_BIN" ] || command -v "$RA8_PROBE_BIN" >/dev/null 2>&1; then
+      printf '%s\n' "$RA8_PROBE_BIN"
+      return 0
+    fi
+    printf 'jlink_common.sh: RA8_PROBE_BIN not executable: %s\n' "$RA8_PROBE_BIN" >&2
+    return 2
+  fi
+  if [ -x /usr/local/bin/ra8_probe ]; then
+    printf '/usr/local/bin/ra8_probe\n'
+    return 0
+  fi
+  if command -v ra8_probe >/dev/null 2>&1; then
+    command -v ra8_probe
+    return 0
+  fi
+  printf 'jlink_common.sh: ra8_probe not found in /usr/local/bin/ra8_probe or PATH (set RA8_PROBE_BIN)\n' >&2
+  return 2
+}
+
+ra8_hil_run_probe() {
+  local timeout_s="$1" log_file="$2"
+  shift 2
+  local probe_bin=""
+  probe_bin="$(ra8_hil_probe_bin)" || return $?
+  local -a cmd=("$probe_bin" "$@")
+
+  if [ -z "${RA8_PROBE_BIN:-}" ]; then
+    if id -nG 2>/dev/null | grep -qw "ra8-probe" || [ "$(id -u)" -eq 0 ]; then
+      :
+    elif sudo -n true >/dev/null 2>&1; then
+      cmd=(sudo -n "${cmd[@]}")
+    fi
+  fi
+
+  local rc=0
+  if [ "$timeout_s" -gt 0 ]; then
+    timeout "${timeout_s}s" "${cmd[@]}" >"$log_file" 2>&1 || rc=$?
+  else
+    "${cmd[@]}" >"$log_file" 2>&1 || rc=$?
+  fi
+  return "$rc"
+}
+
+ra8_hil_flash_image() {
+  local board="$1" serial="$2" image_path="$3" log_file="$4" timeout_s="${5:-60}" label="${6:-ra8_hil_flash_image}"
+  if [ ! -f "$image_path" ]; then
+    printf '%s: image not found: %s\n' "$label" "$image_path" >&2
+    return 2
+  fi
+  local target=""
+  target="$(ra8_hil_probe_target "$board")" || return $?
+  local rc=0
+  ra8_hil_run_probe "$timeout_s" "$log_file" \
+    flash "$image_path" --target "$target" --serial "$serial" --verify --reset --run || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf '%s: ra8_probe flash error (rc=%d):\n' "$label" "$rc" >&2
+    tail -n 20 "$log_file" >&2
+    return "$rc"
+  fi
+  return 0
 }
 
 ra8_hil_jlink_device() {

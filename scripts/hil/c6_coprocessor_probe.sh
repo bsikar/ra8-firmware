@@ -9,7 +9,7 @@
 #   77 = ABSENT  (c6_spi_probe booted cleanly and confirmed no co-processor frame,
 #                 or rig explicitly declared RA8_HIL_C6_ATTACHED=0)
 #   78 = CONFIG_ERROR (invalid co-processor rig configuration)
-#   1  = ERROR/FAIL (missing probe ELF, J-Link flash failure, HardFault, or probe crash)
+#   1  = ERROR/FAIL (missing probe ELF, ra8_probe flash failure, HardFault, or probe crash)
 #   2  = USAGE_ERROR (invalid arguments)
 set -euo pipefail
 
@@ -73,8 +73,8 @@ case "${FAKE_UART_MODE:-present}" in
     echo "HardFault detected"
     exit 1
     ;;
-  jlink_err)
-    echo "uart_scrape.sh: J-Link error while flashing c6_spi_probe.elf:" >&2
+  probe_err)
+    echo "uart_scrape.sh: ra8_probe flash error (rc=1) while flashing c6_spi_probe.elf:" >&2
     exit 1
     ;;
   unknown_timeout)
@@ -112,12 +112,13 @@ HOOK_EOF
   [ "$rc" -eq 1 ] || { echo "FAIL: expected 1 on HardFault, got $rc" >&2; return 1; }
   [[ "$out" == *"COPROCESSOR_STATUS=ERROR"* ]]
 
-  # 4. J-Link flash error -> exit 1 (NOT 77)
+  # 4. ra8_probe flash error -> exit 1 (NOT 77)
   set +e
-  out="$(FAKE_UART_MODE=jlink_err "$0" --probe-elf "$fake_elf" --uart-script "$fake_uart" 2>&1)"
+  out="$(FAKE_UART_MODE=probe_err "$0" --probe-elf "$fake_elf" --uart-script "$fake_uart" 2>&1)"
   rc=$?
   set -e
-  [ "$rc" -eq 1 ] || { echo "FAIL: expected 1 on J-Link error, got $rc" >&2; return 1; }
+  [ "$rc" -eq 1 ] || { echo "FAIL: expected 1 on ra8_probe flash error, got $rc" >&2; return 1; }
+  [[ "$out" == *"COPROCESSOR_STATUS=ERROR"* ]]
 
   # 5. Missing ELF -> exit 1 (build failure, NOT 77)
   set +e
@@ -334,7 +335,7 @@ if [ "$uart_rc" -eq 0 ]; then
   exit 0
 fi
 
-if grep -qE 'J-Link error|J-Link flash completion marker missing|HardFault|side-band pin init failed|spi pin routing failed|serial device not found|ELF not found|objcopy not found|unknown argument' "$probe_log"; then
+if grep -qE 'ra8_probe flash error|ra8_probe not found|J-Link error|J-Link flash completion marker missing|HardFault|side-band pin init failed|spi pin routing failed|serial device not found|ELF not found|objcopy not found|unknown argument' "$probe_log"; then
   printf 'c6_coprocessor_probe.sh: probe failed due to flash/fault/host error (not absent co-processor)\n' >&2
   printf 'COPROCESSOR_STATUS=ERROR device=esp32c6 source=c6_spi_probe detail=probe_fault_or_flash_error\n'
   exit 1

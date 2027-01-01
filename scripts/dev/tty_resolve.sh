@@ -27,13 +27,14 @@
 # this fails loudly instead, and names the override to set.
 #
 # Kinds:
-#   console  the EK-RA8D2 board console (J-Link OB VCOM, SEGGER VID 1366)
+#   console  the EK-RA8D2 board console (J-Link OB VCOM VID 1366 or CMSIS-DAP VCOM)
 #   c6       the ESP32-C6 flash / console bridge (CH343, VID 1a86)
 #
 # Overrides (checked first, so --uart and .env always win):
 #   RA8_CONSOLE_TTY   explicit path for `console`
 #   C6_CONSOLE_TTY    explicit path for `c6`
-#   JLINK_SN          pins one probe when two J-Links are attached
+#   RA8_PROBE_SERIAL  pins one probe when multiple probes are attached
+#   JLINK_SN          legacy serial pin fallback for `console`
 #
 # Portability: bash 3.2 (the macOS system bash) -- no name-refs, no mapfile.
 # Self-contained on purpose: the Pi-side halves of these scripts get this file
@@ -42,13 +43,18 @@
 
 # USB vendor ids, for the udev fallback path.
 RA8_TTY_VID_SEGGER="1366"
+RA8_TTY_VID_CMSIS_DAP_ARM="0d28"
+RA8_TTY_VID_CMSIS_DAP_RPI="2e8a"
+RA8_TTY_VIDS_CONSOLE="$RA8_TTY_VID_SEGGER $RA8_TTY_VID_CMSIS_DAP_ARM $RA8_TTY_VID_CMSIS_DAP_RPI"
 RA8_TTY_VID_CH343="1a86"
 
 # /dev/serial/by-id/ globs. The serial number is deliberately NOT baked in:
 # matching the device class keeps maintainer-specific serials out of the tree
-# (the same reason JLINK_SN lives in .env), and a bench with two of one kind
-# gets a clear "pin it" error rather than a coin toss.
+# (the same reason RA8_PROBE_SERIAL / JLINK_SN lives in .env), and a bench
+# with two of one kind gets a clear "pin it" error rather than a coin toss.
 RA8_TTY_GLOB_SEGGER="/dev/serial/by-id/usb-SEGGER_J-Link_*-if00"
+RA8_TTY_GLOB_CMSIS_DAP="/dev/serial/by-id/usb-*CMSIS-DAP*-if*"
+RA8_TTY_GLOB_CONSOLE="$RA8_TTY_GLOB_SEGGER $RA8_TTY_GLOB_CMSIS_DAP"
 RA8_TTY_GLOB_CH343="/dev/serial/by-id/usb-1a86_USB_Single_Serial_*-if00"
 
 # ra8_tty_by_id GLOB [SERIAL_HINT]
@@ -82,22 +88,26 @@ ra8_tty_by_id() {
   return 0
 }
 
-# ra8_tty_by_vid VID
+# ra8_tty_by_vid VID [VID ...]
 # Fallback for hosts without /dev/serial/by-id: scan /dev/ttyACM* and print
-# the first whose udev record carries VID. Still identity-based -- it just
-# costs a udevadm call per device and cannot distinguish two of a kind.
+# the first whose udev record carries one of the given VIDs. Still identity-
+# based -- it just costs a udevadm call per device and cannot distinguish two
+# of a kind.
 #
 # Prints nothing and still succeeds when there is no match, for the reason
 # given on ra8_tty_by_id.
 ra8_tty_by_vid() {
-  _vid="$1"
+  _vids="$1"
   command -v udevadm >/dev/null 2>&1 || return 0
   for _d in /dev/ttyACM*; do
     [ -e "$_d" ] || continue
-    if udevadm info "$_d" 2>/dev/null | grep -q "ID_VENDOR_ID=${_vid}"; then
-      printf '%s\n' "$_d"
-      return 0
-    fi
+    _info="$(udevadm info "$_d" 2>/dev/null || true)"
+    for _vid in $_vids; do
+      if printf '%s\n' "$_info" | grep -q "ID_VENDOR_ID=${_vid}"; then
+        printf '%s\n' "$_d"
+        return 0
+      fi
+    done
   done
   return 0
 }
@@ -131,10 +141,10 @@ ra8_tty_resolve() {
   case "$_kind" in
     console)
       _override="${RA8_CONSOLE_TTY:-}"
-      _glob="$RA8_TTY_GLOB_SEGGER"
-      _vid="$RA8_TTY_VID_SEGGER"
-      _hint="${JLINK_SN:-}"
-      _what="EK-RA8D2 board console (J-Link OB VCOM)"
+      _glob="$RA8_TTY_GLOB_CONSOLE"
+      _vid="$RA8_TTY_VIDS_CONSOLE"
+      _hint="${RA8_PROBE_SERIAL:-${JLINK_SN:-}}"
+      _what="EK-RA8D2 board console (J-Link OB or CMSIS-DAP VCOM)"
       _var="RA8_CONSOLE_TTY"
       ;;
     c6)

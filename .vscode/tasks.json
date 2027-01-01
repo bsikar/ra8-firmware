@@ -49,6 +49,51 @@
       "problemMatcher": []
     },
     {
+      "label": "RA8: start ra8_probe gdb server",
+      "type": "shell",
+      "command": "ra8_probe",
+      "args": [
+        "gdb",
+        "--target",
+        "ek-ra8d2",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "2331",
+        "--once"
+      ],
+      "isBackground": true,
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        {
+          "pattern": [
+            {
+              "regexp": "^$",
+              "file": 1,
+              "location": 2,
+              "message": 3
+            }
+          ],
+          "background": {
+            "activeOnStart": true,
+            "beginsPattern": ".*",
+            "endsPattern": "gdb: listening on "
+          }
+        }
+      ]
+    },
+    {
+      "label": "RA8: prepare ra8_probe debug session",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "RA8: build firmware app (zig build arm)",
+        "RA8: start ra8_probe gdb server"
+      ],
+      "problemMatcher": []
+    },
+    {
       "label": "RA8: prepare emulator session",
       "dependsOrder": "sequence",
       "dependsOn": [

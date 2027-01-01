@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
-# debug.sh -- Attach arm-none-eabi-gdb to a running EK-RA8D2 via J-Link GDB Server.
+# debug.sh -- Attach GDB to an attached RA8 board via `ra8_probe gdb`.
 #
 # Usage:
 #   ./scripts/dev/debug.sh path/to/firmware.elf       # debug a specific elf (preferred)
@@ -11,12 +11,18 @@
 # The Just hardware recipe invokes this with the selected app's .elf path
 # (for example, `just apps::hardware::debug blink_hal`).
 #
-# Starts JLinkGDBServer in the background and then runs gdb against
-# the target. Press Ctrl-D at the gdb prompt to quit; the gdb-server
-# is cleaned up automatically.
+# Starts `ra8_probe gdb` in the background and then runs GDB against the
+# target. Press Ctrl-D at the gdb prompt to quit; the GDB server is cleaned
+# up automatically.
+#
+# Environment overrides:
+#   RA8_PROBE_BIN     Path to ra8_probe binary (default: ra8_probe in PATH or /usr/local/bin/ra8_probe)
+#   RA8_TARGET        Target board/MCU (default: ek-ra8d2; falls back to JLINK_DEVICE)
+#   RA8_PROBE_SERIAL  Probe USB serial pin for multi-probe benches (falls back to JLINK_SN)
+#   RA8_GDB_PORT      TCP port for GDB RSP server (default: 2331)
 #
 # Requires:
-#   - SEGGER J-Link package (`JLinkGDBServer`)
+#   - `ra8_probe` (from bsikar/ra8-probe; works over J-Link OB USB or CMSIS-DAP)
 #   - `gdb-multiarch` or `arm-none-eabi-gdb`
 
 if [[ "$-" == *p* ]]; then
@@ -93,8 +99,17 @@ if [[ "$-" == *p* ]]; then
     exit 1
   fi
 
-  if ! command -v JLinkGDBServer &>/dev/null; then
-    echo -e "${RED}Error:${NC} JLinkGDBServer not found in PATH"
+  PROBE_BIN=""
+  if [[ -n "${RA8_PROBE_BIN:-}" ]]; then
+    PROBE_BIN="$RA8_PROBE_BIN"
+  elif command -v ra8_probe &>/dev/null; then
+    PROBE_BIN="$(command -v ra8_probe)"
+  elif [[ -x /usr/local/bin/ra8_probe ]]; then
+    PROBE_BIN="/usr/local/bin/ra8_probe"
+  fi
+  if [[ -z "$PROBE_BIN" ]] || ! command -v "$PROBE_BIN" &>/dev/null; then
+    echo -e "${RED}Error:${NC} ra8_probe not found in PATH or /usr/local/bin/ra8_probe"
+    echo "Build and install from bsikar/ra8-probe, or set RA8_PROBE_BIN=/path/to/ra8_probe"
     exit 1
   fi
 
@@ -110,14 +125,14 @@ if [[ "$-" == *p* ]]; then
     exit 1
   fi
 
-  # Inspect the exact ELF before GDB's `load` command programs it.
-  # Start the GDB server in the background. The part-specific CPU0 name is
-  # required so J-Link selects the RA8D2 MRAM flash algorithm; the generic
-  # CORTEX-M85 target can attach but cannot safely service GDB `load`.
-  echo -e "${GREEN}Starting JLinkGDBServer for EK-RA8D2 CPU0 ...${NC}"
-  # -select USB=<SN> pins the on-board J-Link OB so multi-probe machines do not
-  # prompt (set JLINK_SN in .env; skipped when unset).
-  GDB_LOG="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8_jlink_gdbserver.XXXXXX.log")"
+  TARGET="${RA8_TARGET:-${JLINK_DEVICE:-ek-ra8d2}}"
+  PROBE_SERIAL="${RA8_PROBE_SERIAL:-${JLINK_SN:-}}"
+  GDB_PORT="${RA8_GDB_PORT:-2331}"
+
+  # Start the multi-core ra8_probe GDB RSP server in the background.
+  # Option-Setting / GP-OTP safety fences remain active on GDB `load`.
+  echo -e "${GREEN}Starting ra8_probe gdb server for ${TARGET} on 127.0.0.1:${GDB_PORT} ...${NC}"
+  GDB_LOG="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8_probe_gdbserver.XXXXXX.log")"
   GDB_PID=""
   cleanup() {
     if [[ -n "$GDB_PID" ]] && kill -0 "$GDB_PID" 2>/dev/null; then
@@ -128,24 +143,24 @@ if [[ "$-" == *p* ]]; then
   }
   trap cleanup EXIT INT TERM
 
-  SELECT_ARGS=()
-  [ -n "${JLINK_SN:-}" ] && SELECT_ARGS=(-select "USB=${JLINK_SN}")
-  JLinkGDBServer -device R7KA8D2KF_CPU0 -if SWD -speed 4000 -port 2331 -nogui \
-    "${SELECT_ARGS[@]}" \
-    >"$GDB_LOG" 2>&1 &
+  PROBE_ARGS=(gdb --target "$TARGET" --host 127.0.0.1 --port "$GDB_PORT")
+  if [[ -n "$PROBE_SERIAL" ]]; then
+    PROBE_ARGS+=(--serial "$PROBE_SERIAL")
+  fi
+  "$PROBE_BIN" "${PROBE_ARGS[@]}" >"$GDB_LOG" 2>&1 &
   GDB_PID=$!
 
-  # Give the server a moment to come up.
+  # Give the server a moment to attach and bind the TCP listener.
   sleep 1
   if ! kill -0 "$GDB_PID" 2>/dev/null; then
-    echo -e "${RED}Error:${NC} JLinkGDBServer exited unexpectedly" >&2
+    echo -e "${RED}Error:${NC} ra8_probe gdb exited unexpectedly" >&2
     cat "$GDB_LOG" >&2
     exit 1
   fi
 
   # Run gdb with a scripted connect.
   "$GDB_BIN" "$ELF" \
-    -ex "target remote :2331" \
+    -ex "target remote 127.0.0.1:${GDB_PORT}" \
     -ex "monitor reset halt" \
     -ex "load" \
     -ex "monitor reset halt"

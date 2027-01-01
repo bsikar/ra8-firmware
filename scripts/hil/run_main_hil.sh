@@ -35,6 +35,7 @@ Usage:
   --seconds <S>            Observation window in seconds (default: 3)
   --lease-duration <dur>   ra8-ci lease duration (default: manifest value or 15m)
   --class <ci|human|agent> ra8-ci lease priority class (default: ci)
+  --ra8-probe <bin>        ra8_probe binary override (exported as RA8_PROBE_BIN)
   --state-file <path>      Suite state file (default: .hil-suite-<board>.state)
   -h, --help               Show this help message
 USAGE
@@ -70,6 +71,7 @@ lease_duration=""
 lease_class="${RA8_HIL_LEASE_CLASS:-ci}"
 state_file=""
 ra8_ci="${RA8_CI_BIN:-/usr/local/bin/ra8-ci}"
+ra8_probe_bin="${RA8_PROBE_BIN:-}"
 probe_script="${RA8_HIL_PROBE_SCRIPT:-${script_dir}/jlink_memprobe.sh}"
 uart_script="${RA8_HIL_UART_SCRIPT:-${script_dir}/uart_scrape.sh}"
 rtt_script="${RA8_HIL_RTT_SCRIPT:-${script_dir}/rtt_scrape.sh}"
@@ -191,6 +193,11 @@ while [ "$#" -gt 0 ]; do
       lease_class="$2"
       shift 2
       ;;
+    --ra8-probe)
+      require_arg "$1" "${2:-}"
+      ra8_probe_bin="$2"
+      shift 2
+      ;;
     --state-file)
       require_arg "$1" "${2:-}"
       state_file="$2"
@@ -241,6 +248,14 @@ fi
 if [ ! -x "$ra8_ci" ] && ! command -v "$ra8_ci" >/dev/null 2>&1; then
   echo "run_main_hil.sh: ra8-ci executable not found: $ra8_ci" >&2
   exit 1
+fi
+
+if [ -n "$ra8_probe_bin" ]; then
+  if [ ! -x "$ra8_probe_bin" ] && ! command -v "$ra8_probe_bin" >/dev/null 2>&1; then
+    echo "run_main_hil.sh: ra8_probe executable not found: $ra8_probe_bin" >&2
+    exit 1
+  fi
+  export RA8_PROBE_BIN="$ra8_probe_bin"
 fi
 
 if [ ! -x "$probe_script" ]; then
@@ -305,6 +320,7 @@ if [ -n "$manifest" ] || { [ -n "$lane" ] && [ -z "$elf" ]; }; then
     --skip-exit-code "$skip_exit_code"
   )
   [ -n "$manifest" ] && suite_args+=(--manifest "$manifest")
+  [ -n "$ra8_probe_bin" ] && suite_args+=(--ra8-probe "$ra8_probe_bin")
   [ -n "$lane" ] && suite_args+=(--lane "$lane")
   [ -n "$ci_config" ] && suite_args+=(--ci-config "$ci_config")
   [ -n "$sw4_confirmed" ] && suite_args+=(--sw4-confirmed "$sw4_confirmed")
