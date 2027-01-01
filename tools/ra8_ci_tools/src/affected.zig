@@ -30,7 +30,7 @@ const shared_test_prefixes = [_][]const u8{
     "tests/support/",
 };
 
-const skip_exact = [_][]const u8{ "CHANGELOG.md", "LICENSE.txt", "THIRD_PARTY_LICENSES.md" };
+const skip_exact = [_][]const u8{ "CHANGELOG.md", "LICENSE", "THIRD_PARTY_LICENSES.md" };
 
 pub const BoardPlan = struct {
     run: bool,

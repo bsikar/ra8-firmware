@@ -264,6 +264,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: /bin/bash -p scripts/dev/setup_python.sh
+      - name: Verify intra-repo build.zig.zon diamond consistency (RA8CI-496)
+        run: python3 scripts/checks/check_zon_consistency.py
       - name: Ensure Pillow RAQM libraries
         run: |
           if ! .venv/bin/python3 -c \
