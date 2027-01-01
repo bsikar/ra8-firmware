@@ -12,16 +12,8 @@ const ble = @import("ra8_ble_host");
 const console = @import("c6_ble_nimble_console.zig");
 const core = @import("c6_ble_nimble_core.zig");
 
-const TxThread = extern struct {
-    words: [44]u32 = @splat(0),
-};
-
-const Ra8EspHostedPortCfg = extern struct {
-    pclk_hz: u32 = 0,
-    sck_hz: u32 = 0,
-    edge_poll_ms: u16 = 0,
-    sci_channel: u8 = 0,
-};
+const TxThread = tx_rt.TxThread;
+const Ra8EspHostedPortCfg = c6proto.esp_port.types.Ra8EspHostedPortCfg;
 
 const ok: u16 = 0;
 const not_initialized: u16 = 271;
@@ -46,9 +38,7 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
-    return c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
-}
+const ra8_esp_hosted_port_init = c6proto.esp_port.port.ra8_esp_hosted_port_init;
 fn ra8_esp_hosted_c6link_bind(out: *core.Ra8C6linkTransport) u16 {
     return c6proto.esp_port.c6link.ra8_esp_hosted_c6link_bind(@ptrCast(@alignCast(out)));
 }
@@ -78,8 +68,8 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = board.bringup.Cfg{ .console_baud = c6_ble_nimble_uart_baud };
-    var bringup_out = board.bringup.Rates{};
+    const bringup_cfg = board.bringup.Cfg{ .console_baud = c6_ble_nimble_uart_baud, .leds_mask = board.bringup.Leds.none, .enable_interrupts = false };
+    var bringup_out = board.bringup.Rates{ .cpuclk0_hz = 0, .pclka_hz = 0 };
     if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
     cpuclk_hz = bringup_out.cpuclk0_hz;
     pclka_hz_val = bringup_out.pclka_hz;
@@ -230,11 +220,11 @@ fn hostEntry(arg: u32) void {
         console.c6_ble_nimble_puts("c6_nimble: FAIL NimBLE stack init failed\r\n");
         return;
     }
-    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&pump_thread)), &pump_name, @ptrCast(&pumpEntry), 0, &pump_stack, pump_stack.len, c6_ble_nimble_pump_prio, c6_ble_nimble_pump_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(&pump_thread, &pump_name, @ptrCast(&pumpEntry), 0, &pump_stack, pump_stack.len, c6_ble_nimble_pump_prio, c6_ble_nimble_pump_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         console.c6_ble_nimble_puts("c6_nimble: FAIL pump thread create\r\n");
         return;
     }
-    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&beat_thread)), &beat_name, @ptrCast(&beatEntry), 0, &beat_stack, beat_stack.len, c6_ble_nimble_beat_prio, c6_ble_nimble_beat_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(&beat_thread, &beat_name, @ptrCast(&beatEntry), 0, &beat_stack, beat_stack.len, c6_ble_nimble_beat_prio, c6_ble_nimble_beat_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         console.c6_ble_nimble_puts("c6_nimble: FAIL heartbeat thread create\r\n");
         return;
     }
@@ -252,7 +242,7 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     init_err = ra8_esp_hosted_port_init(&cfg);
-    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&hostEntry), 0, &host_stack, host_stack.len, c6_ble_nimble_host_prio, c6_ble_nimble_host_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    if (tx_rt._txe_thread_create(&host_thread, &host_name, @ptrCast(&hostEntry), 0, &host_stack, host_stack.len, c6_ble_nimble_host_prio, c6_ble_nimble_host_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
         console.c6_ble_nimble_puts("c6_nimble: FAIL host thread create\r\n");
     }
 }
@@ -261,7 +251,7 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
     console.c6_ble_nimble_print_banner(cpuclk_hz, pclka_hz_val);
-    console.c6_ble_nimble_puts("c6_nimble: entering ThreadX\r\n");
+    console.c6_ble_nimble_puts("c6_nimble: entering fw_rtos\r\n");
     tx_rt.setAppDefine(&txApplicationDefine);
     tx_rt._tx_initialize_kernel_enter();
 }

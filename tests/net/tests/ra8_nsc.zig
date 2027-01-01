@@ -181,3 +181,31 @@ test "ra8_nsc panel backlight and switch veneers" {
     try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_touch_read(&pts, 1, null));
     try std.testing.expectEqual(fw_err.invalid_arg, ra8_nsc.ra8_nsc_touch_read(&pts, 0, &got_pts));
 }
+
+test "REQ-PORT-008 ra8_nsc_log_emit: empty strings and exact boundary truncation emit safely" {
+    prep();
+    var captured_len: usize = 0;
+    const Sink = struct {
+        fn writeByte(ctx: ?*anyopaque, _: u8) void {
+            const count: *usize = @ptrCast(@alignCast(ctx.?));
+            count.* += 1;
+        }
+    };
+    fw_core.log.setByteSink(&Sink.writeByte, &captured_len);
+    defer fw_core.log.setByteSink(null, null);
+
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_log_emit("", ""));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_log_emit("REQ008", "bounded veneer payload"));
+    try std.testing.expect(captured_len > 0);
+
+    const exact_127: [127:0]u8 = @splat('A');
+    const over_200: [200:0]u8 = @splat('B');
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_log_emit(&exact_127, &over_200));
+}
+
+test "REQ-PORT-009 ra8_nsc_periph_init: idempotent after secure substrate bring-up" {
+    prep();
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_periph_init());
+    // Re-invoking must remain idempotent and return ok without re-initializing hardware.
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_periph_init());
+}

@@ -1,0 +1,5 @@
+.{
+    .name = "clock_pwr_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 Sprint 4 CGC/HOCO/PRCR clock & power bring-up verification",
+}

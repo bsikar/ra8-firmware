@@ -1,0 +1,9 @@
+.{
+    .name = "fat32_atomic_demo",
+    .stack_bytes = 8192,
+    .description = "Standalone FAT32 AtomicFileWriter demo (create, overwrite, power-loss reclaim, >32 dir entries)",
+    .libs = .{"ra8_board_ek_ra8d2"},
+    .zig_main_imports = .{
+        .{ .name = "fw_drv_comms", .path = "libs/drivers/fw_drv_comms/src/root.zig" },
+    },
+}

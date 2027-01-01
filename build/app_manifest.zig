@@ -28,7 +28,7 @@ pub const Manifest = struct {
     libs: []const []const u8 = &.{},
     zig_libraries: []const []const u8 = &.{},
     off_target_libs: []const []const u8 = &.{},
-    threadx_heap: ?[]const u8 = null,
+    rtos_heap: ?[]const u8 = null,
     mram_length: ?[]const u8 = null,
     boot_profile: ?[]const u8 = null,
     no_nsc: bool = false,
@@ -86,7 +86,7 @@ pub fn toCrossApp(allocator: std.mem.Allocator, app_dir: []const u8, m: Manifest
         .dir = app_dir,
         .board = board_path,
         .linker_script = script,
-        .libraries = m.libs,
+        .libs = m.libs,
         .zig_libraries = m.zig_libraries,
         .aux_srcs = m.aux_srcs,
         .cpu1 = m.cpu1,
@@ -95,7 +95,7 @@ pub fn toCrossApp(allocator: std.mem.Allocator, app_dir: []const u8, m: Manifest
         .fwapp_module = m.fwapp_module,
         .fwapp_modules = m.fwapp_modules,
         .stack_bytes = m.stack_bytes,
-        .threadx_heap = m.threadx_heap,
+        .rtos_heap = m.rtos_heap,
         .cpu1_image = m.cpu1_image,
         .zig_main = m.zig_main,
         .zig_main_imports = m.zig_main_imports,
@@ -136,11 +136,11 @@ pub fn parseZon(
         .arena = arena,
         .source = source_z,
         .diagnostics = &diagnostics,
-        .ignore_unknown_fields = true,
+        .ignore_unknown_fields = false,
     }) catch |err| switch (err) {
         error.OutOfMemory => return err,
         error.ParseZon => {
-            diagnostics.log(manifest_path);
+            if (!@import("builtin").is_test) diagnostics.log(manifest_path);
             return err;
         },
     };

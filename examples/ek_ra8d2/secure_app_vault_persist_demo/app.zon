@@ -1,0 +1,9 @@
+.{
+    .name = "secure_app_vault_persist_demo",
+    .stack_bytes = 8192,
+    .description = "Standalone fw_secure_app persistent wrapped vault round-trip across simulated reboot",
+    .libs = .{
+        "ra8_board_ek_ra8d2",
+        "fw_secure_app",
+    },
+}

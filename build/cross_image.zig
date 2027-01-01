@@ -339,7 +339,7 @@ pub fn addCrossAppWithExtra(
         lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--end-group"});
     }
     if (tools.zigcc != null) lld_toolchain.addRuntimeLib(link, tools.zigcc, device.rtCpu(app.board)) else link.addArg("-lgcc");
-    if (needsMathLib(app.libraries)) lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
+    if (needsMathLib(app.libs)) lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
     const elf = lld_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
 
     const hex = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));

@@ -174,7 +174,7 @@ pub fn crossBootZigUnits(b: *std.Build, app: CrossApp) []const []const u8 {
 }
 
 pub fn declaresLibrary(app: CrossApp, library: []const u8) bool {
-    for (app.libraries) |named| if (std.mem.eql(u8, named, library)) return true;
+    for (app.libs) |named| if (std.mem.eql(u8, named, library)) return true;
     return false;
 }
 

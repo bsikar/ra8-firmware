@@ -19,8 +19,6 @@
     .ns = .{
         .name = "tz_nsc_cgc_usb_ns",
         .app_sources = .{"src/ns_main.zig"},
-        .vendored = .{},
-        .private_sources = .{},
         .zig_sources = .{},
         .defines = .{
             "-DRA8_TRUSTZONE_ENABLE",
@@ -31,18 +29,7 @@
             .{ .dep = "ra8_usb_pal", .artifact = "ra8_usb_pal" },
             .{ .dep = "ra8_hal", .artifact = "ra8_hal", .periph_ns_alias = true },
         },
-        .app_include_dirs = .{ "inc", "src" },
-        .include_dirs = .{
-            "libs/core/fw_arch_armv8m/inc",
-            "libs/core/fw_core/inc",
-            "libs/hal/ra8_hal/inc",
-            "libs/security/ra8_nsc/inc",
-            "libs/drivers/ra8_usb_pal/inc",
-            "libs/boards/ra8_board_ek_ra8d2/inc",
-        },
-        .system_include_dirs = .{},
         .uses = "fw_rtos",
-        .stack_bytes = 2200,
         .link_flags = .{"-nostartfiles"},
     },
 }

@@ -53,7 +53,7 @@ Closing that needs a TLS-server role in the emulated network peer plus a modelle
 or deterministic entropy source under the open board-emulator fidelity epic;
 the example-gap work delivered this application rather than those emulator
 models. Meanwhile the transport and
-facade glue are proven by `tests/wireless/src/test_ra8_tls_net.c`, which drives the same API
+facade glue are proven by `tests/wireless/tests/ra8_tls_net.zig`, which drives the same API
 over the `ra8_net_pal` loopback frame ring with MC/DC vectors for every compound
 decision, and on the bench the app runs end to end against a real
 `openssl s_server`.

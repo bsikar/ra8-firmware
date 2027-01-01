@@ -1,0 +1,6 @@
+.{
+    .name = "vin_capture_demo",
+    .stack_bytes = 4096,
+    .description = "Standalone VIN CSI-2 video input configuration & scaling probe for EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

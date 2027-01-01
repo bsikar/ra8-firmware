@@ -12,9 +12,9 @@ pub const default_board = "ek_ra8d2";
 pub const default_stack_bytes: u32 = 2200;
 
 pub const flag_names = [_][]const u8{
-    "no_nsc",          "nsc_srcs",     "extra_srcs",   "aux_srcs",
-    "off_target_libs", "threadx_heap", "cpu1_image",   "ns_inline_image",
-    "sram_text",       "mram_length",  "boot_profile",
+    "no_nsc",          "nsc_srcs",    "extra_srcs",   "aux_srcs",
+    "off_target_libs", "rtos_heap",   "cpu1_image",   "ns_inline_image",
+    "sram_text",       "mram_length", "boot_profile",
 };
 
 pub const Shape = struct {
@@ -25,7 +25,7 @@ pub const Shape = struct {
     extra_srcs: bool = false,
     aux_srcs: bool = false,
     off_target_libs: bool = false,
-    threadx_heap: bool = false,
+    rtos_heap: bool = false,
     cpu1_image: bool = false,
     ns_inline_image: bool = false,
     sram_text: bool = false,
@@ -277,7 +277,7 @@ pub fn collect(b: *std.Build) []Entry {
                 .extra_srcs = m.extra_srcs.len != 0,
                 .aux_srcs = m.aux_srcs.len != 0,
                 .off_target_libs = m.off_target_libs.len != 0,
-                .threadx_heap = m.threadx_heap != null,
+                .rtos_heap = m.rtos_heap != null,
                 .cpu1_image = m.cpu1_image,
                 .ns_inline_image = m.ns_inline_image,
                 .sram_text = m.sram_text.len != 0,

@@ -49,6 +49,9 @@ on:
         options:
           - ReleaseSafe
           - ReleaseFast
+  schedule:
+    # Nightly dev EIL + physical star-hil silicon validation (06:00 UTC).
+    - cron: "0 6 * * *"
   push:
     branches: [dev, main]
   pull_request:
@@ -85,6 +88,7 @@ jobs:
       host_shards: ${{ steps.plan.outputs.host_shards }}
       run_emu_cli_canary: ${{ steps.plan.outputs.run_emu_cli_canary }}
       is_test_only_dispatch: ${{ steps.plan.outputs.is_test_only_dispatch }}
+      run_hil: ${{ steps.plan.outputs.run_hil }}
       emu_optimize: ${{ steps.plan.outputs.emu_optimize }}
       harness_key: ${{ steps.harness-key.outputs.key }}
     steps:
@@ -103,6 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           INPUT_EMULATOR_COMMIT: ${{ inputs.emulator_commit }}
           INPUT_FORCE_REBUILD_HARNESS: ${{ inputs.force_rebuild_harness }}
           INPUT_EMU_OPTIMIZE: ${{ inputs.emu_optimize }}
@@ -133,6 +138,8 @@ jobs:
           changed_file="$(mktemp)"
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -n "${PR_BASE_SHA}" ]; then
             git diff --name-only "${PR_BASE_SHA}...HEAD" > "${changed_file}"
+          elif [ "${GITHUB_EVENT_NAME}" = "push" ] && git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            git diff --name-only "HEAD~1..HEAD" > "${changed_file}"
           fi
           /bin/bash -p .ra8-ci/scripts/ci/hoisted_plan.sh emit \
             --event "${GITHUB_EVENT_NAME}" \
@@ -142,6 +149,21 @@ jobs:
             --force-rebuild-harness "${INPUT_FORCE_REBUILD_HARNESS}" \
             --emu-optimize "${INPUT_EMU_OPTIMIZE}" \
             --github-output "${GITHUB_OUTPUT}"
+          # Determine whether physical star-hil silicon validation should run (RA8FW-2668 / RA8FW-2227).
+          # Never run physical HIL on --test-only emulator dispatches or doc-only changes.
+          run_hil="false"
+          if [ -n "${INPUT_EMULATOR_COMMIT}" ]; then
+            run_hil="false"
+          elif [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+            run_hil="true"
+          elif [ "${GITHUB_REF}" = "refs/heads/main" ] && [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then
+            run_hil="true"
+          elif [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && printf '%s' "${PR_LABELS_JSON:-[]}" | grep -q '"run-hil"'; then
+            run_hil="true"
+          elif grep -Eq '^(libs/(hal|boards|drivers|security|os)/|examples/|scripts/hil/|ci/hil-lanes\.json|build/)' "${changed_file}"; then
+            run_hil="true"
+          fi
+          echo "run_hil=${run_hil}" >> "${GITHUB_OUTPUT}"
           rm -rf "${changed_file}" .ra8-ci
       - name: Compute compile-once harness content key
         id: harness-key
@@ -417,15 +439,17 @@ jobs:
             --key "${HARNESS_KEY}" \
             --out tools/eil_harness/zig-out/bin/ra8_eil --decompress --executable || true
       - name: Run affected or full EIL (ek-ra8d2)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.plan.outputs.run_hil != 'true'
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-ek-ra8d2 "$PR_BASE_SHA"
-      - name: Run EIL (ek-ra8d2) on dev (pure-Zig ra8_eil)
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
+      - name: Run EIL (ek-ra8d2) without HIL publish
+        if: >-
+          github.event_name != 'pull_request' &&
+          (needs.plan.outputs.run_hil != 'true' || needs.plan.outputs.is_test_only_dispatch == 'true')
         run: ra8-ci eil-ek-ra8d2
       - name: Build ek-ra8d2 EIL+HIL union, run EIL, and publish HIL ELFs
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: needs.plan.outputs.run_hil == 'true' && needs.plan.outputs.is_test_only_dispatch != 'true'
         run: /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
 
   eil-fpb-ra8e1:
@@ -471,7 +495,7 @@ jobs:
       - if: github.event_name != 'pull_request'
         run: ra8-ci eil-fpb-ra8e1
       - name: Publish fpb-ra8e1 HIL ELF(s) to lab artifact store
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: needs.plan.outputs.run_hil == 'true' && needs.plan.outputs.is_test_only_dispatch != 'true'
         run: >-
           /bin/bash -p scripts/hil/artifact_store.sh publish
           --board fpb-ra8e1
@@ -521,7 +545,7 @@ jobs:
       - if: github.event_name != 'pull_request'
         run: ra8-ci eil-fpb-ra4t1
       - name: Publish fpb-ra4t1 HIL ELF(s) to lab artifact store
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: needs.plan.outputs.run_hil == 'true' && needs.plan.outputs.is_test_only_dispatch != 'true'
         run: >-
           /bin/bash -p scripts/hil/artifact_store.sh publish
           --board fpb-ra4t1
@@ -540,8 +564,11 @@ jobs:
       - run: ra8-ci emu-cli-canary
 
   hil-ek-ra8d2:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [eil-ek-ra8d2]
+    if: >-
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.is_test_only_dispatch != 'true' &&
+      needs.plan.outputs.run_hil == 'true'
+    needs: [plan, eil-ek-ra8d2]
     runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 60
     steps:
@@ -561,8 +588,11 @@ jobs:
           --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
 
   hil-fpb-ra8e1:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [eil-fpb-ra8e1]
+    if: >-
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.is_test_only_dispatch != 'true' &&
+      needs.plan.outputs.run_hil == 'true'
+    needs: [plan, eil-fpb-ra8e1]
     runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 30
     steps:
@@ -582,8 +612,11 @@ jobs:
           --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
 
   hil-fpb-ra4t1:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [eil-fpb-ra4t1]
+    if: >-
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.is_test_only_dispatch != 'true' &&
+      needs.plan.outputs.run_hil == 'true'
+    needs: [plan, eil-fpb-ra4t1]
     runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 30
     steps:

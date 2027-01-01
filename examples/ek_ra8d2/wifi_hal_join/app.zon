@@ -5,17 +5,16 @@
     .description = "Join the bench Wi-Fi and get an IP by DHCP, through the fw_wifi facade",
     .uses = .{
         "fw_rtos",
-        "netxduo",
-        "esp_hosted",
+        "ra8_tcpip",
+        "ra8_c6proto",
     },
     .libs = .{
         "ra8_board_ek_ra8d2",
         "fw_c6link",
         "fw_wifi",
     },
-    .threadx_heap = "SDRAM",
+    .rtos_heap = "SDRAM",
     .local = .{
-        .include_dirs = .{},
         .extra_sources = .{
             "libs/net/ra8_tcpip/src/nx_ether_driver_c6.zig",
             "libs/net/ra8_tcpip/src/ra8_ipif.zig",

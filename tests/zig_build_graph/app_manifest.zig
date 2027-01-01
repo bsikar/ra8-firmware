@@ -20,11 +20,11 @@ test "app.zon schema parses all ra8_add_app keywords and round-trips through ren
         .board = "ra8p1",
         .stack_bytes = 8192,
         .description = "Covers every schema flag",
-        .uses = &.{ "threadx", "usbx", "netxduo", "levelx", "nimble", "fw_tls", "esp_hosted" },
+        .uses = &.{ "fw_rtos", "ra8_usb_core", "ra8_tcpip", "ra8_wear_level", "ra8_ble_host", "fw_tls", "ra8_c6proto" },
         .libs = &.{ "ra8_io", "fw_fs", "ra8_board_ra8p1" },
         .zig_libraries = &.{"fw_core"},
         .off_target_libs = &.{"fw_crypto"},
-        .threadx_heap = "SDRAM",
+        .rtos_heap = "SDRAM",
         .mram_length = "512K",
         .boot_profile = "ns_usb_handoff",
         .no_nsc = true,
@@ -59,7 +59,7 @@ test "app.zon schema parses all ra8_add_app keywords and round-trips through ren
     const cross = app_manifest.toCrossApp(alloc, "examples/probe", parsed);
     try std.testing.expectEqualStrings("libs/boards/ra8_board_ra8p1", cross.board);
     try std.testing.expectEqualStrings("libs/boards/ra8_board_ra8p1/ld/linker_script.ld", cross.linker_script);
-    try std.testing.expectEqualStrings("SDRAM", cross.threadx_heap.?);
+    try std.testing.expectEqualStrings("SDRAM", cross.rtos_heap.?);
     try std.testing.expectEqualStrings("512K", cross.mram_length.?);
     try std.testing.expectEqualStrings("ns_usb_handoff", cross.boot_profile.?);
 }
@@ -70,11 +70,11 @@ test "mergeWithTable overrides matching dirs in place and appends new manifests"
     const alloc = arena.allocator();
 
     const table = [_]graph.cross_sources.CrossApp{
-        .{ .name = "first", .dir = "examples/a", .board = "libs/boards/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libraries = &.{}, .zig_libraries = &.{} },
-        .{ .name = "second", .dir = "examples/b", .board = "libs/boards/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libraries = &.{}, .zig_libraries = &.{} },
+        .{ .name = "first", .dir = "examples/a", .board = "libs/boards/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libs = &.{}, .zig_libraries = &.{} },
+        .{ .name = "second", .dir = "examples/b", .board = "libs/boards/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libs = &.{}, .zig_libraries = &.{} },
     };
     const m_override = app_manifest.Manifest{ .name = "first", .stack_bytes = 4096 };
-    const m_new = app_manifest.Manifest{ .name = "third", .uses = &.{"threadx"} };
+    const m_new = app_manifest.Manifest{ .name = "third", .uses = &.{"fw_rtos"} };
     const disc = [_]app_manifest.DiscoveredApp{
         .{ .dir = "examples/a", .manifest_path = "examples/a/app.zon", .raw_text = "", .manifest = m_override, .cross_app = app_manifest.toCrossApp(alloc, "examples/a", m_override) },
         .{ .dir = "examples/c", .manifest_path = "examples/c/app.zon", .raw_text = "", .manifest = m_new, .cross_app = app_manifest.toCrossApp(alloc, "examples/c", m_new) },
@@ -140,4 +140,32 @@ test "app.zon index derives standalone FPB targets automatically from .board" {
     try std.testing.expect(graph.device.isStandaloneBoard(cross.board));
     try std.testing.expectEqual(graph.cross_image.lld_toolchain.Cpu.cortex_m33, graph.device.rtCpu(cross.board));
     try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m33, graph.cross_sources.zigTargetQueryForBoard(cross.board).cpu_model.explicit);
+}
+
+test "app.zon rejects unknown fields such as .libraries or .stack_size (RA8FW-2486)" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const bad_libs =
+        \\.{
+        \\    .name = "typo_libs",
+        \\    .libraries = .{"fw_core"},
+        \\}
+    ;
+    try std.testing.expectError(
+        error.ParseZon,
+        app_manifest.parseZon(std.testing.allocator, alloc, "typo_libs/app.zon", bad_libs),
+    );
+
+    const bad_stack =
+        \\.{
+        \\    .name = "typo_stack",
+        \\    .stack_size = 8192,
+        \\}
+    ;
+    try std.testing.expectError(
+        error.ParseZon,
+        app_manifest.parseZon(std.testing.allocator, alloc, "typo_stack/app.zon", bad_stack),
+    );
 }

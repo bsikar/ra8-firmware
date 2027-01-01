@@ -27,12 +27,12 @@ test "isAuxSource identifies secondary image sources" {
 
 test "middleware.resolve pulls transitive fw_rtos dependency without duplicates" {
     const alloc = std.testing.allocator;
-    const resolved = middleware.resolve(alloc, &.{ "usbx", "netxduo" });
+    const resolved = middleware.resolve(alloc, &.{ "ra8_usb_core", "ra8_tcpip" });
     defer alloc.free(resolved);
     try std.testing.expectEqual(@as(usize, 3), resolved.len);
     try std.testing.expectEqualStrings("fw_rtos", resolved[0].name);
-    try std.testing.expectEqualStrings("usbx", resolved[1].name);
-    try std.testing.expectEqualStrings("netxduo", resolved[2].name);
+    try std.testing.expectEqualStrings("ra8_usb_core", resolved[1].name);
+    try std.testing.expectEqualStrings("ra8_tcpip", resolved[2].name);
 }
 
 test "TrustZone flags and CMSE import library appear only on TrustZone apps" {

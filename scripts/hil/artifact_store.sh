@@ -112,11 +112,32 @@ validate_repo_slug() {
   fi
 }
 
+is_loopback_http_url() {
+  local u="$1"
+  [[ "$u" =~ ^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?(/|$) ]]
+}
+
 run_curl_with_auth() {
   local mode="$1"
   shift
-  local cacert="" cert="" key="" token_file="" token=""
-  local -a tls_args=(--proto '=https,http' --proto-redir '=https,http' --max-redirs 0)
+  local cacert="" cert="" key="" token_file="" token="" target_url="" arg=""
+  for arg in "$@"; do
+    case "$arg" in
+      http://* | https://*) target_url="$arg" ;;
+    esac
+  done
+  local -a tls_args=(--proto '=https' --proto-redir '=https' --max-redirs 0)
+  if [[ "$target_url" == http://* ]]; then
+    if is_loopback_http_url "$target_url"; then
+      tls_args=(--proto '=https,http' --proto-redir '=https,http' --max-redirs 0)
+    else
+      printf 'artifact_store.sh: refusing plaintext http:// URL for non-loopback host: %s\n' "$target_url" >&2
+      return 1
+    fi
+  elif [[ -n "$target_url" && "$target_url" != https://* ]]; then
+    printf 'artifact_store.sh: unsupported URL scheme (require https://): %s\n' "$target_url" >&2
+    return 1
+  fi
 
   cacert="${RA8_CI_HIL_ARTIFACTS_CACERT:-${RA8_CI_HIL_ARTIFACTS_CA_FILE:-${RA8_CI_SERVER_CA:-}}}"
   cert="${RA8_CI_HIL_ARTIFACTS_CERT:-${RA8_CI_CLIENT_CERT:-}}"
@@ -226,8 +247,15 @@ download_file_verified() {
     expected_sha="$header_sha"
   fi
 
+  if [ -z "$expected_sha" ]; then
+    rm -f "$tmp_file"
+    printf 'artifact_store.sh: missing integrity digest (manifest or X-Artifact-SHA256) for %s\n' \
+      "$remote_name" >&2
+    return 1
+  fi
+
   actual_sha="$(sha256sum "$tmp_file" | awk '{print tolower($1)}')"
-  if [ -n "$expected_sha" ] && [ "$actual_sha" != "$expected_sha" ]; then
+  if [ "$actual_sha" != "$expected_sha" ]; then
     rm -f "$tmp_file"
     printf 'artifact_store.sh: SHA-256 verification failed for %s (expected=%s actual=%s)\n' \
       "$remote_name" "$expected_sha" "$actual_sha" >&2
@@ -355,7 +383,7 @@ cmd_fetch() {
   remote_manifest="${dest_dir}/hil-manifest.remote.json"
   local_manifest="${out_manifest:-${dest_dir}/hil-manifest.json}"
 
-  download_file_verified "$prefix" "hil-manifest.json" "$remote_manifest"
+  download_file_verified "$prefix" "hil-manifest.json" "$remote_manifest" "${RA8_HIL_MANIFEST_SHA256:-}"
 
   local -a rows=()
   mapfile -t rows < <(
@@ -518,6 +546,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", "/v1/hil-artifacts/bsikar/ra8-firmware/ek-ra8d2/12345/0123456789abcdef/hil-manifest.json")
             self.end_headers()
             return
+        if "/no-sha-board/" in rel:
+            body = b'{"schema_version":1,"board":"no-sha-board","run_id":"12345","commit_sha":"0123456789abcdef","cases":[]}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         p = (store / rel).resolve()
         if not p.is_file() or store.resolve() not in p.parents:
             self.send_response(404)
@@ -630,7 +665,29 @@ PY
     return 1
   fi
 
-  echo "artifact_store.sh --selftest: PASS (ra8-ci route, token auth, fallback URL, verified fetch, tamper reject, redirect reject)"
+  # 6. Plaintext http:// to non-loopback host -> must fail closed before sending auth.
+  if RA8_CI_HIL_ARTIFACTS_TOKEN_FILE="$token_file" "$0" publish \
+    --board fpb-ra8e1 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
+    --config "$cfg" --repo-root "$repo" --url "http://example.invalid:8080" >/dev/null 2>&1; then
+    echo "FAIL: non-loopback plaintext http:// publish should have been rejected" >&2
+    return 1
+  fi
+  if RA8_CI_SERVER_URL="http://example.invalid:8080" "$0" fetch \
+    --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
+    --dest-dir "${tmp_dir}/fetched_http" >/dev/null 2>&1; then
+    echo "FAIL: non-loopback plaintext http:// fetch should have been rejected" >&2
+    return 1
+  fi
+
+  # 7. hil-manifest.json without X-Artifact-SHA256 header -> must fail closed.
+  if RA8_CI_SERVER_URL="$url" "$0" fetch \
+    --board no-sha-board --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
+    --dest-dir "${tmp_dir}/fetched_nosha" >/dev/null 2>&1; then
+    echo "FAIL: manifest missing X-Artifact-SHA256 should have been rejected" >&2
+    return 1
+  fi
+
+  echo "artifact_store.sh --selftest: PASS (ra8-ci route, token auth, fallback URL, verified fetch, tamper reject, redirect reject, https-only, manifest-sha)"
 }
 
 if [ "${1:-}" = "--selftest" ]; then

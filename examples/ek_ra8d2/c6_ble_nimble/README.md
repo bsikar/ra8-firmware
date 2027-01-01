@@ -22,5 +22,5 @@ ESP32-C6 BLE controller (`ble_hci_c6link` -> `fw_c6link` -> `ESP_HCI_IF`).
    updates, CCCD subscriptions, and disconnects (automatically restarting
    advertising on disconnect).
 
-Hardware requirements match `examples/ek_ra8d2/hw_validated/c6/` (`SW4`
+Hardware requirements match `the `c6` lane in `ci/hil-lanes.json` and `coprocessor/esp32c6/pins.env`` (`SW4`
 `1=OFF 2=OFF 3=ON 4=OFF`, C6 harness on Pmod1 / J26, C6 self-powered over USB).

@@ -1,0 +1,6 @@
+.{
+    .name = "sprint4_hal_hil",
+    .stack_bytes = 4096,
+    .description = "Physical HIL suite for Sprint 4 fixed HAL drivers (CGC/PLL/PVD/VREG/PWR/I3C/SDHI/ACMPHS/TSN/WDT1/POEG/DMAC/IPC)",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

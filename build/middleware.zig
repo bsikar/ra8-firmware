@@ -16,22 +16,22 @@ pub const fw_rtos: Middleware = .{
     .name = "fw_rtos",
 };
 
-pub const usbx: Middleware = .{
-    .name = "usbx",
+pub const ra8_usb_core: Middleware = .{
+    .name = "ra8_usb_core",
     .requires = &.{"fw_rtos"},
 };
 
-pub const levelx_standalone: Middleware = .{
-    .name = "levelx_standalone",
+pub const ra8_wear_level_standalone: Middleware = .{
+    .name = "ra8_wear_level_standalone",
 };
 
-pub const levelx: Middleware = .{
-    .name = "levelx",
+pub const ra8_wear_level: Middleware = .{
+    .name = "ra8_wear_level",
     .requires = &.{"fw_rtos"},
 };
 
-pub const netxduo: Middleware = .{
-    .name = "netxduo",
+pub const ra8_tcpip: Middleware = .{
+    .name = "ra8_tcpip",
     .requires = &.{"fw_rtos"},
 };
 
@@ -39,17 +39,26 @@ pub const fw_tls: Middleware = .{
     .name = "fw_tls",
 };
 
-pub const esp_hosted: Middleware = .{
-    .name = "esp_hosted",
+pub const ra8_c6proto: Middleware = .{
+    .name = "ra8_c6proto",
     .requires = &.{"fw_rtos"},
 };
 
-pub const nimble: Middleware = .{
-    .name = "nimble",
+pub const ra8_ble_host: Middleware = .{
+    .name = "ra8_ble_host",
     .requires = &.{"fw_rtos"},
 };
 
-const known = [_]Middleware{ fw_rtos, usbx, levelx_standalone, levelx, netxduo, fw_tls, esp_hosted, nimble };
+const known = [_]Middleware{
+    fw_rtos,
+    ra8_usb_core,
+    ra8_wear_level_standalone,
+    ra8_wear_level,
+    ra8_tcpip,
+    fw_tls,
+    ra8_c6proto,
+    ra8_ble_host,
+};
 
 pub fn find(name: []const u8) ?Middleware {
     for (known) |mw| if (std.mem.eql(u8, mw.name, name)) return mw;

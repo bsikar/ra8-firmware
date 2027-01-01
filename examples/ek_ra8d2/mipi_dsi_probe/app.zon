@@ -1,0 +1,6 @@
+.{
+    .name = "mipi_dsi_probe",
+    .stack_bytes = 4096,
+    .description = "Standalone MIPI D-PHY / DSI-2 / CSI-2 register & lifecycle probe for EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

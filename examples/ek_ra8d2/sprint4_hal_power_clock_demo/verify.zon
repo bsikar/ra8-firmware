@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "sprint4_hal_power_clock_demo: ALL PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 12,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },
+}

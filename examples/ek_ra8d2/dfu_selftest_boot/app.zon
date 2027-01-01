@@ -3,7 +3,7 @@
     .stack_bytes = 4000,
     .zig_main = "src/main.zig",
     .description = "USB self-loop A: HS host DFU-programs the inactive MRAM slot, verifies",
-    .uses = .{ "fw_rtos", "usbx" },
+    .uses = .{ "fw_rtos", "ra8_usb_core" },
     .libs = .{
         "ra8_dfu_device",
         "ra8_dfu",
@@ -11,13 +11,9 @@
         "fw_crypto",
         "ra8_board_ek_ra8d2",
     },
-    .threadx_heap = "SDRAM",
+    .rtos_heap = "SDRAM",
     .sram_text = .{"flash.zig"},
     .local = .{
-        .include_dirs = .{
-            "libs/security/fw_crypto/inc",
-            "libs/security/ra8_dfu/inc",
-        },
         .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_crypto" }},
     },
 }
