@@ -113,6 +113,8 @@ pub fn skipDriverFlagOnLld(arg: []const u8) bool {
         std.mem.startsWith(u8, arg, "-g") or
         std.mem.startsWith(u8, arg, "-D") or
         std.mem.eql(u8, arg, "-nostdlib") or
+        std.mem.eql(u8, arg, "-nostartfiles") or
+        std.mem.eql(u8, arg, "-lgcc") or
         std.mem.eql(u8, arg, "-mcmse") or
         std.mem.eql(u8, arg, "-ffreestanding") or
         std.mem.eql(u8, arg, "-fno-builtin") or

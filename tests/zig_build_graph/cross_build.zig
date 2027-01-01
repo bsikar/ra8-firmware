@@ -76,3 +76,13 @@ test "findExecutableInPath skips malformed PATH entries and finds tool in later 
     defer std.testing.allocator.free(expected);
     try std.testing.expectEqualStrings(expected, found);
 }
+
+test "skipDriverFlagOnLld strips GCC-only driver flags and -lgcc for zig ld.lld" {
+    const lld = graph.cross_image.lld_toolchain;
+    try std.testing.expect(lld.skipDriverFlagOnLld("-nostdlib"));
+    try std.testing.expect(lld.skipDriverFlagOnLld("-nostartfiles"));
+    try std.testing.expect(lld.skipDriverFlagOnLld("-lgcc"));
+    try std.testing.expect(lld.skipDriverFlagOnLld("-mcmse"));
+    try std.testing.expect(!lld.skipDriverFlagOnLld("--gc-sections"));
+    try std.testing.expect(!lld.skipDriverFlagOnLld("--cmse-implib"));
+}
