@@ -51,7 +51,7 @@ pub fn main(init: std.process.Init) !u8 {
         var rc: u8 = 0;
         rc = @max(rc, try dev.apps.runSelftest(alloc, io, &stdout.interface, &stderr.interface));
         rc = @max(rc, try dev.libs.runSelftest(alloc, io, repo_root, &stdout.interface));
-        rc = @max(rc, try dev.scaffold.runSelftest(alloc, io, repo_root, &stdout.interface, &stderr.interface));
+        rc = @max(rc, try dev.scaffold.runSelftest(alloc, io, repo_root, init.environ_map, &stdout.interface, &stderr.interface));
         rc = @max(rc, try dev.search.runSelftest(alloc, io, repo_root, &stdout.interface, &stderr.interface));
         rc = @max(rc, try dev.audit_init.runSelftest(alloc, io, repo_root, &stdout.interface, &stderr.interface));
         rc = @max(rc, try dev.lint_targets.runSelftest(alloc, io, &stdout.interface, &stderr.interface));
@@ -65,7 +65,7 @@ pub fn main(init: std.process.Init) !u8 {
     } else if (std.mem.eql(u8, sub, "libs")) {
         return try dev.libs.run(alloc, io, repo_root, rest, &stdout.interface, &stderr.interface);
     } else if (std.mem.eql(u8, sub, "scaffold")) {
-        return try dev.scaffold.run(alloc, io, repo_root, rest, &stdout.interface, &stderr.interface);
+        return try dev.scaffold.run(alloc, io, repo_root, init.environ_map, rest, &stdout.interface, &stderr.interface);
     } else if (std.mem.eql(u8, sub, "search")) {
         return try dev.search.run(alloc, io, repo_root, rest, &stdout.interface, &stderr.interface);
     } else if (std.mem.eql(u8, sub, "audit-init")) {

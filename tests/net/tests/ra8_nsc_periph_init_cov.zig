@@ -37,3 +37,12 @@ test "ra8_nsc_periph_init: success and s_initialized idempotency" {
     prep();
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_periph_init());
 }
+
+test "REQ-PORT-009 ra8_nsc_periph_init: post-latch calls bypass MSTP wait faults" {
+    prep();
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_periph_init());
+    // Once s_initialized is latched, subsequent calls return ok immediately even if MSTP wait would fault.
+    try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_wait(&ra8_regs.mstp.ra8_mstp().*.MSTPCRA));
+    defer mocks.ra8_fake_mmio_reset();
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_periph_init());
+}

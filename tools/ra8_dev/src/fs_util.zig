@@ -170,3 +170,28 @@ test "ra8_dev fs_util normalizes backslashes to POSIX separators" {
     defer testing.allocator.free(norm);
     try testing.expectEqualStrings("libs/core/fw_core/src/root.zig", norm);
 }
+
+pub fn makeUniqueTempDir(
+    alloc: std.mem.Allocator,
+    io: std.Io,
+    env: ?*const std.process.Environ.Map,
+    prefix: []const u8,
+) ![]u8 {
+    const builtin = @import("builtin");
+    const base_dir: []const u8 = blk: {
+        if (env) |m| {
+            if (m.get("TMPDIR")) |v| if (v.len > 0) break :blk v;
+            if (m.get("TEMP")) |v| if (v.len > 0) break :blk v;
+            if (m.get("TMP")) |v| if (v.len > 0) break :blk v;
+        }
+        break :blk if (builtin.os.tag == .windows) ".zig-cache/tmp" else "/tmp";
+    };
+    var rand_bytes: [8]u8 = undefined;
+    io.random(&rand_bytes);
+    const suffix = std.fmt.bytesToHex(&rand_bytes, .lower);
+    const leaf = try std.fmt.allocPrint(alloc, "{s}-{s}", .{ prefix, &suffix });
+    defer alloc.free(leaf);
+    const full = try std.fs.path.join(alloc, &.{ base_dir, leaf });
+    try std.Io.Dir.cwd().createDirPath(io, full);
+    return full;
+}

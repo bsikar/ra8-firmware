@@ -5,9 +5,9 @@
 //!
 //! Single source of truth for all fuzz suites under `tests/fuzz/tests/`:
 //!   - 14 CoreHal-linked facade/peripheral fuzz suites (`fuzz_ra8_*`)
-//!   - 15 native Zig module fuzz suites covering `fw_tls`, `ra8_tcpip`,
+//!   - 13 native Zig module fuzz suites covering `fw_tls`, `ra8_tcpip`,
 //!     `ra8_usb_core`, `ra8_ble_host`, `fw_deflate`, `fw_xz`, `fw_webp`,
-//!     `fw_imgdec`, `fw_ttf`, `fw_reflow`, `fw_epub`, `ra8_wear_level`, `fw_fs`,
+//!     `fw_imgdec`, `fw_ttf`, `ra8_wear_level`, `fw_fs`,
 //!     `ra8_c6proto`, and `fw_npu`
 //!
 //! Running `zig build test -Dsuite=fuzz` replays every committed seed corpus

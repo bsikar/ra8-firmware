@@ -1,0 +1,6 @@
+.{
+    .name = "sprint4_hal_periph_demo",
+    .stack_bytes = 4096,
+    .description = "Sprint 4 HAL EIL/HIL demo: I3C, SDHI, ACMPHS, TSN, WDT1/POEG, DMAC/IPC",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

@@ -57,19 +57,73 @@ pub fn writePublicFile(io: std.Io, path: []const u8, data: []const u8) !void {
     f.setPermissions(io, .fromMode(0o644)) catch {};
 }
 
+pub fn makeUniqueTempDir(
+    alloc: std.mem.Allocator,
+    io: std.Io,
+    env: ?*const std.process.Environ.Map,
+    prefix: []const u8,
+) ![]u8 {
+    const builtin = @import("builtin");
+    const base_dir: []const u8 = blk: {
+        if (env) |m| {
+            if (m.get("TMPDIR")) |v| if (v.len > 0) break :blk v;
+            if (m.get("TEMP")) |v| if (v.len > 0) break :blk v;
+            if (m.get("TMP")) |v| if (v.len > 0) break :blk v;
+        }
+        break :blk if (builtin.os.tag == .windows) ".zig-cache/tmp" else "/tmp";
+    };
+    var rand_bytes: [8]u8 = undefined;
+    io.random(&rand_bytes);
+    const suffix = std.fmt.bytesToHex(&rand_bytes, .lower);
+    const leaf = try std.fmt.allocPrint(alloc, "{s}-{s}", .{ prefix, &suffix });
+    defer alloc.free(leaf);
+    const full = try std.fs.path.join(alloc, &.{ base_dir, leaf });
+    try std.Io.Dir.cwd().createDirPath(io, full);
+    return full;
+}
+
+pub fn ensureSecretDir(io: std.Io, dir_path: []const u8) !void {
+    if (dir_path.len == 0) return;
+    try std.Io.Dir.cwd().createDirPath(io, dir_path);
+    var d = try std.Io.Dir.cwd().openDir(io, dir_path, .{ .iterate = true });
+    defer d.close(io);
+    d.setPermissions(io, .fromMode(0o700)) catch {};
+}
+
+fn isSymlink(io: std.Io, path: []const u8) bool {
+    var link_buf: [std.fs.max_path_bytes]u8 = undefined;
+    _ = std.Io.Dir.cwd().readLink(io, path, &link_buf) catch return false;
+    return true;
+}
+
 pub fn writeSecretFile(io: std.Io, path: []const u8, data: []const u8, force: bool) !void {
+    if (isSymlink(io, path)) return error.SymlinkRefused;
     if (!force and fileExists(io, path)) return error.FileAlreadyExists;
-    if (std.fs.path.dirname(path)) |parent| {
-        if (parent.len > 0) try std.Io.Dir.cwd().createDirPath(io, parent);
-    }
-    const f = try std.Io.Dir.cwd().createFile(io, path, .{
+    const parent = std.fs.path.dirname(path) orelse "";
+    if (parent.len > 0) try ensureSecretDir(io, parent);
+
+    var rand_bytes: [8]u8 = undefined;
+    io.random(&rand_bytes);
+    const suffix = std.fmt.bytesToHex(&rand_bytes, .lower);
+    var tmp_buf: [std.fs.max_path_bytes]u8 = undefined;
+    const tmp_path = std.fmt.bufPrint(&tmp_buf, "{s}.tmp.{s}", .{ path, &suffix }) catch return error.NameTooLong;
+
+    const f = try std.Io.Dir.cwd().createFile(io, tmp_path, .{
         .truncate = true,
-        .exclusive = !force,
+        .exclusive = true,
         .permissions = .fromMode(0o600),
     });
-    defer f.close(io);
-    try f.writeStreamingAll(io, data);
-    f.setPermissions(io, .fromMode(0o600)) catch {};
+    errdefer std.Io.Dir.cwd().deleteFile(io, tmp_path) catch {};
+    {
+        defer f.close(io);
+        try f.writeStreamingAll(io, data);
+        f.setPermissions(io, .fromMode(0o600)) catch {};
+        f.sync(io) catch {};
+    }
+
+    if (isSymlink(io, path)) return error.SymlinkRefused;
+    if (!force and fileExists(io, path)) return error.FileAlreadyExists;
+    try std.Io.Dir.cwd().rename(tmp_path, std.Io.Dir.cwd(), path, io);
 }
 
 pub fn normalizeSlashes(alloc: std.mem.Allocator, path: []const u8) ![]u8 {

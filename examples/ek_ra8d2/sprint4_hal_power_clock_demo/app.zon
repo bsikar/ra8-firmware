@@ -1,0 +1,6 @@
+.{
+    .name = "sprint4_hal_power_clock_demo",
+    .stack_bytes = 4096,
+    .description = "Sprint 4 HAL EIL/HIL demo: CGC/PLL, PVD/LVD, VREG, and PWR drivers",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

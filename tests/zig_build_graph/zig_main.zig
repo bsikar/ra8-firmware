@@ -12,7 +12,7 @@ const zig_app = sources.CrossApp{
     .dir = "examples/ek_ra8d2/probe",
     .board = "libs/boards/ra8_board_ek_ra8d2",
     .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
-    .libraries = &.{},
+    .libs = &.{},
     .zig_libraries = &.{},
     .zig_main = "src/main.zig",
 };
@@ -107,7 +107,7 @@ test "a named import carries its module name and a repo-relative root" {
         .dir = "examples/ra8p1_foundation/probe",
         .board = "libs/boards/ra8_board_ra8p1",
         .linker_script = "libs/boards/ra8_board_ra8p1/ld/linker_script.ld",
-        .libraries = &.{},
+        .libs = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{.{ .name = "golden", .path = "tools/vela/generated/conv_int8_vela_golden.zig" }},

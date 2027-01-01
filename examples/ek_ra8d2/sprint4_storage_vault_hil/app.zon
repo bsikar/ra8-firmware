@@ -1,0 +1,12 @@
+.{
+    .name = "sprint4_storage_vault_hil",
+    .stack_bytes = 8192,
+    .description = "Physical HIL suite for Sprint 4 FAT32 AtomicFileWriter and fw_secure_app persistent vault",
+    .libs = .{
+        "ra8_board_ek_ra8d2",
+        "fw_secure_app",
+    },
+    .zig_main_imports = .{
+        .{ .name = "fw_drv_comms", .path = "libs/drivers/fw_drv_comms/src/root.zig" },
+    },
+}

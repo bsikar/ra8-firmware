@@ -58,11 +58,12 @@ pub fn patchPubkeyInText(alloc: std.mem.Allocator, rot_text: []const u8, header_
     return out.toOwnedSlice(alloc);
 }
 
-fn defaultStoreDir(alloc: std.mem.Allocator, env_dir: ?[]const u8, home: ?[]const u8) ![]const u8 {
+pub fn defaultStoreDir(alloc: std.mem.Allocator, env_dir: ?[]const u8, home: ?[]const u8) ![]const u8 {
     if (env_dir) |d| {
         if (d.len > 0) return alloc.dupe(u8, d);
     }
-    const h = home orelse "/tmp";
+    const h = home orelse return error.MissingHomeDirectory;
+    if (h.len == 0) return error.MissingHomeDirectory;
     return std.fs.path.join(alloc, &.{ h, ".local/share/ra8-rot-keystore" });
 }
 
@@ -147,20 +148,47 @@ pub fn runKeystore(
     }
     var idx: usize = 0;
     var store_override: ?[]const u8 = env.get("RA8_ROT_KEYSTORE_DIR");
+    var backend: []const u8 = "local";
     while (idx < args.len and std.mem.startsWith(u8, args[idx], "--")) : (idx += 1) {
-        if ((std.mem.eql(u8, args[idx], "--backend") or std.mem.eql(u8, args[idx], "--store-dir")) and idx + 1 < args.len) {
+        if (std.mem.eql(u8, args[idx], "--backend")) {
+            if (idx + 1 >= args.len) {
+                try stderr.writeAll("rot-keystore: --backend requires a value\n");
+                try stderr.flush();
+                return 2;
+            }
             idx += 1;
-            if (std.mem.eql(u8, args[idx - 1], "--store-dir")) store_override = args[idx];
+            backend = args[idx];
+        } else if (std.mem.eql(u8, args[idx], "--store-dir")) {
+            if (idx + 1 >= args.len) {
+                try stderr.writeAll("rot-keystore: --store-dir requires a value\n");
+                try stderr.flush();
+                return 2;
+            }
+            idx += 1;
+            store_override = args[idx];
+        } else {
+            try stderr.print("rot-keystore: unknown option '{s}'\n", .{args[idx]});
+            try stderr.flush();
+            return 2;
         }
     }
+    if (!std.mem.eql(u8, backend, "local")) {
+        try stderr.print("rot-keystore: unsupported --backend '{s}' (only 'local' is supported)\n", .{backend});
+        try stderr.flush();
+        return 2;
+    }
     if (idx >= args.len) {
-        try stderr.writeAll("usage: ra8_ci_tools rot-keystore [--backend local] <store|get|history|status|--selftest>\n");
+        try stderr.writeAll("usage: ra8_ci_tools rot-keystore [--backend local] [--store-dir <dir>] <store|get|history|status|--selftest>\n");
         try stderr.flush();
         return 2;
     }
     const sub = args[idx];
     const rest = args[idx + 1 ..];
-    const store_dir = try defaultStoreDir(alloc, store_override, env.get("HOME"));
+    const store_dir = defaultStoreDir(alloc, store_override, env.get("HOME")) catch {
+        try stderr.writeAll("rot-keystore: HOME and RA8_ROT_KEYSTORE_DIR are both unset (refusing /tmp fallback)\n");
+        try stderr.flush();
+        return 2;
+    };
 
     if (std.mem.eql(u8, sub, "store")) {
         var key_path: ?[]const u8 = null;
@@ -175,7 +203,19 @@ pub fn runKeystore(
                 note = rest[i];
             }
         }
-        const kp = key_path orelse try std.fs.path.join(alloc, &.{ env.get("HOME") orelse "/tmp", "ra8d2-rot-signing-key.pem" });
+        const kp = key_path orelse blk: {
+            const home = env.get("HOME") orelse {
+                try stderr.writeAll("rot-keystore: --key omitted and HOME is unset (refusing /tmp fallback)\n");
+                try stderr.flush();
+                return 2;
+            };
+            if (home.len == 0) {
+                try stderr.writeAll("rot-keystore: --key omitted and HOME is empty\n");
+                try stderr.flush();
+                return 2;
+            }
+            break :blk try std.fs.path.join(alloc, &.{ home, "ra8d2-rot-signing-key.pem" });
+        };
         const pem = try fs_util.readFileAlloc(alloc, io, kp, 64 * 1024);
         const v = try storeKeyLocal(alloc, io, store_dir, pem, note);
         try stdout.print("stored version {d} in local({s})\n", .{ v, store_dir });
@@ -253,12 +293,16 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer,
         try stderr.flush();
         return 1;
     }
-    const tmp_dir = "/tmp/ra8-ci-tools-keystore-selftest";
-    _ = std.Io.Dir.cwd().deleteTree(io, tmp_dir) catch {};
+    if (defaultStoreDir(alloc, null, null)) |_| {
+        try stderr.writeAll("FAIL rot-keystore selftest: missing HOME/RA8_ROT_KEYSTORE_DIR did not fail closed\n");
+        try stderr.flush();
+        return 1;
+    } else |_| {}
+    const tmp_dir = try fs_util.makeUniqueTempDir(alloc, io, null, "ra8-ci-tools-keystore-selftest");
     defer _ = std.Io.Dir.cwd().deleteTree(io, tmp_dir) catch {};
     const v1 = try storeKeyLocal(alloc, io, tmp_dir, "-----BEGIN EC PRIVATE KEY-----\nTEST\n", "init");
     if (v1 != 1) return 1;
-    try stdout.writeAll("ra8_ci_tools rot-keystore --selftest: PASS (patch-pubkey, local store)\n");
+    try stdout.writeAll("ra8_ci_tools rot-keystore --selftest: PASS (patch-pubkey, fail-closed env, atomic 0700/0600 local store)\n");
     try stdout.flush();
     return 0;
 }

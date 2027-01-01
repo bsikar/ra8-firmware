@@ -2,6 +2,6 @@
     .name = "cache_store_paged_demo",
     .stack_bytes = 2400,
     .description = "fw_cache_store paged-read + crash-replay demo for RA8D2",
-    .uses = .{"levelx_standalone"},
+    .uses = .{"ra8_wear_level_standalone"},
     .libs = .{ "fw_cache_store", "ra8_board_ek_ra8d2" },
 }

@@ -1,0 +1,10 @@
+.{
+    .name = "sprint4_boot_gwca_hil",
+    .stack_bytes = 4096,
+    .description = "Physical HIL suite for Sprint 4 boot MPU/SAU isolation, Code-MRAM XN/flash status, and GWCA 32B descriptors",
+    .libs = .{
+        "ra8_board_ek_ra8d2",
+        "ra8_mpu",
+    },
+    .cache_mpu = true,
+}

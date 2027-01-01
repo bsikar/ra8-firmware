@@ -3,5 +3,5 @@
     .stack_bytes = 4000,
     .description = "Native USB composite printer (7/1/2) + vendor (FF) device, polled chapter-9",
     .libs = .{"ra8_board_ek_ra8d2"},
-    .threadx_heap = "SDRAM",
+    .rtos_heap = "SDRAM",
 }

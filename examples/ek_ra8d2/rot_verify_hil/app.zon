@@ -8,10 +8,6 @@
         "ra8_rot",
     },
     .local = .{
-        .include_dirs = .{
-            "libs/security/fw_crypto/inc",
-            "libs/security/ra8_dfu/inc",
-        },
         .defines = .{
             "-DRA8_ENABLE_ROOT_OF_TRUST",
         },

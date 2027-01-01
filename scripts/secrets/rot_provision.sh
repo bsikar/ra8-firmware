@@ -82,7 +82,7 @@ if [[ "$-" == *p* ]]; then
   KEY_FILE="${HOME}/ra8d2-rot-signing-key.pem"
   PATCH=0
   STORE=0
-  BACKEND=auto
+  BACKEND=local
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -123,9 +123,13 @@ if [[ "$-" == *p* ]]; then
 
   validate_inputs() {
     case "$BACKEND" in
-      auto | openbao | local) ;;
+      local) ;;
+      openbao | auto)
+        echo "rot_provision.sh: --backend '$BACKEND' is unsupported by ra8_ci_tools rot-keystore (use --backend local)" >&2
+        return 2
+        ;;
       *)
-        echo "rot_provision.sh: invalid --backend '$BACKEND' (expected auto|openbao|local)" >&2
+        echo "rot_provision.sh: invalid --backend '$BACKEND' (expected local)" >&2
         return 2
         ;;
     esac
@@ -140,6 +144,10 @@ if [[ "$-" == *p* ]]; then
     trap 'rm -rf -- "$tmp_dir"' EXIT INT TERM
     if /bin/bash -p "$0" --backend bogus --key "$tmp_dir/k.pem" >/dev/null 2>&1; then
       echo "rot_provision.sh --selftest: invalid backend was accepted" >&2
+      exit 1
+    fi
+    if /bin/bash -p "$0" --backend openbao --key "$tmp_dir/k.pem" >/dev/null 2>&1; then
+      echo "rot_provision.sh --selftest: unsupported openbao backend was accepted" >&2
       exit 1
     fi
     if /bin/bash -p "$0" --key "-evil.pem" >/dev/null 2>&1; then

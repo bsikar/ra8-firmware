@@ -566,8 +566,7 @@ pub fn run(
 }
 
 pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer, stderr: *std.Io.Writer) !u8 {
-    const tmp_base = "/tmp/ra8-dev-apps-selftest";
-    _ = std.Io.Dir.cwd().deleteTree(io, tmp_base) catch {};
+    const tmp_base = try fs_util.makeUniqueTempDir(alloc, io, null, "ra8-dev-apps-selftest");
     defer _ = std.Io.Dir.cwd().deleteTree(io, tmp_base) catch {};
 
     const c_app = try std.fs.path.join(alloc, &.{ tmp_base, "examples/tier/alpha" });

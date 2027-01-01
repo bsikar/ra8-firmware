@@ -1,30 +1,17 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
 //! UART "hello world" HIL test for EK-RA8D2 (SCI8 @ 115200).
 
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const ok: u32 = 0;
-const ra8_board_led1: u8 = 0;
-const ra8_board_bringup_led1: u32 = 1;
+const ok: u16 = 0;
+const led1_id: u8 = 0;
 const uart_hello_baud: u32 = 115200;
 const uart_hello_period_ms: u32 = 1000;
 const greeting = "hello, ra8d2!\r\n";
-
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-const ra8_board_led_toggle = board.leds.toggle;
-const ra8_isr_globals_enable = hal.isr.enableGlobals;
-const ra8_delay_ms = core.time.delayMs;
 
 fn panicHalt() noreturn {
     while (true) {
@@ -33,18 +20,19 @@ fn panicHalt() noreturn {
 }
 
 pub fn main() void {
-    const cfg: BringupCfg = .{
+    const cfg: board.bringup.Cfg = .{
         .console_baud = uart_hello_baud,
-        .leds_mask = ra8_board_bringup_led1,
+        .leds_mask = board.bringup.Leds.led1,
+        .enable_interrupts = false,
     };
-    var out: BringupOut = .{};
-    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
-    ra8_isr_globals_enable();
+    var rates: board.bringup.Rates = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
+    if (board.bringup.run(&cfg, &rates) != ok) panicHalt();
+    hal.isr.enableGlobals();
 
     while (true) {
-        _ = board.abi.ra8_board_uart_console_write(greeting.ptr, greeting.len);
-        if (ra8_board_led_toggle(ra8_board_led1) != ok) break;
-        ra8_delay_ms(uart_hello_period_ms);
+        _ = board.console.write(greeting);
+        if (board.leds.toggle(led1_id) != ok) break;
+        core.time.delayMs(uart_hello_period_ms);
     }
     panicHalt();
 }

@@ -72,21 +72,6 @@ pub const fw_ttf = [_][]const u8{
     @embedFile("corpus/fuzz_ra8_stbtt/crash-88158f714d4c18ef9f1740da25c4e8413512ae3d"),
 };
 
-pub const fw_reflow = [_][]const u8{
-    @embedFile("corpus/fuzz_fw_reflow/css_inline.css"),
-    @embedFile("corpus/fuzz_fw_reflow/svg_doc.svg"),
-    @embedFile("corpus/fuzz_fw_reflow/svg_path.txt"),
-    @embedFile("corpus/fuzz_fw_reflow/entity_mdash.txt"),
-};
-
-pub const fw_epub = [_][]const u8{
-    @embedFile("corpus/fuzz_fw_epub/container.xml"),
-    @embedFile("corpus/fuzz_fw_epub/content.opf"),
-    @embedFile("corpus/fuzz_fw_epub/toc.ncx"),
-    @embedFile("corpus/fuzz_fw_epub/nav.xhtml"),
-    @embedFile("corpus/fuzz_fw_epub/minimal.epub"),
-};
-
 pub const ra8_wear_level = [_][]const u8{
     @embedFile("corpus/fuzz_ra8_wear_level/nor_block_hdr.bin"),
     @embedFile("corpus/fuzz_ra8_wear_level/nand_anchor.bin"),
@@ -118,10 +103,10 @@ pub const fw_npu = [_][]const u8{
 test "all curated corpus seeds are non-empty" {
     const std = @import("std");
     const groups = .{
-        fw_tls,     ra8_tcpip,   ra8_usb_core, ra8_ble_host,
-        fw_deflate, fw_xz,       fw_webp_core, fw_imgdec_codec,
-        fw_ttf,     fw_reflow,   fw_epub,      ra8_wear_level,
-        fw_fs,      ra8_c6proto, fw_npu,
+        fw_tls,     ra8_tcpip,      ra8_usb_core, ra8_ble_host,
+        fw_deflate, fw_xz,          fw_webp_core, fw_imgdec_codec,
+        fw_ttf,     ra8_wear_level, fw_fs,        ra8_c6proto,
+        fw_npu,
     };
     inline for (groups) |g| {
         try std.testing.expect(g.len >= 2);

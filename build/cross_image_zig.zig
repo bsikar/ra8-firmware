@@ -240,7 +240,7 @@ fn createAppMainModule(
             armMod(b, b.path(import.path.?), target, optimize);
         module.addImport(import.name, imp_mod);
     }
-    addFirmwareImports(b, module, app.board, app.libraries, app.zig_libraries, app.off_target_libs, target, optimize);
+    addFirmwareImports(b, module, app.board, app.libs, app.zig_libraries, app.off_target_libs, target, optimize);
     if (std.mem.eql(u8, app.name, "fw_sys_diag_hil")) {
         const fw_log_mod = armMod(b, b.path("libs/core/fw_log/src/root.zig"), target, optimize);
         const fw_diag_mod = armMod(b, b.path("libs/core/fw_diag/src/root.zig"), target, optimize);
@@ -417,7 +417,7 @@ pub fn zigBootObject(
 ) std.Build.LazyPath {
     const module = armMod(b, b.path(unit), target, optimize);
     applyBootOptions(b, app, module);
-    addFirmwareImports(b, module, app.board, app.libraries, app.zig_libraries, app.off_target_libs, target, optimize);
+    addFirmwareImports(b, module, app.board, app.libs, app.zig_libraries, app.off_target_libs, target, optimize);
     return b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(unit) }),
         .root_module = module,
