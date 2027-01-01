@@ -160,7 +160,7 @@ jobs:
             run_hil="true"
           elif [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && printf '%s' "${PR_LABELS_JSON:-[]}" | grep -q '"run-hil"'; then
             run_hil="true"
-          elif grep -Eq '^(libs/(hal|boards|drivers|security|os)/|examples/|scripts/hil/|ci/hil-lanes\.json|build/)' "${changed_file}"; then
+          elif [ "${GITHUB_EVENT_NAME}" = "push" ] && grep -Eq '^(libs/(hal|boards|drivers|security|os)/|examples/|scripts/hil/|ci/hil-lanes\.json|build/)' "${changed_file}"; then
             run_hil="true"
           fi
           echo "run_hil=${run_hil}" >> "${GITHUB_OUTPUT}"
@@ -405,6 +405,8 @@ jobs:
 
   eil-ek-ra8d2:
     needs: [plan, eil-harness]
+    outputs:
+      hil_published: ${{ steps.publish-hil.outputs.published }}
     if: >-
       always() &&
       needs.plan.outputs.run == 'true' &&
@@ -449,11 +451,22 @@ jobs:
           (needs.plan.outputs.run_hil != 'true' || needs.plan.outputs.is_test_only_dispatch == 'true')
         run: ra8-ci eil-ek-ra8d2
       - name: Build ek-ra8d2 EIL+HIL union, run EIL, and publish HIL ELFs
+        id: publish-hil
         if: needs.plan.outputs.run_hil == 'true' && needs.plan.outputs.is_test_only_dispatch != 'true'
-        run: /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -z "${RA8_CI_HIL_ARTIFACTS_URL:-}${RA8_CI_SERVER_URL:-}" ]; then
+            echo "Notice: PR runner has no RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL; running EIL+HIL union without lab upload."
+            RA8_SKIP_PUBLISH=1 /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
+            echo "published=false" >> "${GITHUB_OUTPUT}"
+          else
+            /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
+            echo "published=true" >> "${GITHUB_OUTPUT}"
+          fi
 
   eil-fpb-ra8e1:
     needs: [plan, eil-harness]
+    outputs:
+      hil_published: ${{ steps.publish-hil.outputs.published }}
     if: >-
       always() &&
       needs.plan.outputs.run == 'true' &&
@@ -495,15 +508,21 @@ jobs:
       - if: github.event_name != 'pull_request'
         run: ra8-ci eil-fpb-ra8e1
       - name: Publish fpb-ra8e1 HIL ELF(s) to lab artifact store
+        id: publish-hil
         if: needs.plan.outputs.run_hil == 'true' && needs.plan.outputs.is_test_only_dispatch != 'true'
-        run: >-
-          /bin/bash -p scripts/hil/artifact_store.sh publish
-          --board fpb-ra8e1
-          --run-id "${GITHUB_RUN_ID}"
-          --sha "${GITHUB_SHA}"
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -z "${RA8_CI_HIL_ARTIFACTS_URL:-}${RA8_CI_SERVER_URL:-}" ]; then
+            echo "Notice: PR runner has no RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL; skipping lab artifact upload."
+            echo "published=false" >> "${GITHUB_OUTPUT}"
+          else
+            /bin/bash -p scripts/hil/artifact_store.sh publish               --board fpb-ra8e1               --run-id "${GITHUB_RUN_ID}"               --sha "${GITHUB_SHA}"
+            echo "published=true" >> "${GITHUB_OUTPUT}"
+          fi
 
   eil-fpb-ra4t1:
     needs: [plan, eil-harness]
+    outputs:
+      hil_published: ${{ steps.publish-hil.outputs.published }}
     if: >-
       always() &&
       needs.plan.outputs.run == 'true' &&
@@ -545,12 +564,16 @@ jobs:
       - if: github.event_name != 'pull_request'
         run: ra8-ci eil-fpb-ra4t1
       - name: Publish fpb-ra4t1 HIL ELF(s) to lab artifact store
+        id: publish-hil
         if: needs.plan.outputs.run_hil == 'true' && needs.plan.outputs.is_test_only_dispatch != 'true'
-        run: >-
-          /bin/bash -p scripts/hil/artifact_store.sh publish
-          --board fpb-ra4t1
-          --run-id "${GITHUB_RUN_ID}"
-          --sha "${GITHUB_SHA}"
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -z "${RA8_CI_HIL_ARTIFACTS_URL:-}${RA8_CI_SERVER_URL:-}" ]; then
+            echo "Notice: PR runner has no RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL; skipping lab artifact upload."
+            echo "published=false" >> "${GITHUB_OUTPUT}"
+          else
+            /bin/bash -p scripts/hil/artifact_store.sh publish               --board fpb-ra4t1               --run-id "${GITHUB_RUN_ID}"               --sha "${GITHUB_SHA}"
+            echo "published=true" >> "${GITHUB_OUTPUT}"
+          fi
 
   emu-cli-canary:
     needs: [plan]
@@ -567,7 +590,8 @@ jobs:
     if: >-
       needs.plan.outputs.run == 'true' &&
       needs.plan.outputs.is_test_only_dispatch != 'true' &&
-      needs.plan.outputs.run_hil == 'true'
+      needs.plan.outputs.run_hil == 'true' &&
+      needs.eil-ek-ra8d2.outputs.hil_published == 'true'
     needs: [plan, eil-ek-ra8d2]
     runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 60
@@ -591,7 +615,8 @@ jobs:
     if: >-
       needs.plan.outputs.run == 'true' &&
       needs.plan.outputs.is_test_only_dispatch != 'true' &&
-      needs.plan.outputs.run_hil == 'true'
+      needs.plan.outputs.run_hil == 'true' &&
+      needs.eil-fpb-ra8e1.outputs.hil_published == 'true'
     needs: [plan, eil-fpb-ra8e1]
     runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 30
@@ -615,7 +640,8 @@ jobs:
     if: >-
       needs.plan.outputs.run == 'true' &&
       needs.plan.outputs.is_test_only_dispatch != 'true' &&
-      needs.plan.outputs.run_hil == 'true'
+      needs.plan.outputs.run_hil == 'true' &&
+      needs.eil-fpb-ra4t1.outputs.hil_published == 'true'
     needs: [plan, eil-fpb-ra4t1]
     runs-on: [self-hosted, ra8-ci-hil]
     timeout-minutes: 30
