@@ -5,9 +5,8 @@ corresponding to `apps/espresso/sim/src/espresso_plant_core.zig` (RA8FW-2082).
 
 ## Why `.matlab` instead of `.m`?
 
-`ra8-firmware` enforces a zero-tolerance Zig language ledger
-(`scripts/checks/check_language_ledger.py`, `MAX_ALLOWLIST_ENTRIES = 0`) that
-treats `.m` as Objective-C. Storing the MATLAB source with the `.matlab`
+Storing the MATLAB source with the `.matlab` extension avoids ambiguity with
+Objective-C `.m` files. Using `.matlab`
 extension keeps the repository compliant with CI while preserving the exact
 MATLAB/Simulink script verbatim.
 

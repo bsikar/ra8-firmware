@@ -39,7 +39,7 @@ vendor-controlled implementation", not literally a binary file.
 - Signed key import as offered by the secure-side `key_import`
   veneers (`libs/security/fw_secure_app/src/internal/key_import.zig`).
 - Renesas-managed attestation flows.
-- Production-grade RSIP-E50D state machine (raw AES-GCM / SHA / TRNG
+- Full RSIP-E50D state machine (raw AES-GCM / SHA / TRNG
   calls do NOT need the blobs and are achievable from datasheet-only
   material).
 

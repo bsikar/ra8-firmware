@@ -4,7 +4,7 @@
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
 #
 # scripts/ci/run_main_eil_ek_ra8d2.sh -- build the ek-ra8d2 EIL+HIL union in
-# parallel, run pure-Zig `zig build eil` reusing those ELFs, and publish the
+# parallel, run `zig build eil` reusing those ELFs, and publish the
 # ek-ra8d2 HIL ELF artifact set.
 
 set -euo pipefail

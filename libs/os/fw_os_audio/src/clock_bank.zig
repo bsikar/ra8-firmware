@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Dual-oscillator audio master-clock family switcher (`45.1584 MHz` vs
+//! Dual-oscillator audio MCLK family switcher (`45.1584 MHz` vs
 //! `49.152 MHz`, `XU_CLK_SEL`) with mandatory soft-mute before clock switch
 //! and PLL/lock verification for `cpu1` (`AudioDaemon`).
 
@@ -17,7 +17,7 @@ pub const ClockFamily = enum(u8) {
     pub const mclk_44k1_hz: u32 = 45_158_400;
     pub const mclk_48k_hz: u32 = 49_152_000;
 
-    /// Returns the oscillator master clock frequency in Hz.
+    /// Returns the oscillator MCLK frequency in Hz.
     pub fn mclkHz(self: ClockFamily) u32 {
         return switch (self) {
             .family_44k1 => mclk_44k1_hz,

@@ -131,7 +131,7 @@ _CASES: tuple[tuple[str, dict[str, Any], Callable[[dict[str, Any]], bool]], ...]
     ),
     (
         "resources/read returns CLAUDE.md",
-        _req("resources/read", uri="ra8d2://doc/claude-md"),  # AI-OK: serves CLAUDE.md
+        _req("resources/read", uri="ra8d2://doc/claude-md"),
         lambda r: "# CLAUDE.md" in r["result"]["contents"][0]["text"],
     ),
     (
@@ -261,7 +261,7 @@ def _app_info_uses_canonical_layout() -> list[tuple[str, bool]]:
 
 
 
-def _emu_app_uses_pure_zig_eil() -> list[tuple[str, bool]]:
+def _emu_app_uses_zig_eil() -> list[tuple[str, bool]]:
     """emu_app must dispatch to Zig ra8_eil via run_just.sh (never smoke.sh)."""
     with patch("mcp_tools.run_command", return_value="ok") as run:
         TOOL_INDEX["emu_app"]["handler"]({"app": "blink"})
@@ -273,7 +273,7 @@ def _emu_app_uses_pure_zig_eil() -> list[tuple[str, bool]]:
         call([*launcher, "apps::emulator::only", "blink_ra8p1", "ra8p1"], timeout=900),
     ]
     return [
-        ("emu_app dispatches to pure-Zig ra8_eil via run_just.sh", run.call_args_list == expected)
+        ("emu_app dispatches to ra8_eil via run_just.sh", run.call_args_list == expected)
     ]
 
 
@@ -306,7 +306,7 @@ def selftest() -> int:
     checks.extend(_just_launcher_honors_override_without_path())
     checks.extend(_search_scope_exists_and_returns_results())
     checks.extend(_app_info_uses_canonical_layout())
-    checks.extend(_emu_app_uses_pure_zig_eil())
+    checks.extend(_emu_app_uses_zig_eil())
     checks.extend(_resources_resolve_to_live_files())
 
     ok = True

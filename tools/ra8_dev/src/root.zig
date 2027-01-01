@@ -8,5 +8,4 @@ pub const scaffold = @import("scaffold.zig");
 pub const search = @import("search.zig");
 pub const audit_init = @import("audit_init.zig");
 pub const lint_targets = @import("lint_targets.zig");
-pub const comment_format = @import("comment_format.zig");
 pub const freestanding_static = @import("freestanding_static.zig");

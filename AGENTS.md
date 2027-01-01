@@ -22,8 +22,7 @@ stays in one place.
 
 ## Zig Baseline
 
-- code is **100% Zig** (0 `.c`, 0 `.h`, 0 `.h.in`, 0 `.c.in`),
-  enforced by `scripts/checks/check_language_ledger.py`.
+- First-party firmware and tooling code is written in **Zig** (0 `.c`, 0 `.h`, 0 `.h.in`, 0 `.c.in`).
 - Toolchain: **Zig 0.17.0 + LLD** (`zig build`). No vendor FSP code is copied;
   register definitions in `libs/hal/ra8_hal/src/regs/` are hand-written from the
   Renesas Hardware User's Manuals.
@@ -53,11 +52,10 @@ zig build test-codecs               # verify codec checks
 Full conventions live in [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md). Key gates:
 
 - **Formatting:** `zig fmt --check` must pass on all `.zig` and `.zon` files.
-- **Inline unit tests & file size:** Production code lives above the first
-  column-0 `test` block (`test "..." {`, `test {`, or `test ident {`). Tests
-  and private helpers below it are excluded from production line counts, and no
-  top-level `pub ` declarations may appear below it
-  (`scripts/checks/check_file_size.py`).
+- **Inline unit tests:** Keep production code above the first column-0 `test`
+  block (`test "..." {`, `test {`, or `test ident {`) with tests and private
+  test helpers below it, and split oversized modules along clear responsibility
+  boundaries.
 - **Character encoding:** Pure 7-bit ASCII only (`U+0000..U+007F`) across
   source, config, script, and documentation files.
 - **No stubs / no backward-compatibility shims:** Never commit placeholder
@@ -68,8 +66,9 @@ Full conventions live in [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md). Key gates
   vectors for compound boolean decisions in `libs/`; keep stack frames bounded
   ([`docs/STACK_USAGE.md`](docs/STACK_USAGE.md)).
 - **HUM citations:** Register-level code must cite
-  `docs/reference/ra8d2-hardware-user-manual.pdf` (R01UH1065EJ). Never cite
-  in-tree files by line number ([`docs/CITATION_POLICY.md`](docs/CITATION_POLICY.md)).
+  `docs/reference/ra8d2-hardware-user-manual.pdf` (R01UH1065EJ) and cite
+  in-tree code by symbol name rather than line number
+  ([`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md)).
 - **Suppressions require evidence:** Inline lint/check suppressions must sit on
   the exact line they cover with a concise justification.
 - **Terminology:** Use inclusive terminology (`co-processor`,
@@ -81,8 +80,7 @@ Full conventions live in [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md). Key gates
   branches). Use conventional commits (`feat:`, `fix:`, `docs:`, `test:`,
   `chore:`, `refactor:`).
 - **Zero AI attribution:** Never add AI co-author trailers or "Generated with"
-  footers in commit messages, source comments, or docs
-  ([`docs/AI_ATTRIBUTION_POLICY.md`](docs/AI_ATTRIBUTION_POLICY.md)).
+  footers in commit messages, source comments, or docs.
 - **Durable docs only:** Keep `docs/` for reference material, not scratch logs.
 
 ## Repository Layout

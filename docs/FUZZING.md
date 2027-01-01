@@ -1,6 +1,6 @@
 # Fuzzing
 
-This repository uses **100% Zig native fuzzing** powered by Zig 0.17.0's
+This repository uses **native Zig fuzzing** powered by Zig 0.17.0's
 in-process coverage-guided fuzzer (`std.testing.fuzz` / `zig build host-tests --fuzz`).
 Zero `.c`, `.h`, `.c.in`, or `.h.in` files remain anywhere in the repository, and
 neither `clang` nor `libFuzzer` is required.

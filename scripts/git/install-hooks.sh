@@ -93,7 +93,7 @@ if [[ "$-" == *p* ]]; then
   export GIT_TERMINAL_PROMPT=0
 
   MARKER="RA8-MANAGED-HOOK-LAUNCHER-V1"
-  HOOK_NAMES="commit-msg post-checkout post-commit post-merge"
+  HOOK_NAMES="post-checkout post-commit post-merge"
   scratch=""
   staging=""
   backup=""
@@ -255,7 +255,7 @@ if [[ "$-" == *p* ]]; then
     "$TRUSTED_GIT" -C "$tmp_repo" commit -q -m "seed launcher"
     (cd "$tmp_repo" && /bin/bash -p "$self_script") >/dev/null
     installed_path="$("$TRUSTED_GIT" -C "$tmp_repo" config --local --get core.hooksPath)"
-    [[ -d "$installed_path" && -f "$installed_path/commit-msg" ]] || die "selftest: hooks not installed"
+    [[ -d "$installed_path" && -f "$installed_path/post-checkout" ]] || die "selftest: hooks not installed"
     "$TRUSTED_GIT" -C "$tmp_repo" config --local core.hooksPath "/tmp/unmanaged-hooks"
     if (cd "$tmp_repo" && /bin/bash -p "$self_script") >/dev/null 2>&1; then
       die "selftest: unmanaged core.hooksPath was overwritten"

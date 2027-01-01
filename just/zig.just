@@ -21,9 +21,9 @@ default:
     @echo "  just zig::build             Build and install the default Zig library archives"
     @echo "  just zig::test              Run every suite in the slice"
     @echo "  just zig::test_zig          Run the Zig-native suites only"
-    @echo "  just zig::test_codecs       Run the pure-Zig codec suites"
+    @echo "  just zig::test_codecs       Run the Zig codec suites"
     @echo "  just zig::arm               Cross-build every app in app_table.zig"
-    @echo "  just zig::eil               Build ARM ELFs and run pure-Zig ra8_eil verification"
+    @echo "  just zig::eil               Build ARM ELFs and run ra8_eil verification"
     @echo "  just zig::shapes            Check the app-shape ledger against the tree"
     @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
     @echo "  just zig::gen-check         Run native Zig generator checks"
@@ -36,7 +36,7 @@ default:
     @echo "  just zig::tools               Build and test every host app and developer tool"
     @echo "  just zig::host-tests          Run the full host test suite via tests/build.zig"
     @echo "  just zig::rtos-module-check    Build RMOD PIC relocation probes (optional Arm GNU GCC 13.3+)"
-    @echo "  just zig::checks               Run native Zig build, file-size, freestanding, and path checks"
+    @echo "  just zig::checks               Run native Zig freestanding, SG-offset, and tool-version checks"
     @echo "  just zig::stack-usage          Enforce STACK_BYTES budgets across .su files"
     @echo "  just zig::app-sizes            Print ELF text/data/bss size report"
     @echo "  just zig::dfu-tool             Verify native Zig DFU sign/encrypt/stage tool"
@@ -68,7 +68,7 @@ test: _zig
 test_zig: _zig
     "${RA8_ZIG}" build test-zig
 
-# Run the pure-Zig codec suites
+# Run the Zig codec suites
 test_codecs: _zig
     "${RA8_ZIG}" build test-codecs
 
@@ -136,7 +136,7 @@ app-sizes: _zig
 dfu-tool: _zig
     "${RA8_ZIG}" build dfu-tool
 
-# Build ARM ELFs and run pure-Zig in-process EIL verification (RA8FW-2047).
+# Build ARM ELFs and run in-process EIL verification (RA8FW-2047).
 eil: _zig
     "${RA8_ZIG}" build eil
 

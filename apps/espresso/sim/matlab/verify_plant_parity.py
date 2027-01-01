@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-"""Cross-verify pure-Zig espresso_plant_core against the MATLAB E24 reference equations.
+"""Cross-verify Zig espresso_plant_core against the MATLAB E24 reference equations.
 
 Implements the exact differential equations in `espresso_plant_e24.matlab` and
 verifies <= +/-5% agreement across all five acceptance profiles (9-bar flat,

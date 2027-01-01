@@ -209,7 +209,7 @@ pub fn build(b: *std.Build) void {
     zig_test_step.dependOn(fw_layout_dep.step("test"));
     zig_test_step.dependOn(fw_layout_dep.step("freestanding-check"));
 
-    const codecs_step = b.step("test-codecs", "Run pure-Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)");
+    const codecs_step = b.step("test-codecs", "Run Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)");
     codec_suites.addSuite(b, codecs_step, target, optimize);
     test_step.dependOn(codecs_step);
 
@@ -315,7 +315,7 @@ pub const cross_apps = cross_sources.cross_apps;
 
 /// The flag sets a cross configure hands each kind of translation unit, and
 /// the two flags TrustZone adds. Data with tests, in its own module since
-/// the TrustZone build: build.zig is at the file-size ceiling and these are measurements,
+/// the TrustZone build: kept separate from build.zig because these are measurements,
 /// not wiring. Aliased here under their old names so every call site below
 /// still reads as the flag set it is.
 pub const arm_flags = @import("build/arm_flags.zig");

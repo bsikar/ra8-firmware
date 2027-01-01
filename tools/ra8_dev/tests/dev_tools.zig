@@ -14,40 +14,6 @@ test "scaffold name validation accepts valid and rejects unsafe names" {
     try std.testing.expect(!dev.scaffold.isValidProjectName("two-words"));
 }
 
-test "comment format normalizes spacing and aligns runs idempotently" {
-    const alloc = std.testing.allocator;
-    const src =
-        \\struct s {
-        \\  uint32_t a; /**< one. */
-        \\  uint32_t bb; /**< two longer. */
-        \\};
-        \\
-    ;
-    const fixed = try dev.comment_format.fixText(alloc, src);
-    defer alloc.free(fixed);
-    const fixed_twice = try dev.comment_format.fixText(alloc, fixed);
-    defer alloc.free(fixed_twice);
-    try std.testing.expectEqualStrings(fixed, fixed_twice);
-    try std.testing.expect(std.mem.indexOf(u8, fixed, "/**< one.") != null);
-}
-
-test "comment format detects split runs unless clang-format off" {
-    const alloc = std.testing.allocator;
-    const split_src = "  k_a = 1,   /**< x. */\n  k_bb = 2, /**< yy. */\n";
-    const runs = try dev.comment_format.findSplitRuns(alloc, split_src);
-    defer alloc.free(runs);
-    for (runs) |r| {
-        alloc.free(r.cols);
-        alloc.free(r.over);
-    }
-    try std.testing.expectEqual(@as(usize, 1), runs.len);
-
-    const quiet_src = "// clang-format off\n" ++ split_src ++ "// clang-format on\n";
-    const q_runs = try dev.comment_format.findSplitRuns(alloc, quiet_src);
-    defer alloc.free(q_runs);
-    try std.testing.expectEqual(@as(usize, 0), q_runs.len);
-}
-
 test "audit init extracts canonical ordering and detects inversions" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

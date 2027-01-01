@@ -52,7 +52,7 @@ pub const CodecMask = packed struct(u8) {
 
 pub const CodecProfile = enum(u8) {
     /// Lossless/high-res priority (LDAC + aptX Lossless/Adaptive/HD + AAC + SBC).
-    audiophile_hi_res,
+    hi_res,
     /// Low-latency balanced mode (aptX Adaptive + aptX + AAC + SBC; disables LDAC 990k buffering).
     low_latency,
     /// Universal compatibility mode (AAC + SBC only).
@@ -62,7 +62,7 @@ pub const CodecProfile = enum(u8) {
 
     pub fn codecMask(self: CodecProfile) CodecMask {
         return switch (self) {
-            .audiophile_hi_res => .{
+            .hi_res => .{
                 .sbc = true,
                 .aac = true,
                 .aptx = true,
@@ -136,7 +136,7 @@ pub const LinkSnapshot = struct {
 pub const BtAudioController = struct {
     bt: *bt_mod.FscBt1058,
     reconnect_cfg: ReconnectConfig = .{},
-    allowed_codecs: CodecMask = CodecProfile.audiophile_hi_res.codecMask(),
+    allowed_codecs: CodecMask = CodecProfile.hi_res.codecMask(),
     ldac_quality: LdacQuality = .high_990kbps,
     avrcp_volume: u8 = 96,
     reconnect_attempts: u8 = 0,
@@ -163,7 +163,7 @@ pub const BtAudioController = struct {
 
     pub fn applyProfile(self: *BtAudioController, profile: CodecProfile) ControllerError!void {
         try self.setCodecMask(profile.codecMask());
-        if (profile == .audiophile_hi_res) {
+        if (profile == .hi_res) {
             try self.setLdacQuality(.high_990kbps);
         }
     }
@@ -264,7 +264,7 @@ test "BtAudioController codec profiles, LDAC quality, AT injection guard, and AV
     uart.clearTx();
 
     var ctrl = BtAudioController.init(&bt, .{});
-    try ctrl.applyProfile(.audiophile_hi_res);
+    try ctrl.applyProfile(.hi_res);
     try ctrl.setCodecMask(.{ .sbc = false, .aac = true, .aptx = false, .aptx_hd = true, .aptx_adaptive = false, .ldac = true, .aptx_lossless = false, .lc3 = false });
     try ctrl.setDeviceName("RA8-Audio");
     try ctrl.setAvrcpVolume(110);

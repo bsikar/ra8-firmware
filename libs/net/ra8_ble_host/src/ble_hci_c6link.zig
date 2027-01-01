@@ -206,8 +206,8 @@ const c6proto_bridge_tests = struct {
         c6_side: c6.Transport = c6.Transport.init(),
         /// Underlying virtual controller H4 sink.
         ctrl_transport: types.Transport,
-        /// Queue of sealed 1600-byte SPI frames waiting on the C6 -> Host MISO wire.
-        miso_queue: types.FixedQueue(SpiFrameBuf, 48) = .{},
+        /// Queue of sealed 1600-byte SPI frames waiting on the C6 -> Host CIPO wire.
+        cipo_queue: types.FixedQueue(SpiFrameBuf, 48) = .{},
 
         /// Observed non-HCI mux events on the host-side SPI link.
         non_hci_priv_init: u32 = 0,
@@ -235,10 +235,10 @@ const c6proto_bridge_tests = struct {
             const self: *C6ProtoHciBridge = @ptrCast(@alignCast(ctx.?));
             if (h4_pkt.len < 2) return error.InvalidLength;
 
-            var mosi_frame: SpiFrameBuf = @splat(0);
+            var copi_frame: SpiFrameBuf = @splat(0);
             const h4_type = h4_pkt[0];
             const h4_body = h4_pkt[1..];
-            const span = self.host_side.prepareHciTx(&mosi_frame, h4_type, h4_body) orelse {
+            const span = self.host_side.prepareHciTx(&copi_frame, h4_type, h4_body) orelse {
                 return error.TransportFailed;
             };
             if (span != @as(usize, c6.Frame.header_bytes) + h4_body.len) {
@@ -247,7 +247,7 @@ const c6proto_bridge_tests = struct {
             self.h4_tx_over_spi +|= 1;
 
             // C6 co-processor side classifies, verifies checksum, and extracts H4 packet.
-            const ev = self.c6_side.processRxFrame(&mosi_frame);
+            const ev = self.c6_side.processRxFrame(&copi_frame);
             switch (ev) {
                 .hci => |h| {
                     var reconstructed: [types.max_h4_packet]u8 = undefined;
@@ -261,25 +261,25 @@ const c6proto_bridge_tests = struct {
         }
 
         /// Encapsulate an outbound controller->host H4 packet into a 1600-byte
-        /// ESP-Hosted SPI MISO frame and enqueue for host SPI polling.
+        /// ESP-Hosted SPI CIPO frame and enqueue for host SPI polling.
         pub fn enqueueControllerH4(self: *C6ProtoHciBridge, h4_pkt: []const u8) types.BleError!void {
             if (h4_pkt.len < 2) return error.InvalidLength;
-            var miso: SpiFrameBuf = @splat(0);
-            _ = self.c6_side.prepareHciTx(&miso, h4_pkt[0], h4_pkt[1..]) orelse {
+            var cipo: SpiFrameBuf = @splat(0);
+            _ = self.c6_side.prepareHciTx(&cipo, h4_pkt[0], h4_pkt[1..]) orelse {
                 return error.TransportFailed;
             };
-            try self.miso_queue.push(miso);
+            try self.cipo_queue.push(cipo);
         }
 
-        /// Inject an arbitrary raw 1600-byte SPI frame onto the MISO wire (for mux/fault tests).
-        pub fn enqueueRawMisoFrame(self: *C6ProtoHciBridge, frame: SpiFrameBuf) types.BleError!void {
-            try self.miso_queue.push(frame);
+        /// Inject an arbitrary raw 1600-byte SPI frame onto the CIPO wire (for mux/fault tests).
+        pub fn enqueueRawCipoFrame(self: *C6ProtoHciBridge, frame: SpiFrameBuf) types.BleError!void {
+            try self.cipo_queue.push(frame);
         }
 
-        /// Clock one MISO SPI transaction into `host_side.processRxFrame` and route
+        /// Clock one CIPO SPI transaction into `host_side.processRxFrame` and route
         /// `.hci` payloads to `ble_host.onH4Rx`.
         pub fn pollOnce(self: *C6ProtoHciBridge, ble_host: *ble.host.Host) types.BleError!bool {
-            const frame = self.miso_queue.pop() orelse return false;
+            const frame = self.cipo_queue.pop() orelse return false;
             switch (self.host_side.processRxFrame(&frame)) {
                 .hci => |h| {
                     var h4: [types.max_h4_packet]u8 = undefined;
@@ -429,16 +429,16 @@ const c6proto_bridge_tests = struct {
         // Interleave realistic ESP32-C6 boot/idle/Wi-Fi/bad-checksum SPI frames alongside BLE HCI traffic!
         var init_frame: SpiFrameBuf = @splat(0);
         _ = br_p.c6_side.prepareCapsInitTx(&init_frame, .{ .host_capabilities = 0x05 }).?;
-        try br_p.enqueueRawMisoFrame(init_frame);
+        try br_p.enqueueRawCipoFrame(init_frame);
 
         var idle_frame: SpiFrameBuf = @splat(0);
         br_p.c6_side.prepareFillerTx(&idle_frame);
-        try br_p.enqueueRawMisoFrame(idle_frame);
+        try br_p.enqueueRawCipoFrame(idle_frame);
 
         var eth_frame: SpiFrameBuf = @splat(0);
         const dummy_eth = [_]u8{ 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x08, 0x06 };
         _ = br_p.c6_side.prepareEthTx(&eth_frame, .sta, 0, &dummy_eth, false).?;
-        try br_p.enqueueRawMisoFrame(eth_frame);
+        try br_p.enqueueRawCipoFrame(eth_frame);
 
         // Wi-Fi throttle ON frame + corrupted-checksum frame must NOT stall BLE HCI!
         var throttle_frame: SpiFrameBuf = @splat(0);
@@ -446,11 +446,11 @@ const c6proto_bridge_tests = struct {
             .if_type = .sta,
             .throttle_cmd = .on,
         }, &dummy_eth));
-        try br_p.enqueueRawMisoFrame(throttle_frame);
+        try br_p.enqueueRawCipoFrame(throttle_frame);
 
         var bad_frame = eth_frame;
         bad_frame[20] ^= 0xFF;
-        try br_p.enqueueRawMisoFrame(bad_frame);
+        try br_p.enqueueRawCipoFrame(bad_frame);
 
         // 1. Controller sync over ra8_c6proto SPI framing.
         try central.startSync();

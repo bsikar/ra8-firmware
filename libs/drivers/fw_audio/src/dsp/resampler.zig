@@ -306,7 +306,7 @@ pub fn PolyphaseResampler(comptime cfg: ResamplerConfig) type {
 }
 
 /// Full-range audio resampler (`44.1 <-> 192 kHz`, >130 dB stopband).
-pub const AudiophileResampler = PolyphaseResampler(.{
+pub const FullRangeResampler = PolyphaseResampler(.{
     .num_phases = 64,
     .max_taps = 256,
     .kaiser_beta = 14.0,
@@ -389,7 +389,7 @@ test "44.1 kHz -> 192 kHz upsampling preserves 1 kHz tone with >120 dB image rej
 }
 
 test "192 kHz -> 44.1 kHz downsampling rejects 30 kHz alias tone by >120 dB" {
-    var rs: AudiophileResampler = undefined;
+    var rs: FullRangeResampler = undefined;
     try rs.initInPlace(192000, 44100);
 
     const n_in: usize = 4096;

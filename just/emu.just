@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 #
-# Emulator-in-the-Loop (EIL) recipes backed by pure-Zig `zig build eil` and
+# Emulator-in-the-Loop (EIL) recipes backed by `zig build eil` and
 # `tools/eil_harness` (pinned to bsikar/ra8-emulator in tools/eil_harness/build.zig.zon).
 
 set working-directory := ".."
@@ -11,7 +11,7 @@ export RA8_ZIG := env('RA8_ZIG', 'zig')
 # Show the emulator help menu
 default:
     @echo ""
-    @echo "EMU - Pure-Zig EIL Verification (ra8_eil)"
+    @echo "EMU - Zig EIL Verification (ra8_eil)"
     @echo ""
     @echo "COMMANDS:"
     @echo "  just apps::emulator::eil [BOARD]           Run full EIL gate (default: ek-ra8d2)"

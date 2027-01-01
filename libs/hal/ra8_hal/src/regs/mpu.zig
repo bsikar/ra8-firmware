@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig RA8 `mpu` peripheral register definitions and MMIO accessors.
+//! Zig RA8 `mpu` peripheral register definitions and MMIO accessors.
 
 pub const Ra8MpuAddr = usize;
 pub const ra8_mpu_core_base_addr: Ra8MpuAddr = 0xE000ED90;

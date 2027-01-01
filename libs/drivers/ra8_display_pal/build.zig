@@ -31,7 +31,7 @@ pub fn build(b: *std.Build) void {
     const off_target = b.option(
         bool,
         "off-target",
-        "Skip the ARM DSB the GLCDC's AXI master needs, for the host build",
+        "Skip the ARM DSB the GLCDC's AXI bus initiator needs, for the host build",
     ) orelse (target.result.os.tag != .freestanding);
 
     // Safe direction by default: cleaning the D-cache when no cache is enabled

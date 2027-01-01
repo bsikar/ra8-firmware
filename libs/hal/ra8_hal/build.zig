@@ -433,7 +433,7 @@ pub fn build(b: *std.Build) void {
     regs_arm_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step(
         "freestanding-check",
-        "Verify pure-Zig thumb-freestanding-eabihf Cortex-M85 compilation of ra8_regs",
+        "Verify thumb-freestanding-eabihf Cortex-M85 compilation of ra8_regs",
     );
     freestanding_step.dependOn(&regs_arm_lib.step);
 }

@@ -1140,7 +1140,7 @@ const power_cut_10k_tests = struct {
             const scratch = try alloc.alloc(u8, nor_cfg.sector_size);
             defer alloc.free(scratch);
 
-            var master = try lx.NorStore.init(base_flash.driver(), nor_cfg, .{
+            var primary = try lx.NorStore.init(base_flash.driver(), nor_cfg, .{
                 .sector_cache = cache,
                 .erase_counts = ecs,
                 .block_meta = meta,
@@ -1148,7 +1148,7 @@ const power_cut_10k_tests = struct {
                 .bbt_storage = bbt_mem,
                 .sector_scratch = scratch,
             });
-            try master.format();
+            try primary.format();
 
             const num_lbas: usize = 20;
             var model: [num_lbas]SectorSnap = @splat(.{});
@@ -1174,11 +1174,11 @@ const power_cut_10k_tests = struct {
 
                 base_flash.op_count = 0;
                 if (do_release) {
-                    try master.releaseSector(lba);
+                    try primary.releaseSector(lba);
                     model[lba] = .{};
                 } else {
                     sim.fillPattern(&wbuf, lba, gen);
-                    try master.writeSector(lba, &wbuf);
+                    try primary.writeSector(lba, &wbuf);
                     model[lba] = .{ .present = true, .gen = gen };
                 }
                 const ops_this_step = base_flash.op_count;
@@ -1266,7 +1266,7 @@ const power_cut_10k_tests = struct {
             const sbuf = try alloc.alloc(u8, nand_cfg.spare_size);
             defer alloc.free(sbuf);
 
-            var master = try lx.NandStore.init(base_flash.driver(), nand_cfg, .{
+            var primary = try lx.NandStore.init(base_flash.driver(), nand_cfg, .{
                 .l2p_map = l2p,
                 .erase_counts = ecs,
                 .block_gens = gens,
@@ -1275,7 +1275,7 @@ const power_cut_10k_tests = struct {
                 .page_scratch = pbuf,
                 .spare_scratch = sbuf,
             });
-            try master.format();
+            try primary.format();
 
             const num_lbas: usize = 16;
             var model: [num_lbas]SectorSnap = @splat(.{});
@@ -1299,11 +1299,11 @@ const power_cut_10k_tests = struct {
 
                 base_flash.op_count = 0;
                 if (do_release) {
-                    try master.releaseSector(lba);
+                    try primary.releaseSector(lba);
                     model[@intCast(lba)] = .{};
                 } else {
                     sim.fillPattern(&wbuf, lba, gen);
-                    try master.writeSector(lba, &wbuf);
+                    try primary.writeSector(lba, &wbuf);
                     model[@intCast(lba)] = .{ .present = true, .gen = gen };
                 }
                 const ops_this_step = base_flash.op_count;

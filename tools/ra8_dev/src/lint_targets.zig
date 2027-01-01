@@ -226,10 +226,10 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer,
     const tmp_base = try fs_util.makeUniqueTempDir(alloc, io, null, "ra8-dev-lint-targets-selftest");
     defer _ = std.Io.Dir.cwd().deleteTree(io, tmp_base) catch {};
 
-    const hook = try std.fs.path.join(alloc, &.{ tmp_base, "scripts/git/commit-msg" });
+    const hook = try std.fs.path.join(alloc, &.{ tmp_base, "scripts/git/hook-launcher" });
     try fs_util.writeFile(io, hook, "#!/usr/bin/env bash\nexit 0\n");
 
-    const l1 = languageOf(alloc, io, tmp_base, "scripts/git/commit-msg");
+    const l1 = languageOf(alloc, io, tmp_base, "scripts/git/hook-launcher");
     if (l1 == null or !std.mem.eql(u8, l1.?, "shell")) {
         try stderr.writeAll("FAIL lint-targets selftest: shebang-only hook not classified as shell\n");
         try stderr.flush();

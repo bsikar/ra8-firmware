@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 #
-# scripts/checks/run_fuzz.sh -- pure-Zig native fuzz & deterministic CI corpus
+# scripts/checks/run_fuzz.sh -- native Zig fuzz & deterministic CI corpus
 # replay runner (RA8FW-1710, RA8FW-1717).
 #
 # Drives `std.testing.fuzz` suites registered in `tests/zig_host/fuzz_tests.zig`
@@ -42,7 +42,7 @@ corpus_root="${ROOT}/tests/fuzz/corpus"
 log_dir="${ROOT}/tests/zig-out/fuzz/logs"
 
 usage() {
-  echo "Usage: $0 --list                # verify & print registered pure-Zig fuzz targets" >&2
+  echo "Usage: $0 --list                # verify & print registered Zig fuzz targets" >&2
   echo "       $0 --replay [target]     # deterministic CI corpus replay (all or one target)" >&2
   echo "       $0 <target> [seconds]    # run native Zig fuzzer on one target (default 60s)" >&2
   echo "       $0 --all [seconds]       # run native Zig fuzzer on every registered target" >&2
@@ -293,7 +293,7 @@ replay_target() {
   if [[ -n "${target}" ]]; then
     args+=("-Dfilter=${target}")
   fi
-  echo "Replaying deterministic pure-Zig fuzz corpus: ${zig_bin} ${args[*]}"
+  echo "Replaying deterministic Zig fuzz corpus: ${zig_bin} ${args[*]}"
   (cd "${ROOT}" && "${zig_bin}" "${args[@]}")
 }
 
@@ -435,7 +435,7 @@ case "$1" in
       echo "FUZZ FAILURES:${failed}" >&2
       exit 1
     fi
-    echo "All pure-Zig fuzz runs passed."
+    echo "All Zig fuzz runs passed."
     exit 0
     ;;
 esac

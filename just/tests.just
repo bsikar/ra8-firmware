@@ -46,7 +46,6 @@ ci_scripts:
     python3 scripts/hil/hil_lane_guard.py validate
     python3 scripts/hil/test_hil_lane_guard.py
     /bin/bash -p scripts/ci/ra8_ci_tools.sh partition --selftest
-    python3 scripts/checks/test_language_ledger.py
     /bin/bash -p scripts/hil/c6_coprocessor_probe.sh --selftest
     /bin/bash -p scripts/hil/test_run_hil_suite.sh
     /bin/bash -p scripts/hil/test_hil_lanes_runner.sh

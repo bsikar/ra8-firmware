@@ -100,7 +100,7 @@ Two scripts enforce portability across the repository:
      full audit table, or `--strict` to fail on any remaining baseline item.
 
 2. **`scripts/checks/check_multiarch_ports.sh`** (RA8FW-1832):
-   - Runs `check_portability_gate.py`, `zig fmt --check`, `check_file_size.py`,
+   - Runs `check_portability_gate.py`, `zig fmt --check`,
      host `zig build test -j1`, freestanding cross-compilation (`zig build demo -j1`)
      for `fw_board_rp2350`, and ELF32 header/Picobin verification (runnable via `just checks::multiarch-ports`).
    - Note: wiring `check_multiarch_ports.sh` into `.github/workflows/*` requires
@@ -220,7 +220,6 @@ Before opening a PR, verify all gates pass with zero warnings:
 python3 scripts/checks/check_portability_gate.py --selftest
 python3 scripts/checks/check_portability_gate.py
 zig fmt --check libs/board_<mcu>
-python3 scripts/checks/check_file_size.py libs/board_<mcu>
 (cd libs/board_<mcu> && zig build test -j1 && zig build demo -j1)
 bash scripts/checks/check_multiarch_ports.sh
 ```

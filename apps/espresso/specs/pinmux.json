@@ -2064,7 +2064,7 @@
         "GTIOC7B",
         "ULPTEE0"
       ],
-      "notes": "ESP32-C6 SPI MISO"
+      "notes": "ESP32-C6 SPI CIPO"
     },
     {
       "ball": "P1",
@@ -2085,7 +2085,7 @@
         "GTIOC7A",
         "ULPTO0"
       ],
-      "notes": "ESP32-C6 SPI MOSI"
+      "notes": "ESP32-C6 SPI COPI"
     },
     {
       "ball": "N2",
@@ -2123,7 +2123,7 @@
         "OM_1_SIO1",
         "GTIOC8A"
       ],
-      "notes": "ESP32-C6 slave handshake"
+      "notes": "ESP32-C6 coprocessor handshake"
     },
     {
       "ball": "N3",
@@ -2159,7 +2159,7 @@
         "IRQ23",
         "OM_1_DQS"
       ],
-      "notes": "ESP32-C6 slave data-ready"
+      "notes": "ESP32-C6 coprocessor data-ready"
     },
     {
       "ball": "K2",

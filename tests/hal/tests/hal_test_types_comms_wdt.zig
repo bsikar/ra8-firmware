@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig HAL ABI types for MIPI-DSI/PHY, power/reset, comms, storage, USB,
+//! Zig HAL ABI types for MIPI-DSI/PHY, power/reset, comms, storage, USB,
 //! WDT, and RTC families (split from `hal_test_types.zig`).
 
 const soc = @import("ra8_regs");

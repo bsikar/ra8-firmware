@@ -4,21 +4,6 @@
 const std = @import("std");
 const c = @import("checks_lib");
 
-test "file_size catches unwaived files over 1000 lines and accepts waived or prose files" {
-    const alloc = std.testing.allocator;
-    const over = try alloc.alloc(u8, 1001 * 2);
-    defer alloc.free(over);
-    for (0..1001) |i| {
-        over[i * 2] = 'x';
-        over[i * 2 + 1] = '\n';
-    }
-    try std.testing.expectEqual(@as(?usize, 1001), c.file_size.checkContent("a.c", over));
-    try std.testing.expectEqual(@as(?usize, null), c.file_size.checkContent("a.md", over));
-    const waived = try std.fmt.allocPrint(alloc, "// FILE-SIZE-OK: intentional\n{s}", .{over});
-    defer alloc.free(waived);
-    try std.testing.expectEqual(@as(?usize, null), c.file_size.checkContent("a.zig", waived));
-}
-
 test "freestanding catches assert.h, runtime assert(), end=, and .heap" {
     try std.testing.expect(!c.freestanding.checkSourceAsserts("#include <assert.h>\nvoid f(void){}"));
     try std.testing.expect(!c.freestanding.checkSourceAsserts("void f(int x){ assert(x > 0); }"));
@@ -90,10 +75,4 @@ test "readElf32DefinedSymbols rejects overflowing u32 e_shoff without panicking"
     std.mem.writeInt(u16, bad[46..48], 40, .little); // e_shentsize
     std.mem.writeInt(u16, bad[48..50], 1, .little); // e_shnum
     try std.testing.expectError(error.InvalidElf32, c.elf_sg.readElf32DefinedSymbols(std.testing.allocator, &bad));
-}
-
-test "test_suffix forbids *_test.zig outside allowlisted self_test.zig" {
-    try std.testing.expect(c.test_suffix.isForbiddenPath("tests/core/tests/foo_test.zig"));
-    try std.testing.expect(!c.test_suffix.isForbiddenPath("tests/core/tests/foo.zig"));
-    try std.testing.expect(!c.test_suffix.isForbiddenPath("libs/drivers/fw_drv_audio/src/self_test.zig"));
 }

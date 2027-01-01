@@ -85,7 +85,7 @@ if [[ "$-" == *p* ]]; then
   source "${SCRIPT_DIR}/pins.env"
 
   CLONE_DIR="${SCRIPT_DIR}/esp-hosted-mcu"
-  PERIPHERAL_DIR="${CLONE_DIR}/slave" # LEGACY-OK: esp-hosted-mcu upstream directory is named "slave"
+  PERIPHERAL_DIR="${CLONE_DIR}/slave" # upstream esp-hosted-mcu directory name
 
   # ---- 1. require idf.py and assert the pinned esp-idf major.minor ----
   if ! command -v idf.py >/dev/null 2>&1; then

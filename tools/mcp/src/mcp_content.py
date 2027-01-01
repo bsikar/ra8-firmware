@@ -36,7 +36,7 @@ def _resource_catalogue() -> str:
 
 RESOURCES: list[dict[str, Any]] = [
     {
-        "uri": "ra8d2://doc/claude-md",  # AI-OK: MCP resource id serving CLAUDE.md, not attribution
+        "uri": "ra8d2://doc/claude-md",
         "name": "CLAUDE.md",
         "description": "Project rules for AI assistants (the most-violated rules).",
         "mimeType": "text/markdown",
@@ -76,13 +76,6 @@ RESOURCES: list[dict[str, Any]] = [
         "description": "Paired HIL/EIL example layout, build wiring, and verification conventions.",
         "mimeType": "text/markdown",
         "reader": _resource_doc("docs/PAIRED_HIL_EXAMPLES.md"),
-    },
-    {
-        "uri": "ra8d2://doc/ai-attribution",
-        "name": "docs/AI_ATTRIBUTION_POLICY.md",
-        "description": "The zero-AI-attribution policy enforced across the tree.",
-        "mimeType": "text/markdown",
-        "reader": _resource_doc("docs/AI_ATTRIBUTION_POLICY.md"),
     },
     {
         "uri": "ra8d2://apps/catalogue",

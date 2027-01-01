@@ -36,7 +36,6 @@ libc/newlib calls, and zero runtime floating-point (`libm`) dependencies.
 zig fmt --check libs/drivers/fw_drv_display
 zig build --build-file libs/drivers/fw_drv_display/build.zig test --summary all
 zig build --build-file libs/drivers/fw_drv_display/build.zig check-freestanding
-python3 scripts/checks/check_file_size.py libs/drivers/fw_drv_display/src/*.zig libs/drivers/fw_drv_display/build.zig
 ```
 
 ### Phase 5: Typography, UI Icon Pack & Transition Planner
