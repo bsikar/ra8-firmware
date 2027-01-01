@@ -4,6 +4,8 @@
 
 pub const Ra8DtcAddr = usize;
 pub const ra8_dtc_base_addr: Ra8DtcAddr = 0x4000AC00;
+pub const ra8_dtc1_base_addr: Ra8DtcAddr = 0x4000AC80; // CPU1 DTC1 (RA8FW-2471)
+pub const ra8_dtc_unit_count: u8 = 2;
 
 pub const Ra8DtcLayout = u8;
 pub const ra8_dtc_xfer_info_size: Ra8DtcLayout = 16;
@@ -76,4 +78,18 @@ pub const RDtcXferInfo = extern struct {
 
 pub inline fn ra8_dtc() *volatile RDtcRegs {
     return @ptrFromInt(@as(usize, @intCast(ra8_dtc_base_addr)));
+}
+
+/// CPU1 DTC1 control registers (`0x4000_AC80`, `RA8FW-2471`).
+pub inline fn ra8_dtc1() *volatile RDtcRegs {
+    return @ptrFromInt(ra8_dtc1_base_addr);
+}
+
+/// Unit-indexed DTC register accessor (0 = CPU0 DTC0, 1 = CPU1 DTC1, `RA8FW-2471`).
+pub inline fn ra8_dtc_unit(unit: u8) ?*volatile RDtcRegs {
+    return switch (unit) {
+        0 => ra8_dtc(),
+        1 => ra8_dtc1(),
+        else => null,
+    };
 }

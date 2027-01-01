@@ -15,6 +15,7 @@ pub const identity = @import("internal/identity.zig");
 pub const pins = @import("internal/pins.zig");
 pub const vocab = @import("internal/vocab.zig");
 pub const workloads = @import("internal/workloads.zig");
+pub const peripherals = @import("internal/rev1_peripherals.zig");
 
 pub const BoardInfo = impl.BoardInfo;
 
@@ -80,6 +81,9 @@ pub const leds = struct {
     pub fn off(led: u8) u16 {
         return abi.ra8_board_led_off(led);
     }
+    pub fn set(led: u8, on_state: bool) u16 {
+        return if (on_state) abi.ra8_board_led_on(led) else abi.ra8_board_led_off(led);
+    }
     pub fn toggle(led: u8) u16 {
         return abi.ra8_board_led_toggle(led);
     }
@@ -119,10 +123,105 @@ pub const console = struct {
     }
 };
 
+/// Unified board bring-up (`RA8FW-2482`): initializes LED1..3 and console UART.
+pub fn tryInit() u16 {
+    var err = leds.init(leds.led1);
+    if (err != vocab.Err.ok) return err;
+    err = leds.init(leds.led2);
+    if (err != vocab.Err.ok) return err;
+    err = leds.init(leds.led3);
+    if (err != vocab.Err.ok) return err;
+    return console.init(115_200);
+}
+
+/// Infallible unified board initializer matching EK-RA8D2/FPB-RA8E1/FPB-RA4T1.
+pub fn init() void {
+    _ = tryInit();
+}
+
+/// Unified timing helpers across all `ra8_board` packages (`RA8FW-2482`).
+pub const time = struct {
+    pub fn delayCycles(cycles: u32) void {
+        var i: u32 = 0;
+        while (i < cycles) : (i += 1) {
+            asm volatile ("nop");
+        }
+    }
+
+    pub fn delayUs(microseconds: u32) void {
+        const iters = @as(u64, microseconds) * 250;
+        delayCycles(@intCast(@min(iters, @as(u64, 0xFFFF_FFFF))));
+    }
+
+    pub fn delayMs(milliseconds: u32) void {
+        var i: u32 = 0;
+        while (i < milliseconds) : (i += 1) {
+            delayUs(1000);
+        }
+    }
+};
+
+fn defaultRoutePin(pin: u16, psel: u8, label: [*:0]const u8) u16 {
+    if (hooks_mod.get().pfs_route_peripheral) |cb| return cb(pin, psel, label);
+    return @import("ra8_hal").abi.ra8_pfs_route_peripheral(pin, psel, label);
+}
+fn defaultGpioOutputInit(pin: u16, level: u8) u16 {
+    if (hooks_mod.get().gpio_output_init) |cb| return cb(pin, level);
+    return @import("ra8_hal").abi.ra8_gpio_output_init(pin, level);
+}
+fn defaultGpioWrite(pin: u16, level: u8) u16 {
+    if (hooks_mod.get().gpio_write) |cb| return cb(pin, level);
+    return @import("ra8_hal").abi.ra8_gpio_write(pin, level);
+}
+
+fn defaultRev1Ops() peripherals.Ops {
+    return .{
+        .route_pin = defaultRoutePin,
+        .gpio_output_init = defaultGpioOutputInit,
+        .gpio_write = defaultGpioWrite,
+        .delay_ms = time.delayMs,
+    };
+}
+
+/// Rev 1.1 board peripheral initializers (`RA8FW-2475`).
+pub const rev1 = struct {
+    pub const Mask = peripherals.Mask;
+    pub const Status = peripherals.Status;
+    pub fn initAll(out_status: *Status) u16 {
+        return peripherals.initMask(defaultRev1Ops(), Mask.all, out_status);
+    }
+    pub fn initMask(mask: u32, out_status: *Status) u16 {
+        return peripherals.initMask(defaultRev1Ops(), mask, out_status);
+    }
+    pub fn initSdram(out_status: *Status) u16 {
+        return peripherals.initSdram(defaultRev1Ops(), out_status);
+    }
+    pub fn initOspi(out_status: *Status) u16 {
+        return peripherals.initOspi(defaultRev1Ops(), out_status);
+    }
+    pub fn initDisplay(out_status: *Status, backlight_on: bool) u16 {
+        return peripherals.initDisplay(defaultRev1Ops(), out_status, backlight_on);
+    }
+    pub fn initAudio(out_status: *Status) u16 {
+        return peripherals.initAudio(defaultRev1Ops(), out_status);
+    }
+    pub fn initCamera(out_status: *Status) u16 {
+        return peripherals.initCamera(defaultRev1Ops(), out_status);
+    }
+    pub fn initPmic(out_status: *Status) u16 {
+        return peripherals.initPmic(defaultRev1Ops(), out_status);
+    }
+};
+
 test "ra8_board_ra8p1 exposes board namespaces and BoardHooks" {
     const std = @import("std");
     try std.testing.expect(@hasDecl(leds, "init"));
     try std.testing.expect(@hasDecl(switches, "read"));
     try std.testing.expect(@hasDecl(console, "write"));
     try std.testing.expect(@hasDecl(hooks, "set"));
+    try std.testing.expect(@hasDecl(@This(), "init"));
+    try std.testing.expect(@hasDecl(@This(), "tryInit"));
+    try std.testing.expect(@hasDecl(leds, "set"));
+    try std.testing.expect(@hasDecl(time, "delayMs"));
+    try std.testing.expect(@hasDecl(rev1, "initAll"));
 }

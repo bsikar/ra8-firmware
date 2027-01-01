@@ -419,3 +419,84 @@ test "dead time and race-free W0C status clear" {
     gpt.clearFlags(&h, 0, 0x41);
     try expectOps(&h, &.{.{ .addr = reg_off.gtst, .val = gpt.gtst_w0c_mask & ~@as(u32, 0x41) }});
 }
+
+/// GPT_OPS (BLDC 3-phase output phase switching @ `0x4032_3F00`, `RA8FW-2474`).
+pub const ops_base: usize = 0x4032_3F00;
+pub const odc_base: usize = 0x4032_4000;
+pub const odc_off_gtdlycr: usize = 0x00;
+pub const odc_off_gtdlycr2: usize = 0x02;
+pub const odc_off_gtdlyr0a: usize = 0x10;
+pub const odc_off_gtdlyf0a: usize = 0x30;
+
+pub const OpsCfg = struct {
+    enable: bool = true,
+    soft_phase_uvw: u3 = 0,
+    use_hall_feedback: bool = false,
+    positive_out: bool = true,
+    negative_out: bool = true,
+    invert: bool = false,
+    reverse: bool = false,
+    poeg_group: u2 = 0,
+};
+
+pub fn encodeOpscr(cfg: OpsCfg) u32 {
+    var v: u32 = cfg.soft_phase_uvw;
+    if (cfg.enable) v |= (1 << 8);
+    if (!cfg.use_hall_feedback) v |= (1 << 16); // FB=1 selects software UVW
+    if (cfg.positive_out) v |= (1 << 17);
+    if (cfg.negative_out) v |= (1 << 18);
+    if (cfg.invert) v |= (1 << 19);
+    if (cfg.reverse) v |= (1 << 20);
+    v |= (@as(u32, cfg.poeg_group) << 24);
+    return v;
+}
+
+pub fn configureOps(hw: anytype, cfg: OpsCfg) void {
+    hw.write32(ops_base, encodeOpscr(cfg));
+}
+
+/// Enable the 52 ps High-Resolution PWM DLL on GPT320..3 (`GPT_ODC`, `RA8FW-2474`).
+pub fn hrPwmEnableDll(hw: anytype) void {
+    hw.write16(odc_base + odc_off_gtdlycr, 0x0003); // DLLEN | DLYRST
+    hw.write16(odc_base + odc_off_gtdlycr, 0x0001); // release DLYRST, keep DLLEN
+}
+
+/// Set rising/falling high-res PWM delay steps (0..31, ~52 ps/step) for channel 0..3 pin A(0)/B(1).
+pub fn hrPwmSetDelay(hw: anytype, channel: u8, pin_b: bool, rise_steps: u8, fall_steps: u8) u16 {
+    if (channel > 3 or rise_steps > 31 or fall_steps > 31) return codes.invalid_arg;
+    const idx: usize = @as(usize, channel) * 2 + (if (pin_b) @as(usize, 1) else 0);
+    hw.write16(odc_base + odc_off_gtdlyr0a + idx * 2, rise_steps);
+    hw.write16(odc_base + odc_off_gtdlyf0a + idx * 2, fall_steps);
+    return codes.ok;
+}
+
+test "RA8FW-2474: GPT_OPS 3-phase BLDC and 52 ps HR-PWM DLL wiring" {
+    const std_t = @import("std");
+    const Mock = struct {
+        last32_addr: usize = 0,
+        last32_val: u32 = 0,
+        writes16: [8]struct { addr: usize, val: u16 } = undefined,
+        n16: usize = 0,
+        pub fn write32(self: *@This(), a: usize, v: u32) void {
+            self.last32_addr = a;
+            self.last32_val = v;
+        }
+        pub fn write16(self: *@This(), a: usize, v: u16) void {
+            self.writes16[self.n16] = .{ .addr = a, .val = v };
+            self.n16 += 1;
+        }
+    };
+    var m = Mock{};
+    configureOps(&m, .{ .soft_phase_uvw = 0b101, .poeg_group = 2 });
+    try std_t.testing.expectEqual(ops_base, m.last32_addr);
+    try std_t.testing.expectEqual(@as(u32, 0b101 | (1 << 8) | (1 << 16) | (1 << 17) | (1 << 18) | (2 << 24)), m.last32_val);
+
+    hrPwmEnableDll(&m);
+    try std_t.testing.expectEqual(codes.invalid_arg, hrPwmSetDelay(&m, 4, false, 10, 10));
+    try std_t.testing.expectEqual(codes.invalid_arg, hrPwmSetDelay(&m, 0, false, 32, 10));
+    try std_t.testing.expectEqual(codes.ok, hrPwmSetDelay(&m, 2, true, 12, 24));
+    try std_t.testing.expectEqual(@as(usize, 4), m.n16);
+    try std_t.testing.expectEqual(odc_base + odc_off_gtdlyr0a + 5 * 2, m.writes16[2].addr);
+    try std_t.testing.expectEqual(@as(u16, 12), m.writes16[2].val);
+    try std_t.testing.expectEqual(@as(u16, 24), m.writes16[3].val);
+}

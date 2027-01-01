@@ -9,6 +9,9 @@ pub const pins = @import("ra8_esp_hosted_pins.zig");
 pub const fmt = @import("ra8_esp_hosted_fmt.zig");
 pub const log = @import("ra8_esp_hosted_log.zig");
 pub const osi_absent = @import("ra8_esp_hosted_osi_absent.zig");
+pub const sdio = @import("ra8_esp_hosted_sdio.zig");
+pub const rom_loader = @import("c6_rom_loader.zig");
+pub const mdl_service = @import("c6_mdl_service.zig");
 pub const spi = @import("ra8_esp_hosted_spi.zig");
 pub const gpio_edge = @import("ra8_esp_hosted_gpio_edge.zig");
 pub const gpio = @import("ra8_esp_hosted_gpio.zig");
@@ -22,6 +25,9 @@ pub const c6link = @import("ra8_esp_hosted_c6link.zig");
 test {
     const std = @import("std");
     std.testing.refAllDecls(esp_hosted_unit_tests);
+    _ = sdio;
+    _ = rom_loader;
+    _ = mdl_service;
 }
 
 const esp_hosted_unit_tests = struct {

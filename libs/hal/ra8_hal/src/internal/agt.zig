@@ -259,3 +259,75 @@ test "cfg layouts" {
     try expectEqual(@as(usize, 4), @offsetOf(agt.CascadeCfg, "clock"));
     try expectEqual(@as(usize, 8), @offsetOf(agt.CascadeCfg, "on_underflow"));
 }
+
+/// AGTCR underflow/compare flag bits (HUM Ch 24.2.5: TUNDF=bit5, TCMAF=bit6, TCMBF=bit7).
+pub const cr_tundf: u8 = 1 << 5;
+pub const cr_tcmaf: u8 = 1 << 6;
+pub const cr_tcmbf: u8 = 1 << 7;
+pub const cr_irq_flags: u8 = cr_tundf | cr_tcmaf | cr_tcmbf;
+
+/// Built-in AGT ISR dispatch table (`RA8FW-2474`).
+pub const IrqTable = struct {
+    handlers: [channel_count]?EventFn = @splat(null),
+    ctxs: [channel_count]?*anyopaque = @splat(null),
+
+    pub fn attachHandler(self: *IrqTable, channel: u8, handler: EventFn, ctx: ?*anyopaque) u16 {
+        if (channel >= channel_count) return codes.invalid_arg;
+        self.handlers[channel] = handler;
+        self.ctxs[channel] = ctx;
+        return codes.ok;
+    }
+
+    pub fn detachHandler(self: *IrqTable, channel: u8) u16 {
+        if (channel >= channel_count) return codes.invalid_arg;
+        self.handlers[channel] = null;
+        self.ctxs[channel] = null;
+        return codes.ok;
+    }
+
+    /// Clear latched AGTCR status flags (read-modify-write W0C) and dispatch registered callback.
+    pub fn dispatchIrq(self: *const IrqTable, hw: anytype, channel: u8) bool {
+        const reg_base = regs(channel) orelse return false;
+        const cr = hw.read8(reg_base + off_cr);
+        if ((cr & cr_irq_flags) != 0) {
+            hw.write8(reg_base + off_cr, cr & ~cr_irq_flags);
+        }
+        if (self.handlers[channel]) |cb| {
+            cb(self.ctxs[channel], channel);
+            return true;
+        }
+        return false;
+    }
+};
+
+test "RA8FW-2474: AGT IRQ handler attach, flag clear, and dispatch" {
+    const HwIrq = struct {
+        cr: u8 = cr_tstart | cr_tundf,
+        pub fn read8(self: *const @This(), _: usize) u8 {
+            return self.cr;
+        }
+        pub fn write8(self: *@This(), _: usize, v: u8) void {
+            self.cr = v;
+        }
+    };
+    const Rec = struct {
+        calls: u32 = 0,
+        last_ch: u8 = 0xFF,
+        fn cb(ctx: ?*anyopaque, ch: u8) void {
+            const r: *@This() = @ptrCast(@alignCast(ctx.?));
+            r.calls += 1;
+            r.last_ch = ch;
+        }
+    };
+    var tbl = IrqTable{};
+    var hw = HwIrq{};
+    var rec = Rec{};
+    try expectEqual(codes.invalid_arg, tbl.attachHandler(2, Rec.cb, &rec));
+    try expectEqual(codes.ok, tbl.attachHandler(1, Rec.cb, &rec));
+    try std.testing.expect(tbl.dispatchIrq(&hw, 1));
+    try expectEqual(@as(u8, cr_tstart), hw.cr);
+    try expectEqual(@as(u32, 1), rec.calls);
+    try expectEqual(@as(u8, 1), rec.last_ch);
+    try expectEqual(codes.ok, tbl.detachHandler(1));
+    try std.testing.expect(!tbl.dispatchIrq(&hw, 1));
+}

@@ -25,10 +25,14 @@ pub const off_dvstctr0: usize = 0x008;
 const off_cfifo: usize = 0x014;
 const off_cfifoh: usize = 0x016;
 const off_cfifohh: usize = 0x017;
+pub const off_d0fifo: usize = 0x018;
+pub const off_d1fifo: usize = 0x01C;
 pub const off_cfifosel: usize = 0x020;
 pub const off_cfifoctr: usize = 0x022;
 pub const off_d0fifosel: usize = 0x028;
+pub const off_d0fifoctr: usize = 0x02A;
 pub const off_d1fifosel: usize = 0x02C;
+pub const off_d1fifoctr: usize = 0x02E;
 pub const off_intenb0: usize = 0x030;
 pub const off_intenb1: usize = 0x032;
 pub const off_brdyenb: usize = 0x036;
@@ -80,6 +84,10 @@ pub const fifosel_mbw_8: u16 = 0x0000;
 pub const fifosel_mbw_16: u16 = 0x0400;
 const fifosel_mbw_32: u16 = 0x0800;
 pub const fifosel_mbw_msk: u16 = 0x0C00;
+pub const fifosel_dreqe: u16 = 1 << 12;
+pub const fifosel_dclrm: u16 = 1 << 13;
+pub const fifosel_rew: u16 = 1 << 14;
+pub const fifosel_rcnt: u16 = 1 << 15;
 
 pub const fifoctr_dtln: u16 = 0x0FFF;
 pub const fifoctr_frdy: u16 = 0x2000;
@@ -97,6 +105,9 @@ pub const pipecfg_type_iso: u16 = 0xC000;
 pub const pipebuf_bufnmb_mask: u16 = 0x00FF;
 pub const pipebuf_bufsize_shift: u4 = 10;
 pub const pipebuf_block_bytes: u32 = 64;
+/// USBHS total FIFO RAM is 8 KB = 128 x 64-byte blocks (blocks 0..7 reserved for DCP).
+pub const usbhs_fifo_total_blocks: u16 = 128;
+pub const usbhs_fifo_first_pipe_block: u16 = 8;
 
 pub const frdy_poll_limit: u32 = 10_000_000;
 pub const fifosel_settle_limit: u32 = 1000;
@@ -128,12 +139,115 @@ pub fn waitFrdy(io: anytype) u16 {
     return err_hw_timeout;
 }
 
+/// Dynamic USBHS 8 KB (128-block) FIFO allocator (`RA8FW-2472`).
+/// Guarantees total allocated blocks across active pipes never exceed 128 (blocks 8..127).
+pub const FifoAllocator = struct {
+    used_mask: u128 = (@as(u128, 1) << usbhs_fifo_first_pipe_block) - 1, // blocks 0..7 reserved
+
+    pub fn alloc(self: *FifoAllocator, block_count: u16) error{ InvalidArg, FifoOverflow }!u16 {
+        if (block_count == 0 or block_count > (usbhs_fifo_total_blocks - usbhs_fifo_first_pipe_block)) {
+            return error.InvalidArg;
+        }
+        var start: u16 = usbhs_fifo_first_pipe_block;
+        while (start + block_count <= usbhs_fifo_total_blocks) : (start += 1) {
+            var free_run = true;
+            var k: u16 = 0;
+            while (k < block_count) : (k += 1) {
+                const bit: u7 = @intCast(start + k);
+                if (((self.used_mask >> bit) & 1) != 0) {
+                    free_run = false;
+                    start += k;
+                    break;
+                }
+            }
+            if (free_run) {
+                var j: u16 = 0;
+                while (j < block_count) : (j += 1) {
+                    const bit: u7 = @intCast(start + j);
+                    self.used_mask |= (@as(u128, 1) << bit);
+                }
+                return start;
+            }
+        }
+        return error.FifoOverflow;
+    }
+
+    pub fn free(self: *FifoAllocator, start_block: u16, block_count: u16) void {
+        if (start_block < usbhs_fifo_first_pipe_block) return;
+        var j: u16 = 0;
+        while (j < block_count and (start_block + j) < usbhs_fifo_total_blocks) : (j += 1) {
+            const bit: u7 = @intCast(start_block + j);
+            self.used_mask &= ~(@as(u128, 1) << bit);
+        }
+    }
+
+    pub fn allocatedBlocks(self: *const FifoAllocator) u16 {
+        return @intCast(@popCount(self.used_mask));
+    }
+
+    pub fn pipebufWordAlloc(self: *FifoAllocator, max_packet: u16, double_buffer: bool) error{ InvalidArg, FifoOverflow }!u16 {
+        const mps_blocks: u16 = @intCast(@max(@as(u32, 1), (@as(u32, max_packet) + (pipebuf_block_bytes - 1)) / pipebuf_block_bytes));
+        const desired: u16 = if (double_buffer) mps_blocks * 2 else mps_blocks;
+        const start = try self.alloc(desired);
+        const bufsize_field: u16 = desired - 1;
+        return (bufsize_field << pipebuf_bufsize_shift) | (start & pipebuf_bufnmb_mask);
+    }
+};
+
+/// Bounded static PIPEBUF calculation (`RA8FW-2472`). Keeps existing pipe 1..7
+/// encodings identical, and prevents 8 KB (128-block) FIFO overflow on high pipe
+/// numbers (>= 8) by downgrading to single-buffered or clamping `BUFNMB + BUFSIZE <= 128`.
 pub fn pipebufWord(pipe_num: u8, max_packet: u16) u16 {
-    const mps_blocks: u16 = @intCast((@as(u32, max_packet) + (pipebuf_block_bytes - 1)) / pipebuf_block_bytes);
-    const blocks_per_pipe: u16 = mps_blocks *% 2;
+    const mps_blocks: u16 = @intCast(@max(@as(u32, 1), (@as(u32, max_packet) + (pipebuf_block_bytes - 1)) / pipebuf_block_bytes));
+    const idx: u16 = if (pipe_num > 0) pipe_num - 1 else 0;
+    var blocks_per_pipe: u16 = mps_blocks *% 2;
+    var bufnmb_field: u16 = usbhs_fifo_first_pipe_block +% (idx *% blocks_per_pipe);
+    if (@as(u32, bufnmb_field) + @as(u32, blocks_per_pipe) > usbhs_fifo_total_blocks) {
+        // Downgrade to single-buffered and place within the 128-block USBHS FIFO window.
+        blocks_per_pipe = @min(mps_blocks, usbhs_fifo_total_blocks - usbhs_fifo_first_pipe_block);
+        const max_start = usbhs_fifo_total_blocks - blocks_per_pipe;
+        const raw_start = usbhs_fifo_first_pipe_block + (idx * blocks_per_pipe);
+        bufnmb_field = @min(raw_start, max_start);
+    }
     const bufsize_field: u16 = blocks_per_pipe -% 1;
-    const bufnmb_field: u16 = 8 +% (@as(u16, pipe_num -% 1) *% blocks_per_pipe);
     return (bufsize_field << pipebuf_bufsize_shift) | (bufnmb_field & pipebuf_bufnmb_mask);
+}
+
+/// USBHS / USBFS DMA FIFO channel selector (`D0FIFO` / `D1FIFO`, `RA8FW-2472`).
+pub const DmaFifoPort = enum(u8) {
+    d0 = 0,
+    d1 = 1,
+
+    pub fn selOff(self: DmaFifoPort) usize {
+        return if (self == .d0) off_d0fifosel else off_d1fifosel;
+    }
+    pub fn ctrOff(self: DmaFifoPort) usize {
+        return if (self == .d0) off_d0fifoctr else off_d1fifoctr;
+    }
+    pub fn dataOff(self: DmaFifoPort) usize {
+        return if (self == .d0) off_d0fifo else off_d1fifo;
+    }
+};
+
+/// Select and arm `D0FIFO` or `D1FIFO` for DMAC/DTC hardware transfers (`RA8FW-2472`).
+pub fn configureDmaFifo(io: anytype, port: DmaFifoPort, is_hs: bool, pipe_num: u8, auto_clear: bool) u16 {
+    if (pipe_num == 0 or pipe_num > max_pipe_num) return err_hw_timeout;
+    const sel_off = port.selOff();
+    var sel: u16 = (@as(u16, pipe_num) & fifosel_curpipe) | fifosel_dreqe;
+    sel |= if (is_hs) fifosel_mbw_32 else fifosel_mbw_16;
+    if (auto_clear) sel |= fifosel_dclrm;
+    io.write16(sel_off, sel);
+
+    var i: u32 = 0;
+    while (i < fifosel_settle_limit) : (i += 1) {
+        if ((io.read16(sel_off) & fifosel_curpipe) == (@as(u16, pipe_num) & fifosel_curpipe)) return ok;
+    }
+    return err_hw_timeout;
+}
+
+/// Disable DREQE and detach `D0FIFO` or `D1FIFO` after DMA transfer completion.
+pub fn disableDmaFifo(io: anytype, port: DmaFifoPort) void {
+    io.write16(port.selOff(), 0);
 }
 
 pub fn pipecfgWord(ep_addr: u8, dir: u8, ep_type: u8, dblb_in: bool) u16 {
@@ -413,4 +527,41 @@ test "fifoWrite and fifoRead handle HS 32-bit + tail and FS odd byte" {
     var dst: [7]u8 = @splat(0);
     core.fifoRead(&io_r, true, &dst, 7);
     try std.testing.expectEqualSlices(u8, &src, &dst);
+}
+
+test "RA8FW-2472: USBHS FIFO bounds on pipe >= 8, dynamic FifoAllocator, and D0/D1FIFO DMA" {
+    // High pipe number with 512B MPS must never exceed block 128 (8 KB USBHS FIFO).
+    for ([_]u8{ 1, 4, 7, 8, 9 }) |pipe| {
+        const w = core.pipebufWord(pipe, 512);
+        const bufnmb = w & core.pipebuf_bufnmb_mask;
+        const blocks = (w >> core.pipebuf_bufsize_shift) + 1;
+        try std.testing.expect(@as(u32, bufnmb) + @as(u32, blocks) <= core.usbhs_fifo_total_blocks);
+    }
+
+    // Dynamic allocator tracks blocks 8..127 and refuses overflow cleanly.
+    var alloc = core.FifoAllocator{};
+    try std.testing.expectEqual(@as(u16, 8), alloc.allocatedBlocks());
+    var words: [7]u16 = undefined;
+    for (0..7) |i| {
+        words[i] = try alloc.pipebufWordAlloc(512, true); // 16 blocks each -> 7*16 = 112 blocks (total 120)
+    }
+    try std.testing.expectEqual(@as(u16, 120), alloc.allocatedBlocks());
+    try std.testing.expectError(error.FifoOverflow, alloc.pipebufWordAlloc(512, true));
+    // Single-buffered 512B (8 blocks) fits in remaining 8 blocks -> total 128!
+    const w8 = try alloc.pipebufWordAlloc(512, false);
+    try std.testing.expectEqual(@as(u16, 128), alloc.allocatedBlocks());
+    // Free first pipe and reallocate.
+    alloc.free(words[0] & core.pipebuf_bufnmb_mask, (words[0] >> core.pipebuf_bufsize_shift) + 1);
+    try std.testing.expectEqual(@as(u16, 112), alloc.allocatedBlocks());
+    _ = try alloc.pipebufWordAlloc(512, true);
+    _ = w8;
+
+    // D0FIFO / D1FIFO DMA channel selection.
+    var io = FakeIo{};
+    try std.testing.expectEqual(core.ok, core.configureDmaFifo(&io, .d0, true, 2, true));
+    try std.testing.expectEqual(@as(u16, 2 | core.fifosel_mbw_32 | core.fifosel_dreqe | core.fifosel_dclrm), io.read16(core.off_d0fifosel));
+    try std.testing.expectEqual(core.ok, core.configureDmaFifo(&io, .d1, false, 3, false));
+    try std.testing.expectEqual(@as(u16, 3 | core.fifosel_mbw_16 | core.fifosel_dreqe), io.read16(core.off_d1fifosel));
+    core.disableDmaFifo(&io, .d0);
+    try std.testing.expectEqual(@as(u16, 0), io.read16(core.off_d0fifosel));
 }

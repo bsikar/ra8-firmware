@@ -356,6 +356,18 @@ pub fn build(b: *std.Build) void {
         .{ .name = "audio_source_pdm_policy", .source = "src/internal/audio_source_pdm.zig", .root = null },
         .{ .name = "camera_source_ceu", .source = "src/camera_source_ceu.zig", .root = null },
         .{ .name = "camera_ov5640_open", .source = "src/camera_ov5640_open.zig", .root = null },
+        .{ .name = "rmpu", .source = "src/internal/rmpu.zig", .root = null },
+        .{ .name = "bus", .source = "src/internal/bus.zig", .root = null },
+        .{ .name = "cache_m33", .source = "src/internal/cache_m33.zig", .root = null },
+        .{ .name = "tcm", .source = "src/internal/tcm.zig", .root = null },
+        .{ .name = "cpu_ocd", .source = "src/internal/cpu_ocd.zig", .root = null },
+        .{ .name = "periph_dma", .source = "src/internal/periph_dma.zig", .root = null },
+        .{ .name = "faci", .source = "src/internal/faci.zig", .root = null },
+        .{ .name = "sci_classic", .source = "src/internal/sci_classic.zig", .root = null },
+        .{ .name = "adc12", .source = "src/internal/adc12.zig", .root = null },
+        .{ .name = "etherc0", .source = "src/internal/etherc0.zig", .root = null },
+        .{ .name = "tfu", .source = "src/internal/tfu.zig", .root = null },
+        .{ .name = "fcache", .source = "src/internal/fcache.zig", .root = null },
     };
     for (units) |unit| {
         const unit_module = b.createModule(.{
@@ -368,6 +380,7 @@ pub fn build(b: *std.Build) void {
         // the loop shape-agnostic.
         unit_module.addImport("ra8_hal_options", options_module);
         unit_module.addImport("fw_if", fw_if_mod);
+        unit_module.addImport("ra8_regs", ra8_regs_mod);
         unit_module.addImport("audio_abi_types", audio_abi_types_mod);
         unit_module.addImport("camera_abi_types", camera_abi_types_mod);
         unit_module.addImport("npu_vela", npu_vela_mod);

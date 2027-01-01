@@ -2,9 +2,11 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Zig adapter for the Arm ethos-u-core-driver over `ra8_npu`
-//! (`internal/ethosu.zig`, RA8FW-573) with injectable `Hooks` for host testing.
+//! (`internal/ethosu.zig`, RA8FW-573, RA8FW-2466) with D-cache clean/invalidate
+//! maintenance, optional IRQ completion path, and injectable `Hooks` for host testing.
 
 const common = @import("hal_common.zig");
+const hw_cache = @import("hw_cache.zig");
 const shim = @import("internal/ethosu.zig");
 
 pub const Job = shim.Job;
@@ -15,6 +17,11 @@ pub const Hooks = struct {
     npu_submit: ?*const fn (*const shim.Job) u16 = null,
     npu_run: ?*const fn () u16 = null,
     npu_wait: ?*const fn () u16 = null,
+    npu_irq_arm: ?*const fn () u16 = null,
+    npu_wait_irq: ?*const fn () u16 = null,
+    dcache_clean: ?*const fn (?*const anyopaque, u32) u16 = null,
+    dcache_invalidate: ?*const fn (?*const anyopaque, u32) u16 = null,
+    use_irq: bool = false,
     log_error: ?common.ErrorLogHook = null,
 };
 
@@ -57,6 +64,26 @@ inline fn ra8_npu_wait() u16 {
     const target = @import("npu.zig").ra8_npu_wait;
     return common.coerceRet(u16, target());
 }
+inline fn ra8_npu_irq_arm() u16 {
+    if (hooks.npu_irq_arm) |cb| return cb();
+    const target = @import("npu.zig").ra8_npu_irq_arm;
+    return common.coerceRet(u16, target());
+}
+inline fn ra8_npu_wait_irq() u16 {
+    if (hooks.npu_wait_irq) |cb| return cb();
+    const target = @import("npu.zig").ra8_npu_wait_irq;
+    return common.coerceRet(u16, target());
+}
+inline fn cleanRange(addr: ?*const anyopaque, size: u32) u16 {
+    if (size == 0 or addr == null) return common.ok;
+    if (hooks.dcache_clean) |cb| return cb(addr, size);
+    return hw_cache.dcacheCleanByAddr(addr, size);
+}
+inline fn invalidateRange(addr: ?*const anyopaque, size: u32) u16 {
+    if (size == 0 or addr == null) return common.ok;
+    if (hooks.dcache_invalidate) |cb| return cb(addr, size);
+    return hw_cache.dcacheInvalidateByAddr(addr, size);
+}
 
 /// The single persistent NPU context every reserve hands out.
 var driver: shim.Driver = .{};
@@ -75,8 +102,9 @@ pub fn ethosu_reserve_driver() ?*shim.Driver {
     return &driver;
 }
 
-/// `int ethosu_invoke_v3(...)`. base_addr_size and user_arg have no
-/// analogue in the ra8_npu job model.
+/// `int ethosu_invoke_v3(...)`. Cleans command stream and input/arena tensors
+/// from D-cache prior to NPU execution, runs with optional IRQ wait, and
+/// invalidates output tensor regions afterward (`RA8FW-2466`).
 pub fn ethosu_invoke_v3(
     drv: ?*shim.Driver,
     custom_data_ptr: ?*const anyopaque,
@@ -86,7 +114,6 @@ pub fn ethosu_invoke_v3(
     num_base_addr: i32,
     user_arg: ?*anyopaque,
 ) i32 {
-    _ = base_addr_size;
     _ = user_arg;
     const args = shim.Invoke{
         .drv = drv,
@@ -100,9 +127,49 @@ pub fn ethosu_invoke_v3(
         return ret_err;
     };
     const job = shim.buildJob(args);
+
+    // Clean command stream and non-zero sized tensor regions before NPU reads them.
+    if (cleanRange(custom_data_ptr, @intCast(custom_data_size)) != common.ok) {
+        return fail("invoke: dcache clean cmd");
+    }
+    if (base_addr) |bases| {
+        if (base_addr_size) |sizes| {
+            const count: usize = @intCast(num_base_addr);
+            for (0..count) |i| {
+                if (sizes[i] > 0 and bases[i] != 0) {
+                    const ptr: *const anyopaque = @ptrFromInt(@as(usize, @truncate(bases[i])));
+                    if (cleanRange(ptr, @intCast(sizes[i])) != common.ok) {
+                        return fail("invoke: dcache clean tensor");
+                    }
+                }
+            }
+        }
+    }
+
     if (ra8_npu_submit(&job) != common.ok) return fail("invoke: submit");
-    if (ra8_npu_run() != common.ok) return fail("invoke: run");
-    if (ra8_npu_wait() != common.ok) return fail("invoke: wait");
+    if (hooks.use_irq) {
+        if (ra8_npu_irq_arm() != common.ok) return fail("invoke: irq_arm");
+        if (ra8_npu_run() != common.ok) return fail("invoke: run");
+        if (ra8_npu_wait_irq() != common.ok) return fail("invoke: wait_irq");
+    } else {
+        if (ra8_npu_run() != common.ok) return fail("invoke: run");
+        if (ra8_npu_wait() != common.ok) return fail("invoke: wait");
+    }
+
+    // Invalidate tensor regions so CPU observes NPU output writes.
+    if (base_addr) |bases| {
+        if (base_addr_size) |sizes| {
+            const count: usize = @intCast(num_base_addr);
+            for (0..count) |i| {
+                if (sizes[i] > 0 and bases[i] != 0) {
+                    const ptr: *const anyopaque = @ptrFromInt(@as(usize, @truncate(bases[i])));
+                    if (invalidateRange(ptr, @intCast(sizes[i])) != common.ok) {
+                        return fail("invoke: dcache inv tensor");
+                    }
+                }
+            }
+        }
+    }
     return ret_ok;
 }
 

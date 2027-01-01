@@ -192,6 +192,7 @@ fn setPriorityGrouping() void {
 const rbar_attr_ro_x: u32 = 0x06; // AP=11 (RO any), X
 const rbar_attr_priv_rw_xn: u32 = 0x01; // AP=00 (RW priv only), XN
 const rbar_attr_rw_xn: u32 = 0x03; // AP=01 (RW any), XN
+const rbar_attr_shram_rw_xn: u32 = 0x13; // SH=10 (Outer Shareable), AP=01 (RW any), XN (RA8FW-2213)
 const mpu_rlar_enable: u32 = 1 << 0;
 const mpu_rlar_attridx_shift: u5 = 1;
 
@@ -255,7 +256,7 @@ pub fn buildMpuRegions(comptime map: MemoryMap) [5]Region {
         Region.fromSpan(map.sram_base, map.sram_size, rbar_attr_priv_rw_xn, attridx_normal_wbwa),
         Region.fromSpan(map.sdram_base, map.sdram_size, rbar_attr_rw_xn, attridx_normal_wbwa),
         Region.fromSpan(map.peri_base, map.peri_size, rbar_attr_priv_rw_xn, attridx_device),
-        Region.fromSpan(map.shram_base, map.shram_size, rbar_attr_rw_xn, attridx_noncacheable),
+        Region.fromSpan(map.shram_base, map.shram_size, rbar_attr_shram_rw_xn, attridx_noncacheable),
     };
 }
 

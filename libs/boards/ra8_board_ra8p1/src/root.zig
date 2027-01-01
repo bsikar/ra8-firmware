@@ -13,3 +13,4 @@ pub const vocab = @import("internal/vocab.zig");
 pub const workloads = @import("internal/workloads.zig");
 pub const hooks = @import("internal/hooks.zig");
 pub const BoardHooks = hooks.BoardHooks;
+pub const peripherals = @import("internal/rev1_peripherals.zig");

@@ -24,10 +24,27 @@ pub const off_reset: usize = 0x000C;
 pub const off_qbase_lo: usize = 0x0010;
 pub const off_qbase_hi: usize = 0x0014;
 pub const off_qread: usize = 0x0018;
+pub const off_qconfig: usize = 0x001C;
 pub const off_qsize: usize = 0x0020;
 pub const off_prot: usize = 0x0024;
 pub const off_config: usize = 0x0028;
+pub const off_regioncfg: usize = 0x003C;
 pub const off_basep0_lo: usize = 0x0080;
+pub const off_pmcr: usize = 0x0180;
+pub const off_pmcntenset: usize = 0x0184;
+pub const off_pmcntenclr: usize = 0x0188;
+pub const off_pmccntr_lo: usize = 0x01D0;
+pub const off_pmccntr_hi: usize = 0x01D4;
+
+/// RESET = 1 sets pending_CPL=1 (Privileged) and pending_CSL=0 (Secure) (RA8FW-2466).
+pub const reset_privileged_secure: u32 = 1 << 0;
+/// Default AXI port routing: M0 for cmd queue & all 8 memory regions (RA8P1 SRAM/MRAM).
+pub const default_qconfig: u32 = 0x0000_0000;
+pub const default_regioncfg: u32 = 0x0000_0000;
+pub const pmcr_cnt_en: u32 = 1 << 0;
+pub const pmcr_ev_rst: u32 = 1 << 1;
+pub const pmcr_cyc_rst: u32 = 1 << 2;
+pub const pmcnten_ccnt: u32 = 1 << 31;
 
 pub const region_count: u8 = 8;
 pub const reg_hi_offset: usize = 0x0004;
@@ -78,7 +95,8 @@ pub const State = struct {
 };
 
 fn applyReset(hw: anytype) u16 {
-    hw.write32(off_reset, 0);
+    // RA8FW-2466: Privileged Secure reset (CPL=1, CSL=0) avoids AXI bus faults.
+    hw.write32(off_reset, reset_privileged_secure);
     var i: u32 = 0;
     while (i < reset_poll_iters) : (i += 1) {
         if ((hw.read32(off_status) & status_reset_bit) == 0) return ok;
@@ -93,6 +111,17 @@ fn writeRegion(hw: anytype, idx: usize, base: u64) void {
 }
 
 pub fn init(hw: anytype, ops: anytype, st: *State) u16 {
+    const OpsT = switch (@typeInfo(@TypeOf(ops))) {
+        .pointer => |pi| pi.child,
+        else => @TypeOf(ops),
+    };
+    if (@hasDecl(OpsT, "initNpuClk") or @hasField(OpsT, "initNpuClk")) {
+        const clk_err = ops.initNpuClk();
+        if (clk_err != ok) {
+            ops.errCode("npu_init: npuclk", clk_err);
+            return clk_err;
+        }
+    }
     const mst = ops.mstpEnable(mstp_id);
     if (mst != ok) {
         ops.errCode("npu_init: mstp enable", mst);
@@ -103,6 +132,9 @@ pub fn init(hw: anytype, ops: anytype, st: *State) u16 {
         ops.errCode("npu_init: reset", rst);
         return rst;
     }
+    // Program QCONFIG (+0x1C) and REGIONCFG (+0x3C) after reset (RA8FW-2466).
+    hw.write32(off_qconfig, default_qconfig);
+    hw.write32(off_regioncfg, default_regioncfg);
     st.initialized = true;
     st.job_submitted = false;
     st.irq_state = .idle;
@@ -335,6 +367,44 @@ pub fn waitIrq(ops: anytype, st: *const State) u16 {
     return hw_timeout;
 }
 
+/// Program Ethos-U55 QCONFIG (+0x1C) and REGIONCFG (+0x3C) AXI port attributes (`RA8FW-2466`).
+pub fn configureMemory(hw: anytype, ops: anytype, st: *const State, qconfig: u32, regioncfg: u32) u16 {
+    if (!st.initialized) {
+        ops.err("npu_configure_memory: not initialized");
+        return not_initialized;
+    }
+    hw.write32(off_qconfig, qconfig);
+    hw.write32(off_regioncfg, regioncfg);
+    return ok;
+}
+
+/// Enable and reset Ethos-U55 PMU cycle counter (`RA8FW-2466`).
+pub fn pmuEnable(hw: anytype, ops: anytype, st: *const State) u16 {
+    if (!st.initialized) {
+        ops.err("npu_pmu_enable: not initialized");
+        return not_initialized;
+    }
+    hw.write32(off_pmcr, pmcr_cnt_en | pmcr_ev_rst | pmcr_cyc_rst);
+    hw.write32(off_pmcntenset, pmcnten_ccnt);
+    return ok;
+}
+
+/// Read 48-bit Ethos-U55 PMU cycle counter (`PMCCNTR_HI:LO`, `RA8FW-2466`).
+pub fn pmuReadCycles(hw: anytype, ops: anytype, st: *const State, out_cycles: ?*u64) u16 {
+    const out = out_cycles orelse {
+        ops.err("out_cycles must not be nullptr");
+        return null_ptr;
+    };
+    if (!st.initialized) {
+        ops.err("npu_pmu_read_cycles: not initialized");
+        return not_initialized;
+    }
+    const lo: u64 = hw.read32(off_pmccntr_lo);
+    const hi: u64 = hw.read32(off_pmccntr_hi) & 0xFFFF;
+    out.* = (hi << 32) | lo;
+    return ok;
+}
+
 const std = @import("std");
 const n = @This();
 
@@ -415,4 +485,47 @@ test "npu irq arm, handler, and waitIrq" {
     n.irqHandler(&hw, &ops, &st);
     try std.testing.expectEqual(n.cmd_clear_irq_bit, hw.read32(n.off_cmd));
     try std.testing.expectEqual(n.ok, n.waitIrq(&ops, &st));
+}
+
+test "npu init programs privileged reset, NPUCLK, QCONFIG, REGIONCFG, and PMU" {
+    const ClkOps = struct {
+        clk_calls: u32 = 0,
+        mstp_id: u16 = 0,
+        pub fn initNpuClk(self: *@This()) u16 {
+            self.clk_calls += 1;
+            return n.ok;
+        }
+        pub fn mstpEnable(self: *@This(), id: u16) u16 {
+            self.mstp_id = id;
+            return n.ok;
+        }
+        pub fn mstpDisable(self: *@This(), id: u16) u16 {
+            self.mstp_id = id;
+            return n.ok;
+        }
+        pub const info = mmio_bus.NoopOps.info;
+        pub const err = mmio_bus.NoopOps.err;
+        pub fn errCode(_: *@This(), _: [:0]const u8, _: u16) void {}
+        pub fn wfi(_: *@This()) void {}
+    };
+    var hw = Hw{};
+    var ops = ClkOps{};
+    var st = n.State{};
+    try std.testing.expectEqual(n.ok, n.init(&hw, &ops, &st));
+    try std.testing.expectEqual(@as(u32, 1), ops.clk_calls);
+    try std.testing.expectEqual(n.reset_privileged_secure, hw.read32(n.off_reset));
+    try std.testing.expectEqual(n.default_qconfig, hw.read32(n.off_qconfig));
+    try std.testing.expectEqual(n.default_regioncfg, hw.read32(n.off_regioncfg));
+
+    try std.testing.expectEqual(n.ok, n.configureMemory(&hw, &ops, &st, 0x2, 0x0000_5555));
+    try std.testing.expectEqual(@as(u32, 0x2), hw.read32(n.off_qconfig));
+    try std.testing.expectEqual(@as(u32, 0x0000_5555), hw.read32(n.off_regioncfg));
+
+    try std.testing.expectEqual(n.ok, n.pmuEnable(&hw, &ops, &st));
+    try std.testing.expectEqual(n.pmcnten_ccnt, hw.read32(n.off_pmcntenset));
+    hw.write32(n.off_pmccntr_lo, 0x1234_5678);
+    hw.write32(n.off_pmccntr_hi, 0x0000_00AB);
+    var cyc: u64 = 0;
+    try std.testing.expectEqual(n.ok, n.pmuReadCycles(&hw, &ops, &st, &cyc));
+    try std.testing.expectEqual(@as(u64, 0x00AB_1234_5678), cyc);
 }

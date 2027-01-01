@@ -62,7 +62,8 @@ pub const ra8_esp_hosted_pin_cipo: u16 = ra8_board_pmod1_spi_cipo;
 pub const ra8_esp_hosted_pin_sck: u16 = ra8_board_pmod1_spi_sck;
 pub const ra8_esp_hosted_pin_handshake: u16 = ra8_board_pmod1_irq;
 pub const ra8_esp_hosted_pin_data_ready: u16 = ra8_board_pmod1_reset;
-pub const ra8_esp_hosted_pin_reset: ?u16 = null;
+// RA8FW-2476: wire C6 hardware RESET GPIO to Pmod1 GPIO_A (P412 = 0x040C).
+pub const ra8_esp_hosted_pin_reset: ?u16 = ra8_board_pmod1_gpio_a;
 pub const ra8_esp_hosted_irq_none: u8 = 0xFF;
 
 pub const ra8_c6link_frame_bytes: usize = 1600;
