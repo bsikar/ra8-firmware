@@ -135,7 +135,8 @@ pub const AudioDaemon = struct {
     /// Must be called after `self` is at its final address in memory.
     pub fn attachRpc(self: *AudioDaemon, wire: rpc.Transport, rx_buf: []u8) void {
         const caps = protocol.Caps.pack(protocol.protocol_version, protocol.Caps.default_features);
-        self.server = RpcServer.init(wire, rx_buf, self, caps);
+        std.debug.assert(rx_buf.len >= protocol.Env.max_frame);
+        self.server.initInPlace(wire, rx_buf, self, caps) catch unreachable;
         self.server_attached = true;
     }
 

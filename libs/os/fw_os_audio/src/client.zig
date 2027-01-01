@@ -74,8 +74,9 @@ pub const AudioClient = struct {
         shared_snapshot: ?*const snapshot_mod.SharedSnapshot,
     ) AudioClient {
         const caps = protocol.Caps.pack(protocol.protocol_version, protocol.Caps.default_features);
+        std.debug.assert(rx_buf.len >= protocol.Env.max_frame);
         return .{
-            .rpc_client = RpcClient.init(wire, rx_buf, caps),
+            .rpc_client = RpcClient.init(wire, rx_buf, caps) catch unreachable,
             .tx_buf = tx_buf,
             .shared_snapshot = shared_snapshot,
         };

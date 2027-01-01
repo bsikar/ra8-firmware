@@ -294,12 +294,12 @@ fn Rig(comptime depth: usize) type {
                 &self.scratch[2],
                 &self.scratch[3],
             );
-            self.start();
+            try self.start();
         }
 
-        fn start(self: *Self) void {
-            self.client = Client.init(self.links[0].transport(), &self.client_rx, 1);
-            self.server = Server.init(self.links[1].transport(), &self.server_rx, &self.board, 2);
+        fn start(self: *Self) !void {
+            self.client = try Client.init(self.links[0].transport(), &self.client_rx, 1);
+            self.server = try Server.init(self.links[1].transport(), &self.server_rx, &self.board, 2);
         }
 
         fn open(self: *Self) !void {
@@ -320,7 +320,7 @@ fn Rig(comptime depth: usize) type {
                 far.clear();
             }
             for (&self.links) |*link| link.reset();
-            self.start();
+            try self.start();
             try self.open();
         }
 
@@ -382,8 +382,8 @@ fn ModRig(comptime depth: usize) type {
                 &self.scratch[2],
                 &self.scratch[3],
             );
-            self.client = Client.init(self.links[0].transport(), &self.client_rx, 1);
-            self.server = Server.init(self.links[1].transport(), &self.server_rx, &self.board, 2);
+            self.client = try Client.init(self.links[0].transport(), &self.client_rx, 1);
+            self.server = try Server.init(self.links[1].transport(), &self.server_rx, &self.board, 2);
         }
 
         fn open(self: *Self) !void {

@@ -7,8 +7,8 @@
         // Shared host-target selection (see tools/host_ar/macos_host.zig, RA8FW-330).
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
         .fw_rpc = .{
-            .url = "https://github.com/bsikar/fw-rpc/archive/refs/tags/v0.1.2.tar.gz",
-            .hash = "fw_rpc-0.1.2-FrPYnVULBADSBU22X472oJ4_6SvRLjqh3_Z3jyfXURVp",
+            .url = "https://github.com/bsikar/fw-rpc/archive/refs/tags/v0.1.3.tar.gz",
+            .hash = "fw_rpc-0.1.3-FrPYnVpIAgCJk-pkp4FC97TUEAvlV4N5CxVTD0kdfEMG",
         },
     },
     .paths = .{

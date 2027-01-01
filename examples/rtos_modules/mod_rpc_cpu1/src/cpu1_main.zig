@@ -151,7 +151,11 @@ fn bind(block: *volatile shared.Block) bool {
         return false;
     };
     answers = .{ .block = block };
-    server = Server.init(wire.transport(), &rx, &answers, service.caps);
+    server = Server.init(wire.transport(), &rx, &answers, service.caps) catch |err| {
+        block.result = @intFromError(err);
+        block.failed_step = shared.Step.attach;
+        return false;
+    };
     return true;
 }
 
