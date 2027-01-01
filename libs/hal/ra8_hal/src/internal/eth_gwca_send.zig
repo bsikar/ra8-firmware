@@ -100,6 +100,97 @@ pub fn send(hw: anytype, state: ?*DefaultState, frame: ?[*]const u8, len: u32) u
     return waitTx0(hw, d);
 }
 
+/// Error returned when all TX ring descriptor slots are currently in flight.
+pub const err_busy: u16 = 0x201;
+
+/// Pipelined multi-descriptor asynchronous GWCA TX ring (`RA8FW-2473`).
+/// Uses slots `0 .. usable - 1` (reserving slot `depth - 1` for the LINK/LEMPTY
+/// terminator) with IRQ-driven completion reclamation instead of single-slot polling.
+pub const AsyncTxRing = struct {
+    head: u32 = 0, // next slot to enqueue
+    tail: u32 = 0, // oldest in-flight slot to reclaim
+    in_flight: u32 = 0,
+    completed_total: u32 = 0,
+    irq_events: u32 = 0,
+
+    pub fn usableSlots(depth: u32) u32 {
+        return if (depth > 1) depth - 1 else 0;
+    }
+
+    pub fn freeSlots(self: *const AsyncTxRing, depth: u32) u32 {
+        return usableSlots(depth) -| self.in_flight;
+    }
+
+    /// Reclaim any descriptors whose DT is no longer `dt_fsingle` (written back by GWCA).
+    pub fn reclaim(self: *AsyncTxRing, hw: anytype, state: *DefaultState) u32 {
+        const chain = state.tx_chain orelse return 0;
+        const usable = usableSlots(state.tx_depth);
+        if (usable == 0) return 0;
+        var reclaimed: u32 = 0;
+        while (self.in_flight > 0) {
+            const d = &chain[self.tail];
+            if (hw.dcacheInvalidate(@ptrCast(@volatileCast(d)), @sizeOf(ExtDesc)) != q.ok) break;
+            if (!hw.txDone(d, reclaimed)) break;
+            self.tail = (self.tail + 1) % usable;
+            self.in_flight -= 1;
+            self.completed_total += 1;
+            reclaimed += 1;
+        }
+        return reclaimed;
+    }
+
+    /// Enqueue a frame into the next free descriptor slot and kick GWCA without blocking.
+    pub fn enqueueAsync(self: *AsyncTxRing, hw: anytype, state: ?*DefaultState, frame: ?[*]const u8, len: u32) u16 {
+        const s = state orelse return hw.nullPtr("async_send: state null");
+        const f = frame orelse return hw.nullPtr("async_send: frame null");
+        const usable = usableSlots(s.tx_depth);
+        if (len == 0 or len > s.tx_slot_bytes or usable == 0) return q.invalid_arg;
+        const chain = s.tx_chain orelse return hw.nullPtr("async_send: tx_chain null");
+        const tx_pool = s.tx_pool orelse return hw.nullPtr("async_send: tx_pool null");
+
+        // Reclaim finished descriptors before checking ring pressure.
+        if (self.in_flight >= usable) {
+            _ = self.reclaim(hw, s);
+            if (self.in_flight >= usable) return err_busy;
+        }
+
+        const rearm_err = rearmExt(hw, chain, s.tx_depth, s.tx_queue_index);
+        if (rearm_err != q.ok) return rearm_err;
+
+        const slot = self.head;
+        const slot_off = @as(usize, slot) * @as(usize, s.tx_slot_bytes);
+        const dst_buf = tx_pool + slot_off;
+        @memcpy(dst_buf[0..len], f[0..len]);
+        const pool_err = hw.dcacheClean(dst_buf, len);
+        if (pool_err != q.ok) return pool_err;
+
+        const d = &chain[slot];
+        q.setLinkfixEntry(&d.base, @intFromPtr(dst_buf));
+        q.setDs(&d.base, len);
+        d.info1_lo = info1_fmt_direct;
+        d.info1_hi = info1Hi(s.mac_port);
+        q.setDt(&d.base, dt_fsingle);
+
+        const desc_err = hw.dcacheClean(@ptrCast(@volatileCast(d)), @sizeOf(ExtDesc));
+        if (desc_err != q.ok) return desc_err;
+        hw.dsb();
+
+        self.head = (self.head + 1) % usable;
+        self.in_flight += 1;
+        s.tx_tail = slot;
+
+        const reload_err = hw.reloadQueue(s.tx_queue_index);
+        if (reload_err != q.ok) return reload_err;
+        return hw.kickTx(s.tx_queue_index);
+    }
+
+    /// IRQ handler hook: records TX completion interrupt and reclaims completed slots.
+    pub fn onTxIrq(self: *AsyncTxRing, hw: anytype, state: *DefaultState) u32 {
+        self.irq_events += 1;
+        return self.reclaim(hw, state);
+    }
+};
+
 const t = @This();
 var dummy_count: usize = 0;
 
@@ -257,4 +348,42 @@ test "send fails closed on D-cache clean, invalidate, or rearm reload errors" {
         try std.testing.expectEqual(t.hw_timeout, t.send(hw, &s, &frame, frame.len));
         try std.testing.expectEqualStrings("icdr", log.items);
     }
+}
+
+var async_pool: [3 * 64]u8 = undefined;
+
+test "RA8FW-2473: AsyncTxRing pipelines multi-descriptor TX and reclaims on IRQ without polling" {
+    if (@intFromPtr(&ring) >= (@as(usize, 1) << 40) or @intFromPtr(&async_pool) >= (@as(usize, 1) << 40)) return error.SkipZigTest;
+    var log: std.ArrayList(u8) = .empty;
+    defer log.deinit(std.testing.allocator);
+    ring = @splat(.{});
+    var s: t.DefaultState = .{};
+    s.tx_chain = &ring;
+    s.tx_depth = 4; // 3 usable data slots + 1 terminator
+    s.tx_pool = &async_pool;
+    s.tx_slot_bytes = 64;
+    s.tx_queue_index = 2;
+    s.mac_port = 1;
+
+    var cc: usize = 0;
+    var ic: usize = 0;
+    const hw_busy = Hw{ .log = &log, .done_at = std.math.maxInt(u32), .clean_calls = &cc, .inv_calls = &ic };
+    var tx = t.AsyncTxRing{};
+    const f1 = [_]u8{ 0x11, 0x22, 0x33 };
+    const f2 = [_]u8{ 0x44, 0x55, 0x66, 0x77 };
+    const f3 = [_]u8{ 0x88, 0x99 };
+
+    try std.testing.expectEqual(q.ok, tx.enqueueAsync(hw_busy, &s, &f1, f1.len));
+    try std.testing.expectEqual(q.ok, tx.enqueueAsync(hw_busy, &s, &f2, f2.len));
+    try std.testing.expectEqual(q.ok, tx.enqueueAsync(hw_busy, &s, &f3, f3.len));
+    try std.testing.expectEqual(@as(u32, 3), tx.in_flight);
+    try std.testing.expectEqual(@as(u32, 0), tx.freeSlots(s.tx_depth));
+    try std.testing.expectEqual(t.err_busy, tx.enqueueAsync(hw_busy, &s, &f1, f1.len));
+
+    // Simulate TX completion IRQ reclaiming all 3 pipelined slots.
+    const hw_done = Hw{ .log = &log, .done_at = 0, .clean_calls = &cc, .inv_calls = &ic };
+    try std.testing.expectEqual(@as(u32, 3), tx.onTxIrq(hw_done, &s));
+    try std.testing.expectEqual(@as(u32, 0), tx.in_flight);
+    try std.testing.expectEqual(@as(u32, 3), tx.completed_total);
+    try std.testing.expectEqual(@as(u32, 1), tx.irq_events);
 }

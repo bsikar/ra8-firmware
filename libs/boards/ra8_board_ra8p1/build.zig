@@ -54,6 +54,7 @@ pub fn build(b: *std.Build) void {
         "src/internal/console.zig",
         "src/internal/workloads.zig",
         "src/internal/hooks.zig",
+        "src/internal/rev1_peripherals.zig",
     }) |src_path| {
         const inline_mod = b.createModule(.{
             .root_source_file = b.path(src_path),

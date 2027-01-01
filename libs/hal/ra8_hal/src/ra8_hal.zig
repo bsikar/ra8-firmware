@@ -175,3 +175,17 @@ pub const isr = struct {
 pub const helpers = @import("direct_helpers.zig");
 
 pub const direct = @import("direct.zig");
+
+// Wave 9 silicon & multi-MCU drivers (`RA8FW-2468`, `RA8FW-2469`, `RA8FW-2470`, `RA8FW-2471`, `RA8FW-2475`).
+pub const rmpu = @import("internal/rmpu.zig");
+pub const bus = @import("internal/bus.zig");
+pub const cache_m33 = @import("internal/cache_m33.zig");
+pub const tcm = @import("internal/tcm.zig");
+pub const cpu_ocd = @import("internal/cpu_ocd.zig");
+pub const periph_dma = @import("internal/periph_dma.zig");
+pub const faci = @import("internal/faci.zig");
+pub const sci_classic = @import("internal/sci_classic.zig");
+pub const adc12 = @import("internal/adc12.zig");
+pub const etherc0 = @import("internal/etherc0.zig");
+pub const tfu = @import("internal/tfu.zig");
+pub const fcache = @import("internal/fcache.zig");

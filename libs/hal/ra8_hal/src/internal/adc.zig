@@ -25,6 +25,11 @@ pub const off_adclkenr: usize = 0x0000;
 pub const off_adclksr: usize = 0x0004;
 pub const off_adclkcr: usize = 0x0008;
 pub const off_admdr: usize = 0x0040;
+pub const off_adcr: usize = 0x0044; // Data format / alignment control (bit 15 = left-align)
+pub const off_adpgacr: usize = 0x01A0; // PGA/differential channel control (RA8FW-2474)
+pub const off_adpgags0: usize = 0x01A4; // PGA gain select (RA8FW-2474)
+pub const adcr_left_align: u32 = 1 << 15;
+pub const adchcr_diff_bit: u32 = 1 << 16;
 pub const off_adsger: usize = 0x0048;
 pub const off_adsgcr0: usize = 0x004C;
 pub const off_adsgcr1: usize = 0x0050;
@@ -291,7 +296,8 @@ pub fn initConfigured(hw: anytype, ops: anytype, st: *State, cfg_opt: ?*const Ad
         return null_ptr;
     };
     const adprc = adprcForResolution(cfg.resolution) orelse return invalid_arg;
-    if (!cfg.right_aligned) return not_supported;
+    // RA8FW-2474: program ADCR left/right data alignment instead of rejecting.
+    hw.write32(off_adcr, if (cfg.right_aligned) @as(u32, 0) else adcr_left_align);
     const trig_src: u8 = switch (cfg.trigger) {
         0 => 0,
         1 => 3,
@@ -631,8 +637,9 @@ test "adc rejects channel 23 (max_channels == 23) and guards compare/oversamplin
     var hw = Hw{};
     var ops = Ops{};
     var st = a.State{};
-    const bad = a.AdcCfg{ .right_aligned = false };
-    try std.testing.expectEqual(a.not_supported, a.initConfigured(&hw, &ops, &st, &bad));
+    const left = a.AdcCfg{ .right_aligned = false };
+    try std.testing.expectEqual(a.ok, a.initConfigured(&hw, &ops, &st, &left));
+    try std.testing.expectEqual(a.adcr_left_align, hw.read32(a.off_adcr));
 
     const ch23_cfg = a.ScanGroupCfg{ .num_channels = 1, .channels = .{ 23, 0, 0, 0, 0, 0, 0, 0 } };
     try std.testing.expectEqual(a.out_of_range, a.configureScanGroup(&hw, &ops, &st, 0, &ch23_cfg));
@@ -643,4 +650,47 @@ test "adc rejects channel 23 (max_channels == 23) and guards compare/oversamplin
     try std.testing.expectEqual(@as(u32, (500 << 16) | 100), hw.read32(a.adcmptbr(5)));
     try std.testing.expectEqual(a.ok, a.setOversampling(&hw, &ops, 4, 2));
     try std.testing.expectEqual(@as(u32, 0x0402), hw.read32(a.addopcrb(4)) & 0xF03);
+}
+
+/// ADC16H PGA gain factors (HUM Ch 53, `RA8FW-2474`).
+pub const PgaGain = enum(u4) {
+    x1 = 0,
+    x2 = 1,
+    x4 = 2,
+    x8 = 3,
+    x16 = 4,
+    x32 = 5,
+};
+
+/// Configure differential input mode and PGA gain for an ADC16H channel (`RA8FW-2474`).
+pub fn configureDifferentialPga(hw: anytype, channel: u8, differential: bool, gain: PgaGain) u16 {
+    if (channel >= max_channels) return out_of_range;
+    const ch_reg = adchcr(channel);
+    const cur = hw.read32(ch_reg);
+    hw.write32(ch_reg, if (differential) (cur | adchcr_diff_bit) else (cur & ~adchcr_diff_bit));
+    const pga_unit: u5 = @intCast(channel & 0x3);
+    const pga_en_mask: u32 = (@as(u32, 0xF) << (pga_unit * 4));
+    const pga_cfg: u32 = if (differential) (@as(u32, 0xD) << (pga_unit * 4)) else (@as(u32, 0x9) << (pga_unit * 4));
+    hw.write32(off_adpgacr, (hw.read32(off_adpgacr) & ~pga_en_mask) | pga_cfg);
+    const gain_mask: u32 = (@as(u32, 0xF) << (pga_unit * 4));
+    hw.write32(off_adpgags0, (hw.read32(off_adpgags0) & ~gain_mask) | (@as(u32, @backingInt(gain)) << (pga_unit * 4)));
+    return ok;
+}
+
+/// Left-align a raw N-bit ADC sample inside a 16-bit container (`RA8FW-2474`).
+pub fn alignSampleLeft(raw: u16, resolution_bits: u8) u16 {
+    if (resolution_bits >= 16) return raw;
+    const shift: u4 = @intCast(16 - resolution_bits);
+    return raw << shift;
+}
+
+test "RA8FW-2474: ADC16H left-align, differential input, and PGA gain configuration" {
+    var hw = Hw{};
+    try std.testing.expectEqual(a.out_of_range, a.configureDifferentialPga(&hw, a.max_channels, true, .x8));
+    try std.testing.expectEqual(a.ok, a.configureDifferentialPga(&hw, 1, true, .x16));
+    try std.testing.expect((hw.read32(a.adchcr(1)) & a.adchcr_diff_bit) != 0);
+    try std.testing.expectEqual(@as(u32, 0xD0), hw.read32(a.off_adpgacr) & 0xF0);
+    try std.testing.expectEqual(@as(u32, 0x40), hw.read32(a.off_adpgags0) & 0xF0);
+    try std.testing.expectEqual(@as(u16, 0xABC0), a.alignSampleLeft(0x0ABC, 12));
+    try std.testing.expectEqual(@as(u16, 0xFFFF), a.alignSampleLeft(0xFFFF, 16));
 }

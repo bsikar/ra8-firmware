@@ -106,8 +106,20 @@ pub fn lockdownDebugPortsHw(hw_opt: ?*const DlmHw, opt_in: bool) u16 {
     return ok;
 }
 
+/// Factory debug-authentication challenge/response packet (`RA8FW-A-15` / `RA8FW-2467`).
+pub const DebugAuthRequest = extern struct {
+    challenge: [16]u8 = @splat(0),
+    response: [32]u8 = @splat(0),
+    target_level: u8 = 0,
+};
+
+/// Recoverable DLM lifecycle transitions require validated silicon-specific
+/// serial/SCI-boot authentication sequences on sacrificial hardware (`RA8FW-2467`).
+/// Never fake success with zero MMIO writes: validate arguments, then return
+/// `not_supported` until the hardware sequence is implemented and verified.
 pub fn transitionRecoverableHw(hw_opt: ?*const DlmHw, target_state: u8, opt_in: bool) u16 {
-    _ = hw_opt orelse return null_ptr;
+    const hw = hw_opt orelse return null_ptr;
+    if (hw.read32 == null or hw.write32 == null) return null_ptr;
     if (!opt_in) return not_supported;
     if (target_state != lifecycle_oem_auth and
         target_state != lifecycle_oem_locked and
@@ -115,7 +127,18 @@ pub fn transitionRecoverableHw(hw_opt: ?*const DlmHw, target_state: u8, opt_in: 
     {
         return invalid_arg;
     }
-    return ok;
+    return not_supported;
+}
+
+/// Factory debug-authentication challenge-response (`RA8FW-A-15` / `RA8FW-2467`).
+/// Fails closed with `not_supported` until validated on sacrificial silicon.
+pub fn authenticateDebugHw(hw_opt: ?*const DlmHw, req_opt: ?*const DebugAuthRequest, opt_in: bool) u16 {
+    const hw = hw_opt orelse return null_ptr;
+    if (hw.read32 == null or hw.write32 == null) return null_ptr;
+    const req = req_opt orelse return null_ptr;
+    if (!opt_in) return not_supported;
+    if (req.target_level != al1_auth and req.target_level != al2_auth) return invalid_arg;
+    return not_supported;
 }
 
 pub fn isDebuggerAttachedHw(hw_opt: ?*const DlmHw, out_opt: ?*bool) u16 {
@@ -186,5 +209,10 @@ test "dlm lockdown and transition opt-in vs fail-closed" {
     ctx.write_fault = true;
     try std.testing.expectEqual(d.fail, d.lockdownDebugPortsHw(&hw, true));
     try std.testing.expectEqual(d.invalid_arg, d.transitionRecoverableHw(&hw, d.lifecycle_oem_default, true));
-    try std.testing.expectEqual(d.ok, d.transitionRecoverableHw(&hw, d.lifecycle_oem_locked, true));
+    try std.testing.expectEqual(d.not_supported, d.transitionRecoverableHw(&hw, d.lifecycle_oem_locked, true));
+    var auth_req = d.DebugAuthRequest{ .target_level = d.al1_auth };
+    try std.testing.expectEqual(d.not_supported, d.authenticateDebugHw(&hw, &auth_req, false));
+    try std.testing.expectEqual(d.not_supported, d.authenticateDebugHw(&hw, &auth_req, true));
+    auth_req.target_level = 0xFF;
+    try std.testing.expectEqual(d.invalid_arg, d.authenticateDebugHw(&hw, &auth_req, true));
 }

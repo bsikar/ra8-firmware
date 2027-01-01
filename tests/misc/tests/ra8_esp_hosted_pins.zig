@@ -97,7 +97,7 @@ test "pins map invariants" {
     try expectPinLegal(@intCast(ep.types.ra8_esp_hosted_pin_sck));
     try expectPinLegal(ep.types.ra8_esp_hosted_pin_reset orelse esp.ra8_pin_none);
 
-    try std.testing.expectEqual(@as(?u16, null), ep.types.ra8_esp_hosted_pin_reset);
+    try std.testing.expectEqual(@as(?u16, ep.types.ra8_board_pmod1_gpio_a), ep.types.ra8_esp_hosted_pin_reset);
 
     try std.testing.expect(@as(u16, @intCast(ep.types.ra8_esp_hosted_pin_copi)) != @as(u16, @intCast(ep.types.ra8_esp_hosted_pin_cipo)));
     try std.testing.expect(@as(u16, @intCast(ep.types.ra8_esp_hosted_pin_copi)) != @as(u16, @intCast(ep.types.ra8_esp_hosted_pin_sck)));

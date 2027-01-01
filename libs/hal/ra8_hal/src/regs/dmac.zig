@@ -4,13 +4,18 @@
 
 pub const Ra8DmacAddr = usize;
 pub const ra8_dmac0_base_addr: Ra8DmacAddr = 0x4000A000;
+pub const ra8_dmac1_base_addr: Ra8DmacAddr = 0x4000A400; // CPU1 DMAC1 channels 8..15 (RA8FW-2471)
 pub const ra8_dma_base_addr: Ra8DmacAddr = 0x4000A800;
+pub const ra8_dma1_base_addr: Ra8DmacAddr = 0x4000A880; // CPU1 R_DMA1 shared control (RA8FW-2471)
+pub const ra8_dma1_delsr_base_addr: Ra8DmacAddr = 0x4000C2A0; // CPU1 DELSR8..15 in R_ICU
 /// DMAC Event Link Setting Registers (DELSR0..7) live in R_ICU at
 /// 0x4000_6000 + 0x6280 = 0x4000_C280 (HUM R01UH1065EJ Ch 14.2), not R_DMA + 0x80.
 pub const ra8_dma_delsr_base_addr: Ra8DmacAddr = 0x4000C280;
 
 pub const Ra8DmacLimits = u8;
 pub const ra8_dmac_channel_count: Ra8DmacLimits = 8;
+pub const ra8_dmac1_channel_count: Ra8DmacLimits = 8;
+pub const ra8_dmac_total_channel_count: Ra8DmacLimits = 16;
 pub const ra8_dmac_channel_stride: Ra8DmacLimits = 0x40;
 pub const ra8_dmac_tail_padding: Ra8DmacLimits = 0x0C;
 
@@ -176,4 +181,28 @@ pub inline fn ra8_dma_shared() *volatile RDmaSharedRegs {
 pub inline fn ra8_dma_delsr(channel: u8) ?*volatile u32 {
     if (channel >= ra8_dma_delsr_count) return null;
     return @ptrFromInt(ra8_dma_delsr_base_addr + (@as(usize, channel) * @sizeOf(u32)));
+}
+
+/// CPU1 DMAC1 channel registers (local channel 0..7 -> global 8..15, `RA8FW-2471`).
+pub inline fn ra8_dmac1(channel: u8) ?*volatile RDmacChannelRegs {
+    if (channel >= ra8_dmac1_channel_count) return null;
+    return @ptrFromInt(ra8_dmac1_base_addr + (@as(usize, channel) * @as(usize, ra8_dmac_channel_stride)));
+}
+
+/// Unified CPU0+CPU1 DMAC channel lookup (0..7 = DMAC0, 8..15 = DMAC1, `RA8FW-2471`).
+pub inline fn ra8_dmac_any(channel: u8) ?*volatile RDmacChannelRegs {
+    if (channel < ra8_dmac_channel_count) return ra8_dmac(channel);
+    if (channel < ra8_dmac_total_channel_count) return ra8_dmac1(channel - ra8_dmac_channel_count);
+    return null;
+}
+
+/// CPU1 R_DMA1 shared control block (`RA8FW-2471`).
+pub inline fn ra8_dma1_shared() *volatile RDmaSharedRegs {
+    return @ptrFromInt(ra8_dma1_base_addr);
+}
+
+/// CPU1 R_ICU DELSR8..15 (`0x4000_C2A0 + 4*n`, `RA8FW-2471`).
+pub inline fn ra8_dma1_delsr(channel: u8) ?*volatile u32 {
+    if (channel >= ra8_dmac1_channel_count) return null;
+    return @ptrFromInt(ra8_dma1_delsr_base_addr + (@as(usize, channel) * @sizeOf(u32)));
 }

@@ -93,3 +93,15 @@ pub fn ra8_npu_irq_handler(_: ?*anyopaque) void {
 pub fn ra8_npu_wait_irq() u16 {
     return npu.waitIrq(Ops{}, &state);
 }
+
+pub fn ra8_npu_configure_memory(qconfig: u32, regioncfg: u32) u16 {
+    return npu.configureMemory(Hw{}, Ops{}, &state, qconfig, regioncfg);
+}
+
+pub fn ra8_npu_pmu_enable() u16 {
+    return npu.pmuEnable(Hw{}, Ops{}, &state);
+}
+
+pub fn ra8_npu_pmu_read_cycles(out_cycles: ?*u64) u16 {
+    return npu.pmuReadCycles(Hw{}, Ops{}, &state, out_cycles);
+}

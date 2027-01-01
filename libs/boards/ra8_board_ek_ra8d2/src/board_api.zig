@@ -12,6 +12,7 @@ const audio_impl = @import("internal/audio.zig");
 const backdrop_impl = @import("internal/backdrop.zig");
 const board_info_impl = @import("internal/board_info.zig");
 const bringup_impl = @import("internal/bringup.zig");
+const busy_wait = @import("internal/busy_wait.zig");
 const camera_impl = @import("internal/camera.zig");
 const camera_mode_impl = @import("internal/camera_mode.zig");
 const camera_xclk_impl = @import("internal/camera_xclk.zig");
@@ -381,6 +382,10 @@ pub const leds = struct {
         return leds_impl.off(led);
     }
 
+    pub fn set(led: u8, on_state: bool) u16 {
+        return if (on_state) leds_impl.on(led) else leds_impl.off(led);
+    }
+
     pub fn toggle(led: u8) u16 {
         return leds_impl.toggle(led);
     }
@@ -545,6 +550,41 @@ pub const pins = struct {
     }
 };
 
+/// Unified board bring-up (`RA8FW-2482`): initializes clocks, MSTP, LED1..3,
+/// and 115200-baud UART console with interrupts left disabled.
+pub fn tryInit() u16 {
+    const cfg = bringup.Cfg{
+        .console_baud = 115_200,
+        .leds_mask = bringup.Leds.all,
+        .enable_interrupts = false,
+    };
+    var rates: bringup.Rates = .{};
+    return bringup.run(&cfg, &rates);
+}
+
+/// Infallible unified board initializer matching FPB-RA8E1/FPB-RA4T1/RA8P1.
+pub fn init() void {
+    _ = tryInit();
+}
+
+/// Unified timing helpers across all `ra8_board` packages (`RA8FW-2482`).
+pub const time = struct {
+    pub fn delayMs(milliseconds: u32) void {
+        hal.delayMs(milliseconds);
+    }
+
+    pub fn delayUs(microseconds: u32) void {
+        // Approximate 1 us = 250 spin iterations at 1 GHz CM85 (4 cycles/iter).
+        const iters = @as(u64, microseconds) * 250;
+        const clamped: u32 = @intCast(@min(iters, @as(u64, 0xFFFF_FFFF)));
+        busy_wait.spin(clamped);
+    }
+
+    pub fn delayCycles(cycles: u32) void {
+        busy_wait.spin(cycles);
+    }
+};
+
 test "ra8_board_ek_ra8d2 exposes board namespaces and BoardHooks" {
     const std = @import("std");
     try std.testing.expect(@hasDecl(leds, "init"));
@@ -556,4 +596,10 @@ test "ra8_board_ek_ra8d2 exposes board namespaces and BoardHooks" {
     try std.testing.expect(@hasDecl(audio, "playSampleBlock"));
     try std.testing.expect(@hasDecl(ethernet, "init"));
     try std.testing.expect(@hasDecl(pins, "xspiInit"));
+    try std.testing.expect(@hasDecl(@This(), "init"));
+    try std.testing.expect(@hasDecl(@This(), "tryInit"));
+    try std.testing.expect(@hasDecl(leds, "set"));
+    try std.testing.expect(@hasDecl(time, "delayMs"));
+    try std.testing.expect(@hasDecl(time, "delayUs"));
+    try std.testing.expect(@hasDecl(time, "delayCycles"));
 }

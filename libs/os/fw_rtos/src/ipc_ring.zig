@@ -10,6 +10,7 @@
 //! `0xFFFF_FFFF -> 0` wraparound remains strictly linearizable.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const cfg_mod = @import("config.zig");
 const mpu = @import("mpu.zig");
 
@@ -196,12 +197,19 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
     return struct {
         const Self = @This();
 
+        /// Cache-line-isolated slot wrapper (`RA8FW-2213`): prevents false sharing
+        /// when `@sizeOf(T) < cache_line_bytes` and per-slot `DCIMVAC`/`DCCMVAC`
+        /// maintenance runs on Cortex-M85.
+        pub const Slot = struct {
+            value: T align(cache_line_bytes) = undefined,
+        };
+
         /// Monotonic wrapping write index (mutated exclusively by producer).
         head: std.atomic.Value(u32) align(cache_line_bytes) = std.atomic.Value(u32).init(0),
         /// Monotonic wrapping read index (mutated exclusively by consumer).
         tail: std.atomic.Value(u32) align(cache_line_bytes) = std.atomic.Value(u32).init(0),
-        /// Fixed-size slot storage in shared SRAM.
-        slots: [capacity_pow2]T align(cache_line_bytes) = undefined,
+        /// Fixed-size cache-line-isolated slot storage in shared SRAM.
+        slots: [capacity_pow2]Slot align(cache_line_bytes) = undefined,
 
         pub fn init() Self {
             return .{};
@@ -269,8 +277,8 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
             const t = self.tail.load(.acquire);
             if ((h -% t) >= cap_u32) return false;
             const slot_idx: usize = @intCast(h & mask);
-            self.slots[slot_idx] = item;
-            dcacheCleanRange(@intFromPtr(&self.slots[slot_idx]), @sizeOf(T));
+            self.slots[slot_idx].value = item;
+            dcacheCleanRange(@intFromPtr(&self.slots[slot_idx]), @sizeOf(Slot));
             crossCoreBarrier();
             self.head.store(h +% 1, .release);
             dcacheCleanRange(@intFromPtr(&self.head), @sizeOf(@TypeOf(self.head)));
@@ -285,8 +293,8 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
             const h = self.head.load(.acquire);
             if (h == t) return null;
             const slot_idx: usize = @intCast(t & mask);
-            dcacheInvalidateRange(@intFromPtr(&self.slots[slot_idx]), @sizeOf(T));
-            const item = self.slots[slot_idx];
+            dcacheInvalidateRange(@intFromPtr(&self.slots[slot_idx]), @sizeOf(Slot));
+            const item = self.slots[slot_idx].value;
             crossCoreBarrier();
             self.tail.store(t +% 1, .release);
             dcacheCleanRange(@intFromPtr(&self.tail), @sizeOf(@TypeOf(self.tail)));
@@ -303,15 +311,15 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
             const count = @min(items.len, avail);
             var cur = h;
             for (items[0..count]) |item| {
-                self.slots[cur & mask] = item;
+                self.slots[cur & mask].value = item;
                 cur +%= 1;
             }
             if (count > 0) {
                 const start_idx: usize = @intCast(h & mask);
                 const first_run = @min(count, capacity_pow2 - start_idx);
-                dcacheCleanRange(@intFromPtr(&self.slots[start_idx]), first_run * @sizeOf(T));
+                dcacheCleanRange(@intFromPtr(&self.slots[start_idx]), first_run * @sizeOf(Slot));
                 if (count > first_run) {
-                    dcacheCleanRange(@intFromPtr(&self.slots[0]), (count - first_run) * @sizeOf(T));
+                    dcacheCleanRange(@intFromPtr(&self.slots[0]), (count - first_run) * @sizeOf(Slot));
                 }
                 crossCoreBarrier();
                 self.head.store(cur, .release);
@@ -331,13 +339,13 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
             if (count > 0) {
                 const start_idx: usize = @intCast(t & mask);
                 const first_run = @min(count, capacity_pow2 - start_idx);
-                dcacheInvalidateRange(@intFromPtr(&self.slots[start_idx]), first_run * @sizeOf(T));
+                dcacheInvalidateRange(@intFromPtr(&self.slots[start_idx]), first_run * @sizeOf(Slot));
                 if (count > first_run) {
-                    dcacheInvalidateRange(@intFromPtr(&self.slots[0]), (count - first_run) * @sizeOf(T));
+                    dcacheInvalidateRange(@intFromPtr(&self.slots[0]), (count - first_run) * @sizeOf(Slot));
                 }
                 var cur = t;
                 for (out[0..count]) |*dst| {
-                    dst.* = self.slots[cur & mask];
+                    dst.* = self.slots[cur & mask].value;
                     cur +%= 1;
                 }
                 crossCoreBarrier();
@@ -394,8 +402,112 @@ pub fn IpcFrame(comptime max_payload: usize) type {
 /// Optional cross-core doorbell callback (e.g., RA8 IPC IRQ or NVIC software trigger).
 pub const DoorbellFn = *const fn (ctx: ?*anyopaque) void;
 
+/// Core-local doorbell callback binding (MUST live in core-private RAM / stack,
+/// NEVER inside the shared-SRAM `DualCoreChannel` struct â€” `RA8FW-2213`).
+pub const LocalDoorbell = struct {
+    kick_fn: ?DoorbellFn = null,
+    ctx: ?*anyopaque = null,
+
+    pub fn fire(self: LocalDoorbell) void {
+        if (self.kick_fn) |f| f(self.ctx);
+    }
+};
+
+/// Target-supplied hardware IPC MMIO register addresses (registered by the board/SoC
+/// HAL at boot so `fw_rtos` remains silicon-agnostic; zero cross-core `LDREX`/`STREX`
+/// on shared SRAM — `RA8FW-2213`).
+pub const IpcMmioAddrs = struct {
+    sem0_addr: usize = 0,
+    sem1_addr: usize = 0,
+    irq0_set_addr: usize = 0,
+    irq1_set_addr: usize = 0,
+};
+
+/// Optional hardware IPC semaphore/event hooks for board HALs and host tests
+/// (zero cross-core `LDREX`/`STREX` on shared SRAM — `RA8FW-2213`).
+pub const IpcHwOps = struct {
+    sem_try_lock: *const fn (sem_id: u8) bool,
+    sem_unlock: *const fn (sem_id: u8) void,
+    trigger_irq: ?*const fn (target_cpu: u8) void = null,
+};
+
+var ipc_hw_ops: ?IpcHwOps = null;
+var ipc_mmio_addrs: ?IpcMmioAddrs = null;
+var host_sem_locks: [2]std.atomic.Value(u8) = .{
+    std.atomic.Value(u8).init(0),
+    std.atomic.Value(u8).init(0),
+};
+/// Core-local doorbell registry (lives in each core's private `.bss`, never in shared SRAM).
+var core_local_kick_cpu1: LocalDoorbell = .{};
+var core_local_kick_cpu0: LocalDoorbell = .{};
+
+pub fn setIpcHwOps(ops: ?IpcHwOps) void {
+    ipc_hw_ops = ops;
+}
+
+pub fn setIpcMmioAddrs(addrs: ?IpcMmioAddrs) void {
+    ipc_mmio_addrs = addrs;
+}
+
+fn lockDoorbellSem(sem_id: u8) void {
+    if (ipc_hw_ops) |ops| {
+        while (!ops.sem_try_lock(sem_id)) {}
+        return;
+    }
+    if (comptime (builtin.os.tag == .freestanding and builtin.cpu.arch.isArm())) {
+        if (ipc_mmio_addrs) |addrs| {
+            const sem_addr = if (sem_id == 0) addrs.sem0_addr else addrs.sem1_addr;
+            if (sem_addr != 0) {
+                const reg: *volatile u32 = @ptrFromInt(sem_addr);
+                // Hardware IPC semaphore: reading 0 acquires atomically; 1 means busy.
+                while ((reg.* & 1) != 0) {}
+            }
+        }
+        return;
+    }
+    // Host-only mutex guard for multithreaded x86/ARM64 unit tests.
+    const slot = &host_sem_locks[sem_id & 1];
+    while (slot.cmpxchgWeak(0, 1, .acquire, .monotonic) != null) {
+        std.atomic.spinLoopHint();
+    }
+}
+
+fn unlockDoorbellSem(sem_id: u8) void {
+    if (ipc_hw_ops) |ops| {
+        ops.sem_unlock(sem_id);
+        return;
+    }
+    if (comptime (builtin.os.tag == .freestanding and builtin.cpu.arch.isArm())) {
+        if (ipc_mmio_addrs) |addrs| {
+            const sem_addr = if (sem_id == 0) addrs.sem0_addr else addrs.sem1_addr;
+            if (sem_addr != 0) {
+                const reg: *volatile u32 = @ptrFromInt(sem_addr);
+                reg.* = 0; // Writing 0 releases the hardware IPC semaphore.
+            }
+        }
+        return;
+    }
+    host_sem_locks[sem_id & 1].store(0, .release);
+}
+
+fn signalHardwareIpc(target_cpu: u8) void {
+    if (ipc_hw_ops) |ops| {
+        if (ops.trigger_irq) |trig| trig(target_cpu);
+        return;
+    }
+    if (comptime (builtin.os.tag == .freestanding and builtin.cpu.arch.isArm())) {
+        if (ipc_mmio_addrs) |addrs| {
+            const iset_addr = if (target_cpu == 1) addrs.irq0_set_addr else addrs.irq1_set_addr;
+            if (iset_addr != 0) {
+                @as(*volatile u32, @ptrFromInt(iset_addr)).* = 1;
+            }
+        }
+    }
+}
+
 /// Bidirectional CPU0 (M85) <-> CPU1 (M33) shared-SRAM IPC channel with
-/// coalesced doorbell interrupts and overrun/kick telemetry.
+/// hardware-IPC-synchronized coalesced doorbells and overrun/kick telemetry (`RA8FW-2213`).
+/// Contains ZERO function pointers so neither core can ever branch to the peer core's code.
 pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
     const Ring = SpscRing(T, capacity_pow2);
     return struct {
@@ -407,15 +519,10 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
         doorbell_to_cpu1: std.atomic.Value(u32) align(cache_line_bytes) = std.atomic.Value(u32).init(0),
         doorbell_to_cpu0: std.atomic.Value(u32) align(cache_line_bytes) = std.atomic.Value(u32).init(0),
 
-        drops_0_to_1: std.atomic.Value(u32) = std.atomic.Value(u32).init(0),
-        drops_1_to_0: std.atomic.Value(u32) = std.atomic.Value(u32).init(0),
-        kicks_to_cpu1: std.atomic.Value(u32) = std.atomic.Value(u32).init(0),
-        kicks_to_cpu0: std.atomic.Value(u32) = std.atomic.Value(u32).init(0),
-
-        kick_cpu1_fn: ?DoorbellFn = null,
-        kick_cpu1_ctx: ?*anyopaque = null,
-        kick_cpu0_fn: ?DoorbellFn = null,
-        kick_cpu0_ctx: ?*anyopaque = null,
+        drops_0_to_1: std.atomic.Value(u32) align(cache_line_bytes) = std.atomic.Value(u32).init(0),
+        drops_1_to_0: std.atomic.Value(u32) align(cache_line_bytes) = std.atomic.Value(u32).init(0),
+        kicks_to_cpu1: std.atomic.Value(u32) align(cache_line_bytes) = std.atomic.Value(u32).init(0),
+        kicks_to_cpu0: std.atomic.Value(u32) align(cache_line_bytes) = std.atomic.Value(u32).init(0),
 
         pub fn init() Self {
             return .{};
@@ -426,97 +533,132 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
             return isRangeNonCacheableMpu(@intFromPtr(self), @sizeOf(Self));
         }
 
+        /// Register core-local doorbell callbacks in core-private RAM (never stored in shared SRAM).
         pub fn attachDoorbells(
-            self: *Self,
+            _: *Self,
             kick_cpu1: ?DoorbellFn,
             cpu1_ctx: ?*anyopaque,
             kick_cpu0: ?DoorbellFn,
             cpu0_ctx: ?*anyopaque,
         ) void {
-            self.kick_cpu1_fn = kick_cpu1;
-            self.kick_cpu1_ctx = cpu1_ctx;
-            self.kick_cpu0_fn = kick_cpu0;
-            self.kick_cpu0_ctx = cpu0_ctx;
+            core_local_kick_cpu1 = .{ .kick_fn = kick_cpu1, .ctx = cpu1_ctx };
+            core_local_kick_cpu0 = .{ .kick_fn = kick_cpu0, .ctx = cpu0_ctx };
         }
 
-        /// CPU0 sends a message to CPU1 and raises a coalesced doorbell if idle.
-        pub fn sendFromCpu0(self: *Self, item: T) bool {
+        fn armDoorbell(flag: *std.atomic.Value(u32), sem_id: u8) bool {
+            lockDoorbellSem(sem_id);
+            defer unlockDoorbellSem(sem_id);
+            dcacheCleanInvalidateRange(@intFromPtr(flag), @sizeOf(std.atomic.Value(u32)));
+            const prev = flag.load(.acquire);
+            if (prev == 0) {
+                flag.store(1, .release);
+                dcacheCleanInvalidateRange(@intFromPtr(flag), @sizeOf(std.atomic.Value(u32)));
+                crossCoreBarrier();
+                return true;
+            }
+            return false;
+        }
+
+        fn clearDoorbell(flag: *std.atomic.Value(u32), sem_id: u8) void {
+            lockDoorbellSem(sem_id);
+            defer unlockDoorbellSem(sem_id);
+            flag.store(0, .release);
+            dcacheCleanInvalidateRange(@intFromPtr(flag), @sizeOf(std.atomic.Value(u32)));
+            crossCoreBarrier();
+        }
+
+        /// CPU0 sends a message to CPU1 with an explicit core-local doorbell callback.
+        pub fn sendFromCpu0WithDoorbell(self: *Self, item: T, doorbell: LocalDoorbell) bool {
             if (!self.cpu0_to_cpu1.tryPush(item)) {
-                _ = self.drops_0_to_1.fetchAdd(1, .monotonic);
+                const d = self.drops_0_to_1.load(.monotonic);
+                self.drops_0_to_1.store(d +% 1, .monotonic);
                 return false;
             }
-            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu1), @sizeOf(@TypeOf(self.doorbell_to_cpu1)));
-            const prev = self.doorbell_to_cpu1.swap(1, .acq_rel);
-            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu1), @sizeOf(@TypeOf(self.doorbell_to_cpu1)));
-            crossCoreBarrier();
-            if (prev == 0) {
-                _ = self.kicks_to_cpu1.fetchAdd(1, .monotonic);
-                if (self.kick_cpu1_fn) |f| f(self.kick_cpu1_ctx);
+            if (armDoorbell(&self.doorbell_to_cpu1, 0)) {
+                const k = self.kicks_to_cpu1.load(.monotonic);
+                self.kicks_to_cpu1.store(k +% 1, .release);
+                signalHardwareIpc(1);
+                doorbell.fire();
             }
             return true;
         }
 
-        /// CPU1 sends a message to CPU0 and raises a coalesced doorbell if idle.
-        pub fn sendFromCpu1(self: *Self, item: T) bool {
+        /// CPU0 sends a message to CPU1 using the core-local doorbell binding.
+        pub fn sendFromCpu0(self: *Self, item: T) bool {
+            return self.sendFromCpu0WithDoorbell(item, core_local_kick_cpu1);
+        }
+
+        /// CPU1 sends a message to CPU0 with an explicit core-local doorbell callback.
+        pub fn sendFromCpu1WithDoorbell(self: *Self, item: T, doorbell: LocalDoorbell) bool {
             if (!self.cpu1_to_cpu0.tryPush(item)) {
-                _ = self.drops_1_to_0.fetchAdd(1, .monotonic);
+                const d = self.drops_1_to_0.load(.monotonic);
+                self.drops_1_to_0.store(d +% 1, .monotonic);
                 return false;
             }
-            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu0), @sizeOf(@TypeOf(self.doorbell_to_cpu0)));
-            const prev = self.doorbell_to_cpu0.swap(1, .acq_rel);
-            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu0), @sizeOf(@TypeOf(self.doorbell_to_cpu0)));
-            crossCoreBarrier();
-            if (prev == 0) {
-                _ = self.kicks_to_cpu0.fetchAdd(1, .monotonic);
-                if (self.kick_cpu0_fn) |f| f(self.kick_cpu0_ctx);
+            if (armDoorbell(&self.doorbell_to_cpu0, 1)) {
+                const k = self.kicks_to_cpu0.load(.monotonic);
+                self.kicks_to_cpu0.store(k +% 1, .release);
+                signalHardwareIpc(0);
+                doorbell.fire();
             }
             return true;
         }
 
-        /// CPU1 clears its doorbell and drains one message (re-arming and kicking if
-        /// a producer raced into the ring while the doorbell was still armed).
-        pub fn recvOnCpu1(self: *Self) ?T {
+        /// CPU1 sends a message to CPU0 using the core-local doorbell binding.
+        pub fn sendFromCpu1(self: *Self, item: T) bool {
+            return self.sendFromCpu1WithDoorbell(item, core_local_kick_cpu0);
+        }
+
+        /// CPU1 clears its doorbell and drains one message with an optional core-local
+        /// self-wakeup callback (NEVER invokes any CPU0 pointer stored in shared SRAM).
+        pub fn recvOnCpu1WithDoorbell(self: *Self, local_rearm: LocalDoorbell) ?T {
             if (self.cpu0_to_cpu1.tryPop()) |item| {
                 if (self.cpu0_to_cpu1.isEmpty()) {
-                    self.doorbell_to_cpu1.store(0, .seq_cst);
-                    dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu1), @sizeOf(@TypeOf(self.doorbell_to_cpu1)));
-                    crossCoreBarrier();
+                    clearDoorbell(&self.doorbell_to_cpu1, 0);
                     if (!self.cpu0_to_cpu1.isEmpty()) {
-                        if (self.doorbell_to_cpu1.swap(1, .acq_rel) == 0) {
-                            _ = self.kicks_to_cpu1.fetchAdd(1, .monotonic);
-                            if (self.kick_cpu1_fn) |f| f(self.kick_cpu1_ctx);
+                        if (armDoorbell(&self.doorbell_to_cpu1, 0)) {
+                            const k = self.kicks_to_cpu1.load(.monotonic);
+                            self.kicks_to_cpu1.store(k +% 1, .release);
+                            signalHardwareIpc(1);
+                            local_rearm.fire();
                         }
                     }
                 }
                 return item;
             }
-            self.doorbell_to_cpu1.store(0, .seq_cst);
-            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu1), @sizeOf(@TypeOf(self.doorbell_to_cpu1)));
-            crossCoreBarrier();
+            clearDoorbell(&self.doorbell_to_cpu1, 0);
             return self.cpu0_to_cpu1.tryPop();
         }
 
-        /// CPU0 clears its doorbell and drains one message (re-arming and kicking if
-        /// a producer raced into the ring while the doorbell was still armed).
-        pub fn recvOnCpu0(self: *Self) ?T {
+        /// CPU1 clears its doorbell and drains one message.
+        pub fn recvOnCpu1(self: *Self) ?T {
+            return self.recvOnCpu1WithDoorbell(.{});
+        }
+
+        /// CPU0 clears its doorbell and drains one message with an optional core-local
+        /// self-wakeup callback.
+        pub fn recvOnCpu0WithDoorbell(self: *Self, local_rearm: LocalDoorbell) ?T {
             if (self.cpu1_to_cpu0.tryPop()) |item| {
                 if (self.cpu1_to_cpu0.isEmpty()) {
-                    self.doorbell_to_cpu0.store(0, .seq_cst);
-                    dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu0), @sizeOf(@TypeOf(self.doorbell_to_cpu0)));
-                    crossCoreBarrier();
+                    clearDoorbell(&self.doorbell_to_cpu0, 1);
                     if (!self.cpu1_to_cpu0.isEmpty()) {
-                        if (self.doorbell_to_cpu0.swap(1, .acq_rel) == 0) {
-                            _ = self.kicks_to_cpu0.fetchAdd(1, .monotonic);
-                            if (self.kick_cpu0_fn) |f| f(self.kick_cpu0_ctx);
+                        if (armDoorbell(&self.doorbell_to_cpu0, 1)) {
+                            const k = self.kicks_to_cpu0.load(.monotonic);
+                            self.kicks_to_cpu0.store(k +% 1, .release);
+                            signalHardwareIpc(0);
+                            local_rearm.fire();
                         }
                     }
                 }
                 return item;
             }
-            self.doorbell_to_cpu0.store(0, .seq_cst);
-            dcacheCleanInvalidateRange(@intFromPtr(&self.doorbell_to_cpu0), @sizeOf(@TypeOf(self.doorbell_to_cpu0)));
-            crossCoreBarrier();
+            clearDoorbell(&self.doorbell_to_cpu0, 1);
             return self.cpu1_to_cpu0.tryPop();
+        }
+
+        /// CPU0 clears its doorbell and drains one message.
+        pub fn recvOnCpu0(self: *Self) ?T {
+            return self.recvOnCpu0WithDoorbell(.{});
         }
     };
 }
@@ -885,3 +1027,50 @@ const rtos = @import("root.zig");
 const ipc = @This();
 
 const Frame16 = ipc.IpcFrame(16);
+
+test "RA8FW-2213: SpscRing slots are 32B cache-line isolated and DualCoreChannel stores zero fn pointers" {
+    const RingU8 = ipc.SpscRing(u8, 4);
+    try std.testing.expect(@sizeOf(RingU8.Slot) >= ipc.cache_line_bytes);
+    try std.testing.expect(@alignOf(RingU8.Slot) >= ipc.cache_line_bytes);
+
+    const Ch = ipc.DualCoreChannel(u32, 4);
+    try std.testing.expect(!@hasField(Ch, "kick_cpu1_fn"));
+    try std.testing.expect(!@hasField(Ch, "kick_cpu0_fn"));
+    try std.testing.expect(!@hasField(Ch, "kick_cpu1_ctx"));
+    try std.testing.expect(!@hasField(Ch, "kick_cpu0_ctx"));
+
+    const HwTrace = struct {
+        var sem_locks: u32 = 0;
+        var sem_unlocks: u32 = 0;
+        var irq_cpu1: u32 = 0;
+        fn tryLock(_: u8) bool {
+            sem_locks += 1;
+            return true;
+        }
+        fn unlock(_: u8) void {
+            sem_unlocks += 1;
+        }
+        fn trig(cpu: u8) void {
+            if (cpu == 1) irq_cpu1 += 1;
+        }
+    };
+    HwTrace.sem_locks = 0;
+    HwTrace.sem_unlocks = 0;
+    HwTrace.irq_cpu1 = 0;
+    ipc.setIpcHwOps(.{ .sem_try_lock = HwTrace.tryLock, .sem_unlock = HwTrace.unlock, .trigger_irq = HwTrace.trig });
+    defer ipc.setIpcHwOps(null);
+
+    var ch = Ch.init();
+    var local_kicks: u32 = 0;
+    const kick = struct {
+        fn f(ctx: ?*anyopaque) void {
+            const p: *u32 = @ptrCast(@alignCast(ctx.?));
+            p.* += 1;
+        }
+    }.f;
+    try std.testing.expect(ch.sendFromCpu0WithDoorbell(99, .{ .kick_fn = kick, .ctx = &local_kicks }));
+    try std.testing.expectEqual(@as(u32, 1), local_kicks);
+    try std.testing.expectEqual(@as(u32, 1), HwTrace.irq_cpu1);
+    try std.testing.expect(HwTrace.sem_locks >= 1 and HwTrace.sem_locks == HwTrace.sem_unlocks);
+    try std.testing.expectEqual(@as(?u32, 99), ch.recvOnCpu1());
+}

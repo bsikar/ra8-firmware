@@ -5,6 +5,18 @@
 const ext = @import("ra8_ext");
 
 pub const common = @import("common.zig");
+pub const device_map = @import("device_map.zig");
+pub const adc12 = @import("adc12.zig");
+pub const bus = @import("bus.zig");
+pub const cache_m33 = @import("cache_m33.zig");
+pub const cpu_ocd = @import("cpu_ocd.zig");
+pub const etherc0 = @import("etherc0.zig");
+pub const faci = @import("faci.zig");
+pub const fcache = @import("fcache.zig");
+pub const rmpu = @import("rmpu.zig");
+pub const sci_classic = @import("sci_classic.zig");
+pub const tcm = @import("tcm.zig");
+pub const tfu = @import("tfu.zig");
 pub const acmphs = @import("acmphs.zig");
 pub const adc_b = @import("adc_b.zig");
 pub const agt = @import("agt.zig");
@@ -320,4 +332,24 @@ test "audit register geometry and device guards hold" {
     try std.testing.expectEqual(@as(u32, 0x0300), soc.icu.ra8_icu_ielsr_off_for(.ra8e1));
     try std.testing.expectEqual(@as(u32, 0x0300), soc.icu.ra8_icu_ielsr_off_for(.ra4t1));
     try std.testing.expectEqual(@as(usize, 0x4000_6300), @intFromPtr(soc.icu.ra8_icu_ielsr_for(.ra8e1, 0).?));
+}
+
+test "w9 silicon register maps: RMPU, BUS, CACHE_M33, TCM, CPU_OCD, DMAC1, DTC1, and RA8E1/RA4T1" {
+    try std.testing.expectEqual(@as(usize, 0x4000_0000), soc.rmpu.ra8_rmpu_base_addr);
+    try std.testing.expectEqual(@as(u8, 8), soc.rmpu.masterLayout(.dmac0).region_count);
+    try std.testing.expectEqual(@as(usize, 0x0D00), soc.rmpu.masterLayout(.ceu).en_off);
+    try std.testing.expectEqual(@as(usize, 0x4000_3000), soc.bus.ra8_bus_base_addr);
+    try std.testing.expectEqual(@as(usize, 0x4001_C000), soc.cache_m33.ra8_cache_m33_base_addr);
+    try std.testing.expectEqual(@as(usize, 0x4001_C800), soc.tcm.ra8_tcm_base_addr);
+    try std.testing.expectEqual(@as(usize, 0x4001_1000), soc.cpu_ocd.ra8_cpu_ocd_base_addr);
+    try std.testing.expectEqual(@as(usize, 0x4000_A400), @intFromPtr(soc.dmac.ra8_dmac1(0).?));
+    try std.testing.expectEqual(@as(usize, 0x4000_A400), @intFromPtr(soc.dmac.ra8_dmac_any(8).?));
+    try std.testing.expectEqual(@as(?*volatile soc.dmac.RDmacChannelRegs, null), soc.dmac.ra8_dmac_any(16));
+    try std.testing.expectEqual(@as(usize, 0x4000_AC80), @intFromPtr(soc.dtc.ra8_dtc1()));
+    try std.testing.expectEqual(soc.device_map.FlashKind.faci, soc.device_map.mapFor(.ra8e1).flash_kind);
+    try std.testing.expectEqual(soc.device_map.SciKind.sci_classic, soc.device_map.mapFor(.ra4t1).sci_kind);
+    try std.testing.expect(soc.device_map.mapFor(.ra4t1).has_tfu);
+    try std.testing.expectEqual(@as(usize, 0x4002_1000), soc.tfu.ra8_tfu_base_addr);
+    try std.testing.expectEqual(@as(usize, 0x4001_C100), soc.fcache.ra8_fcache_base_addr);
+    try std.testing.expectEqual(@as(usize, 0x407F_E000), soc.faci.ra8_faci_base_addr);
 }

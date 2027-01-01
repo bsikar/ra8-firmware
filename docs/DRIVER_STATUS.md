@@ -31,21 +31,23 @@ Where each column comes from:
 - **Apps** -- app directories under `examples/` and `apps/` calling one of its
   symbols.
 
-111 drivers: 90 named by a host test, 79 named by an app, 20 by neither.
+122 drivers: 90 named by a host test, 80 named by an app, 30 by neither.
 
 | Driver | Src | API | Tests | Apps |
 |---|---:|---:|---:|---:|
 | `ra8_abi` | 1 | 0 | 0 | 0 |
 | `ra8_acmphs` | 3 | 12 | 3 | 3 |
-| `ra8_adc` | 5 | 92 | 82 | 86 |
+| `ra8_adc` | 5 | 94 | 82 | 86 |
+| `ra8_adc12` | 2 | 5 | 0 | 1 |
 | `ra8_agt` | 3 | 11 | 2 | 3 |
 | `ra8_audio_npu` | 1 | 62 | 10 | 6 |
 | `ra8_audio_source_pdm` | 2 | 3 | 16 | 9 |
 | `ra8_bkup` | 8 | 34 | 23 | 127 |
 | `ra8_ble` | 3 | 24 | 6 | 2 |
 | `ra8_bscan` | 4 | 6 | 1 | 1 |
+| `ra8_bus` | 2 | 14 | 0 | 0 |
 | `ra8_cac` | 4 | 9 | 1 | 1 |
-| `ra8_cache` | 2 | 25 | 6 | 6 |
+| `ra8_cache` | 4 | 34 | 6 | 6 |
 | `ra8_camera_ceu` | 1 | 7 | 3 | 0 |
 | `ra8_camera_ov5640_open` | 1 | 2 | 1 | 2 |
 | `ra8_camera_source_ceu` | 2 | 5 | 3 | 4 |
@@ -56,12 +58,14 @@ Where each column comes from:
 | `ra8_coerced` | 1 | 138 | 113 | 82 |
 | `ra8_common` | 1 | 2 | 0 | 0 |
 | `ra8_comms` | 1 | 59 | 26 | 31 |
+| `ra8_cpu_ocd` | 2 | 8 | 0 | 0 |
 | `ra8_crc` | 3 | 16 | 74 | 9 |
-| `ra8_dac_b` | 3 | 32 | 4 | 4 |
+| `ra8_dac_b` | 3 | 32 | 4 | 3 |
+| `ra8_device_map` | 1 | 1 | 0 | 0 |
 | `ra8_direct` | 2 | 9 | 0 | 0 |
-| `ra8_dlm` | 3 | 10 | 1 | 1 |
+| `ra8_dlm` | 3 | 12 | 1 | 1 |
 | `ra8_dma` | 2 | 12 | 7 | 3 |
-| `ra8_dmac` | 3 | 38 | 30 | 15 |
+| `ra8_dmac` | 3 | 42 | 30 | 15 |
 | `ra8_doc` | 3 | 11 | 3 | 1 |
 | `ra8_dotf` | 18 | 37 | 4 | 1 |
 | `ra8_drw` | 9 | 48 | 4 | 3 |
@@ -72,14 +76,17 @@ Where each column comes from:
 | `ra8_eth` | 32 | 106 | 15 | 10 |
 | `ra8_etha` | 14 | 39 | 8 | 2 |
 | `ra8_ether` | 3 | 24 | 41 | 14 |
+| `ra8_etherc0` | 2 | 5 | 0 | 0 |
 | `ra8_ethosu` | 2 | 5 | 0 | 0 |
 | `ra8_exit_stop` | 2 | 6 | 5 | 1 |
+| `ra8_faci` | 2 | 20 | 0 | 0 |
+| `ra8_fcache` | 2 | 9 | 0 | 0 |
 | `ra8_flash` | 11 | 55 | 5 | 7 |
 | `ra8_fpu_probe` | 1 | 1 | 1 | 1 |
 | `ra8_fuelgauge` | 3 | 9 | 13 | 1 |
 | `ra8_glcdc` | 7 | 52 | 4 | 1 |
 | `ra8_gpio` | 3 | 27 | 2 | 4 |
-| `ra8_gpt` | 3 | 53 | 14 | 11 |
+| `ra8_gpt` | 3 | 60 | 14 | 11 |
 | `ra8_hw_cache` | 1 | 6 | 0 | 0 |
 | `ra8_hw_eth_gwca_mode` | 1 | 3 | 0 | 0 |
 | `ra8_hw_eth_gwca_rx` | 1 | 4 | 0 | 0 |
@@ -106,11 +113,12 @@ Where each column comes from:
 | `ra8_mstp` | 5 | 10 | 165 | 3 |
 | `ra8_net` | 1 | 71 | 11 | 4 |
 | `ra8_nmi_exception` | 1 | 0 | 0 | 0 |
-| `ra8_npu` | 7 | 27 | 3 | 0 |
+| `ra8_npu` | 7 | 30 | 3 | 0 |
 | `ra8_ofs` | 1 | 0 | 0 | 0 |
 | `ra8_ospi` | 1 | 1 | 6 | 1 |
 | `ra8_pdg` | 3 | 44 | 2 | 4 |
 | `ra8_pdm` | 3 | 12 | 2 | 0 |
+| `ra8_periph_dma` | 1 | 5 | 0 | 0 |
 | `ra8_pfs` | 1 | 5 | 6 | 1 |
 | `ra8_poeg` | 3 | 32 | 2 | 3 |
 | `ra8_port` | 1 | 16 | 7 | 1 |
@@ -119,10 +127,11 @@ Where each column comes from:
 | `ra8_pwr` | 2 | 17 | 1 | 3 |
 | `ra8_reset` | 3 | 33 | 3 | 4 |
 | `ra8_rmac` | 9 | 38 | 6 | 0 |
+| `ra8_rmpu` | 2 | 8 | 0 | 0 |
 | `ra8_rsip` | 20 | 90 | 13 | 5 |
 | `ra8_rtc` | 9 | 9 | 2 | 6 |
 | `ra8_sau` | 3 | 20 | 5 | 1 |
-| `ra8_sci` | 13 | 89 | 15 | 33 |
+| `ra8_sci` | 15 | 95 | 15 | 33 |
 | `ra8_sdcard` | 2 | 8 | 7 | 3 |
 | `ra8_sdhi` | 3 | 25 | 5 | 3 |
 | `ra8_sdramc` | 3 | 31 | 3 | 7 |
@@ -136,6 +145,8 @@ Where each column comes from:
 | `ra8_storage` | 1 | 53 | 9 | 6 |
 | `ra8_sys` | 2 | 43 | 0 | 0 |
 | `ra8_system` | 2 | 42 | 22 | 1 |
+| `ra8_tcm` | 2 | 10 | 0 | 0 |
+| `ra8_tfu` | 2 | 7 | 0 | 0 |
 | `ra8_touch` | 3 | 9 | 0 | 0 |
 | `ra8_trustzone_init` | 1 | 1 | 0 | 0 |
 | `ra8_tsn` | 3 | 11 | 1 | 0 |

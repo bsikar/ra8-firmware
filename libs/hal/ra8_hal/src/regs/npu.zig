@@ -20,6 +20,11 @@ pub const ra8_npu_off_prot: Ra8NpuLayout = 0x0024;
 pub const ra8_npu_off_config: Ra8NpuLayout = 0x0028;
 pub const ra8_npu_off_regioncfg: Ra8NpuLayout = 0x003C;
 pub const ra8_npu_off_basep0_lo: Ra8NpuLayout = 0x0080;
+pub const ra8_npu_off_pmcr: Ra8NpuLayout = 0x0180;
+pub const ra8_npu_off_pmcntenset: Ra8NpuLayout = 0x0184;
+pub const ra8_npu_off_pmcntenclr: Ra8NpuLayout = 0x0188;
+pub const ra8_npu_off_pmccntr_lo: Ra8NpuLayout = 0x01D0;
+pub const ra8_npu_off_pmccntr_hi: Ra8NpuLayout = 0x01D4;
 
 pub const Ra8NpuRegionIdx = u8;
 pub const ra8_npu_region_0: Ra8NpuRegionIdx = 0;
@@ -56,6 +61,11 @@ pub const ra8_npu_status_ecc_fault_bit: Ra8NpuStatusBit = 8;
 pub const Ra8NpuResetBit = u8;
 pub const ra8_npu_reset_pending_cpl_bit: Ra8NpuResetBit = 0;
 pub const ra8_npu_reset_pending_csl_bit: Ra8NpuResetBit = 1;
+pub const ra8_npu_reset_privileged_secure: u32 = (@as(u32, 1) << ra8_npu_reset_pending_cpl_bit);
+pub const ra8_npu_pmcr_cnt_en: u32 = 1 << 0;
+pub const ra8_npu_pmcr_ev_rst: u32 = 1 << 1;
+pub const ra8_npu_pmcr_cyc_rst: u32 = 1 << 2;
+pub const ra8_npu_pmcnten_ccnt: u32 = 1 << 31;
 
 pub const Ra8NpuEvent = u16;
 pub const ra8_npu_event_irq: Ra8NpuEvent = 0x067;

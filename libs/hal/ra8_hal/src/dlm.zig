@@ -70,3 +70,12 @@ pub fn ra8_dlm_is_debugger_attached(out_attached: ?*bool) u16 {
     if (out_attached == null) return dlm.null_ptr;
     return dlm.isDebuggerAttachedHw(&default_hw, out_attached);
 }
+
+pub fn ra8_dlm_authenticate_debug_hw(hw: ?*const dlm.DlmHw, req: ?*const dlm.DebugAuthRequest) u16 {
+    return dlm.authenticateDebugHw(hw, req, opt_in);
+}
+
+pub fn ra8_dlm_authenticate_debug(req: ?*const dlm.DebugAuthRequest) u16 {
+    if (!opt_in) return dlm.not_supported;
+    return dlm.authenticateDebugHw(&default_hw, req, opt_in);
+}
