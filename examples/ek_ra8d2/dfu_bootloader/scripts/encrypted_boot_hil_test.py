@@ -10,17 +10,18 @@ non-OTP development decryption key mode (``RA8_DFU_ENC_DEV_KEY_HEADER``,
 1. **Good encrypted signed image boots + MRAM stays ciphertext at rest:**
    Builds a Code-MRAM-only Intel HEX (``0x0200_0000..0x020F_FFFF``), validates
    it through ``validate_mram_only_hex`` and ``preflash_guard.sh``, flashes via
-   J-Link inside a held ``bench.sh`` reservation, confirms SCI8 UART prints
-   ``dfu-payload: encrypted Slot A active``, and verifies via J-Link ``mem32``
-   that ``0x2201_0000 == 0x454E4331``, SRAM ``0x2202_0000`` holds the decrypted
-   plaintext vector table, Slot A MRAM ``0x0202_0000`` still holds the exact
-   ciphertext plus ``R8EN`` envelope header, and General Purpose OTP
-   ``0x02E0_76A0..0x02E0_76DF`` is unchanged across the run.
+   ``ra8_probe`` inside a held ``bench.sh`` reservation, confirms SCI8 UART
+   prints ``dfu-payload: encrypted Slot A active``, and verifies via
+   ``ra8_probe memprobe read32`` that ``0x2201_0000 == 0x454E4331``, SRAM
+   ``0x2202_0000`` holds the decrypted plaintext vector table, Slot A MRAM
+   ``0x0202_0000`` still holds the exact ciphertext plus ``R8EN`` envelope
+   header, and General Purpose OTP ``0x02E0_76A0..0x02E0_76DF`` is unchanged
+   across the run.
 2. **Wrong-key encrypted image drops to DFU + scrubs SRAM:**
    Flashes Slot A encrypted for a different P-256 device key, confirms UART
    attempts Slot A and drops cleanly to ``awaiting DFU_DNLOAD`` without running
-   the payload, and verifies via J-Link ``mem32`` that SRAM ``0x2202_0000`` is
-   scrubbed to ``0x00000000``.
+   the payload, and verifies via ``ra8_probe memprobe read32`` that SRAM
+   ``0x2202_0000`` is scrubbed to ``0x00000000``.
 3. **Tampered ciphertext drops to DFU + scrubs SRAM:**
    Flips a ciphertext byte in the good-key encrypted Slot A (with updated outer
    DFU slot CRC so the launch gate executes), confirms ``ROT1`` rejects it,
@@ -150,38 +151,14 @@ def build_encrypted_composite_hex(
     return ranges
 
 
-def parse_jlink_mem32(jlink_text: str, base_addr: int, count: int) -> list[int]:
-    """Parse ``count`` consecutive u32 words starting at ``base_addr`` from J-Link ``mem32``."""
-    word_map: dict[int, int] = {}
-    line_re = re.compile(r"^\s*([0-9A-Fa-f]{8})\s*=\s*(.+)$")
-    for line in jlink_text.splitlines():
-        match = line_re.match(line)
-        if match is None:
-            continue
-        addr = int(match.group(1), 16)
-        for token in match.group(2).split():
-            if re.fullmatch(r"[0-9A-Fa-f]{8}", token):
-                word_map[addr] = int(token, 16)
-                addr += 4
-
-    out: list[int] = []
-    for idx in range(count):
-        target = base_addr + (idx * 4)
-        if target not in word_map:
-            msg = f"missing J-Link mem32 word at 0x{target:08X}"
-            raise RuntimeError(msg)
-        out.append(word_map[target])
-    return out
-
-
 def verify_otp_unchanged(
-    pre_jlink_text: str,
-    post_jlink_text: str,
+    pre_probe_text: str,
+    post_probe_text: str,
     scenario: str,
 ) -> list[int]:
     """Assert General Purpose OTP ``0x02E0_76A0..0x02E0_76DF`` was never mutated."""
-    pre_words = parse_jlink_mem32(pre_jlink_text, OTP_ENC_KEY_ADDR, OTP_ENC_KEY_WORDS)
-    post_words = parse_jlink_mem32(post_jlink_text, OTP_ENC_KEY_ADDR, OTP_ENC_KEY_WORDS)
+    pre_words = base_hil.parse_probe_mem32(pre_probe_text, OTP_ENC_KEY_ADDR, OTP_ENC_KEY_WORDS)
+    post_words = base_hil.parse_probe_mem32(post_probe_text, OTP_ENC_KEY_ADDR, OTP_ENC_KEY_WORDS)
     _require(
         post_words == pre_words,
         f"HIL {scenario}: General Purpose OTP @0x{OTP_ENC_KEY_ADDR:08X} changed across run "
@@ -192,7 +169,7 @@ def verify_otp_unchanged(
 
 def verify_good_hil_transcript(
     uart_text: str,
-    jlink_text: str,
+    probe_text: str,
     fixture: enc_emu.EncryptedFixture,
 ) -> None:
     """Assert encrypted payload booted on silicon and MRAM Slot A stayed ciphertext at rest."""
@@ -213,21 +190,21 @@ def verify_good_hil_transcript(
         "HIL good-boot: bootloader unexpectedly entered DFU",
     )
 
-    marker = parse_jlink_mem32(jlink_text, enc_emu.MARKER_ADDR, 1)[0]
+    marker = base_hil.parse_probe_mem32(probe_text, enc_emu.MARKER_ADDR, 1)[0]
     _require(
         marker == enc_emu.ENCRYPTED_MARKER,
         f"HIL good-boot: expected marker 0x{enc_emu.ENCRYPTED_MARKER:08X}, saw 0x{marker:08X}",
     )
 
     body_len = len(fixture.plaintext_body)
-    sram_words = parse_jlink_mem32(jlink_text, enc_emu.RUN_BASE, enc_emu.DUMP_WORDS)
+    sram_words = base_hil.parse_probe_mem32(probe_text, enc_emu.RUN_BASE, enc_emu.DUMP_WORDS)
     expected_pt = _bytes_to_u32_words(fixture.plaintext_body, enc_emu.DUMP_WORDS)
     _require(
         sram_words == expected_pt,
         "HIL good-boot: SRAM 0x22020000 did not match decrypted plaintext vector table",
     )
 
-    mram_words = parse_jlink_mem32(jlink_text, enc_emu.SLOT_A_BASE, enc_emu.DUMP_WORDS)
+    mram_words = base_hil.parse_probe_mem32(probe_text, enc_emu.SLOT_A_BASE, enc_emu.DUMP_WORDS)
     expected_ct = _bytes_to_u32_words(fixture.good_encrypted, enc_emu.DUMP_WORDS)
     _require(
         mram_words == expected_ct,
@@ -239,7 +216,7 @@ def verify_good_hil_transcript(
     )
 
     env_addr = enc_emu.SLOT_A_BASE + body_len
-    env_words = parse_jlink_mem32(jlink_text, env_addr, enc_emu.ENVELOPE_HDR_WORDS)
+    env_words = base_hil.parse_probe_mem32(probe_text, env_addr, enc_emu.ENVELOPE_HDR_WORDS)
     expected_env = [
         enc_emu.ENVELOPE_MAGIC,
         enc_emu.ENVELOPE_VERSION,
@@ -252,7 +229,7 @@ def verify_good_hil_transcript(
     )
 
 
-def verify_dfu_drop_hil_transcript(uart_text: str, jlink_text: str, scenario: str) -> None:
+def verify_dfu_drop_hil_transcript(uart_text: str, probe_text: str, scenario: str) -> None:
     """Assert rejected encrypted slot scrubbed SRAM and dropped cleanly to USB-FS DFU."""
     _require(
         "dfu-bootloader: Slot A -> copy-to-run @0x22020000" in uart_text,
@@ -271,13 +248,13 @@ def verify_dfu_drop_hil_transcript(uart_text: str, jlink_text: str, scenario: st
         f"HIL {scenario}: rejected payload unexpectedly printed boot banner",
     )
 
-    marker = parse_jlink_mem32(jlink_text, enc_emu.MARKER_ADDR, 1)[0]
+    marker = base_hil.parse_probe_mem32(probe_text, enc_emu.MARKER_ADDR, 1)[0]
     _require(
         marker != enc_emu.ENCRYPTED_MARKER,
         f"HIL {scenario}: rejected payload unexpectedly latched marker 0x{marker:08X}",
     )
 
-    sram_words = parse_jlink_mem32(jlink_text, enc_emu.RUN_BASE, enc_emu.DUMP_WORDS)
+    sram_words = base_hil.parse_probe_mem32(probe_text, enc_emu.RUN_BASE, enc_emu.DUMP_WORDS)
     _require(
         all(word == 0 for word in sram_words),
         f"HIL {scenario}: SRAM run window not scrubbed ({sram_words[:4]!r})",
@@ -288,45 +265,31 @@ def _star_encrypted_runner_source(
     args: argparse.Namespace,
     cases: list[tuple[str, str, str, list[tuple[int, int]]]],
 ) -> str:
-    """Build a self-contained star Python runner executing all encrypted HIL cases."""
+    """Build a self-contained star Python runner executing encrypted HIL cases via ``ra8_probe``."""
     return (
-        "import os, re, select, subprocess, sys, tempfile, threading, time\n"
+        "import os, select, subprocess, sys, tempfile, threading, time\n"
         "from pathlib import Path\n"
         f"PORT = {args.uart!r}\n"
         f"CASES = {cases!r}\n"
         f"TIMEOUT = {float(args.timeout)!r}\n"
-        f"JLINK_DEVICE = {args.jlink_device!r}\n"
-        f"JLINK_SN = {args.jlink_sn!r}\n"
+        f"PROBE_BIN = {args.probe_bin!r}\n"
+        f"TARGET = {args.target!r}\n"
+        f"SERIAL = {args.serial!r}\n"
         f"OTP_ADDR = {OTP_ENC_KEY_ADDR!r}\n"
         f"OTP_WORDS = {OTP_ENC_KEY_WORDS!r}\n"
         f"MARKER_ADDR = {enc_emu.MARKER_ADDR!r}\n"
-        "JLINK = [\n"
-        "    'JLinkExe', '-nogui', '1', '-SelectEmuBySN', JLINK_SN,\n"
-        "    '-ExitOnError', '1', '-commanderscript',\n"
-        "]\n"
+        "PROBE = [PROBE_BIN]\n"
         "if os.geteuid() != 0:\n"
         "    if subprocess.run(['sudo', '-n', 'true'], check=False).returncode == 0:\n"
-        "        JLINK = ['sudo', '-n', *JLINK]\n"
-        "JLINK_ERR_RE = re.compile(\n"
-        "    r'\\*{6}\\s*Error|Cannot connect to the probe|Cannot connect to J-Link|'\n"
-        "    r'could not be halted|RAMCode did not respond|Writing target memory failed|'\n"
-        "    r'Could not read memory|Failed to configure AP|Failed to prepare'\n"
-        ")\n"
-        "JLINK_FLASH_OK_RE = re.compile(\n"
-        "    r'Programming flash.*Done\\.|Skipped\\. Contents already match|O\\.K\\.'\n"
-        ")\n"
-        "JLINK_HDR = f'device {JLINK_DEVICE}\\nsi SWD\\nspeed 1000\\nconnect\\nhalt\\n'\n"
-        "def run_jlink(cmd_file, *, expect_flash=False):\n"
+        "        PROBE = ['sudo', '-n', PROBE_BIN]\n"
+        "def run_probe(argv):\n"
         "    proc = subprocess.run(\n"
-        "        [*JLINK, str(cmd_file)], capture_output=True, text=True, check=False\n"
+        "        [*PROBE, *argv], capture_output=True, text=True, check=False\n"
         "    )\n"
         "    out = proc.stdout + proc.stderr\n"
-        "    if proc.returncode != 0 or JLINK_ERR_RE.search(out):\n"
+        "    if proc.returncode != 0:\n"
         "        sys.stdout.write(out)\n"
-        "        raise SystemExit(proc.returncode or 1)\n"
-        "    if expect_flash and not JLINK_FLASH_OK_RE.search(out):\n"
-        "        sys.stdout.write(out)\n"
-        "        raise SystemExit(1)\n"
+        "        raise SystemExit(proc.returncode)\n"
         "    return out\n"
         "if not os.path.exists(PORT):\n"
         "    raise SystemExit(f'UART device not found: {PORT}')\n"
@@ -337,34 +300,20 @@ def _star_encrypted_runner_source(
         "subprocess.run(['stty', '-F', PORT, '115200', 'raw', '-echo'], check=True)\n"
         "with tempfile.TemporaryDirectory() as td:\n"
         "    tdir = Path(td)\n"
-        "    pre_cmd = tdir / 'pre_otp.jlink'\n"
-        "    pre_cmd.write_text(\n"
-        "        JLINK_HDR + f'mem32 0x{OTP_ADDR:08X} {OTP_WORDS}\\nq\\n',\n"
-        "        encoding='ascii',\n"
-        "    )\n"
-        "    pre_out = run_jlink(pre_cmd)\n"
+        "    pre_out = run_probe([\n"
+        "        'memprobe', 'read32', f'0x{OTP_ADDR:08X}', str(OTP_WORDS),\n"
+        "        '--target', TARGET, '--serial', SERIAL, '--text',\n"
+        "    ])\n"
         "    print('===ENC_HIL_PRE_OTP_BEGIN===')\n"
         "    print(pre_out)\n"
         "    print('===ENC_HIL_PRE_OTP_END===')\n"
         "    for idx, (name, hex_text, stop_tok, mem_reads) in enumerate(CASES):\n"
         "        hex_file = tdir / f'case_{idx}_{name}.hex'\n"
-        "        run_cmd = tdir / f'run_{idx}.jlink'\n"
-        "        post_cmd = tdir / f'post_{idx}.jlink'\n"
         "        hex_file.write_text(hex_text, encoding='ascii')\n"
-        "        run_cmd.write_text(\n"
-        "            JLINK_HDR\n"
-        "            + 'w2 0x4001E3FA 0xA502\\n'\n"
-        "            + 'w1 0x4001EA90 0x00\\n'\n"
-        "            + 'w2 0x4001E3FA 0xA500\\n'\n"
-        "            + f'w4 0x{MARKER_ADDR:08X} 0x00000000\\n'\n"
-        "            + f'loadfile {hex_file}\\nr\\ng\\nq\\n',\n"
-        "            encoding='ascii',\n"
-        "        )\n"
-        "        post_lines = [JLINK_HDR.rstrip('\\n')]\n"
-        "        for addr, count in mem_reads:\n"
-        "            post_lines.append(f'mem32 0x{addr:08X} {count}')\n"
-        "        post_lines.append('q')\n"
-        "        post_cmd.write_text('\\n'.join(post_lines) + '\\n', encoding='ascii')\n"
+        "        run_probe([\n"
+        "            'memprobe', 'write32', f'0x{MARKER_ADDR:08X}', '0x00000000',\n"
+        "            '--target', TARGET, '--serial', SERIAL, '--text',\n"
+        "        ])\n"
         "        fd = open(PORT, 'rb', buffering=0)\n"
         "        chunks = []\n"
         "        stop_ev = threading.Event()\n"
@@ -380,7 +329,10 @@ def _star_encrypted_runner_source(
         "        time.sleep(0.2)\n"
         "        chunks.clear()\n"
         "        try:\n"
-        "            flash_out = run_jlink(run_cmd, expect_flash=True)\n"
+        "            flash_out = run_probe([\n"
+        "                'flash', str(hex_file), '--target', TARGET, '--serial', SERIAL,\n"
+        "                '--verify', '--reset', '--run',\n"
+        "            ])\n"
         "            print(flash_out)\n"
         "            deadline = time.monotonic() + TIMEOUT\n"
         "            stop_bytes = stop_tok.encode('ascii')\n"
@@ -397,10 +349,16 @@ def _star_encrypted_runner_source(
         "            stop_ev.set()\n"
         "            t.join(timeout=1.0)\n"
         "            fd.close()\n"
-        "        post_out = run_jlink(post_cmd)\n"
-        "        print(f'===ENC_HIL_JLINK_BEGIN:{name}===')\n"
-        "        print(post_out)\n"
-        "        print(f'===ENC_HIL_JLINK_END:{name}===')\n"
+        "        post_parts = [\n"
+        "            run_probe([\n"
+        "                'memprobe', 'read32', f'0x{addr:08X}', str(count),\n"
+        "                '--target', TARGET, '--serial', SERIAL, '--text',\n"
+        "            ])\n"
+        "            for addr, count in mem_reads\n"
+        "        ]\n"
+        "        print(f'===ENC_HIL_PROBE_BEGIN:{name}===')\n"
+        "        print(''.join(post_parts))\n"
+        "        print(f'===ENC_HIL_PROBE_END:{name}===')\n"
         "        print(f'===ENC_HIL_UART_BEGIN:{name}===')\n"
         "        print(b''.join(chunks).decode('utf-8', errors='replace'))\n"
         "        print(f'===ENC_HIL_UART_END:{name}===')\n"
@@ -659,33 +617,33 @@ def run_hil_bench(args: argparse.Namespace, repo_root: Path) -> None:
 
         combined = _execute_star_cases(args, runner_cases)
 
-    pre_otp_jlink = _extract_block(
+    pre_otp_probe = _extract_block(
         combined, "===ENC_HIL_PRE_OTP_BEGIN===", "===ENC_HIL_PRE_OTP_END==="
     )
-    good_jlink = _extract_case_block(combined, "JLINK", "good_boot")
-    wrong_jlink = _extract_case_block(combined, "JLINK", "wrong_key")
-    tamper_jlink = _extract_case_block(combined, "JLINK", "tampered_ciphertext")
+    good_probe = _extract_case_block(combined, "PROBE", "good_boot")
+    wrong_probe = _extract_case_block(combined, "PROBE", "wrong_key")
+    tamper_probe = _extract_case_block(combined, "PROBE", "tampered_ciphertext")
 
     verify_good_hil_transcript(
         _extract_case_block(combined, "UART", "good_boot"),
-        good_jlink,
+        good_probe,
         fixture,
     )
-    verify_otp_unchanged(pre_otp_jlink, good_jlink, "good-boot")
+    verify_otp_unchanged(pre_otp_probe, good_probe, "good-boot")
 
     verify_dfu_drop_hil_transcript(
         _extract_case_block(combined, "UART", "wrong_key"),
-        wrong_jlink,
+        wrong_probe,
         "wrong-key",
     )
-    verify_otp_unchanged(pre_otp_jlink, wrong_jlink, "wrong-key")
+    verify_otp_unchanged(pre_otp_probe, wrong_probe, "wrong-key")
 
     verify_dfu_drop_hil_transcript(
         _extract_case_block(combined, "UART", "tampered_ciphertext"),
-        tamper_jlink,
+        tamper_probe,
         "tampered-ciphertext",
     )
-    verify_otp_unchanged(pre_otp_jlink, tamper_jlink, "tampered-ciphertext")
+    verify_otp_unchanged(pre_otp_probe, tamper_probe, "tampered-ciphertext")
     print(
         "HIL PASS: encrypted Slot A booted (MRAM stayed ciphertext at rest), "
         "wrong-key and tampered-ciphertext images scrubbed SRAM and dropped cleanly to DFU, "
@@ -693,28 +651,29 @@ def run_hil_bench(args: argparse.Namespace, repo_root: Path) -> None:
     )
 
 
-def _format_jlink_mem32(base_addr: int, words: list[int]) -> str:
-    """Format synthetic J-Link ``mem32`` output lines for offline self-test."""
-    lines: list[str] = []
-    for off in range(0, len(words), 4):
-        chunk = " ".join(f"{w:08X}" for w in words[off : off + 4])
-        lines.append(f"{base_addr + off * 4:08X} = {chunk}")
+def _format_probe_mem32(base_addr: int, words: list[int]) -> str:
+    """Format synthetic ``ra8_probe memprobe read32 --text`` lines for offline self-test."""
+    lines = [f"{base_addr + idx * 4:08X} = {word:08X}" for idx, word in enumerate(words)]
     return "\n".join(lines) + "\n"
 
 
 def _selftest_runner_generation() -> None:
-    """Verify generated star runner uses J-Link V9.42 commander script, sudo, and bench.sh."""
+    """Verify generated star runner uses ``ra8_probe``, sudo, and ``bench.sh``."""
     dummy_args = argparse.Namespace(
         uart=base_hil.DEFAULT_UART,
         timeout=15,
-        jlink_sn=base_hil.DEFAULT_JLINK_SN,
-        jlink_device=base_hil.DEFAULT_JLINK_DEVICE,
+        probe_bin=base_hil.DEFAULT_PROBE_BIN,
+        serial=base_hil.DEFAULT_PROBE_SERIAL,
+        target=base_hil.DEFAULT_TARGET,
     )
     runner_src = _star_encrypted_runner_source(dummy_args, [])
-    _require("-SelectEmuBySN" in runner_src, "runner missing -SelectEmuBySN")
-    _require("-commanderscript" in runner_src, "runner missing -commanderscript")
-    _require("'-USB'" not in runner_src, "runner must not pass broken -USB flag")
-    _require("si SWD" in runner_src and "connect" in runner_src, "runner missing SWD connect")
+    _require("ra8_probe" in runner_src, "runner missing ra8_probe binary path")
+    _require("'memprobe', 'read32'" in runner_src, "runner missing memprobe read32")
+    _require("'memprobe', 'write32'" in runner_src, "runner missing memprobe write32")
+    _require(
+        "'--verify', '--reset', '--run'" in runner_src, "runner missing flash verify/reset/run"
+    )
+    _require("JLinkExe" not in runner_src, "runner must not invoke JLinkExe")
     _require("0x02E076A0" in f"0x{OTP_ENC_KEY_ADDR:08X}", "OTP address must be GP-OTP 0x02E076A0")
 
     sample_qdir = "/var/empty/enc-hil-runner"
@@ -771,7 +730,7 @@ def run_selftest(repo_root: Path) -> None:
         raise RuntimeError(msg)
 
     otp_baseline = [0xB6AFA8A1 + idx for idx in range(OTP_ENC_KEY_WORDS)]
-    pre_otp_jlink = _format_jlink_mem32(OTP_ENC_KEY_ADDR, otp_baseline)
+    pre_otp_probe = _format_probe_mem32(OTP_ENC_KEY_ADDR, otp_baseline)
 
     good_uart = (
         "ra8d2 dfu-bootloader (immutable, 128K @ 0x02000000)\r\n"
@@ -779,28 +738,28 @@ def run_selftest(repo_root: Path) -> None:
         "dfu-bootloader: Slot A -> copy-to-run @0x22020000\r\n"
         f"{enc_emu.PAYLOAD_BANNER_TEXT}\r\n"
     )
-    good_jlink = (
-        _format_jlink_mem32(enc_emu.MARKER_ADDR, [enc_emu.ENCRYPTED_MARKER])
-        + _format_jlink_mem32(
+    good_probe = (
+        _format_probe_mem32(enc_emu.MARKER_ADDR, [enc_emu.ENCRYPTED_MARKER])
+        + _format_probe_mem32(
             enc_emu.RUN_BASE, _bytes_to_u32_words(fixture.plaintext_body, enc_emu.DUMP_WORDS)
         )
-        + _format_jlink_mem32(
+        + _format_probe_mem32(
             enc_emu.SLOT_A_BASE, _bytes_to_u32_words(fixture.good_encrypted, enc_emu.DUMP_WORDS)
         )
-        + _format_jlink_mem32(
+        + _format_probe_mem32(
             enc_emu.SLOT_A_BASE + body_len,
             [enc_emu.ENVELOPE_MAGIC, enc_emu.ENVELOPE_VERSION, enc_emu.ENVELOPE_FLAGS, body_len],
         )
-        + pre_otp_jlink
+        + pre_otp_probe
     )
-    verify_good_hil_transcript(good_uart, good_jlink, fixture)
-    verify_otp_unchanged(pre_otp_jlink, good_jlink, "selftest-good")
+    verify_good_hil_transcript(good_uart, good_probe, fixture)
+    verify_otp_unchanged(pre_otp_probe, good_probe, "selftest-good")
 
     mutated_otp = list(otp_baseline)
     mutated_otp[0] ^= 0x00000001
     try:
         verify_otp_unchanged(
-            pre_otp_jlink, _format_jlink_mem32(OTP_ENC_KEY_ADDR, mutated_otp), "selftest-mutated"
+            pre_otp_probe, _format_probe_mem32(OTP_ENC_KEY_ADDR, mutated_otp), "selftest-mutated"
         )
     except RuntimeError:
         pass
@@ -815,13 +774,13 @@ def run_selftest(repo_root: Path) -> None:
         "dfu-bootloader: no bootable slot -- entering DFU\r\n"
         "dfu-bootloader: DFU device up on USB-FS, awaiting DFU_DNLOAD...\r\n"
     )
-    drop_jlink = (
-        _format_jlink_mem32(enc_emu.MARKER_ADDR, [0])
-        + _format_jlink_mem32(enc_emu.RUN_BASE, [0] * enc_emu.DUMP_WORDS)
-        + pre_otp_jlink
+    drop_probe = (
+        _format_probe_mem32(enc_emu.MARKER_ADDR, [0])
+        + _format_probe_mem32(enc_emu.RUN_BASE, [0] * enc_emu.DUMP_WORDS)
+        + pre_otp_probe
     )
-    verify_dfu_drop_hil_transcript(drop_uart, drop_jlink, "selftest-wrong-key")
-    verify_otp_unchanged(pre_otp_jlink, drop_jlink, "selftest-wrong-key")
+    verify_dfu_drop_hil_transcript(drop_uart, drop_probe, "selftest-wrong-key")
+    verify_otp_unchanged(pre_otp_probe, drop_probe, "selftest-wrong-key")
     _selftest_runner_generation()
     print(
         "selftest PASS: encrypted HEX MRAM guard, GP-OTP invariance, star runner, and verifiers OK."
@@ -879,8 +838,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--star-host", default=os.environ.get("PI_HOST", "hil-host.example"))
     ap.add_argument("--uart", default=base_hil.DEFAULT_UART)
-    ap.add_argument("--jlink-sn", default=base_hil.DEFAULT_JLINK_SN)
-    ap.add_argument("--jlink-device", default=base_hil.DEFAULT_JLINK_DEVICE)
+    ap.add_argument("--probe-bin", default=base_hil.DEFAULT_PROBE_BIN)
+    ap.add_argument("--serial", default=base_hil.DEFAULT_PROBE_SERIAL)
+    ap.add_argument("--target", default=base_hil.DEFAULT_TARGET)
     ap.add_argument("--timeout", type=int, default=30)
     args = ap.parse_args(argv)
 

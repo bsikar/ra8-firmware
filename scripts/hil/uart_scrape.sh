@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Brighton Sikarskie
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
 #
-# Flash an ELF image via SEGGER J-Link (stripping .option_setting* sections)
+# Flash an ELF image via native `ra8_probe` (with Option-Setting/OTP safety fence)
 # and scrape the board's UART VCOM device for HIL_EXPECT / HIL_EXPECT_NEGATIVE.
 
 if [[ "$-" == *p* ]]; then
@@ -68,9 +68,9 @@ Usage: uart_scrape.sh --elf <path> --expect <string> [options]
   --expect-negative <regex>     Extended regex of disallowed UART output
   --timeout <seconds>           Observation timeout in seconds (default: 10)
   --baud <rate>                 UART baud rate (default: 115200)
-  --serial-dev <path>           Serial device path (default for ek-ra8d2 J-Link VCOM)
+  --serial-dev <path>           Serial device path (default for ek-ra8d2 probe VCOM)
   --board <id>                  Board ID (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
-  --serial <sn>                 Override J-Link USB serial number
+  --serial <sn>                 Override probe USB serial number
   --short-ok                    Allow expected banners shorter than 12 chars
   --selftest                    Run PTY-based UART scrape selftests
   -h, --help                    Show this help message
@@ -84,59 +84,56 @@ require_arg() {
   fi
 }
 
-find_objcopy() {
-  if [ -n "${RA8_OBJCOPY:-}" ] && [ -x "$RA8_OBJCOPY" ]; then
-    printf '%s\n' "$RA8_OBJCOPY"
-    return 0
-  fi
-  if command -v arm-none-eabi-objcopy >/dev/null 2>&1; then
-    command -v arm-none-eabi-objcopy
-    return 0
-  fi
-  local cand
-  for cand in /opt/arm-gnu-toolchain-*/bin/arm-none-eabi-objcopy \
-    "${HOME:-}/opt"/arm-gnu-toolchain-*/bin/arm-none-eabi-objcopy; do
-    if [ -x "$cand" ]; then
-      printf '%s\n' "$cand"
+resolve_probe_bin() {
+  if [ -n "${RA8_PROBE_BIN:-}" ]; then
+    if [ -x "$RA8_PROBE_BIN" ] || command -v "$RA8_PROBE_BIN" >/dev/null 2>&1; then
+      printf '%s\n' "$RA8_PROBE_BIN"
       return 0
     fi
-  done
-  for cand in llvm-objcopy objcopy; do
-    if command -v "$cand" >/dev/null 2>&1; then
-      command -v "$cand"
-      return 0
-    fi
-  done
-  return 1
+    printf 'uart_scrape.sh: RA8_PROBE_BIN not executable: %s\n' "$RA8_PROBE_BIN" >&2
+    return 2
+  fi
+  if [ -x /usr/local/bin/ra8_probe ]; then
+    printf '/usr/local/bin/ra8_probe\n'
+    return 0
+  fi
+  if command -v ra8_probe >/dev/null 2>&1; then
+    command -v ra8_probe
+    return 0
+  fi
+  printf 'uart_scrape.sh: ra8_probe not found in /usr/local/bin/ra8_probe or PATH (set RA8_PROBE_BIN)\n' >&2
+  return 2
 }
 
-run_jlink() {
-  local cmd_file="$1" log_file="$2"
-  local jlink_bin="${RA8_JLINK_EXE:-JLinkExe}"
-  local -a args=(-nogui 1 -SelectEmuBySN "$serial" -commanderscript "$cmd_file")
+run_probe_flash() {
+  local target_elf="$1" probe_target="$2" log_file="$3"
+  local probe_bin=""
+  probe_bin="$(resolve_probe_bin)" || return $?
+  local -a args=(flash "$target_elf" --target "$probe_target" --serial "$serial" --verify --reset --run)
 
-  if [ -n "${RA8_JLINK_EXE:-}" ]; then
-    "$jlink_bin" "${args[@]}" >"$log_file" 2>&1 || true
-    return 0
+  local rc=0
+  if [ -n "${RA8_PROBE_BIN:-}" ]; then
+    "$probe_bin" "${args[@]}" >"$log_file" 2>&1 || rc=$?
+    return "$rc"
   fi
   if id -nG 2>/dev/null | grep -qw "ra8-probe" || [ "$(id -u)" -eq 0 ]; then
-    "$jlink_bin" "${args[@]}" >"$log_file" 2>&1 || true
+    "$probe_bin" "${args[@]}" >"$log_file" 2>&1 || rc=$?
   elif sudo -n true >/dev/null 2>&1; then
-    { sudo -n "$jlink_bin" "${args[@]}"; } >"$log_file" 2>&1 || true
+    { sudo -n "$probe_bin" "${args[@]}"; } >"$log_file" 2>&1 || rc=$?
   else
-    "$jlink_bin" "${args[@]}" >"$log_file" 2>&1 || true
+    "$probe_bin" "${args[@]}" >"$log_file" 2>&1 || rc=$?
   fi
+  return "$rc"
 }
 
 run_local_scrape() {
   local target_elf="$1"
-  local objcopy_bin="" tmp_dir="" stripped_hex="" cmd_file="" jlink_log="" uart_log=""
-  local jlink_device=""
+  local tmp_dir="" probe_log="" uart_log="" probe_target=""
 
   case "$board" in
-    ek-ra8d2) jlink_device="R7KA8D2KF_CPU0" ;;
-    fpb-ra8e1) jlink_device="R7FA8E1AF" ;;
-    fpb-ra4t1) jlink_device="R7FA4T1BB" ;;
+    ek-ra8d2 | ra8d2) probe_target="ra8d2" ;;
+    fpb-ra8e1 | ra8e1) probe_target="ra8e1" ;;
+    fpb-ra4t1 | ra4t1) probe_target="ra4t1" ;;
     *)
       printf 'uart_scrape.sh: unsupported board %s\n' "$board" >&2
       return 2
@@ -165,34 +162,8 @@ run_local_scrape() {
   }
   trap cleanup_uart_local EXIT RETURN
 
-  stripped_hex="${tmp_dir}/firmware_mram.hex"
-  cmd_file="${tmp_dir}/flash.jlink"
-  jlink_log="${tmp_dir}/jlink.log"
+  probe_log="${tmp_dir}/probe.log"
   uart_log="${tmp_dir}/uart.log"
-
-  if objcopy_bin="$(find_objcopy)"; then
-    "$objcopy_bin" --remove-section=.option_setting* -O ihex "$target_elf" "$stripped_hex"
-  elif [ -f "${target_elf%.elf}.hex" ]; then
-    cp -f "${target_elf%.elf}.hex" "$stripped_hex"
-  else
-    printf 'uart_scrape.sh: arm-none-eabi-objcopy not found to convert ELF %s\n' "$target_elf" >&2
-    return 2
-  fi
-
-  cat >"$cmd_file" <<EOF
-device ${jlink_device}
-si SWD
-speed 1000
-connect
-halt
-w2 0x4001E3FA 0xA502
-w1 0x4001EA90 0x00
-w2 0x4001E3FA 0xA500
-loadfile ${stripped_hex}
-r
-g
-q
-EOF
 
   if [ "${RA8_UART_SKIP_STTY:-0}" != "1" ]; then
     stty -F "$serial_dev" "$baud" raw -echo
@@ -208,16 +179,11 @@ EOF
   _ra8_uart_reader_pid=$!
   sleep 0.2
 
-  run_jlink "$cmd_file" "$jlink_log"
-
-  if grep -qE '\*\*\*\*\*\* Error|Cannot connect to the probe|could not be halted|RAMCode did not respond|Writing target memory failed' "$jlink_log"; then
-    printf 'uart_scrape.sh: J-Link error while flashing %s:\n' "$target_elf" >&2
-    tail -n 20 "$jlink_log" >&2
-    return 1
-  fi
-  if ! grep -qE 'Programming flash.*Done\.|Skipped\. Contents already match' "$jlink_log"; then
-    printf 'uart_scrape.sh: J-Link flash completion marker missing for %s:\n' "$target_elf" >&2
-    tail -n 20 "$jlink_log" >&2
+  local flash_rc=0
+  run_probe_flash "$target_elf" "$probe_target" "$probe_log" || flash_rc=$?
+  if [ "$flash_rc" -ne 0 ]; then
+    printf 'uart_scrape.sh: ra8_probe flash error (rc=%d) while flashing %s:\n' "$flash_rc" "$target_elf" >&2
+    tail -n 20 "$probe_log" >&2
     return 1
   fi
 
@@ -277,27 +243,16 @@ run_selftest() {
   trap cleanup_uart_st EXIT RETURN
 
   local fake_elf="${tmp_dir}/app.elf"
-  local fake_objcopy="${tmp_dir}/objcopy"
-  local fake_jlink="${tmp_dir}/jlink"
+  local fake_probe="${tmp_dir}/fake_probe"
   local pty_info="${tmp_dir}/pty.txt"
 
   printf 'FAKE-ELF' >"$fake_elf"
-  cat >"$fake_objcopy" <<'EOF'
+  cat >"$fake_probe" <<'EOF'
 #!/bin/sh
-out=""
-for arg in "$@"; do
-  out="$arg"
-done
-printf ':00000001FF\n' >"$out"
+echo "flashed 4096 bytes (1 segments, stripped=0) to ra8d2"
+exit "${FAKE_PROBE_RC:-0}"
 EOF
-  chmod +x "$fake_objcopy"
-
-  cat >"$fake_jlink" <<'EOF'
-#!/bin/sh
-echo "Programming flash...Done."
-exit 0
-EOF
-  chmod +x "$fake_jlink"
+  chmod +x "$fake_probe"
 
   # Spawn a helper holding a PTY pair and writing payload once a reader attaches.
   start_pty_emitter() {
@@ -329,7 +284,7 @@ PY
   start_pty_emitter $'hello, ra8d2!\r\n' "$pty_info"
   local tty_dev
   tty_dev="$(cat "$pty_info")"
-  RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
+  RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" \
     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
     --expect-negative "HardFault|FAIL" --timeout 3 --serial-dev "$tty_dev" >/dev/null
   kill "$_ra8_uart_st_pid" 2>/dev/null || true
@@ -340,7 +295,7 @@ PY
   rm -f "$pty_info"
   start_pty_emitter $'hello, ra8d2!\r\nHardFault detected\r\n' "$pty_info"
   tty_dev="$(cat "$pty_info")"
-  if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
+  if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" \
     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
     --expect-negative "HardFault|FAIL" --timeout 3 --serial-dev "$tty_dev" >/dev/null 2>&1; then
     echo "FAIL: negative regex did not reject matching output" >&2
@@ -354,7 +309,7 @@ PY
   rm -f "$pty_info"
   start_pty_emitter $'booting...\r\n' "$pty_info"
   tty_dev="$(cat "$pty_info")"
-  if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
+  if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" \
     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
     --timeout 1 --serial-dev "$tty_dev" >/dev/null 2>&1; then
     echo "FAIL: timeout did not fail when expected banner was absent" >&2
@@ -364,7 +319,21 @@ PY
   wait "$_ra8_uart_st_pid" 2>/dev/null || true
   _ra8_uart_st_pid=""
 
-  # 4. Missing value for --expect-negative must exit cleanly with usage code 2.
+  # 4. ra8_probe flash safety-fence failure -> FAIL
+  rm -f "$pty_info"
+  start_pty_emitter $'hello, ra8d2!\r\n' "$pty_info"
+  tty_dev="$(cat "$pty_info")"
+  if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" FAKE_PROBE_RC=3 \
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
+    --timeout 1 --serial-dev "$tty_dev" >/dev/null 2>&1; then
+    echo "FAIL: ra8_probe safety-fence failure did not fail" >&2
+    return 1
+  fi
+  kill "$_ra8_uart_st_pid" 2>/dev/null || true
+  wait "$_ra8_uart_st_pid" 2>/dev/null || true
+  _ra8_uart_st_pid=""
+
+  # 5. Missing value for --expect-negative must exit cleanly with usage code 2.
   local rc=0
   "$0" --elf "$fake_elf" --expect "hello, ra8d2!" --expect-negative >/dev/null 2>&1 || rc=$?
   if [ "$rc" -ne 2 ]; then
@@ -372,7 +341,7 @@ PY
     return 1
   fi
 
-  echo "uart_scrape.sh --selftest: PASS (positive match, negative-regex reject, timeout reject, arg validation)"
+  echo "uart_scrape.sh --selftest: PASS (positive match, negative-regex reject, timeout reject, flash-fence reject, arg validation)"
 }
 
 elf_path=""
@@ -476,9 +445,9 @@ fi
 
 if [ -z "$serial" ]; then
   case "$board" in
-    ek-ra8d2) serial="${RA8_HIL_SERIAL_EK_RA8D2:-${JLINK_SN:-}}" ;;
-    fpb-ra8e1) serial="${RA8_HIL_SERIAL_FPB_RA8E1:-${JLINK_SN:-}}" ;;
-    fpb-ra4t1) serial="${RA8_HIL_SERIAL_FPB_RA4T1:-${JLINK_SN:-}}" ;;
+    ek-ra8d2) serial="${RA8_HIL_SERIAL_EK_RA8D2:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}" ;;
+    fpb-ra8e1) serial="${RA8_HIL_SERIAL_FPB_RA8E1:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}" ;;
+    fpb-ra4t1) serial="${RA8_HIL_SERIAL_FPB_RA4T1:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}" ;;
     *)
       printf 'uart_scrape.sh: unknown board %s (specify --serial)\n' "$board" >&2
       exit 2
@@ -487,7 +456,7 @@ if [ -z "$serial" ]; then
 fi
 
 if [ -z "$serial" ]; then
-  printf 'uart_scrape.sh: J-Link serial required for board %s (pass --serial or set RA8_HIL_SERIAL / JLINK_SN)\n' "$board" >&2
+  printf 'uart_scrape.sh: probe serial required for board %s (pass --serial or set RA8_HIL_SERIAL / RA8_PROBE_SERIAL / JLINK_SN)\n' "$board" >&2
   exit 2
 fi
 
@@ -501,7 +470,7 @@ if [ -z "$serial_dev" ]; then
 fi
 
 is_local_pi=0
-if [ "${RA8_HIL_LOCAL:-0}" = "1" ] || [ -n "${RA8_JLINK_EXE:-}" ] || { command -v JLinkExe >/dev/null 2>&1 && [ -d /etc/ra8-ci ]; }; then
+if [ "${RA8_HIL_LOCAL:-0}" = "1" ] || [ -n "${RA8_PROBE_BIN:-}" ] || { { [ -x /usr/local/bin/ra8_probe ] || command -v ra8_probe >/dev/null 2>&1; } && [ -d /etc/ra8-ci ]; }; then
   is_local_pi=1
 fi
 

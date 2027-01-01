@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Brighton Sikarskie
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
 #
-# Flash an Ethernet firmware image via SEGGER J-Link, configure the isolated
+# Flash an Ethernet firmware image via native `ra8_probe`, configure the isolated
 # bench NIC via ra8-hil-privileged net-prepare/net-cleanup, wait for ICMP reachability,
 # and verify byte-exact TCP/UDP/HTTP traffic.
 
@@ -76,7 +76,7 @@ Usage: eth_tcp.sh --elf <path> --board-ip <ip> --port <port> --proto <tcp|udp|ht
   --boot-timeout <s>       Seconds to wait for ICMP ping readiness (default: 25)
   --probe-timeout <s>      Seconds for wire echo/HTTP probe (default: 15)
   --board <id>             Board ID (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
-  --serial <sn>            Override J-Link USB serial number
+  --serial <sn>            Override probe USB serial number
   --selftest               Run offline loopback TCP/UDP/HTTP selftests
   -h, --help               Show this help message
 USAGE_EOF
@@ -190,13 +190,12 @@ PY_EOF
 
 run_eth_test() {
   local target_elf="$1" board_ip="$2" port="$3" proto="$4" payload_bytes="$5" boot_timeout_s="$6" probe_timeout_s="$7" board="$8" serial="$9"
-  local jlink_device="" tmp_dir="" stripped_hex="" cmd_file="" jlink_log="" uart_log=""
+  local tmp_dir="" probe_log="" uart_log=""
   local uart_dev="${RA8_UART_DEV:-/dev/serial/by-id/usb-SEGGER_J-Link_${serial}-if00}"
   local uart_active=0
   local priv_helper="${RA8_HIL_PRIVILEGED:-/usr/local/libexec/ra8-hil-privileged}"
   local iface="${RA8_ETH_IFACE:-}"
 
-  jlink_device="$(ra8_hil_jlink_device "$board")"
   _ra8_eth_tmp="$(mktemp -d "${TMPDIR:-/tmp}/ra8_eth_tcp.XXXXXX")"
   tmp_dir="$_ra8_eth_tmp"
   _ra8_eth_net_prepared=0
@@ -244,29 +243,8 @@ run_eth_test() {
     sleep 0.2
   fi
 
-  stripped_hex="${tmp_dir}/firmware_mram.hex"
-  cmd_file="${tmp_dir}/eth.jlink"
-  jlink_log="${tmp_dir}/jlink.log"
-  ra8_hil_strip_elf_to_hex "$target_elf" "$stripped_hex"
-
-  cat >"$cmd_file" <<JLINK_ETH_EOF
-device ${jlink_device}
-si SWD
-speed 4000
-RSetType 0
-connect
-halt
-w2 0x4001E3FA 0xA502
-w1 0x4001EA90 0x00
-w2 0x4001E3FA 0xA500
-loadfile ${stripped_hex}
-r
-g
-q
-JLINK_ETH_EOF
-
-  ra8_hil_run_jlink "$serial" "$cmd_file" "$jlink_log" 60
-  ra8_hil_check_flash_log "$jlink_log" "eth_tcp.sh"
+  probe_log="${tmp_dir}/probe.log"
+  ra8_hil_flash_image "$board" "$serial" "$target_elf" "$probe_log" 60 "eth_tcp.sh"
 
   if [ "${RA8_ETH_SKIP_PRIVILEGED:-0}" != "1" ]; then
     sudo -n -- "$priv_helper" net-neigh-flush >/dev/null 2>&1 || true
@@ -344,7 +322,7 @@ JLINK_ETH_EOF
 }
 
 run_selftest() {
-  local tmp_dir="" fake_elf="" fake_objcopy="" fake_jlink="" info_file="" srv_pid=""
+  local tmp_dir="" fake_elf="" fake_probe="" info_file="" srv_pid=""
   _ra8_eth_st_tmp="$(mktemp -d "${TMPDIR:-/tmp}/ra8_eth_selftest.XXXXXX")"
   tmp_dir="$_ra8_eth_st_tmp"
   _ra8_eth_st_pid=""
@@ -360,19 +338,12 @@ run_selftest() {
 
   fake_elf="${tmp_dir}/rtos_tcpip_tcp_echo.elf"
   : >"$fake_elf"
-  fake_objcopy="${tmp_dir}/fake_objcopy.sh"
-  cat >"$fake_objcopy" <<'SH'
+  fake_probe="${tmp_dir}/fake_probe.sh"
+  cat >"$fake_probe" <<'SH'
 #!/bin/bash -p
-printf ':00000001FF\n' >"${@: -1}"
+printf 'flashed 4096 bytes (1 segments, stripped=0) to ra8d2\n'
 SH
-  chmod +x "$fake_objcopy"
-
-  fake_jlink="${tmp_dir}/fake_jlink.sh"
-  cat >"$fake_jlink" <<'SH'
-#!/bin/bash -p
-printf 'Programming flash [100%%] Done.\n'
-SH
-  chmod +x "$fake_jlink"
+  chmod +x "$fake_probe"
 
   info_file="${tmp_dir}/ports.txt"
   python3 - "$info_file" <<'PY_SRV' &
@@ -438,13 +409,13 @@ PY_SRV
   done
   read -r tcp_port udp_port http_port <"$info_file"
 
-  RA8_ETH_SKIP_PRIVILEGED=1 RA8_ETH_SKIP_UART=1 RA8_ETH_SKIP_PING=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
+  RA8_ETH_SKIP_PRIVILEGED=1 RA8_ETH_SKIP_UART=1 RA8_ETH_SKIP_PING=1 RA8_PROBE_BIN="$fake_probe" \
     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --board-ip 127.0.0.1 --port "$tcp_port" --proto tcp --payload-bytes 256 >/dev/null
 
-  RA8_ETH_SKIP_PRIVILEGED=1 RA8_ETH_SKIP_UART=1 RA8_ETH_SKIP_PING=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
+  RA8_ETH_SKIP_PRIVILEGED=1 RA8_ETH_SKIP_UART=1 RA8_ETH_SKIP_PING=1 RA8_PROBE_BIN="$fake_probe" \
     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --board-ip 127.0.0.1 --port "$udp_port" --proto udp --payload-bytes 128 >/dev/null
 
-  RA8_ETH_SKIP_PRIVILEGED=1 RA8_ETH_SKIP_UART=1 RA8_ETH_SKIP_PING=1 RA8_OBJCOPY="$fake_objcopy" RA8_JLINK_EXE="$fake_jlink" \
+  RA8_ETH_SKIP_PRIVILEGED=1 RA8_ETH_SKIP_UART=1 RA8_ETH_SKIP_PING=1 RA8_PROBE_BIN="$fake_probe" \
     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --board-ip 127.0.0.1 --port "$http_port" --proto http >/dev/null
 
   printf 'eth_tcp.sh --selftest: all checks passed\n'

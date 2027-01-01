@@ -53,6 +53,30 @@ assert_eq \
   "${TMP_DIR}/usb-SEGGER_J-Link_000000000002-if00" \
   "serial hint disambiguates two probes"
 
+# 1b. CMSIS-DAP VCOM globs alongside SEGGER J-Link OB VCOM
+DAP_DIR="${TMP_DIR}/dap"
+mkdir -p "$DAP_DIR"
+touch "${DAP_DIR}/usb-ARM_DAPLink_CMSIS-DAP_0001A2B3C4D5-if01"
+assert_eq \
+  "$(ra8_tty_by_id "${DAP_DIR}/usb-SEGGER_J-Link_*-if00 ${DAP_DIR}/usb-*CMSIS-DAP*-if*")" \
+  "${DAP_DIR}/usb-ARM_DAPLink_CMSIS-DAP_0001A2B3C4D5-if01" \
+  "single CMSIS-DAP VCOM match"
+
+touch "${DAP_DIR}/usb-SEGGER_J-Link_000000000009-if00"
+dap_ambig_err="${TMP_DIR}/dap_ambig.err"
+dap_ambig_out="$(ra8_tty_by_id "${DAP_DIR}/usb-SEGGER_J-Link_*-if00 ${DAP_DIR}/usb-*CMSIS-DAP*-if*" 2>"$dap_ambig_err")"
+assert_eq "$dap_ambig_out" "" "SEGGER + CMSIS-DAP without hint is ambiguous"
+grep -q "ambiguous -- 2 devices" "$dap_ambig_err" || {
+  echo "FAIL: SEGGER + CMSIS-DAP ambiguous match missing stderr message" >&2
+  exit 1
+}
+pass=$((pass + 1))
+
+assert_eq \
+  "$(ra8_tty_by_id "${DAP_DIR}/usb-SEGGER_J-Link_*-if00 ${DAP_DIR}/usb-*CMSIS-DAP*-if*" "0001A2B3C4D5")" \
+  "${DAP_DIR}/usb-ARM_DAPLink_CMSIS-DAP_0001A2B3C4D5-if01" \
+  "serial hint picks CMSIS-DAP over SEGGER"
+
 # 2. ra8_tty_resolve: explicit env overrides win immediately
 assert_eq \
   "$(RA8_CONSOLE_TTY=/dev/ttyFAKE0 ra8_tty_resolve console)" \

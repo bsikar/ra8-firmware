@@ -30,6 +30,7 @@ Usage: run_hil_suite.sh --board <id> (--manifest <file> | --lane <name> | --case
   --lease-duration <dur>           Lease duration per grant (default: manifest lease_duration or 30m)
   --why <reason>                   Lease reason string (default: "hil suite")
   --ra8-ci <bin>                   ra8-ci binary path (default: ${RA8_CI_BIN:-/usr/local/bin/ra8-ci})
+  --ra8-probe <bin>                ra8_probe binary override (exported as RA8_PROBE_BIN)
   --probe-script <path>            Memprobe script path (default: sibling jlink_memprobe.sh)
   --uart-script <path>             UART scrape script path (default: sibling uart_scrape.sh)
   --rtt-script <path>              RTT scrape script path (default: sibling rtt_scrape.sh)
@@ -71,6 +72,7 @@ lease_class="ci"
 lease_duration=""
 why="hil suite"
 ra8_ci="${RA8_CI_BIN:-/usr/local/bin/ra8-ci}"
+ra8_probe_bin="${RA8_PROBE_BIN:-}"
 probe_script="${script_dir}/jlink_memprobe.sh"
 uart_script="${script_dir}/uart_scrape.sh"
 rtt_script="${script_dir}/rtt_scrape.sh"
@@ -183,6 +185,11 @@ while [ "$#" -gt 0 ]; do
       ra8_ci="$2"
       shift 2
       ;;
+    --ra8-probe)
+      require_arg "$1" "${2:-}"
+      ra8_probe_bin="$2"
+      shift 2
+      ;;
     --probe-script)
       require_arg "$1" "${2:-}"
       probe_script="$2"
@@ -281,6 +288,14 @@ fi
 if [ ! -x "$ra8_ci" ] && ! command -v "$ra8_ci" >/dev/null 2>&1; then
   echo "run_hil_suite.sh: ra8-ci executable not found: $ra8_ci" >&2
   exit 2
+fi
+
+if [ -n "$ra8_probe_bin" ]; then
+  if [ ! -x "$ra8_probe_bin" ] && ! command -v "$ra8_probe_bin" >/dev/null 2>&1; then
+    echo "run_hil_suite.sh: ra8_probe executable not found: $ra8_probe_bin" >&2
+    exit 2
+  fi
+  export RA8_PROBE_BIN="$ra8_probe_bin"
 fi
 
 if [ -n "$post_run_check" ] && [ ! -x "$post_run_check" ]; then

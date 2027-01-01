@@ -2,18 +2,24 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
-# flash.sh -- Flash an Intel HEX firmware image to an attached EK-RA8D2 via SEGGER J-Link.
+# flash.sh -- Flash a firmware image (.elf, .hex, or .bin) to an attached RA8 board via ra8_probe.
 #
 # Usage:
-#   ./scripts/dev/flash.sh path/to/firmware.hex      # flash a specific file (preferred)
+#   ./scripts/dev/flash.sh path/to/firmware.hex      # flash a specific image (preferred)
+#   ./scripts/dev/flash.sh path/to/firmware.elf      # flash an ELF directly
 #   ./scripts/dev/flash.sh                           # flash the catalogue's blink app
 #
 # The Just hardware recipe invokes this with the selected app's .hex path
 # (for example, `just apps::hardware::flash blink_hal`).
 #
+# Environment overrides:
+#   RA8_PROBE_BIN     Path to ra8_probe binary (default: ra8_probe in PATH or /usr/local/bin/ra8_probe)
+#   RA8_TARGET        Target board/MCU (default: ek-ra8d2; falls back to JLINK_DEVICE)
+#   RA8_PROBE_SERIAL  Probe USB serial pin for multi-probe benches (falls back to JLINK_SN)
+#
 # Requires:
-#   - J-Link software package with `JLinkExe` in PATH
-#   - EK-RA8D2 plugged in (the on-board J-Link OB handles the SWD link)
+#   - `ra8_probe` (from bsikar/ra8-probe; works over J-Link OB USB or CMSIS-DAP)
+#   - Target board plugged in over USB SWD
 
 if [[ "$-" == *p* ]]; then
   unset -v BASH_ENV ENV
@@ -89,73 +95,45 @@ if [[ "$-" == *p* ]]; then
     exit 1
   fi
 
-  # ---- anti-recovery pre-flash guard ------------------------------------------
-  # Inspect the image + source tree before programming; refuse any lockdown value
-  # in the disable-initialize / DLM-lock / permanent-block-protect option region.
-  if ! command -v JLinkExe &>/dev/null; then
-    echo -e "${RED}Error:${NC} JLinkExe not found in PATH"
-    echo "Install the SEGGER J-Link package from https://www.segger.com/downloads/jlink/"
+  # Resolve native ra8_probe binary (`RA8_PROBE_BIN` override -> PATH -> /usr/local/bin/ra8_probe).
+  # ra8_probe enforces the Option-Setting / GP-OTP / ARC / DLM safety fence
+  # automatically before any SWD non-volatile write.
+  PROBE_BIN=""
+  if [[ -n "${RA8_PROBE_BIN:-}" ]]; then
+    PROBE_BIN="$RA8_PROBE_BIN"
+  elif command -v ra8_probe &>/dev/null; then
+    PROBE_BIN="$(command -v ra8_probe)"
+  elif [[ -x /usr/local/bin/ra8_probe ]]; then
+    PROBE_BIN="/usr/local/bin/ra8_probe"
+  fi
+  if [[ -z "$PROBE_BIN" ]] || ! command -v "$PROBE_BIN" &>/dev/null; then
+    echo -e "${RED}Error:${NC} ra8_probe not found in PATH or /usr/local/bin/ra8_probe"
+    echo "Build and install from bsikar/ra8-probe, or set RA8_PROBE_BIN=/path/to/ra8_probe"
     exit 1
   fi
 
   case "$HEX" in
     *[[:cntrl:]]* | *'"'*)
-      echo -e "${RED}Error:${NC} unsupported control or quote character in HEX path" >&2
+      echo -e "${RED}Error:${NC} unsupported control or quote character in image path" >&2
       exit 1
       ;;
   esac
 
-  echo -e "${GREEN}=== Flashing ${HEX} ===${NC}"
+  TARGET="${RA8_TARGET:-${JLINK_DEVICE:-ek-ra8d2}}"
+  PROBE_SERIAL="${RA8_PROBE_SERIAL:-${JLINK_SN:-}}"
+  FLASH_ARGS=(flash "$HEX" --target "$TARGET" --verify --reset --run)
+  if [[ -n "$PROBE_SERIAL" ]]; then
+    FLASH_ARGS+=(--serial "$PROBE_SERIAL")
+  fi
 
-  TMP_SCRIPT="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8_jlink_cmd.XXXXXX")"
-  LOG=""
-  trap 'rm -f "$TMP_SCRIPT" "$LOG"' EXIT INT TERM
-
-  # Notes on the device string:
-  #   - `R7KA8D2KF_CPU0` is the JLink-recognised name for the EK-RA8D2 part
-  #     (CPU0 = the Cortex-M85). This must be used instead of `CORTEX-M85`,
-  #     because the generic core name causes JLink to bring up the device-
-  #     selection GUI on macOS even with `-nogui 1`, and (worse) skips the
-  #     RA-specific flash algorithm so MRAM writes silently fail.
-  #   - `-nogui 1` suppresses the "Target device settings" picker.
-  #   - We do NOT pin `-SelectEmuBySN`: the on-board J-Link OB's serial
-  #     number changes when the USB cable or hub re-enumerates, and a
-  #     stale pin silently "succeeds" (JLinkExe always exits 0) while
-  #     actually skipping every command -- which means an old MRAM
-  #     image keeps running and looks identical to a fresh flash.
-  cat >"$TMP_SCRIPT" <<EOF
-device R7KA8D2KF_CPU0
-si SWD
-speed 4000
-connect
-halt
-loadfile "$HEX"
-r
-g
-q
-EOF
-
-  LOG="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8_jlink_flash.XXXXXX.log")"
-  if ! JLinkExe -nogui 1 -commanderscript "$TMP_SCRIPT" | tee "$LOG"; then
-    echo -e "${RED}[FAIL]${NC} JLinkExe returned a non-zero exit code"
+  echo -e "${GREEN}=== Flashing ${HEX} (target=${TARGET}) via ra8_probe ===${NC}"
+  if ! "$PROBE_BIN" "${FLASH_ARGS[@]}"; then
+    echo -e "${RED}[FAIL]${NC} ra8_probe flash failed."
+    echo "         Check USB connection, run 'ra8_probe list', or pin RA8_PROBE_SERIAL in .env."
     exit 1
   fi
 
-  # JLinkExe always exits 0, even when the probe never connected.  Scan
-  # the captured log for the connection-failure signature; bail out
-  # loudly so a stale MRAM image cannot pass for a successful flash.
-  if grep -qE 'Connecting to J-Link via USB\.\.\.FAILED|Cannot connect to J-Link' "$LOG"; then
-    echo -e "${RED}[FAIL]${NC} J-Link probe not reachable -- nothing was flashed."
-    echo "         Check the USB cable on the J-Link OB port (not the USB-Device port),"
-    echo "         and confirm 'JLinkExe' alone can run 'connect' successfully."
-    exit 1
-  fi
-  if grep -qE 'verify failed|Verify failed|Programming failed' "$LOG"; then
-    echo -e "${RED}[FAIL]${NC} Flash verify failed -- MRAM image does not match the hex."
-    exit 1
-  fi
-
-  echo -e "${GREEN}[DONE]${NC} Flashed $HEX"
+  echo -e "${GREEN}[DONE]${NC} Flashed and verified $HEX"
 else
   [[ "$-" == *p* ]]
 fi
