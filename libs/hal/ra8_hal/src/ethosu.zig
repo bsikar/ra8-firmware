@@ -5,6 +5,7 @@
 //! (`internal/ethosu.zig`, RA8FW-573, RA8FW-2466) with D-cache clean/invalidate
 //! maintenance, optional IRQ completion path, and injectable `Hooks` for host testing.
 
+const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const hw_cache = @import("hw_cache.zig");
 const shim = @import("internal/ethosu.zig");
@@ -74,14 +75,18 @@ inline fn ra8_npu_wait_irq() u16 {
     const target = @import("npu.zig").ra8_npu_wait_irq;
     return common.coerceRet(u16, target());
 }
+const is_freestanding_arm = builtin.os.tag == .freestanding and builtin.cpu.arch.isArm();
+
 inline fn cleanRange(addr: ?*const anyopaque, size: u32) u16 {
     if (size == 0 or addr == null) return common.ok;
     if (hooks.dcache_clean) |cb| return cb(addr, size);
+    if (comptime !is_freestanding_arm) return common.ok;
     return hw_cache.dcacheCleanByAddr(addr, size);
 }
 inline fn invalidateRange(addr: ?*const anyopaque, size: u32) u16 {
     if (size == 0 or addr == null) return common.ok;
     if (hooks.dcache_invalidate) |cb| return cb(addr, size);
+    if (comptime !is_freestanding_arm) return common.ok;
     return hw_cache.dcacheInvalidateByAddr(addr, size);
 }
 

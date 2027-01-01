@@ -223,15 +223,14 @@ test "adc init configured: unknown trigger rejected" {
     try std.testing.expectEqual(@as(u32, 0), soc.adc_b.ra8_adc_b_admdr().*);
 }
 
-test "adc init configured: left-aligned rejected" {
+test "adc init configured: left-aligned supported" {
     mocks.ra8_fake_mmap_reset();
 
     var cfg = makeCfg();
     cfg.right_aligned = false;
-    try std.testing.expectEqual(fw_core.err.not_supported, hal.direct.ra8_adc_init_configured(&cfg));
-    try std.testing.expectEqual(@as(u32, 0), soc.adc_b.ra8_adc_b_admdr().*);
+    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
     try std.testing.expectEqual(
-        @as(u32, 0),
+        soc.adc_b.ra8_adclkenr_mask_clken,
         soc.adc_b.ra8_adc_b_adclkenr().* & soc.adc_b.ra8_adclkenr_mask_clken,
     );
 }
