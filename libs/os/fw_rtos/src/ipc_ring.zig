@@ -413,15 +413,18 @@ pub const LocalDoorbell = struct {
     }
 };
 
-/// Hardware RA8 IPC register addresses (`HUM Ch 18`, `0x4002_0000`, `RA8FW-2213`).
-pub const ra8_ipc_sem0_addr: usize = 0x4002_0000; // IPCSEM0 (CPU0->CPU1 doorbell lock)
-pub const ra8_ipc_sem1_addr: usize = 0x4002_0004; // IPCSEM1 (CPU1->CPU0 doorbell lock)
-pub const ra8_ipc0_iset_addr: usize = 0x4002_0104; // IPC0ISET (CPU0 -> CPU1 IRQ)
-pub const ra8_ipc1_iset_addr: usize = 0x4002_0124; // IPC1ISET (CPU1 -> CPU0 IRQ)
+/// Target-supplied hardware IPC MMIO register addresses (registered by the board/SoC
+/// HAL at boot so `fw_rtos` remains silicon-agnostic; zero cross-core `LDREX`/`STREX`
+/// on shared SRAM — `RA8FW-2213`).
+pub const IpcMmioAddrs = struct {
+    sem0_addr: usize = 0,
+    sem1_addr: usize = 0,
+    irq0_set_addr: usize = 0,
+    irq1_set_addr: usize = 0,
+};
 
-/// Optional hardware IPC semaphore/event hooks for host tests; on freestanding ARM
-/// targets, `acquireHwSem`/`releaseHwSem` use RA8 `IPCSEM` registers directly
-/// (zero cross-core `LDREX`/`STREX` on SRAM2 â€” `RA8FW-2213`).
+/// Optional hardware IPC semaphore/event hooks for board HALs and host tests
+/// (zero cross-core `LDREX`/`STREX` on shared SRAM — `RA8FW-2213`).
 pub const IpcHwOps = struct {
     sem_try_lock: *const fn (sem_id: u8) bool,
     sem_unlock: *const fn (sem_id: u8) void,
@@ -429,6 +432,7 @@ pub const IpcHwOps = struct {
 };
 
 var ipc_hw_ops: ?IpcHwOps = null;
+var ipc_mmio_addrs: ?IpcMmioAddrs = null;
 var host_sem_locks: [2]std.atomic.Value(u8) = .{
     std.atomic.Value(u8).init(0),
     std.atomic.Value(u8).init(0),
@@ -441,16 +445,24 @@ pub fn setIpcHwOps(ops: ?IpcHwOps) void {
     ipc_hw_ops = ops;
 }
 
+pub fn setIpcMmioAddrs(addrs: ?IpcMmioAddrs) void {
+    ipc_mmio_addrs = addrs;
+}
+
 fn lockDoorbellSem(sem_id: u8) void {
     if (ipc_hw_ops) |ops| {
         while (!ops.sem_try_lock(sem_id)) {}
         return;
     }
     if (comptime (builtin.os.tag == .freestanding and builtin.cpu.arch.isArm())) {
-        const sem_addr = if (sem_id == 0) ra8_ipc_sem0_addr else ra8_ipc_sem1_addr;
-        const reg: *volatile u32 = @ptrFromInt(sem_addr);
-        // RA8 IPCSEM: reading 0 acquires the hardware semaphore atomically; 1 means busy.
-        while ((reg.* & 1) != 0) {}
+        if (ipc_mmio_addrs) |addrs| {
+            const sem_addr = if (sem_id == 0) addrs.sem0_addr else addrs.sem1_addr;
+            if (sem_addr != 0) {
+                const reg: *volatile u32 = @ptrFromInt(sem_addr);
+                // Hardware IPC semaphore: reading 0 acquires atomically; 1 means busy.
+                while ((reg.* & 1) != 0) {}
+            }
+        }
         return;
     }
     // Host-only mutex guard for multithreaded x86/ARM64 unit tests.
@@ -466,9 +478,13 @@ fn unlockDoorbellSem(sem_id: u8) void {
         return;
     }
     if (comptime (builtin.os.tag == .freestanding and builtin.cpu.arch.isArm())) {
-        const sem_addr = if (sem_id == 0) ra8_ipc_sem0_addr else ra8_ipc_sem1_addr;
-        const reg: *volatile u32 = @ptrFromInt(sem_addr);
-        reg.* = 0; // Writing 0 releases RA8 IPCSEM.
+        if (ipc_mmio_addrs) |addrs| {
+            const sem_addr = if (sem_id == 0) addrs.sem0_addr else addrs.sem1_addr;
+            if (sem_addr != 0) {
+                const reg: *volatile u32 = @ptrFromInt(sem_addr);
+                reg.* = 0; // Writing 0 releases the hardware IPC semaphore.
+            }
+        }
         return;
     }
     host_sem_locks[sem_id & 1].store(0, .release);
@@ -480,8 +496,12 @@ fn signalHardwareIpc(target_cpu: u8) void {
         return;
     }
     if (comptime (builtin.os.tag == .freestanding and builtin.cpu.arch.isArm())) {
-        const iset_addr = if (target_cpu == 1) ra8_ipc0_iset_addr else ra8_ipc1_iset_addr;
-        @as(*volatile u32, @ptrFromInt(iset_addr)).* = 1;
+        if (ipc_mmio_addrs) |addrs| {
+            const iset_addr = if (target_cpu == 1) addrs.irq0_set_addr else addrs.irq1_set_addr;
+            if (iset_addr != 0) {
+                @as(*volatile u32, @ptrFromInt(iset_addr)).* = 1;
+            }
+        }
     }
 }
 
