@@ -590,6 +590,9 @@ jobs:
 
   hil-ek-ra8d2:
     if: >-
+      always() && !cancelled() &&
+      needs.plan.result == 'success' &&
+      needs.eil-ek-ra8d2.result == 'success' &&
       needs.plan.outputs.run == 'true' &&
       needs.plan.outputs.is_test_only_dispatch != 'true' &&
       needs.plan.outputs.run_hil == 'true' &&
@@ -615,6 +618,9 @@ jobs:
 
   hil-fpb-ra8e1:
     if: >-
+      always() && !cancelled() &&
+      needs.plan.result == 'success' &&
+      needs.eil-fpb-ra8e1.result == 'success' &&
       needs.plan.outputs.run == 'true' &&
       needs.plan.outputs.is_test_only_dispatch != 'true' &&
       needs.plan.outputs.run_hil == 'true' &&
@@ -640,6 +646,9 @@ jobs:
 
   hil-fpb-ra4t1:
     if: >-
+      always() && !cancelled() &&
+      needs.plan.result == 'success' &&
+      needs.eil-fpb-ra4t1.result == 'success' &&
       needs.plan.outputs.run == 'true' &&
       needs.plan.outputs.is_test_only_dispatch != 'true' &&
       needs.plan.outputs.run_hil == 'true' &&
