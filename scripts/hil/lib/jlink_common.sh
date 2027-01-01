@@ -40,6 +40,101 @@ ra8_hil_default_serial() {
   return 2
 }
 
+ra8_hil_deployment_field() {
+  local deployment_file="$1" board="$2" field="$3"
+  if [ -z "$deployment_file" ] || [ ! -f "$deployment_file" ] || [ -z "$board" ] || [ -z "$field" ]; then
+    return 1
+  fi
+  python3 - "$deployment_file" "$board" "$field" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+board = sys.argv[2]
+field = sys.argv[3]
+
+in_targets = False
+targets_indent = -1
+in_board = False
+board_indent = -1
+
+for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    if not raw.strip() or raw.lstrip().startswith("#"):
+        continue
+    indent = len(raw) - len(raw.lstrip(" "))
+    stripped = raw.strip()
+    if not in_targets:
+        if stripped == "targets:":
+            in_targets = True
+            targets_indent = indent
+        continue
+    if indent <= targets_indent:
+        break
+    if not in_board:
+        if stripped == f"{board}:":
+            in_board = True
+            board_indent = indent
+        continue
+    if indent <= board_indent:
+        in_board = False
+        if stripped == f"{board}:":
+            in_board = True
+            board_indent = indent
+        continue
+    if stripped.startswith(f"{field}:"):
+        raw_val = stripped.split(":", 1)[1].strip()
+        if raw_val and raw_val[0] not in ('"', "'"):
+            raw_val = raw_val.split("#", 1)[0].strip()
+        val = raw_val.strip("\"'")
+        if val and val.lower() not in ("null", "~"):
+            print(val)
+            sys.exit(0)
+        sys.exit(1)
+
+sys.exit(1)
+PY
+}
+
+ra8_hil_apply_deployment_env() {
+  local deployment_file="$1" board="$2"
+  local existing_serial="" dep_serial="" eff_serial="" dep_uart="" by_id_dir="" by_id_dev=""
+
+  case "$board" in
+    ek-ra8d2) existing_serial="${RA8_HIL_SERIAL_EK_RA8D2:-${RA8_HIL_SERIAL:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}}" ;;
+    fpb-ra8e1) existing_serial="${RA8_HIL_SERIAL_FPB_RA8E1:-${RA8_HIL_SERIAL:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}}" ;;
+    fpb-ra4t1) existing_serial="${RA8_HIL_SERIAL_FPB_RA4T1:-${RA8_HIL_SERIAL:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}}" ;;
+    *) existing_serial="${RA8_HIL_SERIAL:-${RA8_PROBE_SERIAL:-${JLINK_SN:-}}}" ;;
+  esac
+
+  eff_serial="$existing_serial"
+  if [ -z "$eff_serial" ] && [ -n "$deployment_file" ] && [ -f "$deployment_file" ]; then
+    if dep_serial="$(ra8_hil_deployment_field "$deployment_file" "$board" "probe_serial" 2>/dev/null)" && [ -n "$dep_serial" ]; then
+      export RA8_HIL_SERIAL="$dep_serial"
+      eff_serial="$dep_serial"
+    fi
+  fi
+
+  if [ -z "${RA8_CONSOLE_TTY:-}" ] && [ -z "${RA8_HIL_UART_DEV:-}" ]; then
+    if [ -n "$deployment_file" ] && [ -f "$deployment_file" ]; then
+      dep_uart="$(ra8_hil_deployment_field "$deployment_file" "$board" "uart_device" 2>/dev/null || true)"
+      if [ -z "$dep_uart" ]; then
+        dep_uart="$(ra8_hil_deployment_field "$deployment_file" "$board" "console_tty" 2>/dev/null || true)"
+      fi
+    fi
+    if [ -z "$dep_uart" ] && [ -n "$eff_serial" ]; then
+      by_id_dir="${RA8_HIL_SERIAL_BY_ID_DIR:-/dev/serial/by-id}"
+      by_id_dev="${by_id_dir}/usb-SEGGER_J-Link_${eff_serial}-if00"
+      if [ -e "$by_id_dev" ]; then
+        dep_uart="$by_id_dev"
+      fi
+    fi
+    if [ -n "$dep_uart" ]; then
+      export RA8_CONSOLE_TTY="$dep_uart"
+      export RA8_HIL_UART_DEV="$dep_uart"
+    fi
+  fi
+}
+
 ra8_hil_probe_target() {
   local board="$1"
   case "$board" in
