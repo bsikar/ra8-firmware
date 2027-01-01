@@ -589,7 +589,7 @@ test "scoped plan follows zon dependencies and transitive reverse closure" {
     try std.testing.expect(std.mem.indexOf(u8, json, "\"test_mid_b\"") != null);
 }
 
-test "scoped plan tracks pure-Zig modules, @import edges, and fails open when unmapped" {
+test "scoped plan tracks Zig modules, @import edges, and fails open when unmapped" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();

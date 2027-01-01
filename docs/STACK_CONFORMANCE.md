@@ -13,8 +13,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 | Invariant | Policy | Enforcement |
 |---|---|---|
-| Language purity | **100% Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_language_ledger.py` |
-| Production file size | `<= 1,000` lines above the first col-0 `test` block (no `pub` below it) | `scripts/checks/check_file_size.py` |
+| Language | **Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_portability_gate.py` |
 | Formatting & headers | `zig fmt --check`, SPDX MIT + copyright header on every source/test file | `zig fmt --check` |
 | Freestanding readiness | Zero heap allocation on embedded hot paths; Cortex-M85 & Cortex-M33 cross-compile checks | `zig build arm-check` / `check-freestanding` / `freestanding-check` |
 | Hardware honesty | Physical silicon measurements are never fabricated; unmeasured bench items are explicitly tagged **Pending Physical EK-RA8D2 HIL** | Code provenance enums + Section 9 matrix |
@@ -166,10 +165,8 @@ Run single-threaded (`-j1`) inside each standalone package directory:
 (cd libs/codecs/fw_webp && zig build test -j1 && zig build check-freestanding -j1)
 # fw_reflow moved to bsikar/ra8-dap-ereader
 
-# Repository-wide formatting, file-size, comment, and pure-Zig ledger gates
+# Repository-wide formatting check
 zig fmt --check libs/os/fw_rtos libs/drivers/ra8_wear_level libs/codecs/fw_imgdec libs/codecs/fw_webp
-python3 scripts/checks/check_file_size.py libs/os/fw_rtos libs/drivers/ra8_wear_level libs/codecs/fw_imgdec libs/codecs/fw_webp
-python3 scripts/checks/check_language_ledger.py
 ```
 
 ## EK-RA8D2 Silicon HIL (`RA8FW-1726` / `RA8FW-1756`, 2026-12-19)

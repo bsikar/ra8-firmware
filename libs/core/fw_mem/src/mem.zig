@@ -8,7 +8,7 @@
 const std = @import("std");
 const fw_mem = @import("fw_mem.zig");
 
-test "fw_mem pure-Zig arena and slab entry points enforce nulls and lifecycle" {
+test "fw_mem Zig arena and slab entry points enforce nulls and lifecycle" {
     const testing = std.testing;
     const Err = fw_mem.Err;
     var backing: [256]u8 align(16) = @splat(0);

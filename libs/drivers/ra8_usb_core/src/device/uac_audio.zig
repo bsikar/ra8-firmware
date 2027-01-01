@@ -146,7 +146,7 @@ pub const UacAudioDevice = struct {
         // Input Terminal (ID 1: USB Streaming -> Speaker)
         const it_desc = [_]u8{ 12, 0x24, 0x02, spk_it_id, 0x01, 0x01, 0, self.cfg.channels, 0x03, 0x00, 0, 0 };
         try w.writeRaw(&it_desc);
-        // Feature Unit (ID 2: Mute + Volume on master channel)
+        // Feature Unit (ID 2: Mute + Volume on main channel)
         const fu_desc = [_]u8{ 9, 0x24, 0x06, fu_id, spk_it_id, 1, 0x03, 0x00, 0 };
         try w.writeRaw(&fu_desc);
         // Output Terminal (ID 3: Speaker)

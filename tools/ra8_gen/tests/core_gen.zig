@@ -60,7 +60,7 @@ test "comic and manga emitters" {
     try std.testing.expect(std.mem.startsWith(u8, mpng, "\x89PNG\r\n\x1a\n"));
 }
 
-test "pure-Zig fixture renderers emit ASCII Zig without C headers" {
+test "Zig fixture renderers emit ASCII Zig without C headers" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();

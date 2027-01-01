@@ -1,12 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root graph bridge for native Zig build-path, file-size, SG-offset,
-//! freestanding-runtime, and tool-version checks (RA8FW-1497).
+//! Root graph bridge for native Zig SG-offset, freestanding-runtime,
+//! and tool-version checks (RA8FW-1497).
 
 const std = @import("std");
 
-pub const step_description = "Run native Zig build checks (file sizes, freestanding runtime, build paths, tool versions)";
+pub const step_description = "Run native Zig build checks (freestanding runtime, SG offsets, tool versions)";
 
 pub fn add(
     b: *std.Build,

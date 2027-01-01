@@ -425,7 +425,7 @@ test "directoryDecode parses valid linux getdents64 records and rejects malforme
     try std.testing.expectEqualStrings("note", rec.name.?[0..rec.name_bytes]);
 }
 
-test "pure-Zig gmtime_r matches UTC calendar fields across epoch, leap, and negative dates" {
+test "Zig gmtime_r matches UTC calendar fields across epoch, leap, and negative dates" {
     const Case = struct {
         sec: i64,
         year: c_int,

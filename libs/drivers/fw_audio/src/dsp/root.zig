@@ -43,7 +43,7 @@ pub const ParametricEq10Q31 = biquad.ParametricEq10Q31;
 pub const CrossoverF64 = biquad.CrossoverF64;
 pub const CrossoverQ31 = biquad.CrossoverQ31;
 
-pub const AudiophileResampler = resampler.AudiophileResampler;
+pub const FullRangeResampler = resampler.FullRangeResampler;
 pub const CompactResampler = resampler.CompactResampler;
 pub const PolyphaseResampler = resampler.PolyphaseResampler;
 
@@ -200,7 +200,7 @@ test "EBU R128 relative gating excludes quiet -40 LUFS intro and tracks multi-ra
     }
 }
 
-test "end-to-end audiophile chain: gapless codec switch -> ReplayGain -> EQ -> crossfeed -> 24-bit TPDF" {
+test "end-to-end audio chain: gapless codec switch -> ReplayGain -> EQ -> crossfeed -> 24-bit TPDF" {
     var pipe: dsp.DefaultGaplessPipeline = .{};
     var preamp = try dsp.ReplayGainPreamp.init(48000.0, .{
         .replaygain_db = -3.0,

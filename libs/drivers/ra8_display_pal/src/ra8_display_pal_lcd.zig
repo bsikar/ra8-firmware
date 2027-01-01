@@ -100,7 +100,7 @@ fn nullPtr(message: [:0]const u8) u16 {
 }
 
 /// `internal_lcd_dsb`: make prior pixel writes observable to the GLCDC's AXI
-/// master before the next scan. The host build has no such master and no
+/// bus initiator before the next scan. The host build has no such bus and no
 /// ARMv8-M instruction to emit.
 /// `dsb sy` is the assembler spelling of the C's `dsb 0xF`: option 0xF is SY.
 inline fn dsb() void {

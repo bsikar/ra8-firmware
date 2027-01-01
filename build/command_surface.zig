@@ -190,7 +190,7 @@ test "step parser reads b.step declarations" {
         \\    const arm_step = b.step("arm", b.fmt("Cross-build {d} apps", .{n}));
         \\    const codecs_step = b.step(
         \\        "test-codecs",
-        \\        "Run pure-Zig codec suites",
+        \\        "Run Zig codec suites",
         \\    );
     ;
     const steps = try declaredSteps(a, source);

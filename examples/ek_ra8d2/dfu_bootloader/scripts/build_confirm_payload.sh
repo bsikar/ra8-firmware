@@ -4,7 +4,7 @@
 #
 # build_confirm_payload.sh -- build the confirming copy-to-run sample payload.
 #
-# Compiles confirm_payload.zig as a pure-Zig freestanding executable importing
+# Compiles confirm_payload.zig as a freestanding Zig executable importing
 # `ra8_dfu` and `ra8_hal`, linked once at image.layout.run_base (0x22020000).
 #
 # Usage: examples/ek_ra8d2/dfu_bootloader/scripts/build_confirm_payload.sh [build_dir] [out.bin]

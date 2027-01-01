@@ -994,13 +994,13 @@ test "forward compatibility: unknown fields skipped and unknown oneof captured" 
 
 test "end-to-end Transport loopback: caps, RPC UID match, throttle, HCI, and fragmented RPC" {
     var host = transport.Transport.init();
-    var slave = transport.Transport.init();
+    var peer = transport.Transport.init();
     var wire_buf: [spi.Frame.bytes]u8 = undefined;
 
-    // 1) Host -> Slave capabilities announcement
+    // 1) Host -> Coprocessor capabilities announcement
     const caps_span = host.prepareCapsInitTx(&wire_buf, .{}) orelse return error.TestUnexpectedResult;
     try testing.expectEqual(@as(usize, spi.Frame.header_bytes + 17), caps_span);
-    switch (slave.processRxFrame(&wire_buf)) {
+    switch (peer.processRxFrame(&wire_buf)) {
         .priv_init => |pi| {
             try testing.expect(!pi.had_ra8fw276_quirk);
             try testing.expectEqual(@as(?u8, spi.PrivInit.chip_esp32c6), pi.caps.chip_id);
@@ -1008,18 +1008,18 @@ test "end-to-end Transport loopback: caps, RPC UID match, throttle, HCI, and fra
         else => return error.TestUnexpectedResult,
     }
 
-    // 2) Host -> Slave RPC request with armed PendingRpc
+    // 2) Host -> Coprocessor RPC request with armed PendingRpc
     const uid = host.allocateUid();
     const req = schema.RpcMessage.initCmd(uid, .{ .get_mac_address = .{ .mode = 0 } });
     _ = try host.prepareRpcTx(&wire_buf, &req, true);
     try testing.expect(host.pending.armed);
 
-    const slave_rx = slave.processRxFrame(&wire_buf);
-    try testing.expectEqual(schema.RpcId.req_get_mac_address, slave_rx.rpc.message.msg_id);
+    const peer_rx = peer.processRxFrame(&wire_buf);
+    try testing.expectEqual(schema.RpcId.req_get_mac_address, peer_rx.rpc.message.msg_id);
 
     // 3) Unsolicited event does NOT disarm pending RPC
     const ev = schema.RpcMessage.initEvent(0, .{ .heartbeat = .{ .hb_num = 1 } });
-    _ = try slave.prepareRpcTx(&wire_buf, &ev, false);
+    _ = try peer.prepareRpcTx(&wire_buf, &ev, false);
     const host_ev = host.processRxFrame(&wire_buf);
     try testing.expectEqual(spi.SerialTlv.Endpoint.evt, host_ev.rpc.endpoint);
     try testing.expect(!host_ev.rpc.matched_pending);
@@ -1032,7 +1032,7 @@ test "end-to-end Transport loopback: caps, RPC UID match, throttle, HCI, and fra
             .resp = 0,
         },
     });
-    _ = try slave.prepareRpcTx(&wire_buf, &resp, false);
+    _ = try peer.prepareRpcTx(&wire_buf, &resp, false);
     const host_resp = host.processRxFrame(&wire_buf);
     try testing.expect(host_resp.rpc.matched_pending);
     try testing.expect(!host.pending.armed);
@@ -1057,7 +1057,7 @@ test "end-to-end Transport loopback: caps, RPC UID match, throttle, HCI, and fra
     // 6) HCI H4 packet preserves pkt_type
     const hci_cmd = [_]u8{ 0x03, 0x0C, 0x00 }; // HCI_Reset
     _ = host.prepareHciTx(&wire_buf, 0x01, &hci_cmd) orelse return error.TestUnexpectedResult;
-    const hci_rx = slave.processRxFrame(&wire_buf).hci;
+    const hci_rx = peer.processRxFrame(&wire_buf).hci;
     try testing.expectEqual(@as(u8, 0x01), hci_rx.pkt_type);
     try testing.expectEqualSlices(u8, &hci_cmd, hci_rx.data);
 
@@ -1072,9 +1072,9 @@ test "end-to-end Transport loopback: caps, RPC UID match, throttle, HCI, and fra
     const split = tlv_bytes.len / 2;
 
     try testing.expect(spi.packFrame(&wire_buf, .{ .if_type = .serial, .flags = spi.Flags.more_fragment }, tlv_bytes[0..split]));
-    try testing.expectEqual(transport.RxEvent.fragment_pending, slave.processRxFrame(&wire_buf));
+    try testing.expectEqual(transport.RxEvent.fragment_pending, peer.processRxFrame(&wire_buf));
     try testing.expect(spi.packFrame(&wire_buf, .{ .if_type = .serial, .flags = spi.Flags.none }, tlv_bytes[split..]));
-    const reasm_rpc = slave.processRxFrame(&wire_buf).rpc;
+    const reasm_rpc = peer.processRxFrame(&wire_buf).rpc;
     try testing.expectEqual(@as(u32, 99), reasm_rpc.message.uid);
     try testing.expectEqualSlices(u8, "0123456789abcdef0123456789abcdef", reasm_rpc.message.payload.cmd.custom_rpc.data);
 }

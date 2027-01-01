@@ -129,7 +129,7 @@ const off_rlar: usize = @offsetOf(Regs, "RLAR");
 const off_mair0: usize = @offsetOf(Regs, "MAIR0");
 const off_mair1: usize = @offsetOf(Regs, "MAIR1");
 
-/// Injectable MPU register-bus driver for pure-Zig callers and host unit tests.
+/// Injectable MPU register-bus driver for Zig callers and host unit tests.
 pub const Driver = struct {
     bus: MmioBus,
     barrier_dsb: *const fn () void = &noopBarrier,

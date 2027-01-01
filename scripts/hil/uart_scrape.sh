@@ -261,15 +261,15 @@ EOF
 import os, pty, sys, time
 msg = sys.argv[1].encode("utf-8")
 info = sys.argv[2]
-master, slave = pty.openpty()
-slave_name = os.ttyname(slave)
+host_fd, peer_fd = pty.openpty()
+peer_name = os.ttyname(peer_fd)
 with open(info, "w") as f:
-    f.write(slave_name)
+    f.write(peer_name)
 time.sleep(0.35)
-os.write(master, msg)
+os.write(host_fd, msg)
 time.sleep(2.5)
-os.close(master)
-os.close(slave)
+os.close(host_fd)
+os.close(peer_fd)
 PY
     _ra8_uart_st_pid=$!
     local tries=0

@@ -177,7 +177,7 @@ pub fn consoleFlush() ErrCode {
     return console.flush();
 }
 
-test "ra8_board_ra8p1 pure-Zig impl dispatches through BoardHooks" {
+test "ra8_board_ra8p1 Zig impl dispatches through BoardHooks" {
     const std = @import("std");
     const Fake = struct {
         var toggled: u16 = 0;

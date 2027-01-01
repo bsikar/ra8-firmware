@@ -18,7 +18,7 @@ pub fn build(b: *std.Build) void {
     const off_target = b.option(
         bool,
         "off-target",
-        "Use the loopback transport stand-in instead of the pure-Zig TLS 1.3 backend",
+        "Use the loopback transport stand-in instead of the Zig TLS 1.3 backend",
     ) orelse (target.result.os.tag != .freestanding);
 
     const build_options = b.addOptions();

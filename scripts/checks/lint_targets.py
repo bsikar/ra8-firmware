@@ -5,7 +5,7 @@
 
 Four checkers in this tree have now had the same defect: a hand-written
 ``SCAN_ROOTS`` / ``SOURCE_SUFFIXES`` tuple that quietly stopped describing the
-repository.  ``check_file_size.py`` was historically one of the
+repository.  Historical checks were among the
 worst of them -- their roots omitted ``scripts/`` and their suffixes covered
 only C/C++, so the documented 1000-line file cap and the 60-line NASA Rule 4
 function cap had never once applied to a Python or shell file.
@@ -165,7 +165,7 @@ BASENAME_LANG = {
 }
 
 # Directories whose extensionless executables are shell by construction. The
-# git hooks are the case that matters: scripts/git/commit-msg is 670 lines of
+# git hooks are the case that matters: scripts/git/hook-launcher is a
 # shell that no suffix-driven scope has ever seen.
 SHEBANG_LANG = {
     "sh": "shell",
@@ -587,11 +587,11 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory(prefix="lint-targets-selftest-") as raw:
         root = Path(raw)
         (root / "enumeration").mkdir()
-        hook = root / "scripts/git/commit-msg"
+        hook = root / "scripts/git/hook-launcher"
         hook.parent.mkdir(parents=True)
         hook.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="ascii")
         cases = (
-            (language_of("scripts/git/commit-msg", root) == "shell", "shebang-only hook is shell"),
+            (language_of("scripts/git/hook-launcher", root) == "shell", "shebang-only hook is shell"),
             (
                 language_of("internal/build/helper.sh", root) == "shell",
                 "source build dir is visible",

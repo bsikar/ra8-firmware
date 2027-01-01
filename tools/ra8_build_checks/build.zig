@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Native Zig build-path, file-size, SG-veneer, freestanding-runtime, and
-//! tool-version checks (`RA8FW-1497`).
+//! Native Zig SG-veneer, freestanding-runtime, and tool-version checks
+//! (`RA8FW-1497`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

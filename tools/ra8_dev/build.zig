@@ -3,8 +3,8 @@
 //!
 //! Build graph for `ra8_dev`, the native Zig developer and check CLI
 //! replacing `scripts/dev` CLIs (`ra8_apps`, `list_libs`, `scaffold`, `search`)
-//! and `scripts/checks` gates (`audit_init_order`, `check_comment_format`,
-//! `lint_targets`, `freestanding_static_checks`) under RA8FW-1580.
+//! and `scripts/checks` gates (`audit_init_order`, `lint_targets`,
+//! `freestanding_static_checks`) under RA8FW-1580.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

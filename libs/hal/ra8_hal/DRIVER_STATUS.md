@@ -15,7 +15,7 @@ sacrificial-silicon-gated modes in `libs/hal/ra8_hal` (`RA8FW-2467`, `RA8FW-2474
 | `GPT_OPS` (BLDC 3-phase) & 52 ps `HR-PWM` (`GPT_ODC`) | Implemented | `OPSCR` (`0x4032_3F00`) and `GTDLYCR`/`GTDLYR`/`GTDLYF` (`0x4032_4000`) for GPT320..3. |
 | `AGT` IRQ Dispatch | Implemented | Built-in `IrqTable` with `attachHandler`/`detachHandler`/`dispatchIrq` (W0C flag clear). |
 | `ADC16H` Left-Align, Differential & PGA | Implemented | Left/right alignment + differential pair & PGA gain (`x1..x32`). |
-| `RA8E1`/`RA4T1` Shared HAL (`faci`, `sci_classic`, `adc12`, `etherc0`, `tfu`, `fcache`, `device_map`) | Implemented | Pure-Zig registers and drivers parameterized via `regs/device_map.zig`. |
+| `RA8E1`/`RA4T1` Shared HAL (`faci`, `sci_classic`, `adc12`, `etherc0`, `tfu`, `fcache`, `device_map`) | Implemented | Zig registers and drivers parameterized via `regs/device_map.zig`. |
 | `SCI_B` SmartCard ISO7816 / Manchester | Intentionally Unimplemented | Async UART, Simple SPI, and LIN modes are supported; SmartCard ISO7816 and Manchester are out of scope for current hardware targets. |
 | `bscan.zig` (JTAG Boundary Scan) | External TAP Only | IEEE 1149.1 TAP registers (`JTIR`/`JTIDR`) are externally driven via JTAG pins, not CPU MMIO (HUM Ch 50.2.3); `bscan.zig` maintains CPU-side fixture bookkeeping only. |
 | `DLM` Lifecycle Transition & Factory Debug Auth | Fail-Closed (`err_not_supported`) | Fails closed with `not_supported` until validated on sacrificial silicon (`RA8FW-2467`). |

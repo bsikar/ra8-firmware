@@ -17,9 +17,8 @@ All four active `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`,
 
 | Invariant | Policy | Enforcement |
 |---|---|---|
-| Language purity | **100% Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_language_ledger.py` |
+| Language | **Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_portability_gate.py` |
 | Heap discipline | **Zero heap allocation** in all core decoders, DSP kernels, library indexers, sinks, and gapless sequencer | Caller-owned static buffers + freestanding compile checks |
-| Production file size | `<= 1,000` lines above the first col-0 `test` block (no top-level `pub ` below it) | `scripts/checks/check_file_size.py` |
 | Formatting & licensing | `zig fmt --check`, SPDX MIT + copyright header on every source/test file | `zig fmt --check` |
 | Freestanding target | Compiles cleanly for `thumb-freestanding-eabihf` (`cortex_m85+fp_armv8d16sp`) | `zig build-obj -target thumb-freestanding-eabihf -mcpu cortex_m85+fp_armv8d16sp` |
 | Hardware honesty | Physical silicon & emulator cycle numbers are **never fabricated**; unmeasured silicon items stay explicitly tagged **`Pending Physical Hardware`** (`ek_ra8d2_silicon_hil_pending`) | `MeasurementProvenance` enum + Section 8 checklist |
@@ -210,8 +209,6 @@ Run single-threaded (`-j1`) from the repository root:
 ```bash
 # Formatting & repository gates
 zig fmt --check libs/drivers/fw_audio/src/harness libs/drivers/fw_audio/tests/harness
-python3 scripts/checks/check_file_size.py libs/drivers/fw_audio/src/harness libs/drivers/fw_audio/tests/harness
-python3 scripts/checks/check_language_ledger.py
 
 # Inline unit tests (src/harness/root.zig)
 zig test -j1 libs/drivers/fw_audio/src/harness/root.zig

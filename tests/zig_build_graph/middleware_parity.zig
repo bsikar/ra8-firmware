@@ -22,7 +22,7 @@ test "middleware resolve expands requires once in dependency order" {
     try std.testing.expectEqual(@as(usize, 0), defs.len);
 }
 
-test "all known pure-Zig middleware records are discoverable via find" {
+test "all known Zig middleware records are discoverable via find" {
     for ([_][]const u8{ "fw_rtos", "ra8_usb_core", "ra8_wear_level_standalone", "ra8_wear_level", "ra8_tcpip", "fw_tls", "ra8_c6proto", "ra8_ble_host" }) |name| {
         const mw = middleware.find(name) orelse return error.MissingMiddleware;
         try std.testing.expectEqualStrings(name, mw.name);

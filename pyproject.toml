@@ -108,7 +108,7 @@ select = [
   #
   # These files implement every CI gate in the repo, so the ones worth having
   # are the ones a green run does not distinguish from a real pass -- the
-  # FATAL-on-empty-scan guards in check_file_size / lint_targets.
+  # FATAL-on-empty-scan guards in lint_targets.
   "D",
   # --- added: type annotations ---------------------------------------------
   # Type annotations. Measured 431 at selection time (ANN001 265, ANN201 106,
@@ -230,10 +230,7 @@ convention = "google"
 # silently move this project's limit.
 #
 # 50 statements is the ruff default and the tree is clean at it (measured: 0
-# findings at 50, 18 at 40, 52 at 30). It is deliberately NOT tightened here:
-# tightening is a function-size decision, and the file-size decomposition owns
-# choosing the right size cap for Python. Setting a second, competing number
-# here is how two gates end up disagreeing about the same rule.
+# findings at 50, 18 at 40, 52 at 30).
 max-statements = 50
 max-branches = 12
 

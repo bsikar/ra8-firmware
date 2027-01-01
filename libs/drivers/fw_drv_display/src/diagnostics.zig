@@ -4,7 +4,7 @@
 //! E-Ink display diagnostics, VCOM calibration sweep, ghosting score telemetry,
 //! and CRC-32 persistent refresh wear counters for `ED060KHE` + `TPS651851`.
 //!
-//! 100% Zig, zero-heap, zero runtime float/`libm`, freestanding Cortex-M85.
+//! Freestanding Zig, zero-heap, zero runtime float/`libm`, freestanding Cortex-M85.
 
 const std = @import("std");
 const mock_bus = @import("mock_bus.zig");

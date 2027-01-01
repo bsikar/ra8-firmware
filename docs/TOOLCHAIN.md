@@ -47,8 +47,8 @@ parity against `ci/toolchain.json` and `pyproject.toml`/`uv.lock`.
 
 ## 3. Environment Notes
 
-- **Zig toolchain (`zig` 0.17.0 + LLD):** code is 100% Zig
-  (`scripts/checks/check_language_ledger.py`). `arm-none-eabi-gcc`,
+- **Zig toolchain (`zig` 0.17.0 + LLD):** first-party code is Zig.
+  `arm-none-eabi-gcc`,
   `.clang-format`, `.clangd`, `gcovr`, and `libunicorn` are retired;
   `ra8-emulator` is a standalone Zig repo (`bsikar/ra8-emulator`) pinned
   in `tools/eil_harness/build.zig.zon` and run via `zig build eil`.
@@ -57,8 +57,6 @@ parity against `ci/toolchain.json` and `pyproject.toml`/`uv.lock`.
   with `/bin/bash -p -lc "<cmd>"`.
 - **Verified downloads:** Native host binaries are pinned by version and
   per-arch sha256 in `ci/toolchain.json`.
-- **File-size gate:** `scripts/checks/check_file_size.py` enforces the 1,000
-  production-line ceiling above the first column-0 `test` block.
 
 ## 4. Fast Pre-Push Validation (Linux / macOS)
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig driver root for `ra8_mpu` (zero `export fn`, zero `extern fn`).
+//! Zig driver root for `ra8_mpu` (zero `export fn`, zero `extern fn`).
 
 const drv = @import("mpu_driver.zig");
 

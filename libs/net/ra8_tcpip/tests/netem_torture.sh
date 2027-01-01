@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Brighton Sikarskie
 #
 # RA8FW-1729: Optional Linux network-namespace + `tc netem` impaired-link
-# helper script for kernel-level validation alongside the pure-Zig virtual
+# helper script for kernel-level validation alongside the Zig virtual
 # link torture suite (`tests/tcp_torture.zig`).
 #
 # Usage (requires CAP_NET_ADMIN / root on Linux):

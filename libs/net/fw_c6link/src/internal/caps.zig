@@ -57,7 +57,7 @@ pub const Tag = struct {
 
 /// One one-octet TLV, in the order `send_slave_config()` composes them.
 ///
-/// LEGACY-OK: send_slave_config() is the upstream esp-hosted symbol name
+/// Upstream esp-hosted symbol name: send_slave_config()
 const emitted = [Caps.tags]struct { tag: u8, value: u8 }{
     .{ .tag = Tag.host_capabilities, .value = Caps.host },
     .{ .tag = Tag.chip_id, .value = Caps.chip },

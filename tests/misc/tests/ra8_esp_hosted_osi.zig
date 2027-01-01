@@ -132,7 +132,7 @@ test "osi absent binder" {
     ep.osi_absent.osiBindAbsent(null);
     ep.osi_absent.osiBindAbsent(&table);
 
-    const wait_intr = table._h_sdio_wait_slave_intr; // LEGACY-OK: vendored vtable field name
+    const wait_intr = table._h_sdio_wait_slave_intr; // upstream vtable field name
 
     try std.testing.expect(table._h_sdio_card_init != null);
     try std.testing.expect(table._h_sdio_card_deinit != null);
@@ -169,7 +169,7 @@ test "osi absent sdio rows" {
     var ctx: u8 = 0;
 
     ep.osi_absent.osiBindAbsent(&table);
-    const wait_intr = table._h_sdio_wait_slave_intr.?; // LEGACY-OK: vendored vtable field name
+    const wait_intr = table._h_sdio_wait_slave_intr.?; // upstream vtable field name
 
     try std.testing.expectEqual(ep.types.RET_FAIL, table._h_sdio_card_init.?(&ctx, true));
     try std.testing.expectEqual(ep.types.RET_FAIL, table._h_sdio_card_init.?(&ctx, false));

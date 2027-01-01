@@ -31,7 +31,7 @@ protocol version 2.12.11, which is what makes them wire-compatible.
   `coprocessor/esp32c6/build.sh` fetches the pinned upstream into the
   git-ignored `coprocessor/esp32c6/esp-hosted-mcu/` at build time.
   This is a statement about the C6 image only: the RA8-side host protocol
-  driver is implemented in pure Zig under `libs/net/ra8_c6proto`.
+  driver is implemented in Zig under `libs/net/ra8_c6proto`.
 
 ## Provenance
 
@@ -114,5 +114,5 @@ OSV scan issues a commit-range query for it against OSV.dev.
 
 ## See also
 
-- `libs/net/ra8_c6proto/` -- pure-Zig RA8 host protocol driver.
+- `libs/net/ra8_c6proto/` -- Zig RA8 host protocol driver.
 - `coprocessor/esp32c6/` -- ESP32-C6 co-processor build recipe and pins.

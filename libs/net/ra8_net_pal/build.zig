@@ -11,7 +11,7 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    const hooks_only = b.option(bool, "hooks_only", "Disable link-time HAL/log fallback in favor of pure-Zig Hooks") orelse false;
+    const hooks_only = b.option(bool, "hooks_only", "Disable link-time HAL/log fallback in favor of Zig Hooks") orelse false;
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
 

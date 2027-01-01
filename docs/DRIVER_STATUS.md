@@ -2,7 +2,7 @@
 
 # Driver status
 
-Every pure-Zig driver in `libs/hal/ra8_hal`, and what the tree says about it. Regenerate with:
+Every Zig driver in `libs/hal/ra8_hal`, and what the tree says about it. Regenerate with:
 
 ```sh
 zig build gen-tool && ./zig-out/bin/ra8_gen driver-status
@@ -15,7 +15,7 @@ run, so this page cannot rot.
 parity, whether a driver has run on real silicon, when it was last audited -- is
 not guessed at here.
 
-A driver is a pure-Zig FAMILY under `libs/hal/ra8_hal/src`: `<driver>.zig`,
+A driver is a Zig FAMILY under `libs/hal/ra8_hal/src`: `<driver>.zig`,
 `internal/<driver>.zig`, and `zig_api/<driver>.zig` belong to one row. The
 family root is the shortest stem no other is a prefix of, matched at an
 underscore boundary so `ra8_etha` stays separate from `ra8_eth`.

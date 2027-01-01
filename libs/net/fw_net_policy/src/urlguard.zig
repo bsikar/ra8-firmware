@@ -53,7 +53,7 @@ pub fn copyPath(url: []const u8, out: []u8) u16 {
     return url_policy.copyPath(url, out);
 }
 
-test "urlguard pure-Zig guards capacities, schemes, and classification" {
+test "urlguard Zig guards capacities, schemes, and classification" {
     const testing = std.testing;
     try testing.expect(schemeAllowed("https://example.test/book"));
     try testing.expect(!schemeAllowed("file:///etc/passwd"));

@@ -83,7 +83,7 @@ if [[ "$-" == *p* ]]; then
   if [[ -z "${PORT}" ]]; then
     PORT="$(ra8_tty_resolve c6)" || exit 1
   fi
-  BUILD_DIR="${SCRIPT_DIR}/esp-hosted-mcu/slave/build" # LEGACY-OK: esp-hosted-mcu upstream layout dir is named "slave"
+  BUILD_DIR="${SCRIPT_DIR}/esp-hosted-mcu/slave/build" # upstream esp-hosted-mcu layout directory
 
   if ! command -v python >/dev/null 2>&1; then
     echo "ERROR: python not on PATH (need python -m esptool)" >&2

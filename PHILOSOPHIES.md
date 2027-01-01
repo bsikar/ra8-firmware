@@ -88,7 +88,7 @@ through the ring hierarchy ([`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md)).
 Applied to firmware modules (Kernighan & Pike, *The Unix Programming
 Environment*, 1984; Raymond, [*The Art of Unix Programming*](http://www.catb.org/~esr/writings/taoup/),
 2003): one package owns one concern, oversized files split along real
-responsibility boundaries (`scripts/checks/check_file_size.py`), and I/O is
+responsibility boundaries, and I/O is
 composed from small single-purpose seams (stream, block device, SPI bus, I2C
 bus) rather than one monolithic god-object.
 
@@ -218,9 +218,9 @@ role and an automated gate:
 | Principle | Where it lives (by role) | What keeps it true |
 |---|---|---|
 | Library, not framework | Apps own `main()` and boot; libraries are only called downward | Ring boundaries ([`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md)) and `tools/check_portability.py` |
-| Unix: one thing well | Small single-purpose `libs/` packages and `libs/core/if/` seams | `scripts/checks/check_file_size.py` and narrow vtable seams |
+| Unix: one thing well | Small single-purpose `libs/` packages and `libs/core/if/` seams | Narrow vtable seams and package boundaries |
 | Mechanism, not policy | HAL drivers vs PAL seams vs application policy | Ring/world tags and injected PAL/port vtables |
 | Freestanding minimalism | Zero-heap Zig cores + thin target/host adapters | Host test suite and `scripts/checks/check_freestanding_runtime.py` |
-| Worse is better / own HAL | Hand-written `ra8_hal` registers and drivers (no FSP) | HUM citation policy ([`docs/CITATION_POLICY.md`](docs/CITATION_POLICY.md)) |
-| Own your core / bounded SOUP | Zig firmware + excluded off-MCU SOUP | `scripts/checks/check_language_ledger.py`, SBOM, and [`docs/third_party/`](docs/third_party/) |
+| Worse is better / own HAL | Hand-written `ra8_hal` registers and drivers (no FSP) | HUM citations ([`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md)) |
+| Own your core / bounded SOUP | Zig firmware + excluded off-MCU SOUP | SBOM and [`docs/third_party/`](docs/third_party/) |
 | Ports and adapters | `libs/core/if/` seams filled by `if_ra8_*`, `fw_board_*`, `ra8_posix` | `scripts/checks/check_portability_gate.py` and `tools/check_portability.py` |

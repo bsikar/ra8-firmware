@@ -361,7 +361,7 @@ pub const Uac2AudioDevice = struct {
         if (self.cfg.enable_speaker) {
             // Speaker Input Terminal (USB Streaming 0x0101, 17 bytes, Audio20 Table 4-9)
             try self.writeInputTerminal(w, self.cfg.speaker_it_id, 0x0101, ch_cfg);
-            // Feature Unit (Mute R/W + Volume R/W on master channel 0, Audio20 Table 4-13)
+            // Feature Unit (Mute R/W + Volume R/W on main channel 0, Audio20 Table 4-13)
             try self.writeFeatureUnit(w);
             // Speaker Output Terminal (Speaker 0x0301, 12 bytes, Audio20 Table 4-10)
             try self.writeOutputTerminal(w, self.cfg.speaker_ot_id, 0x0301, self.cfg.feature_unit_id);
@@ -437,10 +437,10 @@ pub const Uac2AudioDevice = struct {
             self.cfg.speaker_it_id,
         };
         try w.writeRaw(&hdr);
-        // Master channel 0: Mute R/W (0b11 << 0) | Volume R/W (0b11 << 2) = 0x0000000F
-        var master: [4]u8 = undefined;
-        std.mem.writeInt(u32, &master, 0x0000000F, .little);
-        try w.writeRaw(&master);
+        // Main channel 0: Mute R/W (0b11 << 0) | Volume R/W (0b11 << 2) = 0x0000000F
+        var main_ch: [4]u8 = undefined;
+        std.mem.writeInt(u32, &main_ch, 0x0000000F, .little);
+        try w.writeRaw(&main_ch);
         const zero4 = [_]u8{ 0, 0, 0, 0 };
         for (0..self.cfg.channels) |_| {
             try w.writeRaw(&zero4);

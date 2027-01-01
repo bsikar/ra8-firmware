@@ -3,7 +3,7 @@
 //!
 //! Unified Zig CLI replacing scripts/dev CLIs (`ra8_apps`, `list_libs`,
 //! `scaffold`, `search`) and scripts/checks gates (`audit_init_order`,
-//! `check_comment_format`, `lint_targets`, `freestanding_static_checks`).
+//! `lint_targets`, `freestanding_static_checks`).
 
 const std = @import("std");
 const dev = @import("ra8_dev");
@@ -17,7 +17,6 @@ fn printUsage(w: *std.Io.Writer) !void {
         \\  scaffold             Generate project skeletons (app/host/lib/example/shared_lib)
         \\  search               Search Just commands, apps, libs, tests, and tools
         \\  audit-init           Audit firmware init order across examples/
-        \\  comment-format       Check/fix single-line C/C++ block comments
         \\  lint-targets         Derive first-party files from git ls-files
         \\  freestanding-static  Static linker-script & assert checks
         \\  --selftest           Run all built-in selftests
@@ -55,7 +54,6 @@ pub fn main(init: std.process.Init) !u8 {
         rc = @max(rc, try dev.search.runSelftest(alloc, io, repo_root, &stdout.interface, &stderr.interface));
         rc = @max(rc, try dev.audit_init.runSelftest(alloc, io, repo_root, &stdout.interface, &stderr.interface));
         rc = @max(rc, try dev.lint_targets.runSelftest(alloc, io, &stdout.interface, &stderr.interface));
-        rc = @max(rc, try dev.comment_format.runSelftest(alloc, &stdout.interface, &stderr.interface));
         rc = @max(rc, try dev.freestanding_static.runSelftest(alloc, &stdout.interface, &stderr.interface));
         return rc;
     }
@@ -72,8 +70,6 @@ pub fn main(init: std.process.Init) !u8 {
         return try dev.audit_init.run(alloc, io, repo_root, rest, &stdout.interface, &stderr.interface);
     } else if (std.mem.eql(u8, sub, "lint-targets")) {
         return try dev.lint_targets.run(alloc, io, repo_root, rest, &stdout.interface, &stderr.interface);
-    } else if (std.mem.eql(u8, sub, "comment-format")) {
-        return try dev.comment_format.run(alloc, io, repo_root, rest, &stdout.interface, &stderr.interface);
     } else if (std.mem.eql(u8, sub, "freestanding-static")) {
         return try dev.freestanding_static.run(alloc, io, repo_root, rest, &stdout.interface, &stderr.interface);
     } else if (std.mem.eql(u8, sub, "-h") or std.mem.eql(u8, sub, "--help")) {

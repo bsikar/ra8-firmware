@@ -36,7 +36,7 @@ and `STYLE_GUIDE.md` before changing shipping code.
 
 ## Style, Tooling, and Policies
 
-- [`STYLE_GUIDE.md`](STYLE_GUIDE.md) -- Zig style guide, inline test marker, and file-size rules
+- [`STYLE_GUIDE.md`](STYLE_GUIDE.md) -- Zig style guide, inline tests, and HUM citation rules
 - [`ZIG_ABI.md`](ZIG_ABI.md) -- `callconv(.c)` boundary representation and safety contract
 - [`TOOLCHAIN.md`](TOOLCHAIN.md) -- pinned compilers, environment matrix, and local validation
 - [`PYTHON_ENVIRONMENTS.md`](PYTHON_ENVIRONMENTS.md) -- repository-local `uv`/`.venv` lock ownership
@@ -47,8 +47,6 @@ and `STYLE_GUIDE.md` before changing shipping code.
 - [`STACK_USAGE.md`](STACK_USAGE.md) -- static stack-frame budgets
 - [`FUZZING.md`](FUZZING.md) -- host fuzzing harnesses
 - [`PERFORMANCE.md`](PERFORMANCE.md) -- benchmark methodology and honesty rules
-- [`CITATION_POLICY.md`](CITATION_POLICY.md) -- hardware manual and symbol citations
-- [`AI_ATTRIBUTION_POLICY.md`](AI_ATTRIBUTION_POLICY.md) -- authorship provenance policy
 - [`CONTENT_LICENSING.md`](CONTENT_LICENSING.md) -- third-party content licensing
 - [`ACRONYMS.md`](ACRONYMS.md) -- glossary of acronyms
 

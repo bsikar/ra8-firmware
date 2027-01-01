@@ -13,7 +13,6 @@
     "src/search.zig",
     "src/audit_init.zig",
     "src/lint_targets.zig",
-    "src/comment_format.zig",
     "src/freestanding_static.zig",
     "src/root.zig",
     "src/main.zig",

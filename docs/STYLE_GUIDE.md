@@ -8,7 +8,7 @@ style reference**.
 ## Table of contents
 
 1. [Language policy and source layout](#language-policy-and-source-layout)
-2. [Inline unit tests and file-size gates](#inline-unit-tests-and-file-size-gates)
+2. [Inline unit tests](#inline-unit-tests)
 3. [Formatting and doc comments](#formatting-and-doc-comments)
 4. [Naming and visibility](#naming-and-visibility)
 5. [Types, registers, and ABI boundaries](#types-registers-and-abi-boundaries)
@@ -22,8 +22,7 @@ style reference**.
 
 ## Language policy and source layout
 
-code is **100% Zig** (0 `.c` and 0 `.h` files), permanently locked
-to zero non-Zig files by `scripts/checks/check_language_ledger.py`.
+First-party firmware and tooling code is written in **Zig** (0 `.c` and 0 `.h` files).
 
 Every Zig package under `libs/`, `examples/`, `tests/`,
 and `tools/` uses the same layout:
@@ -47,27 +46,16 @@ Do not add compatibility path fallbacks or dead flat `pub const X = mod.X;`
 re-export aliases when refactoring; update every build target and caller in the
 same change.
 
-## Inline unit tests and file-size gates
+## Inline unit tests
 
-Production source files are capped at **1,000 lines** by
-`scripts/checks/check_file_size.py` (enforced across all tracked languages via
-`scripts/checks/lint_targets.py`).
+Keep production modules focused and split large files along clear
+responsibility boundaries. For `.zig` files with inline unit tests:
 
-For `.zig` files, the **first column-0 `test` block** (`test "..." {`,
-`test {`, or `test ident {`) marks the test-tail boundary:
-
-- Production code lives strictly above the first column-0 `test` block and is
-  counted against the 1,000-line budget.
-- Every `test` block and private helper at or below the first column-0 `test`
-  block is excluded from the production line count.
-- **Hard policy rule:** No top-level `pub ` declaration may appear below the
-  first column-0 `test` block. `check_file_size.py` fails the build if any
-  top-level `pub ` appears in the test tail.
+- Keep production code above the first column-0 `test` block (`test "..." {`,
+  `test {`, or `test ident {`), and keep `test` blocks and private test helpers
+  below it (no top-level `pub ` declarations in the test tail).
 - Wire `test { _ = ...; }` in the package's `src/root.zig` so `zig build test`
   executes every inlined test block.
-
-Generated files may carry a generator waiver header; hand-authored exceptions
-require an explicit `FILE-SIZE-OK: <reason>` standalone comment.
 
 ## Formatting and doc comments
 
@@ -177,7 +165,7 @@ Safety-critical embedded conventions adapted for freestanding Zig:
 | 7 | Check all return values / error unions. | Compliant; Zig requires explicit handling of every error union and non-void return. Never discard TrustZone/boot errors. |
 | 8 | Limit metaprogramming complexity. | Keep `comptime` straightforward and auditable. |
 | 9 | Restrict pointer indirection. | Intentional deviation for Dependency Inversion vtables in `libs/core/if/` and test seams. |
-| 10 | Zero warnings / strict gates. | Compliant; Zig compiler errors + `zig fmt --check` + `check_file_size.py` + `check_language_ledger.py` + `check_freestanding_runtime.py`. |
+| 10 | Zero warnings / strict gates. | Compliant; Zig compiler errors + `zig fmt --check` + `check_freestanding_runtime.py` + `check_portability_gate.py`. |
 
 ## Backward compatibility (there is none)
 

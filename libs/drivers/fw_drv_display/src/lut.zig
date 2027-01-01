@@ -5,7 +5,7 @@
 //! gamma/contrast/black-point/white-point synthesis, `-10..+50 °C` temperature
 //! band interpolation, and CRC-32 protected binary persistence for NOR/SD.
 //!
-//! 100% Zig, zero-heap, zero runtime floating-point (`libm`) dependencies.
+//! Freestanding Zig, zero-heap, zero runtime floating-point (`libm`) dependencies.
 
 const std = @import("std");
 

@@ -286,7 +286,7 @@ const fs_stat = stat;
 const fs_space = space;
 const fs_lock = lock;
 
-/// Direct pure-Zig wrappers preserving the `fw_fs.abi.*` surface without any
+/// Direct Zig wrappers preserving the `fw_fs.abi.*` surface without any
 /// `extern fn` link-time bindings.
 pub const abi = struct {
     pub fn ra8_fs_format(backend: ?*const Backend, opts: ?*const FormatOpts) Err {

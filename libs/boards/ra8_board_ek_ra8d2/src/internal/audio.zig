@@ -242,7 +242,7 @@ test "the link is always an SSIE controller with AUCKE on" {
     try std.testing.expect(cfg.enable_aucke);
 }
 
-test "the bit-clock divider is 4, for 3.072 MHz from a 12.288 MHz master" {
+test "the bit-clock divider is 4, for 3.072 MHz from a 12.288 MHz MCLK" {
     try std.testing.expectEqual(@as(u32, 2), audio.configFor(2, 32).?.bclk_div);
 }
 

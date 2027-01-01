@@ -62,7 +62,7 @@ pub const abi = struct {
     }
 };
 
-test "ra8_net_pal facade exposes Mac, LinkState, and pure-Zig functions" {
+test "ra8_net_pal facade exposes Mac, LinkState, and Zig functions" {
     const std = @import("std");
     try std.testing.expectEqual(@as(usize, 6), @sizeOf(Mac));
     try std.testing.expect(@hasDecl(@This(), "init"));

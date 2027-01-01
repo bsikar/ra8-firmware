@@ -244,7 +244,7 @@ def tool_emu_app(args: dict[str, Any]) -> str:
     """Boot one app's real ``.elf`` on ``ra8_emulator`` -- no hardware.
 
     Dispatches ``just apps::emulator::only <app> [board]``, which builds the
-    app and runs pure-Zig ``ra8_eil`` verification headlessly against the
+    app and runs ``ra8_eil`` verification headlessly against the
     pinned ``bsikar/ra8-emulator`` library.
     """
     app = require_app(str(args.get("app", "")).strip())
