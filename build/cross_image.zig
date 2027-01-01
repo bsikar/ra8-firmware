@@ -188,7 +188,7 @@ pub fn addModTouchLedM33(b: *std.Build, step: *std.Build.Step, _: build_type.Glo
     addNamedModM33(b, step, cpu1_mod_hello.touch_led, fwapp_pack.touch_led);
 }
 
-pub fn addRtosModuleCheck(b: *std.Build, step: *std.Build.Step, _: build_type.Globals, dir: []const u8) void {
+pub fn addRtosModuleCheck(b: *std.Build, step: *std.Build.Step, _: build_type.Globals, dir: ?[]const u8) void {
     const gnu = rtos_module_target.findGnu(b, dir) orelse {
         rtos_module_check.addMissing(b, step, dir);
         return;

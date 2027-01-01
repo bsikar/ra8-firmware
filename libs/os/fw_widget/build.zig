@@ -34,10 +34,12 @@ pub fn build(b: *std.Build) void {
     const gfx_dep = b.dependency("fw_gfx", .{ .target = target, .optimize = optimize });
     const box_dep = b.dependency("fw_box", .{ .target = target, .optimize = optimize });
     const ui_dep = b.dependency("fw_ui", .{ .target = target, .optimize = optimize });
+    const deflate_dep = b.dependency("fw_deflate", .{ .target = target, .optimize = optimize });
     const core_mod = core_dep.module("fw_core");
     const gfx_module = gfx_dep.module("fw_gfx");
     const box_module = box_dep.module("fw_box");
     const ui_module = ui_dep.module("fw_ui");
+    const deflate_module = deflate_dep.module("fw_deflate");
     const box_core_mod = box_dep.module("core");
     const ui_core_mod = ui_dep.module("core");
 
@@ -214,6 +216,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "host", .module = host_paint_module },
             .{ .name = "abi", .module = host_render_abi_module },
             .{ .name = "debug", .module = debug_module },
+            .{ .name = "fw_deflate", .module = deflate_module },
         },
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = host_render_test_module })).step);
@@ -228,6 +231,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "host", .module = host_paint_module },
             .{ .name = "debug", .module = debug_module },
             .{ .name = "abi", .module = host_render_abi_module },
+            .{ .name = "fw_deflate", .module = deflate_module },
         },
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = surface_render_test_module })).step);

@@ -4,7 +4,7 @@ All notable changes to **ra8-firmware** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to a personal-project versioning scheme (no public API,
-breaking changes encouraged -- see `CLAUDE.md`). All entries are written in
+breaking changes encouraged -- see `AGENTS.md`). All entries are written in
 pure 7-bit ASCII per the project character-encoding policy.
 
 ## [Unreleased]

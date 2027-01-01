@@ -1,6 +1,6 @@
 # ra8-firmware
 
-[![ra8-ci](https://img.shields.io/github/actions/workflow/status/bsikar/ra8-firmware/ci.yml?branch=main&label=ra8-ci)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
+[![ra8-ci](https://img.shields.io/github/actions/workflow/status/bsikar/ra8-firmware/ci.yml?branch=dev&label=ra8-ci)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
 [![Tests: host suites](https://img.shields.io/badge/Tests-host%20suites-blue)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
 [![EIL: ra8-emulator](https://img.shields.io/badge/EIL-ra8--emulator-blueviolet)](https://github.com/bsikar/ra8-emulator)
 [![HIL: 3 live boards](https://img.shields.io/badge/HIL-3%20live%20boards-success)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
@@ -23,13 +23,38 @@ Organized around domain-grouped libraries in [`libs/`](libs/README.md) (`core/`,
 Requires **Zig 0.17.0** (`zig build` + LLD), **`just`**, and **`uv`** (see [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md)):
 
 ```sh
+just setup                      # create repo-local .venv and configure git hooks
 just apps::example::list        # list firmware examples
 just apps::build <app>          # cross-compile one, e.g. just apps::build blink
 just apps::emulator::only <app> # boot it on ra8-emulator (no board required)
 just tests::build               # host unit tests
+zig build                       # build default Zig library archives to zig-out/lib/
 ```
 
-Run `just` for the grouped target reference. The emulator is pinned in `tools/eil_harness/build.zig.zon` and `tests/eil/build.zig.zon` (build the standalone CLI via `just apps::emulator::cli-canary`; see [`docs/DEBUG.md`](docs/DEBUG.md) for GDB, DAP, and `--debug`).
+Run `just` for the grouped target reference. Active development and PRs target `dev`; `main` tracks tagged releases (see [`CONTRIBUTING.md`](CONTRIBUTING.md)). The emulator is pinned in `tools/eil_harness/build.zig.zon` and `tests/eil/build.zig.zon` (build the standalone CLI via `just apps::emulator::cli-canary`; see [`docs/DEBUG.md`](docs/DEBUG.md) for GDB, DAP, and `--debug`).
+
+## Consuming as a Zig Dependency
+
+Downstream Zig packages (such as `bsikar/ra8-dap-ereader`) can pin `ra8-firmware` in `build.zig.zon` and import any of its 8 exported modules via `b.dependency("ra8_firmware", .{}).module("<name>")`:
+
+| Exported module | Source | Notes |
+|-----------------|--------|-------|
+| `fw_rpc` | re-exported from `bsikar/fw-rpc` | Target-agnostic RPC framing/session library |
+| `ra8_target_model` | re-exported from `bsikar/ra8-target-model` | RA8 memory-map, bus, IRQ, and board model |
+| `ra8_regs` | `libs/hal/ra8_hal` | Hand-written RA8 MMIO register definitions |
+| `fw_deflate` | `libs/codecs/fw_deflate` | Freestanding RFC 1951/1950/1952 DEFLATE/zlib/gzip and ZIP |
+| `fw_gfx` | `libs/os/fw_gfx` | Portable 2D graphics and host surface renderer |
+| `fw_widget` | `libs/os/fw_widget` | Portable widget library (callback-painted) |
+| `panel_paint` | `libs/os/fw_widget` | Panel paint adapter over `fw_gfx` |
+| `fw_widget_host` | `libs/os/fw_widget` | Host CPU canvas and widget desktop renderer |
+
+> **Diamond-dependency note:** `fw_rpc` and `ra8_target_model` are re-exported from standalone repositories (`bsikar/fw-rpc`, `bsikar/ra8-target-model`). If your package also imports either repository directly, import it from one source (or pin matching versions) so Zig comptime types stay identical across module boundaries.
+
+```zig
+const ra8_fw = b.dependency("ra8_firmware", .{});
+my_mod.addImport("fw_deflate", ra8_fw.module("fw_deflate"));
+my_mod.addImport("fw_widget", ra8_fw.module("fw_widget"));
+```
 
 ## Hardware
 

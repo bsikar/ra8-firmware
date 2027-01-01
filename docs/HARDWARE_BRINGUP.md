@@ -18,7 +18,7 @@ halt-PC sample proves", below).
 
 **Probing convention.** Bench diagnostics are `volatile` globals read
 over SWD after a halt. Always resolve the address with
-`arm-none-eabi-nm` against the `.elf` you actually flashed; an address
+`llvm-nm` (or `nm` / `zig objdump`) against the `.elf` you actually flashed; an address
 written down anywhere moves with the next build.
 
 ---

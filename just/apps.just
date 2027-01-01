@@ -99,13 +99,11 @@ build app="" build_type="RelWithDebInfo":
     raise SystemExit(1)
     PY_ZIG_APP
     }
-    app_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps dir "{{ app }}")"
-    toolchain="$(/bin/bash -p scripts/dev/ra8_dev.sh apps toolchain "{{ app }}")"
     build_dir="$(/bin/bash -p scripts/dev/ra8_dev.sh apps build-dir "{{ app }}")"
-    app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name "{{ app }}")"
     if zig_entry="$(lookup_zig_cross_app "{{ app }}" 2>/dev/null)"; then
         app_name="${zig_entry%%$'\t'*}"
-        app_dir="${zig_entry#*$'\t'}"
+    else
+        app_name="$(/bin/bash -p scripts/dev/ra8_dev.sh apps name "{{ app }}")"
     fi
     activate_zig_arm
     zig_prefix="${build_dir}/.zig-out"
@@ -127,7 +125,12 @@ clean:
     #!/usr/bin/env python3
     import os, shutil, glob
     print("Cleaning all build directories...")
-    for p in glob.glob("examples/**/build", recursive=True) + glob.glob("examples/**/build-*", recursive=True):
+    targets = (
+        glob.glob("examples/**/build", recursive=True)
+        + glob.glob("examples/**/build-*", recursive=True)
+        + ["zig-out/arm"]
+    )
+    for p in targets:
         if os.path.isdir(p) and not p.startswith(".git/"):
             print(f"  rm -rf {p}")
             shutil.rmtree(p, ignore_errors=True)

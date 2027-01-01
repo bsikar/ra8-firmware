@@ -10,12 +10,39 @@ const surface_paint = @import("surface_paint");
 const gfx = @import("fw_gfx");
 const host = @import("host");
 const debug = @import("debug");
+const fw_deflate = @import("fw_deflate");
 
-const golden = @embedFile("golden/surface_widgets.ppm");
-const golden_path = "tests/golden/surface_widgets.ppm";
-const field_empty_expected = @embedFile("golden/text_field_empty.ppm");
-const field_mid_expected = @embedFile("golden/text_field_mid.ppm");
-const field_full_expected = @embedFile("golden/text_field_full.ppm");
+const golden = @embedFile("golden/surface_widgets.ppm.gz");
+const golden_path = "tests/golden/surface_widgets.ppm.gz";
+const field_empty_expected = @embedFile("golden/text_field_empty.ppm.gz");
+const field_mid_expected = @embedFile("golden/text_field_mid.ppm.gz");
+const field_full_expected = @embedFile("golden/text_field_full.ppm.gz");
+
+fn expectGoldenPpm(allocator: std.mem.Allocator, sub_path: ?[]const u8, compressed: []const u8, rendered: []const u8) !void {
+    if (sub_path) |path| {
+        if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
+            defer allocator.free(update);
+            const deflater = try allocator.create(fw_deflate.Deflater);
+            defer allocator.destroy(deflater);
+            deflater.* = .{};
+            const out_cap = fw_deflate.maxCompressedSize(rendered.len) + 32;
+            const out_buf = try allocator.alloc(u8, out_cap);
+            defer allocator.free(out_buf);
+            const n = try fw_deflate.gzipCompressWith(deflater, rendered, out_buf, .{ .level = .best });
+            try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = path, .data = out_buf[0..n] });
+            return;
+        } else |_| {}
+    }
+    if (compressed.len < 18) return error.InvalidGoldenGzip;
+    const isize_len: usize = std.mem.readInt(u32, compressed[compressed.len - 4 ..][0..4], .little);
+    const decoded = try allocator.alloc(u8, isize_len);
+    defer allocator.free(decoded);
+    const inflater = try allocator.create(fw_deflate.Inflater);
+    defer allocator.destroy(inflater);
+    inflater.* = .{};
+    const res = try fw_deflate.gzipDecompressWith(inflater, compressed, decoded);
+    try std.testing.expectEqualSlices(u8, decoded[0..res.written], rendered);
+}
 
 fn widget(rect: abi.label.Rect) abi.label.Widget {
     return .{ .vt = null, .ctx = null, .rect = rect, .fixed = 0, .flex = 0, .action_id = 0, .refresh = 0, .visible = false, .dirty = false };
@@ -56,12 +83,7 @@ test "a widget tree renders in colour through the host surface into its golden" 
     try render(&surface);
     const rendered = try surface.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = golden_path, .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, golden, rendered);
-    }
+    try expectGoldenPpm(allocator, golden_path, golden, rendered);
 }
 
 test "the surface table binds every Paint member and desktop capabilities" {
@@ -333,12 +355,7 @@ test "host backend composes an image widget and publishes its panel record" {
 
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/image_panel.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, @embedFile("golden/image_panel.ppm"), rendered);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/image_panel.ppm.gz", @embedFile("golden/image_panel.ppm.gz"), rendered);
 }
 
 test "host backend renders nav icons into the strip golden" {
@@ -365,12 +382,7 @@ test "host backend renders nav icons into the strip golden" {
     nav_widget.vt.?.render.?(&nav_widget);
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = "tests/golden/nav_bar_icons.ppm", .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, @embedFile("golden/nav_bar_icons.ppm"), rendered);
-    }
+    try expectGoldenPpm(allocator, "tests/golden/nav_bar_icons.ppm.gz", @embedFile("golden/nav_bar_icons.ppm.gz"), rendered);
 }
 
 test "icon sample returns zero for out-of-range coordinates and raw enum values" {
@@ -414,23 +426,18 @@ fn renderTextFieldGolden(name: []const u8, buffer: []u8, len: u16, expected: []c
     field_widget.vt.?.render.?(&field_widget);
     const rendered = try canvas.ppm(allocator);
     defer allocator.free(rendered);
-    if (std.testing.environ.getAlloc(allocator, "RA8_WIDGET_UPDATE_GOLDENS")) |update| {
-        defer allocator.free(update);
-        const path = try std.fmt.allocPrint(allocator, "tests/golden/{s}", .{name});
-        defer allocator.free(path);
-        try std.Io.Dir.cwd().writeFile(std.testing.io, .{ .sub_path = path, .data = rendered });
-    } else |_| {
-        try std.testing.expectEqualSlices(u8, expected, rendered);
-    }
+    const path = try std.fmt.allocPrint(allocator, "tests/golden/{s}", .{name});
+    defer allocator.free(path);
+    try expectGoldenPpm(allocator, path, expected, rendered);
 }
 
 test "host text-field states match empty, mid-entry and full-buffer goldens" {
     var empty: [32]u8 = @splat(0);
-    try renderTextFieldGolden("text_field_empty.ppm", &empty, 0, field_empty_expected);
+    try renderTextFieldGolden("text_field_empty.ppm.gz", &empty, 0, field_empty_expected);
     var mid: [32]u8 = @splat(0);
     @memcpy(mid[0..5], "shelf");
-    try renderTextFieldGolden("text_field_mid.ppm", &mid, 5, field_mid_expected);
+    try renderTextFieldGolden("text_field_mid.ppm.gz", &mid, 5, field_mid_expected);
     var full: [8]u8 = @splat(0);
     @memcpy(full[0..7], "archive");
-    try renderTextFieldGolden("text_field_full.ppm", &full, 7, field_full_expected);
+    try renderTextFieldGolden("text_field_full.ppm.gz", &full, 7, field_full_expected);
 }

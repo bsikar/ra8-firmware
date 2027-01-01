@@ -21,7 +21,7 @@
         "build.zig",
         "build.zig.zon",
         "libs",
-        "tests",
+        "tests/zig_host",
         "build",
         // What build.zig reads when this package is somebody's dependency:
         // libs/hal/ra8_hal reaches tools/host_ar by path, and the cross-build graph lists examples/.

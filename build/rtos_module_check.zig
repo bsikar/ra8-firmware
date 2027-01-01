@@ -135,12 +135,13 @@ pub fn add(
 
 /// What the step does when there is no toolchain at `dir`: fail, and say
 /// where it looked. A check that cannot run has not passed.
-pub fn addMissing(b: *std.Build, step: *std.Build.Step, dir: []const u8) void {
+pub fn addMissing(b: *std.Build, step: *std.Build.Step, dir: ?[]const u8) void {
+    const where = dir orelse "PATH or /opt/arm-gnu-toolchain-*";
     const fail = b.addFail(b.fmt(
-        step_name ++ ": no arm-none-eabi-gcc in {s}; pass -D" ++
+        step_name ++ ": no arm-none-eabi-gcc in {s}; install Arm GNU Toolchain 13.3+ on PATH or pass -D" ++
             module_target.toolchain_option ++
-            "=<dir> for an Arm GNU Toolchain 13.3 bin directory",
-        .{dir},
+            "=<dir>",
+        .{where},
     ));
     step.dependOn(&fail.step);
 }
