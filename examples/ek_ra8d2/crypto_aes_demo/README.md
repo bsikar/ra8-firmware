@@ -1,12 +1,11 @@
 # crypto_aes_demo
 
-Round-trips a fixed plaintext through AES-128-GCM via the `fw_crypto`
-facade once a second -- import key, AEAD-encrypt with a fixed nonce and AAD,
-decrypt, compare byte-for-byte. LED1 toggles on a clean round-trip, LED2 on any
-failure along the way, and the verdict is logged over the J-Link OB console.
-
-The app links `fw_crypto` (via `.off_target_libs` in `app.zon`), using its in-tree Zig software
-AEAD: no RSIP key handles and no third-party crypto in the image. That makes
-this a test of the facade's contract rather than of any accelerator, and it is
-deliberate -- the same source rebuilds against a hardware-backed provider with
-no edits once one is selectable.
+Verifies AES-128-GCM via `fw_crypto` on EK-RA8D2 (linked directly via `.libs`,
+zero `off_target_libs`):
+1. Runs a NIST SP 800-38D AES-128-GCM Known Answer Test (Test Case 2) checking
+   exact ciphertext and 16-byte authentication tag bytes.
+2. Round-trips an application payload with AAD through encrypt/decrypt.
+3. Confirms tampered ciphertext/tag authentication rejection.
+4. Queries `hal.rsip.getBackend()` and reports the active backend name so
+   software KAT and future hardware RSIP-E51A (`RA8FW-1897`) runs are
+   unambiguously distinguished.

@@ -1,0 +1,6 @@
+.{
+    .name = "usbhs_audio_uac2",
+    .stack_bytes = 4096,
+    .description = "USBHS Audio Class 2.0 (UAC2) isochronous device demo for EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}
