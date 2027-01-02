@@ -5,7 +5,9 @@
 //! for RA8E1 10/100 RMII Ethernet (`RA8FW-2475`).
 
 pub const ra8_edmac0_base_addr: usize = 0x4011_4000;
+pub const ra8_edmac0_ns_base_addr: usize = 0x5011_4000;
 pub const ra8_etherc0_base_addr: usize = 0x4011_4100;
+pub const ra8_etherc0_ns_base_addr: usize = 0x5011_4100;
 
 // EDMAC0 register offsets (relative to 0x4011_4000)
 pub const off_edmr: usize = 0x0000;

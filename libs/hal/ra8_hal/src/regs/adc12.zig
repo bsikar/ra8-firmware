@@ -7,7 +7,9 @@
 const common = @import("common.zig");
 
 pub const ra4t1_adc12_base_addr: usize = 0x4017_0000;
+pub const ra4t1_adc12_ns_base_addr: usize = 0x5017_0000;
 pub const ra8e1_adc12_base_addr: usize = 0x4033_2000;
+pub const ra8e1_adc12_ns_base_addr: usize = 0x5033_2000;
 pub const ra8_adc12_channel_count: u8 = 28;
 
 pub const off_adcsr: usize = 0x0000;

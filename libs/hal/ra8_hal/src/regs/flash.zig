@@ -20,6 +20,7 @@ pub const Ra8MramBaseAddr = usize;
 pub const ra8_mram_base_addr: Ra8MramBaseAddr = 0x4013C000;
 pub const ra8_mram_base_addr_ns: Ra8MramBaseAddr = 0x5013C000;
 pub const ra8_mram_cmd_base: Ra8MramBaseAddr = 0x40120000;
+pub const ra8_mram_cmd_ns_base: Ra8MramBaseAddr = 0x50120000;
 
 pub const Ra8MramOff = u16;
 pub const ra8_mram_off_mrcpfb: Ra8MramOff = 0x0000;

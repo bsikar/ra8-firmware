@@ -6,6 +6,7 @@
 //! for all 8 non-CPU bus masters plus `MMPUSARA`/`MMPUSARB` security attribution.
 
 pub const ra8_rmpu_base_addr: usize = 0x4000_0000;
+pub const ra8_rmpu_ns_base_addr: usize = 0x5000_0000;
 pub const ra8_rmpu_write_key: u16 = 0xA500;
 
 /// Non-CPU bus masters governed by the RA8D2/RA8P1 RMPU.

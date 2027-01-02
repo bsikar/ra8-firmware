@@ -4,7 +4,9 @@
 
 pub const Ra8SsieAddr = usize;
 pub const ra8_ssie0_base_addr: Ra8SsieAddr = 0x4025D000;
+pub const ra8_ssie0_ns_base_addr: Ra8SsieAddr = 0x5025D000;
 pub const ra8_ssie1_base_addr: Ra8SsieAddr = 0x4025D100;
+pub const ra8_ssie1_ns_base_addr: Ra8SsieAddr = 0x5025D100;
 
 pub const Ra8SsieLimits = u16;
 pub const ra8_ssie_channel_count: Ra8SsieLimits = 2;

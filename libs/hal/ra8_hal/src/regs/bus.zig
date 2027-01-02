@@ -6,6 +6,7 @@
 //! bus arbitration, `BUSSAR`, and `BUSERRADD`/`BUSERRSTAT` fault diagnostics.
 
 pub const ra8_bus_base_addr: usize = 0x4000_3000;
+pub const ra8_bus_ns_base_addr: usize = 0x5000_3000;
 pub const ra8_bus_cs_count: u8 = 8;
 pub const ra8_bus_err_master_count: u8 = 11;
 pub const ra8_bus_cs0_mem_base: usize = 0x6000_0000;

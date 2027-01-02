@@ -6,6 +6,7 @@ const common = @import("common.zig");
 
 pub const Ra8IcuAddr = usize;
 pub const ra8_icu_base_addr: Ra8IcuAddr = 0x40006000;
+pub const ra8_icu_ns_base_addr: Ra8IcuAddr = 0x50006000;
 
 pub const Ra8IcuLimits = u16;
 pub const ra8_icu_num_ielsr: Ra8IcuLimits = 96;

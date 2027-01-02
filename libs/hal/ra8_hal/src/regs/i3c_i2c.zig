@@ -4,6 +4,7 @@
 
 pub const Ra8I3cI2cAddr = usize;
 pub const ra8_i3c_i2c0_base_addr: Ra8I3cI2cAddr = 0x4035F000;
+pub const ra8_i3c_i2c0_ns_base_addr: Ra8I3cI2cAddr = 0x5035F000;
 
 pub const Ra8I3cI2cLimits = u16;
 pub const ra8_i3c_i2c_channel_count: Ra8I3cI2cLimits = 1;

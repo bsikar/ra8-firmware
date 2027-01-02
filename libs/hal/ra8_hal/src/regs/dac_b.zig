@@ -4,7 +4,9 @@
 
 pub const Ra8DacBAddr = usize;
 pub const ra8_dac_b0_base_addr: Ra8DacBAddr = 0x40233000;
+pub const ra8_dac_b0_ns_base_addr: Ra8DacBAddr = 0x50233000;
 pub const ra8_dac_b1_base_addr: Ra8DacBAddr = 0x40233100;
+pub const ra8_dac_b1_ns_base_addr: Ra8DacBAddr = 0x50233100;
 
 pub const Ra8DacBLimits = u16;
 pub const ra8_dac_b_channel_count: Ra8DacBLimits = 2;

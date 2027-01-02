@@ -6,7 +6,9 @@ pub const common = @import("common.zig");
 
 pub const Ra8PfsAddr = usize;
 pub const ra8_pfs_base_addr: Ra8PfsAddr = 0x40400800;
+pub const ra8_pfs_ns_base_addr: Ra8PfsAddr = 0x50400800;
 pub const ra8_pmisc_base_addr: Ra8PfsAddr = 0x40400D00;
+pub const ra8_pmisc_ns_base_addr: Ra8PfsAddr = 0x50400D00;
 
 pub const Ra8PmiscOff = u16;
 pub const ra8_pmisc_off_pfenet: Ra8PmiscOff = 0x000;

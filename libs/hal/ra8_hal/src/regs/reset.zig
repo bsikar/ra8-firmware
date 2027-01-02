@@ -4,6 +4,7 @@
 
 pub const Ra8ResetAddr = usize;
 pub const ra8_reset_sysc_base_addr: Ra8ResetAddr = 0x4001E000;
+pub const ra8_reset_sysc_ns_base_addr: Ra8ResetAddr = 0x5001E000;
 pub const ra8_reset_scb_aircr_addr: Ra8ResetAddr = 0xE000ED0C;
 
 pub const Ra8ResetOffset = u16;

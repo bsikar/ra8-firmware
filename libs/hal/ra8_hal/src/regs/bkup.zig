@@ -4,6 +4,7 @@
 
 pub const Ra8BkupAddr = usize;
 pub const ra8_bkup_base_addr: Ra8BkupAddr = 0x4001E000;
+pub const ra8_bkup_ns_base_addr: Ra8BkupAddr = 0x5001E000;
 
 pub const Ra8BkupOff = u16;
 pub const ra8_bkup_off_vbrsabar: Ra8BkupOff = 0x3B0;

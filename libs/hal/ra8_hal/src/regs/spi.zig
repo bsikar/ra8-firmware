@@ -4,7 +4,9 @@
 
 pub const Ra8SpiAddr = usize;
 pub const ra8_spi0_base_addr: Ra8SpiAddr = 0x4035C000;
+pub const ra8_spi0_ns_base_addr: Ra8SpiAddr = 0x5035C000;
 pub const ra8_spi1_base_addr: Ra8SpiAddr = 0x4035C100;
+pub const ra8_spi1_ns_base_addr: Ra8SpiAddr = 0x5035C100;
 
 pub const Ra8SpiLimits = u16;
 pub const ra8_spi_primary_count: Ra8SpiLimits = 2;

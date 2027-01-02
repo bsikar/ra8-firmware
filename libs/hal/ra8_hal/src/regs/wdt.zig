@@ -4,8 +4,11 @@
 
 pub const Ra8WdtAddr = usize;
 pub const ra8_wdt_base_addr: Ra8WdtAddr = 0x40202600;
+pub const ra8_wdt_ns_base_addr: Ra8WdtAddr = 0x50202600;
 pub const ra8_wdt0_base_addr: Ra8WdtAddr = 0x40202600;
+pub const ra8_wdt0_ns_base_addr: Ra8WdtAddr = 0x50202600;
 pub const ra8_wdt1_base_addr: Ra8WdtAddr = 0x40202700;
+pub const ra8_wdt1_ns_base_addr: Ra8WdtAddr = 0x50202700;
 
 pub const Ra8WdtRefresh = u8;
 pub const ra8_wdt_refresh_a: Ra8WdtRefresh = 0x00;

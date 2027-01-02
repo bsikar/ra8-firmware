@@ -4,6 +4,7 @@
 
 pub const Ra8AgtAddr = usize;
 pub const ra8_agt0_base_addr: Ra8AgtAddr = 0x40221000;
+pub const ra8_agt0_ns_base_addr: Ra8AgtAddr = 0x50221000;
 
 pub const Ra8AgtLimits = u16;
 /// HUM R01UH1065EJ Ch 24: RA8D2/RA8P1 implement 2 AGT channels (AGT0, AGT1).

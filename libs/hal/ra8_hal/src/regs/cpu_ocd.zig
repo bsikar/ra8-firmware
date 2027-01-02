@@ -5,6 +5,7 @@
 //! definitions (`RA8FW-2469`).
 
 pub const ra8_cpu_ocd_base_addr: usize = 0x4001_1000;
+pub const ra8_cpu_ocd_ns_base_addr: usize = 0x5001_1000;
 pub const coresight_lar_unlock_key: u32 = 0xC5AC_CE55;
 
 pub const off_mcuctl: usize = 0x0000; // MCU control (EDBGRQ / trace enable)

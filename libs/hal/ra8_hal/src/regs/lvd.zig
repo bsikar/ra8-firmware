@@ -4,6 +4,7 @@
 
 pub const Ra8LvdBaseAddr = usize;
 pub const ra8_lvd_sysc_base_addr: Ra8LvdBaseAddr = 0x4001E000;
+pub const ra8_lvd_sysc_ns_base_addr: Ra8LvdBaseAddr = 0x5001E000;
 pub const ra8_lvd_cpscu_base_addr: Ra8LvdBaseAddr = 0x40008000;
 
 pub const Ra8LvdOff = usize;

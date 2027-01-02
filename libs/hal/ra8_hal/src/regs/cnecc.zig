@@ -4,7 +4,9 @@
 
 pub const Ra8CneccAddr = usize;
 pub const ra8_cnecc0_base_addr: Ra8CneccAddr = 0x4036F200;
+pub const ra8_cnecc0_ns_base_addr: Ra8CneccAddr = 0x5036F200;
 pub const ra8_cnecc1_base_addr: Ra8CneccAddr = 0x4036F300;
+pub const ra8_cnecc1_ns_base_addr: Ra8CneccAddr = 0x5036F300;
 
 pub const Ra8CneccLimits = u16;
 pub const ra8_cnecc_instance_count: Ra8CneccLimits = 2;

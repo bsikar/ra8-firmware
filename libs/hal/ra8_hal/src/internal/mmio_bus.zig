@@ -10,6 +10,7 @@
 //! on `ra8_fake_mmap.o`.
 
 const std = @import("std");
+const periph_alias = @import("periph_alias.zig");
 
 /// Runtime-injectable MMIO register bus (vtable DI seam).
 pub const MmioBus = struct {
@@ -96,11 +97,52 @@ pub const MmioBus = struct {
 
     const dummy_token: u8 = 0;
 
+    const hw_ns_vtable: VTable = .{
+        .read8 = struct {
+            fn f(_: *anyopaque, addr: usize) u8 {
+                return @as(*volatile u8, @ptrFromInt(periph_alias.resolve(addr, true))).*;
+            }
+        }.f,
+        .write8 = struct {
+            fn f(_: *anyopaque, addr: usize, val: u8) void {
+                @as(*volatile u8, @ptrFromInt(periph_alias.resolve(addr, true))).* = val;
+            }
+        }.f,
+        .read16 = struct {
+            fn f(_: *anyopaque, addr: usize) u16 {
+                return @as(*volatile u16, @ptrFromInt(periph_alias.resolve(addr, true))).*;
+            }
+        }.f,
+        .write16 = struct {
+            fn f(_: *anyopaque, addr: usize, val: u16) void {
+                @as(*volatile u16, @ptrFromInt(periph_alias.resolve(addr, true))).* = val;
+            }
+        }.f,
+        .read32 = struct {
+            fn f(_: *anyopaque, addr: usize) u32 {
+                return @as(*volatile u32, @ptrFromInt(periph_alias.resolve(addr, true))).*;
+            }
+        }.f,
+        .write32 = struct {
+            fn f(_: *anyopaque, addr: usize, val: u32) void {
+                @as(*volatile u32, @ptrFromInt(periph_alias.resolve(addr, true))).* = val;
+            }
+        }.f,
+    };
+
     /// Hardware volatile MMIO bus for freestanding Arm execution.
     pub fn hardware() MmioBus {
         return .{
             .ptr = @ptrCast(@constCast(&dummy_token)),
             .vtable = &hw_vtable,
+        };
+    }
+
+    /// Hardware volatile MMIO bus selecting Secure or Non-secure peripheral alias routing.
+    pub fn hardwareWithNs(comptime ns: bool) MmioBus {
+        return .{
+            .ptr = @ptrCast(@constCast(&dummy_token)),
+            .vtable = if (ns) &hw_ns_vtable else &hw_vtable,
         };
     }
 };
@@ -227,6 +269,154 @@ pub const OffsetMmio = struct {
         self.write32(off, (self.read32(off) & ~clear_mask) | set_mask);
     }
 };
+
+/// Zero-size comptime MMIO accessor taking absolute addresses with optional
+/// IDAU bit[28]=1 Non-secure alias routing for NS-eligible peripherals.
+pub fn NsAbsMmio(comptime ns: bool) type {
+    return struct {
+        pub const ns_alias: bool = ns;
+
+        pub inline fn resolveAddr(addr: usize) usize {
+            return periph_alias.resolve(addr, ns);
+        }
+
+        pub inline fn read8(_: anytype, addr: usize) u8 {
+            return @as(*volatile u8, @ptrFromInt(resolveAddr(addr))).*;
+        }
+
+        pub inline fn write8(_: anytype, addr: usize, val: u8) void {
+            @as(*volatile u8, @ptrFromInt(resolveAddr(addr))).* = val;
+        }
+
+        pub inline fn read16(_: anytype, addr: usize) u16 {
+            return @as(*volatile u16, @ptrFromInt(resolveAddr(addr))).*;
+        }
+
+        pub inline fn write16(_: anytype, addr: usize, val: u16) void {
+            @as(*volatile u16, @ptrFromInt(resolveAddr(addr))).* = val;
+        }
+
+        pub inline fn read32(_: anytype, addr: usize) u32 {
+            return @as(*volatile u32, @ptrFromInt(resolveAddr(addr))).*;
+        }
+
+        pub inline fn write32(_: anytype, addr: usize, val: u32) void {
+            @as(*volatile u32, @ptrFromInt(resolveAddr(addr))).* = val;
+        }
+
+        pub inline fn rmw8(self: anytype, addr: usize, clear_mask: u8, set_mask: u8) void {
+            self.write8(addr, (self.read8(addr) & ~clear_mask) | set_mask);
+        }
+
+        pub inline fn rmw16(self: anytype, addr: usize, clear_mask: u16, set_mask: u16) void {
+            self.write16(addr, (self.read16(addr) & ~clear_mask) | set_mask);
+        }
+
+        pub inline fn rmw32(self: anytype, addr: usize, clear_mask: u32, set_mask: u32) void {
+            self.write32(addr, (self.read32(addr) & ~clear_mask) | set_mask);
+        }
+    };
+}
+
+/// Zero-size comptime MMIO accessor offset from a fixed peripheral base address,
+/// resolving NS-eligible addresses through IDAU bit[28]=1 when `ns` is true.
+pub fn NsFixedMmio(comptime base: usize, comptime ns: bool) type {
+    return struct {
+        pub const ns_alias: bool = ns;
+        pub const resolved_base: usize = periph_alias.resolve(base, ns);
+
+        pub inline fn resolveAddr(off: usize) usize {
+            return periph_alias.resolve(base + off, ns);
+        }
+
+        pub inline fn read8(_: anytype, off: usize) u8 {
+            return @as(*volatile u8, @ptrFromInt(resolveAddr(off))).*;
+        }
+
+        pub inline fn write8(_: anytype, off: usize, val: u8) void {
+            @as(*volatile u8, @ptrFromInt(resolveAddr(off))).* = val;
+        }
+
+        pub inline fn read16(_: anytype, off: usize) u16 {
+            return @as(*volatile u16, @ptrFromInt(resolveAddr(off))).*;
+        }
+
+        pub inline fn write16(_: anytype, off: usize, val: u16) void {
+            @as(*volatile u16, @ptrFromInt(resolveAddr(off))).* = val;
+        }
+
+        pub inline fn read32(_: anytype, off: usize) u32 {
+            return @as(*volatile u32, @ptrFromInt(resolveAddr(off))).*;
+        }
+
+        pub inline fn write32(_: anytype, off: usize, val: u32) void {
+            @as(*volatile u32, @ptrFromInt(resolveAddr(off))).* = val;
+        }
+
+        pub inline fn rmw8(self: anytype, off: usize, clear_mask: u8, set_mask: u8) void {
+            self.write8(off, (self.read8(off) & ~clear_mask) | set_mask);
+        }
+
+        pub inline fn rmw16(self: anytype, off: usize, clear_mask: u16, set_mask: u16) void {
+            self.write16(off, (self.read16(off) & ~clear_mask) | set_mask);
+        }
+
+        pub inline fn rmw32(self: anytype, off: usize, clear_mask: u32, set_mask: u32) void {
+            self.write32(off, (self.read32(off) & ~clear_mask) | set_mask);
+        }
+    };
+}
+
+/// Runtime-base volatile MMIO accessor offset from `self.base` with optional
+/// IDAU bit[28]=1 Non-secure alias routing for NS-eligible peripherals.
+pub fn NsOffsetMmio(comptime ns: bool) type {
+    return struct {
+        const Self = @This();
+        pub const ns_alias: bool = ns;
+
+        base: usize,
+
+        pub inline fn resolveAddr(self: Self, off: usize) usize {
+            return periph_alias.resolve(self.base + off, ns);
+        }
+
+        pub inline fn read8(self: Self, off: usize) u8 {
+            return @as(*volatile u8, @ptrFromInt(self.resolveAddr(off))).*;
+        }
+
+        pub inline fn write8(self: Self, off: usize, val: u8) void {
+            @as(*volatile u8, @ptrFromInt(self.resolveAddr(off))).* = val;
+        }
+
+        pub inline fn read16(self: Self, off: usize) u16 {
+            return @as(*volatile u16, @ptrFromInt(self.resolveAddr(off))).*;
+        }
+
+        pub inline fn write16(self: Self, off: usize, val: u16) void {
+            @as(*volatile u16, @ptrFromInt(self.resolveAddr(off))).* = val;
+        }
+
+        pub inline fn read32(self: Self, off: usize) u32 {
+            return @as(*volatile u32, @ptrFromInt(self.resolveAddr(off))).*;
+        }
+
+        pub inline fn write32(self: Self, off: usize, val: u32) void {
+            @as(*volatile u32, @ptrFromInt(self.resolveAddr(off))).* = val;
+        }
+
+        pub inline fn rmw8(self: Self, off: usize, clear_mask: u8, set_mask: u8) void {
+            self.write8(off, (self.read8(off) & ~clear_mask) | set_mask);
+        }
+
+        pub inline fn rmw16(self: Self, off: usize, clear_mask: u16, set_mask: u16) void {
+            self.write16(off, (self.read16(off) & ~clear_mask) | set_mask);
+        }
+
+        pub inline fn rmw32(self: Self, off: usize, clear_mask: u32, set_mask: u32) void {
+            self.write32(off, (self.read32(off) & ~clear_mask) | set_mask);
+        }
+    };
+}
 
 /// Contiguous byte-addressed fake register bank for host unit tests.
 pub fn ByteBank(comptime size: usize) type {
@@ -724,4 +914,29 @@ test "SparseBank and FakeOps record register writes, mstp, and logs" {
     try std.testing.expectEqual(@as(u16, 0x504), ops.nullPtr("null"));
     try std.testing.expectEqual(@as(u32, 1), ops.mstp_enables);
     try std.testing.expectEqual(@as(u32, 1), ops.err_count);
+}
+
+test "NsAbsMmio, NsFixedMmio, and NsOffsetMmio route NS-eligible addresses while preserving Secure-only blocks" {
+    const AbsS = NsAbsMmio(false);
+    const AbsNs = NsAbsMmio(true);
+    try std.testing.expectEqual(@as(usize, 0x4035_8000), AbsS.resolveAddr(0x4035_8000));
+    try std.testing.expectEqual(@as(usize, 0x5035_8000), AbsNs.resolveAddr(0x4035_8000));
+    try std.testing.expectEqual(@as(usize, 0x4020_4004), AbsNs.resolveAddr(0x4020_4004));
+    try std.testing.expectEqual(@as(usize, 0x4000_8010), AbsNs.resolveAddr(0x4000_8010));
+    try std.testing.expectEqual(@as(usize, 0xE000_E380), AbsNs.resolveAddr(0xE000_E380));
+
+    const FixS = NsFixedMmio(0x4001_E000, false);
+    const FixNs = NsFixedMmio(0x4001_E000, true);
+    try std.testing.expectEqual(@as(usize, 0x4001_E000), FixS.resolved_base);
+    try std.testing.expectEqual(@as(usize, 0x5001_E000), FixNs.resolved_base);
+    try std.testing.expectEqual(@as(usize, 0x5001_E3FA), FixNs.resolveAddr(0x3FA));
+    try std.testing.expectEqual(@as(usize, 0x4001_E3C0), FixNs.resolveAddr(0x3C0));
+
+    const OffS = NsOffsetMmio(false){ .base = 0x403C_A000 };
+    const OffNs = NsOffsetMmio(true){ .base = 0x403C_A000 };
+    try std.testing.expectEqual(@as(usize, 0x403C_A010), OffS.resolveAddr(0x10));
+    try std.testing.expectEqual(@as(usize, 0x503C_A010), OffNs.resolveAddr(0x10));
+
+    // Exercise tz_sar unit tests alongside mmio_bus in host test builds.
+    std.testing.refAllDecls(@import("tz_sar.zig"));
 }

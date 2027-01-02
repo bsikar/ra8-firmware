@@ -4,8 +4,10 @@
 
 pub const Ra8SdramcAddr = usize;
 pub const ra8_sdramc_base_addr: Ra8SdramcAddr = 0x40003C00;
+pub const ra8_sdramc_ns_base_addr: Ra8SdramcAddr = 0x50003C00;
 pub const ra8_sdram_base_addr: Ra8SdramcAddr = 0x68000000;
 pub const ra8_system_sdckocr_addr: Ra8SdramcAddr = 0x4001E053;
+pub const ra8_system_sdckocr_ns_addr: Ra8SdramcAddr = 0x5001E053;
 
 pub const Ra8SdramGeom = u32;
 pub const ra8_sdram_size_bytes: Ra8SdramGeom = 0x04000000;

@@ -9,6 +9,8 @@ pub const Err = u16;
 
 pub const regs = @import("ra8_regs");
 pub const mmio = @import("internal/mmio_bus.zig");
+pub const periph_alias = @import("internal/periph_alias.zig");
+pub const tz_sar = @import("direct/tz_sar.zig");
 
 pub const gpio = struct {
     const gp = @import("internal/gpio_pins.zig");

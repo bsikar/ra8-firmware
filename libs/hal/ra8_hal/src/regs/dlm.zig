@@ -10,9 +10,13 @@ pub const ra8_dlmmon_ns_addr: Ra8DlmRegAddr = 0x50204038;
 pub const ra8_cpu_dbg_base_addr: Ra8DlmRegAddr = 0x4001B000;
 pub const ra8_cpu_dbg_ns_base_addr: Ra8DlmRegAddr = 0x5001B000;
 pub const ra8_cpu_dbg_dbgstr_addr: Ra8DlmRegAddr = 0x4001B000;
+pub const ra8_cpu_dbg_dbgstr_ns_addr: Ra8DlmRegAddr = 0x5001B000;
 pub const ra8_cpu_dbg_dbgstopcr_addr: Ra8DlmRegAddr = 0x4001B010;
+pub const ra8_cpu_dbg_dbgstopcr_ns_addr: Ra8DlmRegAddr = 0x5001B010;
 pub const ra8_cpu_dbg_dbgauth0_addr: Ra8DlmRegAddr = 0x4001B020;
+pub const ra8_cpu_dbg_dbgauth0_ns_addr: Ra8DlmRegAddr = 0x5001B020;
 pub const ra8_cpu_dbg_alctrl_addr: Ra8DlmRegAddr = 0x4001B100;
+pub const ra8_cpu_dbg_alctrl_ns_addr: Ra8DlmRegAddr = 0x5001B100;
 
 pub const Ra8DlmmonBits = u32;
 pub const ra8_dlmmon_state_mask: Ra8DlmmonBits = 0x0000000F;

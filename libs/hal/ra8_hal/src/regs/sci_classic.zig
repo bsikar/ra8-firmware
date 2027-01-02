@@ -5,6 +5,7 @@
 
 pub const Ra8SciClassicAddr = usize;
 pub const ra8_sci_classic_base_addr: Ra8SciClassicAddr = 0x4011_8000;
+pub const ra8_sci_classic_ns_base_addr: Ra8SciClassicAddr = 0x5011_8000;
 pub const ra8_sci_classic_stride: usize = 0x0100;
 pub const ra8_sci_classic_channel_count: u8 = 10;
 

@@ -5,6 +5,7 @@
 //! 16 KB C-Cache + 16 KB S-Cache, `RA8FW-2469`).
 
 pub const ra8_cache_m33_base_addr: usize = 0x4001_C000;
+pub const ra8_cache_m33_ns_base_addr: usize = 0x5001_C000;
 
 pub const off_ccactl: usize = 0x0000; // C-Cache control
 pub const off_ccafct: usize = 0x0004; // C-Cache flush control

@@ -4,6 +4,7 @@
 
 pub const Ra8CrcAddr = usize;
 pub const ra8_crc_base_addr: Ra8CrcAddr = 0x40310000;
+pub const ra8_crc_ns_base_addr: Ra8CrcAddr = 0x50310000;
 
 pub const Ra8CrcPoly = u8;
 pub const ra8_crc_poly_none: Ra8CrcPoly = 0;

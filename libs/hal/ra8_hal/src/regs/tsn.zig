@@ -4,6 +4,7 @@
 
 pub const Ra8TsnAddr = usize;
 pub const ra8_tsn_ctrl_base_addr: Ra8TsnAddr = 0x40235000;
+pub const ra8_tsn_ctrl_ns_base_addr: Ra8TsnAddr = 0x50235000;
 pub const ra8_tsn_cal_base_addr: Ra8TsnAddr = 0x02C1EDA0;
 
 pub const Ra8TscrBit = u8;

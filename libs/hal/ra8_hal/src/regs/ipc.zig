@@ -4,6 +4,7 @@
 
 pub const Ra8IpcAddr = usize;
 pub const ra8_ipc_base_addr: Ra8IpcAddr = 0x40020000;
+pub const ra8_ipc_ns_base_addr: Ra8IpcAddr = 0x50020000;
 pub const ra8_ipc_cpscu_addr: Ra8IpcAddr = 0x40008000;
 pub const ra8_ipc_ipcsar_addr: Ra8IpcAddr = 0x40008610;
 pub const ra8_ipc_ipcpar_addr: Ra8IpcAddr = 0x40008614;

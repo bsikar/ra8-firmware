@@ -4,7 +4,9 @@
 
 pub const Ra8UlptAddr = usize;
 pub const ra8_ulpt0_base_addr: Ra8UlptAddr = 0x40220000;
+pub const ra8_ulpt0_ns_base_addr: Ra8UlptAddr = 0x50220000;
 pub const ra8_ulpt1_base_addr: Ra8UlptAddr = 0x40220100;
+pub const ra8_ulpt1_ns_base_addr: Ra8UlptAddr = 0x50220100;
 
 pub const Ra8UlptLimits = u16;
 pub const ra8_ulpt_channel_count: Ra8UlptLimits = 2;

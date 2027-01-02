@@ -6,6 +6,7 @@ const common = @import("common.zig");
 
 pub const Ra8SystemAddr = usize;
 pub const ra8_system_base_addr: Ra8SystemAddr = 0x4001E000;
+pub const ra8_system_ns_base_addr: Ra8SystemAddr = 0x5001E000;
 
 pub const Ra8SystemOffset = u16;
 pub const ra8_sys_off_vscr: Ra8SystemOffset = 0x014;

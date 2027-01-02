@@ -4,9 +4,13 @@
 
 pub const Ra8GptAddr = usize;
 pub const ra8_gpt0_base_addr: Ra8GptAddr = 0x40322000;
+pub const ra8_gpt0_ns_base_addr: Ra8GptAddr = 0x50322000;
 pub const ra8_gpt_gtclk_addr: Ra8GptAddr = 0x40323F10;
+pub const ra8_gpt_gtclk_ns_addr: Ra8GptAddr = 0x50323F10;
 pub const ra8_gpt_odc_base_addr: Ra8GptAddr = 0x40324000;
+pub const ra8_gpt_odc_ns_base_addr: Ra8GptAddr = 0x50324000;
 pub const ra8_gpt_ops_base_addr: Ra8GptAddr = 0x40323F00;
+pub const ra8_gpt_ops_ns_base_addr: Ra8GptAddr = 0x50323F00;
 
 pub const Ra8GptLimits = u16;
 pub const ra8_gpt_channel_count: Ra8GptLimits = 14;

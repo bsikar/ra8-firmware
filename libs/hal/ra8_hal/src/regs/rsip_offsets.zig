@@ -4,6 +4,7 @@
 
 pub const Ra8RsipAddr = usize;
 pub const ra8_rsip_base_addr: Ra8RsipAddr = 0x403B0000;
+pub const ra8_rsip_ns_base_addr: Ra8RsipAddr = 0x503B0000;
 
 pub const Ra8RsipOff = u16;
 pub const ra8_rsip_off_ctrl: Ra8RsipOff = 0x0000;
