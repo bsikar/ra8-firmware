@@ -1,0 +1,5 @@
+.{
+    .name = "adc_dac_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 ADC120 + internal TSN/OCVREF + DAC12 conversion and IRQ verification",
+}

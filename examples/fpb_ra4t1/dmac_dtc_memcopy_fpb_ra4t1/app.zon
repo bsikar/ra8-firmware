@@ -1,0 +1,5 @@
+.{
+    .name = "dmac_dtc_memcopy_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 DMAC0 software burst and DTC ELC-triggered SRAM-to-SRAM copy verification",
+}

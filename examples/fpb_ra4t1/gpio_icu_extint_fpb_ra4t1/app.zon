@@ -1,0 +1,5 @@
+.{
+    .name = "gpio_icu_extint_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 GPIO output/readback, SW1 ICU IRQ9 setup, and NVIC vector dispatch verification",
+}

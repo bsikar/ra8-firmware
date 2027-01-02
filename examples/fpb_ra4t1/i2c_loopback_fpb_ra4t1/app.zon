@@ -1,0 +1,5 @@
+.{
+    .name = "i2c_loopback_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 I3C0 legacy I2C-mode controller init, bus-free, START/NACK/STOP probe verification",
+}

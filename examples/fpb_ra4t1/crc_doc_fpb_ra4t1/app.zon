@@ -1,0 +1,5 @@
+.{
+    .name = "crc_doc_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 hardware CRC-32/CRC-32C/CRC-16-CCITT KAT and DOC arithmetic/compare verification",
+}

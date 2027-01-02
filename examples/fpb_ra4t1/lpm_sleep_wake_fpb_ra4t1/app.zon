@@ -1,0 +1,5 @@
+.{
+    .name = "lpm_sleep_wake_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 LPM Sleep mode (SBYCR.SSBY=0 + WFI) woken cleanly by AGT0 periodic IRQ",
+}

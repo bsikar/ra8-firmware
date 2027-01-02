@@ -1,0 +1,5 @@
+.{
+    .name = "uart_sci_loopback_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 classic SCI0 UART baud/FIFO/TXI/TEI verification via ra8_hal.sci_classic",
+}

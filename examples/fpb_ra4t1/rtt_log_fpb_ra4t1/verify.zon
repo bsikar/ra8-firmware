@@ -1,0 +1,19 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"fpb-ra4t1"},
+        .mode = .rtt_scrape,
+        .expect = "rtt_log_fpb_ra4t1: PASS",
+        .expect_negative = .{
+            "HardFault",
+            "BusFault",
+            "FAIL",
+        },
+        .hil_timeout_s = 10,
+        .rtt = .{ .buf_symbol = "s_rtt_up_buf", .buf_bytes = 256 },
+    },
+    .eil = .{
+        .device_override = .fpb_ra4t1,
+        .budgets = .{ .max_virtual_ms = 2000, .max_instructions = 500_000 },
+    },
+}
