@@ -45,7 +45,7 @@ fn captureOp(index: u32, out: *u32) err_mod.Err {
     return if_ra8_gpt.abi.fw_timer_ra8_iface().*.capture_read.?(null, chOf(index), out);
 }
 
-test "caps: ten 32-bit channels, one-shot yes, capture no" {
+test "caps: ten 32-bit channels, one-shot yes, capture yes" {
     const tmr = try bound();
     var caps: fw_timer.Caps = .{};
     try std.testing.expectEqual(err_mod.ok, fw_timer.getCaps(&tmr, &caps));
@@ -53,7 +53,7 @@ test "caps: ten 32-bit channels, one-shot yes, capture no" {
     try std.testing.expectEqual(@as(u8, fw_timer_ra8_counter_bits), caps.counter_bits);
     try std.testing.expectEqual(std.math.maxInt(u32), caps.counter_max);
     try std.testing.expect(caps.has_one_shot);
-    try std.testing.expect(!caps.has_capture);
+    try std.testing.expect(caps.has_capture);
 }
 
 test "channel 10 and up are not found, unproven widths stay out" {
@@ -64,14 +64,23 @@ test "channel 10 and up are not found, unproven widths stay out" {
     );
 }
 
-test "capture mode and capture_read are refused" {
+test "portable capture mode arms GTICASR and reads GTCCRA via fw_timer" {
+    mocks.ra8_fake_mmap_reset();
     const tmr = try bound();
+    const reg = soc.gpt.ra8_gpt(@intCast(test_ch)).?;
     var count: u32 = 0;
     try std.testing.expectEqual(
-        err_mod.not_supported,
+        err_mod.ok,
         fw_timer.open(&tmr, chOf(test_ch), fw_timer.Mode.capture, test_period),
     );
-    try std.testing.expectEqual(err_mod.not_supported, fw_timer.captureRead(&tmr, chOf(test_ch), &count));
+    try std.testing.expect(reg.*.GTICASR != 0);
+    try std.testing.expectEqual(err_mod.would_block, fw_timer.captureRead(&tmr, chOf(test_ch), &count));
+
+    reg.*.GTCCR[0] = test_latched;
+    reg.*.GTST = test_gtst_tcfa;
+    try std.testing.expectEqual(err_mod.ok, fw_timer.captureRead(&tmr, chOf(test_ch), &count));
+    try std.testing.expectEqual(test_latched, count);
+    try std.testing.expectEqual(err_mod.ok, fw_timer.close(&tmr, chOf(test_ch)));
 }
 
 test "free-run open programs GTPR, saw mode, counter not started" {
@@ -279,4 +288,32 @@ test "capture_read refuses a channel opened free-run, and a reopen starts unlatc
     );
     try std.testing.expectEqual(err_mod.would_block, captureOp(test_ch_other, &count));
     try std.testing.expectEqual(err_mod.ok, fw_timer.close(&tmr, chOf(test_ch_other)));
+}
+
+test "triangle modes and GTCCRB capture program GTCR.MD and GTICBSR/GTCCR[1]" {
+    mocks.ra8_fake_mmap_reset();
+    const tmr = try bound();
+    const reg = soc.gpt.ra8_gpt(@intCast(test_ch_other)).?;
+
+    try std.testing.expectEqual(
+        err_mod.ok,
+        if_ra8_gpt.abi.fw_timer_ra8_open_mode(chOf(test_ch_other), .triangle_pwm_1, test_period),
+    );
+    try std.testing.expectEqual(@as(u32, 0x0004_0000), reg.*.GTCR & test_gtcr_md);
+    try std.testing.expectEqual(err_mod.ok, fw_timer.close(&tmr, chOf(test_ch_other)));
+
+    var count: u32 = 0;
+    try std.testing.expectEqual(
+        err_mod.ok,
+        if_ra8_gpt.abi.fw_timer_ra8_open_capture_b(chOf(test_ch_other), test_period, test_cap_src),
+    );
+    try std.testing.expectEqual(test_cap_src, reg.*.GTICBSR);
+    try std.testing.expectEqual(err_mod.would_block, if_ra8_gpt.abi.fw_timer_ra8_capture_read_b(chOf(test_ch_other), &count));
+
+    reg.*.GTCCR[1] = test_latched_2;
+    reg.*.GTST = test_gtst_tcfb;
+    try std.testing.expectEqual(err_mod.ok, if_ra8_gpt.abi.fw_timer_ra8_capture_read_b(chOf(test_ch_other), &count));
+    try std.testing.expectEqual(test_latched_2, count);
+    try std.testing.expectEqual(err_mod.ok, fw_timer.close(&tmr, chOf(test_ch_other)));
+    try std.testing.expectEqual(@as(u32, 0), reg.*.GTICBSR);
 }

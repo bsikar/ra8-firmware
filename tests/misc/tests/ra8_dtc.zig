@@ -330,3 +330,43 @@ test "dtc bind_activation guards" {
         dtc_vectors.entry[dtc_free_slot],
     );
 }
+
+test "CPU1 DTC1 targets 0x4000_AC80 and MSTPA23 independently of DTC0" {
+    prep();
+
+    const reg0 = soc.dtc.ra8_dtc();
+    const reg1 = soc.dtc.ra8_dtc1();
+    try std.testing.expectEqual(@as(usize, 0x4000_AC00), @intFromPtr(reg0));
+    try std.testing.expectEqual(@as(usize, 0x4000_AC80), @intFromPtr(reg1));
+    try std.testing.expectEqual(@as(?usize, 0x4000_AC80), hal.dtc.baseAddrFor(1));
+    try std.testing.expectEqual(@as(?u16, soc.mstp.ra8_mstp_dmac1_dtc1), hal.dtc.mstpIdFor(1));
+
+    var dtc1_vectors: hal.dtc.VectorTable = .{ .entry = @splat(0) };
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc1_init(&dtc1_vectors.entry));
+    try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&dtc1_vectors.entry))), reg1.DTCVBR);
+    try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&dtc1_vectors.entry))), reg1.DTCVBR_SEC);
+    try std.testing.expectEqual(@as(u32, 0), reg0.DTCVBR);
+
+    var ti: hal.dtc.TiSlot = .{ .ti = .{} };
+    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_isr_init());
+    const cfg = baseCfg();
+    try std.testing.expectEqual(err_mod.not_found, hal.dtc.ra8_dtc1_bind_activation(dtc_free_slot, &cfg, &ti));
+    try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&ti.ti))), dtc1_vectors.entry[dtc_free_slot]);
+
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc1_enable());
+    try std.testing.expectEqual(@as(u8, soc.dtc.ra8_dtcst_dtcst_msk), reg1.DTCST);
+    try std.testing.expectEqual(@as(u8, 0), reg0.DTCST);
+
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc1_attach_handler(stubDtcCb, null));
+    reg1.DTCSTS = dtc_probe_sts_a;
+    hal.dtc.ra8_dtc1_dispatch();
+    try std.testing.expectEqual(@as(u32, 1), dtc_cb_count);
+    try std.testing.expectEqual(dtc_probe_sts_a, dtc_cb_last_mask);
+    try std.testing.expectEqual(@as(u16, 0), reg1.DTCSTS);
+
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_unit_init(2, &dtc1_vectors.entry));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_unit_enable(2));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.dtc.ra8_dtc_unit_disable(2));
+    try std.testing.expectEqual(err_mod.ok, hal.dtc.ra8_dtc1_deinit());
+    try std.testing.expectEqual(@as(u32, 0), reg1.DTCVBR_SEC);
+}

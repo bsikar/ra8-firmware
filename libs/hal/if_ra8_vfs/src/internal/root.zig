@@ -464,7 +464,7 @@ pub fn capabilities(
     var caps: Caps = .{
         .max_file_bytes = if (exfat) std.math.maxInt(u64) else fs_fat_max_file_bytes,
         .flags = cap_namespace | cap_stream | cap_create_exclusive | cap_space_query | cap_same_volume_rename |
-            cap_atomic_noreplace | cap_transactions | cap_rejects_symlink_walk,
+            cap_atomic_replace | cap_atomic_noreplace | cap_transactions | cap_rejects_symlink_walk,
         .file_workspace_bytes = @sizeOf(FileState),
         .directory_workspace_bytes = directory_bytes,
         .transaction_workspace_bytes = @sizeOf(TransactionState),
@@ -936,11 +936,11 @@ test "capabilities: exFAT lifts the file size and tightens the name" {
 test "capabilities: the advertised flags match the services actually bound" {
     const caps = core.capabilities(false, false, 0, 1, 1);
     const expected = core.cap_namespace | core.cap_stream | core.cap_create_exclusive |
-        core.cap_space_query | core.cap_same_volume_rename | core.cap_atomic_noreplace |
+        core.cap_space_query | core.cap_same_volume_rename | core.cap_atomic_replace | core.cap_atomic_noreplace |
         core.cap_transactions | core.cap_rejects_symlink_walk | core.cap_created_time |
         core.cap_modified_time | core.cap_accessed_time;
     try expectEqual(expected, caps.flags);
-    try expectEqual(@as(u32, 0), caps.flags & core.cap_atomic_replace);
+    try expect((caps.flags & core.cap_atomic_replace) != 0);
     try expectEqual(@as(u32, 0), caps.flags & core.cap_file_sync);
     try expectEqual(@as(u32, 0), caps.flags & core.cap_symlinks);
     try expectEqual(@as(u32, 0), caps.flags & core.cap_removable_media);

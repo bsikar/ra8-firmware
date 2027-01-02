@@ -39,6 +39,7 @@ const resolvable = [_]u8{
     fw_clock_module_can,
     fw_clock_module_adc,
     fw_clock_module_dac,
+    fw_clock_module_dma,
     fw_clock_module_display,
     fw_clock_module_camera,
     fw_clock_module_ethernet,
@@ -51,7 +52,6 @@ const absent = [_]u8{
     fw_clock_module_none,
     fw_clock_module_timer,
     fw_clock_module_pwm,
-    fw_clock_module_dma,
     fw_clock_module_usb,
     fw_clock_module_rtc,
     fw_clock_module_watchdog,
@@ -213,4 +213,17 @@ test "require compares a floor against the rate actually read" {
     got = 0;
     try std.testing.expectEqual(err_mod.not_supported, fw_clock.require(&clk, uart0, hz + 1, &got));
     try std.testing.expectEqual(hz, got);
+}
+
+test "dma 0..1 map to DMAC0/DTC0 (MSTPA22) and DMAC1/DTC1 (MSTPA23)" {
+    const dma0: fw_clock.Module = .{ .kind = fw_clock_module_dma, .index = 0 };
+    const dma1: fw_clock.Module = .{ .kind = fw_clock_module_dma, .index = 1 };
+    const dma2: fw_clock.Module = .{ .kind = fw_clock_module_dma, .index = 2 };
+    var row: if_ra8_cgc.Row = .{};
+
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(dma0, &row));
+    try std.testing.expectEqual(soc.mstp.ra8_mstp_dmac0_dtc0, row.gate);
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(dma1, &row));
+    try std.testing.expectEqual(soc.mstp.ra8_mstp_dmac1_dtc1, row.gate);
+    try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.abi.fw_clock_ra8_resolve(dma2, &row));
 }

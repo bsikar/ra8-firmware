@@ -184,8 +184,8 @@ fn checkCaps() Ra8Err {
     var caps = FwFsCaps{};
     const err = fw_fs_get_caps(&fs_state, &caps);
     if (err != ok) return err;
-    const required = fw_fs_cap_namespace | fw_fs_cap_stream | fw_fs_cap_transactions;
-    const refused = fw_fs_cap_durable_file_sync | fw_fs_cap_durable_directory_sync | fw_fs_cap_atomic_replace | fw_fs_cap_symlinks;
+    const required = fw_fs_cap_namespace | fw_fs_cap_stream | fw_fs_cap_atomic_replace | fw_fs_cap_transactions;
+    const refused = fw_fs_cap_durable_file_sync | fw_fs_cap_durable_directory_sync | fw_fs_cap_symlinks;
     const honest = (caps.flags & required) == required and (caps.flags & refused) == 0;
     const fits = caps.file_workspace_bytes <= file_work and caps.transaction_workspace_bytes <= txn_work and caps.directory_workspace_bytes <= dir_work;
     const aligned = isAligned(&file_work_state, caps.file_workspace_align) and isAligned(&txn_work_state, caps.transaction_workspace_align) and isAligned(&dir_work_state, caps.directory_workspace_align);

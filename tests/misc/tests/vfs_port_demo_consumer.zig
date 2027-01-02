@@ -79,10 +79,10 @@ test "vfs_port_demo consumer: caps honest, workspaces fit and aligned" {
 
     const required: u32 = @as(u32, c.fw_fs_cap_namespace) |
         @as(u32, c.fw_fs_cap_stream) |
+        @as(u32, c.fw_fs_cap_atomic_replace) |
         @as(u32, c.fw_fs_cap_transactions);
     const refused: u32 = @as(u32, c.fw_fs_cap_durable_file_sync) |
         @as(u32, c.fw_fs_cap_durable_directory_sync) |
-        @as(u32, c.fw_fs_cap_atomic_replace) |
         @as(u32, c.fw_fs_cap_symlinks);
 
     try std.testing.expectEqual(required, caps.flags & required);

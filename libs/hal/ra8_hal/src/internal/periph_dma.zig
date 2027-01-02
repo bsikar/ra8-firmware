@@ -3,7 +3,7 @@
 //!
 //! Optional DMAC0/DMAC1 & DTC0/DTC1 peripheral transfer wiring for high-bandwidth
 //! peripherals (`RA8FW-2471`): SDHI (`SD_DMAEN`), OSPI/xSPI, ADC16H, PDM-IF,
-//! I2C, I3C, CANFD, and DAC12.
+//! SSIE, I2C, I3C, CANFD, and DAC12.
 
 const std = @import("std");
 const dma = @import("dma.zig");
@@ -19,8 +19,16 @@ pub const Peripheral = enum(u8) {
     sdhi1_tx,
     ospi0_rx,
     ospi0_tx,
+    ospi1_rx,
+    ospi1_tx,
     adc16h_scan,
     pdm0_rx,
+    pdm1_rx,
+    pdm2_rx,
+    ssie0_tx,
+    ssie0_rx,
+    ssie1_tx,
+    ssie1_rx,
     i2c0_tx,
     i2c0_rx,
     i3c0_tx,
@@ -59,8 +67,16 @@ pub fn endpointFor(p: Peripheral) Endpoint {
         .sdhi1_tx => .{ .fifo_addr = 0x4025_2430, .elc_event = 0x097, .size = .word, .dir = .mem_to_periph, .dma_en_addr = 0x4025_24D8, .dma_en_mask = 0x02 },
         .ospi0_rx => .{ .fifo_addr = 0x4026_8054, .elc_event = 0x0D0, .size = .word, .dir = .periph_to_mem },
         .ospi0_tx => .{ .fifo_addr = 0x4026_8054, .elc_event = 0x0D0, .size = .word, .dir = .mem_to_periph },
+        .ospi1_rx => .{ .fifo_addr = 0x4026_8454, .elc_event = 0x0D0, .size = .word, .dir = .periph_to_mem },
+        .ospi1_tx => .{ .fifo_addr = 0x4026_8454, .elc_event = 0x0D0, .size = .word, .dir = .mem_to_periph },
         .adc16h_scan => .{ .fifo_addr = 0x4033_8300, .elc_event = 0x160, .size = .halfword, .dir = .periph_to_mem },
         .pdm0_rx => .{ .fifo_addr = 0x4025_61E8, .elc_event = 0x0BF, .size = .word, .dir = .periph_to_mem },
+        .pdm1_rx => .{ .fifo_addr = 0x4025_62E8, .elc_event = 0x0C0, .size = .word, .dir = .periph_to_mem },
+        .pdm2_rx => .{ .fifo_addr = 0x4025_63E8, .elc_event = 0x0C1, .size = .word, .dir = .periph_to_mem },
+        .ssie0_tx => .{ .fifo_addr = 0x4025_D018, .elc_event = 0x0B3, .size = .word, .dir = .mem_to_periph },
+        .ssie0_rx => .{ .fifo_addr = 0x4025_D01C, .elc_event = 0x0B4, .size = .word, .dir = .periph_to_mem },
+        .ssie1_tx => .{ .fifo_addr = 0x4025_D118, .elc_event = 0x0B9, .size = .word, .dir = .mem_to_periph },
+        .ssie1_rx => .{ .fifo_addr = 0x4025_D11C, .elc_event = 0x0B9, .size = .word, .dir = .periph_to_mem },
         .i2c0_tx => .{ .fifo_addr = 0x4025_E01C, .elc_event = 0x0A1, .size = .byte, .dir = .mem_to_periph },
         .i2c0_rx => .{ .fifo_addr = 0x4025_E01D, .elc_event = 0x0A0, .size = .byte, .dir = .periph_to_mem },
         .i3c0_tx => .{ .fifo_addr = 0x4025_F014, .elc_event = 0x0AB, .size = .word, .dir = .mem_to_periph },
@@ -121,6 +137,17 @@ pub fn buildPlan(periph: Peripheral, dmac_channel: u8, mem_addr: usize, count: u
     };
 }
 
+/// Apply TrustZone Non-Secure IDAU bit[28] alias to peripheral MMIO addresses in a plan.
+pub fn applyNsAlias(plan: TransferPlan, periph_ns_alias: bool) TransferPlan {
+    if (!periph_ns_alias) return plan;
+    const ns_bit: usize = 1 << 28;
+    var out = plan;
+    if (!out.src_increment) out.src_addr |= ns_bit;
+    if (!out.dst_increment) out.dst_addr |= ns_bit;
+    if (out.dma_en_addr != 0) out.dma_en_addr |= ns_bit;
+    return out;
+}
+
 /// Convert a validated `TransferPlan` into a `dma.Config` for DMAC0/DMAC1.
 pub fn toDmacConfig(plan: TransferPlan) dma.Config {
     return .{
@@ -142,7 +169,13 @@ pub fn startTransfer(hw: anytype, plan: TransferPlan) u16 {
     return hw.configureAndStartDmac(plan);
 }
 
-test "RA8FW-2471: peripheral DMA wiring covers SDHI, OSPI, ADC16H, PDM, and CPU1 DMAC1 channels 8..15" {
+/// Build a plan and start it on `hw`, returning `invalid_arg` on invalid parameters.
+pub fn planAndStart(hw: anytype, periph: Peripheral, dmac_channel: u8, mem_addr: usize, count: u16) u16 {
+    const plan = buildPlan(periph, dmac_channel, mem_addr, count) catch return invalid_arg;
+    return startTransfer(hw, plan);
+}
+
+test "RA8FW-2471: peripheral DMA wiring covers SDHI, OSPI, ADC16H, PDM, SSIE, and CPU1 DMAC1 channels 8..15" {
     const MockHw = struct {
         periph_addr: usize = 0,
         periph_val: u32 = 0,
@@ -168,16 +201,53 @@ test "RA8FW-2471: peripheral DMA wiring covers SDHI, OSPI, ADC16H, PDM, and CPU1
     try std.testing.expectEqual(@as(u32, 0x02), hw.periph_val);
     try std.testing.expect(!sd_plan.src_increment and sd_plan.dst_increment);
 
-    // PDM0 RX on CPU1 DMAC1 ch 10
+    // NS alias transforms peripheral FIFO + SD_DMAEN without altering SRAM address
+    const ns_sd = applyNsAlias(sd_plan, true);
+    try std.testing.expectEqual(@as(usize, 0x5025_2030), ns_sd.src_addr);
+    try std.testing.expectEqual(@as(usize, 0x2200_1000), ns_sd.dst_addr);
+    try std.testing.expectEqual(@as(usize, 0x5025_20D8), ns_sd.dma_en_addr);
+
+    // PDM0/1/2 RX on CPU1 DMAC1
     const pdm_plan = try buildPlan(.pdm0_rx, 10, 0x2210_0000, 64);
     try std.testing.expectEqual(@as(u8, 10), pdm_plan.dmac_channel);
     try std.testing.expectEqual(ok, startTransfer(&hw, pdm_plan));
+    const pdm1_plan = try buildPlan(.pdm1_rx, 11, 0x2210_0200, 32);
+    try std.testing.expectEqual(@as(usize, 0x4025_62E8), pdm1_plan.src_addr);
+    try std.testing.expectEqual(@as(u16, 0x0C0), pdm1_plan.elc_event);
+    const pdm2_plan = try buildPlan(.pdm2_rx, 12, 0x2210_0400, 32);
+    try std.testing.expectEqual(@as(usize, 0x4025_63E8), pdm2_plan.src_addr);
+    try std.testing.expectEqual(@as(u16, 0x0C1), pdm2_plan.elc_event);
 
-    // OSPI0 TX & ADC16H scan
+    // OSPI0/1 & ADC16H scan
     const ospi_plan = try buildPlan(.ospi0_tx, 12, 0x2200_2000, 256);
     try std.testing.expect(ospi_plan.src_increment and !ospi_plan.dst_increment);
+    const ospi1_plan = try buildPlan(.ospi1_rx, 13, 0x2200_2400, 64);
+    try std.testing.expectEqual(@as(usize, 0x4026_8454), ospi1_plan.src_addr);
     const adc_plan = try buildPlan(.adc16h_scan, 15, 0x2200_3000, 16);
     try std.testing.expectEqual(TransferSize.halfword, adc_plan.size);
+
+    // SSIE0/SSIE1 TX & RX endpoints across DMAC0 and DMAC1
+    const s0_tx = try buildPlan(.ssie0_tx, 3, 0x2200_4000, 128);
+    try std.testing.expectEqual(@as(usize, 0x4025_D018), s0_tx.dst_addr);
+    try std.testing.expectEqual(@as(u16, 0x0B3), s0_tx.elc_event);
+    try std.testing.expect(s0_tx.src_increment and !s0_tx.dst_increment);
+
+    const s0_rx = try buildPlan(.ssie0_rx, 4, 0x2200_4400, 128);
+    try std.testing.expectEqual(@as(usize, 0x4025_D01C), s0_rx.src_addr);
+    try std.testing.expectEqual(@as(u16, 0x0B4), s0_rx.elc_event);
+    try std.testing.expect(!s0_rx.src_increment and s0_rx.dst_increment);
+
+    const s1_tx = try buildPlan(.ssie1_tx, 9, 0x2200_4800, 64);
+    try std.testing.expectEqual(@as(usize, 0x4025_D118), s1_tx.dst_addr);
+    try std.testing.expectEqual(@as(u16, 0x0B9), s1_tx.elc_event);
+
+    const s1_rx = try buildPlan(.ssie1_rx, 14, 0x2200_4C00, 64);
+    try std.testing.expectEqual(@as(usize, 0x4025_D11C), s1_rx.src_addr);
+    try std.testing.expectEqual(@as(u16, 0x0B9), s1_rx.elc_event);
+
+    try std.testing.expectEqual(ok, planAndStart(&hw, .ssie0_tx, 3, 0x2200_4000, 32));
+    try std.testing.expectEqual(@as(usize, 0x4025_D018), hw.last_plan.?.dst_addr);
+    try std.testing.expectEqual(invalid_arg, planAndStart(&hw, .ssie0_tx, 16, 0x2200_4000, 32));
 }
 
 test "periph_dma toDmacConfig maps DMAC0 and DMAC1 plans cleanly" {
@@ -194,4 +264,11 @@ test "periph_dma toDmacConfig maps DMAC0 and DMAC1 plans cleanly" {
     try std.testing.expectEqual(@as(u32, 0x4025_61E8), pdm_cfg.src);
     try std.testing.expectEqual(@as(u32, 0x2210_0000), pdm_cfg.dst);
     try std.testing.expectEqual(@as(u16, 64), pdm_cfg.count);
+
+    const ssie_plan = try buildPlan(.ssie1_tx, 11, 0x2210_1000, 32);
+    const ssie_cfg = toDmacConfig(ssie_plan);
+    try std.testing.expectEqual(@as(u32, 0x2210_1000), ssie_cfg.src);
+    try std.testing.expectEqual(@as(u32, 0x4025_D118), ssie_cfg.dst);
+    try std.testing.expectEqual(@as(u16, 32), ssie_cfg.count);
+    try std.testing.expect(ssie_cfg.src_inc and !ssie_cfg.dst_inc);
 }

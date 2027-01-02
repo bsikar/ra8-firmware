@@ -6,9 +6,22 @@
 pub fn WithNs(comptime periph_ns_alias: bool) type {
     return struct {
         const Self = @This();
+        const std = @import("std");
         const common = @import("../hal_common.zig");
         const alias = @import("../internal/periph_alias.zig");
+        const dmac = @import("dmac.zig");
+        const periph_dma = @import("../internal/periph_dma.zig");
         const sdhi = @import("../internal/sdhi.zig");
+
+        const DmaHw = struct {
+            pub fn writePeriph32(_: DmaHw, addr: usize, val: u32) void {
+                common.AbsMmio.write32(.{}, addr, val);
+            }
+            pub fn configureAndStartDmac(_: DmaHw, plan: periph_dma.TransferPlan) u16 {
+                const cfg = periph_dma.toDmacConfig(plan);
+                return dmac.ra8_dmac_any_start_triggered(plan.dmac_channel, &cfg, plan.elc_event);
+            }
+        };
 
         const tag: [:0]const u8 = "SDHI";
         const ok = common.ok;
@@ -270,6 +283,63 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
             }
             return ok;
         }
+
+        fn dmaEndpoint(instance: u8, is_write: bool) ?periph_dma.Peripheral {
+            return switch (instance) {
+                0 => if (is_write) .sdhi0_tx else .sdhi0_rx,
+                1 => if (is_write) .sdhi1_tx else .sdhi1_rx,
+                else => null,
+            };
+        }
+
+        pub fn planBlockDma(instance: u8, is_write: bool, dmac_channel: u8, buf_addr: usize, block_count: u32) ?periph_dma.TransferPlan {
+            const ep = dmaEndpoint(instance, is_write) orelse return null;
+            const total_words = sdhi.transferWords(block_count) orelse return null;
+            if (total_words > std.math.maxInt(u16)) return null;
+            const plan = periph_dma.buildPlan(ep, dmac_channel, buf_addr, @intCast(total_words)) catch return null;
+            return periph_dma.applyNsAlias(plan, periph_ns_alias);
+        }
+
+        fn blockXferDma(instance: u8, is_write: bool, dmac_channel: u8, lba: u32, buf_addr: usize, block_count: u32) u16 {
+            const reg = regPtr(instance) orelse return common.nullPtr(tag, "block_dma: instance out of range");
+            const plan = Self.planBlockDma(instance, is_write, dmac_channel, buf_addr, block_count) orelse return common.err_invalid_arg;
+
+            reg.SD_INFO2_MASK |= sdhi.info2_brem_bwem;
+            setupXfer(reg, block_count);
+            const dma_err = periph_dma.startTransfer(DmaHw{}, plan);
+            if (dma_err != ok) {
+                reg.SD_DMAEN = 0;
+                return logErr(dma_err, "block_dma: dmac start");
+            }
+            const cmd = if (is_write)
+                (if (block_count > 1) sdhi.cmd_write_multi_block else sdhi.cmd_write_single_block)
+            else
+                (if (block_count > 1) sdhi.cmd_read_multi_block else sdhi.cmd_read_single_block);
+            const cmd_err = sendDataCmd(reg, cmd, lba);
+            if (cmd_err != ok) {
+                _ = dmac.ra8_dmac_any_stop(dmac_channel);
+                reg.SD_DMAEN = 0;
+                return logErr(cmd_err, "block_dma: RSPEND timeout");
+            }
+            const wait_err = dmac.ra8_dmac_any_wait_idle(dmac_channel, sdhi.fifo_spin);
+            if (wait_err != ok) {
+                _ = dmac.ra8_dmac_any_stop(dmac_channel);
+                reg.SD_DMAEN = 0;
+                return logErr(wait_err, "block_dma: dmac wait timeout");
+            }
+            reg.SD_DMAEN = 0;
+            return finishXfer(reg, block_count);
+        }
+
+        pub fn ra8_sdhi_read_block_dma(instance: u8, dmac_channel: u8, lba: u32, buf_opt: ?[*]u8, block_count: u32) u16 {
+            const buf = buf_opt orelse return common.nullPtr(tag, "read_block_dma: buf must not be nullptr");
+            return blockXferDma(instance, false, dmac_channel, lba, @intFromPtr(buf), block_count);
+        }
+
+        pub fn ra8_sdhi_write_block_dma(instance: u8, dmac_channel: u8, lba: u32, buf_opt: ?[*]const u8, block_count: u32) u16 {
+            const buf = buf_opt orelse return common.nullPtr(tag, "write_block_dma: buf must not be nullptr");
+            return blockXferDma(instance, true, dmac_channel, lba, @intFromPtr(buf), block_count);
+        }
     };
 }
 
@@ -290,3 +360,28 @@ pub const ra8_sdhi_exit_stop = default.ra8_sdhi_exit_stop;
 pub const ra8_sdhi_read_block = default.ra8_sdhi_read_block;
 pub const ra8_sdhi_write_block = default.ra8_sdhi_write_block;
 pub const ra8_sdhi_attach_dma = default.ra8_sdhi_attach_dma;
+pub const planBlockDma = default.planBlockDma;
+pub const ra8_sdhi_read_block_dma = default.ra8_sdhi_read_block_dma;
+pub const ra8_sdhi_write_block_dma = default.ra8_sdhi_write_block_dma;
+
+test "sdhi DMA planner wires SDHI0/1 RX/TX across DMAC0/1 and honors NS alias" {
+    const std = @import("std");
+    const Secure = WithNs(false);
+    const NonSecure = WithNs(true);
+
+    const rx0 = Secure.planBlockDma(0, false, 2, 0x2200_1000, 1).?;
+    try std.testing.expectEqual(@as(usize, 0x4025_2030), rx0.src_addr);
+    try std.testing.expectEqual(@as(usize, 0x2200_1000), rx0.dst_addr);
+    try std.testing.expectEqual(@as(usize, 0x4025_20D8), rx0.dma_en_addr);
+    try std.testing.expectEqual(@as(u16, 128), rx0.count);
+
+    const tx1 = NonSecure.planBlockDma(1, true, 10, 0x2200_2000, 2).?;
+    try std.testing.expectEqual(@as(usize, 0x2200_2000), tx1.src_addr);
+    try std.testing.expectEqual(@as(usize, 0x5025_2430), tx1.dst_addr);
+    try std.testing.expectEqual(@as(usize, 0x5025_24D8), tx1.dma_en_addr);
+    try std.testing.expectEqual(@as(u16, 256), tx1.count);
+
+    try std.testing.expectEqual(@as(?@TypeOf(rx0), null), Secure.planBlockDma(2, false, 0, 0x2200_1000, 1));
+    try std.testing.expectEqual(@as(?@TypeOf(rx0), null), Secure.planBlockDma(0, false, 16, 0x2200_1000, 1));
+    try std.testing.expectEqual(@as(?@TypeOf(rx0), null), Secure.planBlockDma(0, false, 0, 0x2200_1002, 1));
+}

@@ -435,12 +435,26 @@ fn vfsRename(
     new_path: [*:0]const u8,
     replace: bool,
 ) u16 {
-    if (replace) return core.err_not_supported;
     const state = adapter(ctx);
     const old_built = core.fullPath(&state.mount_name, old_path, &state.path_a);
     if (old_built != core.ok) return old_built;
     const new_built = core.fullPath(&state.mount_name, new_path, &state.path_b);
     if (new_built != core.ok) return new_built;
+    if (replace) {
+        var src_stat: core.NativeStat = .{};
+        const src_rc = ra8_io_vfs_stat(pathA(state), &src_stat);
+        if (src_rc != core.ok) return src_rc;
+        if (!src_stat.exists) return ra8_io_vfs_rename(pathA(state), pathB(state));
+        if (std.mem.orderZ(u8, pathA(state), pathB(state)) == .eq) return core.ok;
+        var dst_stat: core.NativeStat = .{};
+        const dst_rc = ra8_io_vfs_stat(pathB(state), &dst_stat);
+        if (dst_rc != core.ok) return dst_rc;
+        if (dst_stat.exists) {
+            if (dst_stat.is_directory) return core.err_invalid_arg;
+            const unlinked = ra8_io_vfs_unlink(pathB(state));
+            if (unlinked != core.ok) return unlinked;
+        }
+    }
     return ra8_io_vfs_rename(pathA(state), pathB(state));
 }
 
@@ -577,12 +591,16 @@ fn vfsTxnBegin(
     policy: u8,
 ) u16 {
     if (state_bytes < @sizeOf(core.TransactionState)) return core.err_no_mem;
-    if (policy != core.txn_create_new) return core.err_not_supported;
+    if (policy > core.txn_replace_atomic) return core.err_invalid_arg;
     const state = adapter(ctx);
     var destination_stat: core.Stat = .{};
     const stated = vfsStat(state, destination, &destination_stat);
     if (stated != core.ok) return stated;
-    if (destination_stat.exists) return core.err_exists;
+    if (policy == core.txn_create_new) {
+        if (destination_stat.exists) return core.err_exists;
+    } else if (destination_stat.exists and destination_stat.kind == core.node_directory) {
+        return core.err_invalid_arg;
+    }
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     @memset(std.mem.asBytes(txn), 0);
     txn.policy = policy;
@@ -656,7 +674,8 @@ fn vfsTxnCommit(
 ) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (txn.writer_open or !txn.stage_exists) return core.err_invalid_state;
-    const renamed = vfsRename(ctx, @ptrCast(&txn.stage), @ptrCast(&txn.destination), false);
+    const replace = txn.policy == core.txn_replace_atomic;
+    const renamed = vfsRename(ctx, @ptrCast(&txn.stage), @ptrCast(&txn.destination), replace);
     if (renamed == core.ok) {
         txn.stage_exists = false;
         out_published.* = true;
@@ -1614,14 +1633,43 @@ test "mkdir, unlink and rmdir all dispatch on the prefixed path" {
     try expectEqual(@as(u32, 1), fake.fake_rmdir_calls);
 }
 
-test "rename: a replacement request is refused without touching the volume" {
+test "rename: replace=true overwrites an existing file and leaves destination intact on missing source" {
     var fixture = fake.Fixture{};
     try expectEqual(core.ok, fake.mountedFat(&fixture, false));
+    _ = fake.addNode("ram:/a", false, "fresh");
+    _ = fake.addNode("ram:/b", false, "stale");
     try expectEqual(
-        core.err_not_supported,
+        core.ok,
         fake.names().rename.?(fake.fake_bound_ctx, "/a", "/b", true),
     );
+    try expectEqual(@as(u32, 1), fake.fake_unlink_calls);
+    try expectEqual(@as(u32, 1), fake.fake_rename_calls);
+    try expect(fake.findNode("ram:/a") == null);
+    const dst = fake.findNode("ram:/b").?;
+    try expect(std.mem.eql(u8, fake.fake_nodes[dst].data[0..fake.fake_nodes[dst].length], "fresh"));
+
+    // Missing source must not unlink existing destination.
+    fake.fake_unlink_calls = 0;
+    try expectEqual(
+        fake.err_not_found,
+        fake.names().rename.?(fake.fake_bound_ctx, "/missing", "/b", true),
+    );
+    try expectEqual(@as(u32, 0), fake.fake_unlink_calls);
+    try expect(fake.findNode("ram:/b") != null);
+
+    // Self-rename with replace=true is a clean no-op.
+    fake.fake_rename_calls = 0;
+    try expectEqual(core.ok, fake.names().rename.?(fake.fake_bound_ctx, "/b", "/b", true));
+    try expectEqual(@as(u32, 0), fake.fake_unlink_calls);
     try expectEqual(@as(u32, 0), fake.fake_rename_calls);
+
+    // Replacing a directory is rejected without unlinking it.
+    _ = fake.addNode("ram:/dir", true, "");
+    try expectEqual(
+        core.err_invalid_arg,
+        fake.names().rename.?(fake.fake_bound_ctx, "/b", "/dir", true),
+    );
+    try expectEqual(@as(u32, 0), fake.fake_unlink_calls);
 }
 
 test "rename: both paths are built in separate scratch buffers" {
@@ -1987,18 +2035,39 @@ test "begin: an undersized workspace is no_mem before the policy check" {
     ));
 }
 
-test "begin: only create-new is supported" {
+test "begin: invalid policy is rejected and replace-atomic overwrites on commit" {
     var fixture = fake.Fixture{};
     try expectEqual(core.ok, fake.mountedFat(&fixture, false));
     var txn: core.TransactionState = undefined;
-    try expectEqual(core.err_not_supported, fake.txns().begin.?(
+    try expectEqual(core.err_invalid_arg, fake.txns().begin.?(
         fake.fake_bound_ctx,
         &txn,
         @sizeOf(core.TransactionState),
-        "/a",
-        core.txn_replace_atomic,
+        "/books/live.cbz",
+        core.txn_replace_atomic + 1,
     ));
     try expectEqual(@as(u32, 0), fake.fake_stat_calls);
+
+    _ = fake.addNode("ram:/books/live.cbz", false, "old");
+    try expectEqual(core.ok, fake.txns().begin.?(
+        fake.fake_bound_ctx,
+        &txn,
+        @sizeOf(core.TransactionState),
+        "/books/live.cbz",
+        core.txn_replace_atomic,
+    ));
+    var written: u32 = 0;
+    try expectEqual(core.ok, fake.txns().write.?(fake.fake_bound_ctx, &txn, "new-v2", 6, &written));
+    var validator = Validator{};
+    try expectEqual(
+        core.ok,
+        fake.txns().validate.?(fake.fake_bound_ctx, &txn, &Validator.run, &validator),
+    );
+    var published = false;
+    try expectEqual(core.ok, fake.txns().commit.?(fake.fake_bound_ctx, &txn, &published));
+    try expect(published);
+    const live = fake.findNode("ram:/books/live.cbz").?;
+    try expect(std.mem.eql(u8, fake.fake_nodes[live].data[0..fake.fake_nodes[live].length], "new-v2"));
 }
 
 test "begin: an existing destination is refused and never staged" {

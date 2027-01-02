@@ -10,7 +10,19 @@ const std = @import("std");
 
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;
+pub const err_not_supported: u16 = 0x107;
 pub const err_null_ptr: u16 = 0x504;
+
+/// RA8D2/RA8P1 silicon does not expose runtime SYSC.DCDCCTL/VCCSEL registers;
+/// DCDC vs Ext VDD is configured via OFS2.DCDCEN and runtime control is
+/// limited to SYSC.LVOCR (`0x4001_EAB0`).
+pub const has_runtime_dcdc_regs: bool = false;
+/// OFS2.DCDCEN (bit 0): 0 = internal DCDC enabled, 1 = external VDD / LDO.
+pub const ofs2_dcdcen_mask: u32 = 1 << 0;
+
+pub fn ofs2DcdcEnabled(ofs2_word: u32) bool {
+    return (ofs2_word & ofs2_dcdcen_mask) == 0;
+}
 
 pub const off_dcdcctl: u16 = 0x440;
 pub const off_vccsel: u16 = 0x441;
@@ -250,4 +262,14 @@ test "decode reads mode, ready and flag bits" {
     try std.testing.expect(s.dcdc_ready and s.fast_startup and s.io_buf_on and !s.ldo_boost);
     const off = test_sut.decode(0x81, 0, 0, test_sut.ocp_off);
     try std.testing.expect(!off.dcdc_ready);
+}
+
+test "RA8D2/P1 VREG contract has no runtime DCDC regs and decodes OFS2.DCDCEN" {
+    try std.testing.expect(!test_sut.has_runtime_dcdc_regs);
+    try std.testing.expect(test_sut.ofs2DcdcEnabled(0xFFFF_FFFE));
+    try std.testing.expect(!test_sut.ofs2DcdcEnabled(0xFFFF_FFFF));
+    const st = test_sut.decode(0, 0, test_sut.lvo0e, test_sut.ocp_off);
+    try std.testing.expectEqual(test_sut.mode_ldo, st.mode);
+    try std.testing.expectEqual(test_sut.lv_p0, st.lv_profile);
+    try std.testing.expect(!st.dcdc_ready);
 }
