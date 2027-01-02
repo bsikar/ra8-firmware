@@ -1,0 +1,6 @@
+.{
+    .name = "glcdc_drw_ra8p1",
+    .board = "ra8p1",
+    .stack_bytes = 3072,
+    .description = "RA8P1 GLCDC display bring-up and DRW 2D rectangle fill verification example",
+}

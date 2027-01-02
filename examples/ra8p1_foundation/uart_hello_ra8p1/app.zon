@@ -1,0 +1,5 @@
+.{
+    .name = "uart_hello_ra8p1",
+    .board = "ra8p1",
+    .description = "RA8P1 VCOM UART console hello and board identity example (R7KA8P1KFLCAC)",
+}

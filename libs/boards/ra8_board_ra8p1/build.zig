@@ -2,12 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `ra8_board_ra8p1` (Zig RA8P1 board support package).
-//!
-//! The layer calls into the HAL (`ra8_gpio_*`, `ra8_pfs_route_peripheral`,
-//! `ra8_icu_configure_irq_pin`, `ra8_isr_register`, `ra8_sci_*`,
-//! `ra8_cgc_get_clock_hz`) as plain externs, resolved at link time by whichever
-//! HAL the app or the host suite already links. Nothing here needs a vendored
-//! header, so there is no `@cImport` and no off-target switch.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -55,6 +49,7 @@ pub fn build(b: *std.Build) void {
         "src/internal/workloads.zig",
         "src/internal/hooks.zig",
         "src/internal/rev1_peripherals.zig",
+        "src/internal/bringup.zig",
     }) |src_path| {
         const inline_mod = b.createModule(.{
             .root_source_file = b.path(src_path),
@@ -69,6 +64,7 @@ pub fn build(b: *std.Build) void {
     }
     const zig_api_tests = b.addTest(.{ .root_module = zig_api_mod });
     test_step.dependOn(&b.addRunArtifact(zig_api_tests).step);
+
     const impl_test_mod = b.createModule(.{
         .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
         .root_source_file = b.path("src/ra8_board_ra8p1.zig"),
@@ -77,4 +73,13 @@ pub fn build(b: *std.Build) void {
     });
     const impl_tests = b.addTest(.{ .root_module = impl_test_mod });
     test_step.dependOn(&b.addRunArtifact(impl_tests).step);
+
+    const root_test_mod = b.createModule(.{
+        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const root_tests = b.addTest(.{ .root_module = root_test_mod });
+    test_step.dependOn(&b.addRunArtifact(root_tests).step);
 }
