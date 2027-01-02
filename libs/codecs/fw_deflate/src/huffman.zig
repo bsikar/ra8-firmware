@@ -67,14 +67,22 @@ pub const EncodedSymbol = struct {
     extra_val: u16,
 };
 
-/// Map a match length (3..258) to its RFC 1951 symbol (257..285) and extra bits.
-pub fn encodeLength(length: u16) EncodedSymbol {
-    std.debug.assert(length >= 3 and length <= 258);
-    if (length == 258) {
-        return .{ .sym = 285, .extra_bits = 0, .extra_val = 0 };
+const len_code_lut: [259]u8 = blk: {
+    @setEvalBranchQuota(10_000);
+    var tbl: [259]u8 = @splat(0);
+    for (3..258) |length| {
+        var idx: u8 = 0;
+        while (idx + 1 < 28 and length >= len_base[idx + 1]) : (idx += 1) {}
+        tbl[length] = idx;
     }
-    var idx: usize = 0;
-    while (idx + 1 < 28 and length >= len_base[idx + 1]) : (idx += 1) {}
+    tbl[258] = 28;
+    break :blk tbl;
+};
+
+/// Map a match length (3..258) to its RFC 1951 symbol (257..285) and extra bits in O(1).
+pub inline fn encodeLength(length: u16) EncodedSymbol {
+    std.debug.assert(length >= 3 and length <= 258);
+    const idx: usize = len_code_lut[length];
     return .{
         .sym = @intCast(257 + idx),
         .extra_bits = len_extra[idx],
@@ -82,23 +90,21 @@ pub fn encodeLength(length: u16) EncodedSymbol {
     };
 }
 
-/// Map a match distance (1..32768) to its RFC 1951 symbol (0..29) and extra bits.
-pub fn encodeDistance(distance: u16) EncodedSymbol {
+/// Map a match distance (1..32768) to its RFC 1951 symbol (0..29) and extra bits in O(1).
+pub inline fn encodeDistance(distance: u16) EncodedSymbol {
     std.debug.assert(distance >= 1 and distance <= 32768);
-    var lo: usize = 0;
-    var hi: usize = 29;
-    while (lo < hi) {
-        const mid = lo + (hi - lo + 1) / 2;
-        if (dist_base[mid] <= distance) {
-            lo = mid;
-        } else {
-            hi = mid - 1;
-        }
-    }
+    const d: u16 = distance - 1;
+    const idx: usize = if (d < 4)
+        d
+    else blk: {
+        const msb: u4 = @intCast(15 - @clz(d));
+        const second_bit: usize = @intCast((d >> (msb - 1)) & 1);
+        break :blk (@as(usize, msb) << 1) + second_bit;
+    };
     return .{
-        .sym = @intCast(lo),
-        .extra_bits = dist_extra[lo],
-        .extra_val = distance - dist_base[lo],
+        .sym = @intCast(idx),
+        .extra_bits = dist_extra[idx],
+        .extra_val = distance - dist_base[idx],
     };
 }
 
@@ -539,4 +545,34 @@ test "buildCodeLengths handles u32-overflowing sums and comptime fixed tables ma
     try std.testing.expectEqual(@as(u8, 1), small_lens[1]);
     try std.testing.expectEqual(@as(u8, 2), small_lens[3]);
     try std.testing.expectEqual(@as(u8, 2), small_lens[7]);
+}
+
+test "encodeLength LUT and encodeDistance clz match reference tables exhaustively" {
+    for (3..259) |l| {
+        const length: u16 = @intCast(l);
+        const got = encodeLength(length);
+        var expect_idx: usize = 0;
+        if (length == 258) {
+            expect_idx = 28;
+        } else {
+            while (expect_idx + 1 < 28 and length >= len_base[expect_idx + 1]) : (expect_idx += 1) {}
+        }
+        try std.testing.expectEqual(@as(u16, @intCast(257 + expect_idx)), got.sym);
+        try std.testing.expectEqual(len_extra[expect_idx], got.extra_bits);
+        try std.testing.expectEqual(length - len_base[expect_idx], got.extra_val);
+    }
+
+    for (1..32769) |d| {
+        const dist: u16 = @intCast(d);
+        const got = encodeDistance(dist);
+        var lo: usize = 0;
+        var hi: usize = 29;
+        while (lo < hi) {
+            const mid = lo + (hi - lo + 1) / 2;
+            if (dist_base[mid] <= dist) lo = mid else hi = mid - 1;
+        }
+        try std.testing.expectEqual(@as(u16, @intCast(lo)), got.sym);
+        try std.testing.expectEqual(dist_extra[lo], got.extra_bits);
+        try std.testing.expectEqual(dist - dist_base[lo], got.extra_val);
+    }
 }

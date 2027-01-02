@@ -22,15 +22,18 @@ pub const Table = struct {
     maxcode: [spec.Huff.lengths]i32 = @splat(0),
     valptr: [spec.Huff.lengths]u16 = @splat(0),
     total: u16 = 0,
+    /// O(1) fast lookup table for codes of length 1..8 bits: `(len << 8) | sym`, 0 = slow path.
+    fast: [256]u16 = @splat(0),
 
     /// Derive canonical codes from the BITS list, then the per-length
-    /// min/max/valptr lookup, T.81 Annex C and sec F.2.2.3.
+    /// min/max/valptr and 8-bit fast lookup tables, T.81 Annex C and sec F.2.2.3.
     ///
     /// `bits` and `vals` are filled by the DHT parser before this runs.
     pub fn build(self: *Table) void {
         self.total = self.assignSizes();
         self.assignCodes();
         self.assignLookup();
+        self.assignFastLookup();
     }
 
     /// Spread the BITS counts into one code length per symbol, returning how
@@ -94,12 +97,43 @@ pub const Table = struct {
         }
     }
 
-    /// Read one symbol, one bit at a time, T.81 sec F.2.2.3 Figure F.16.
-    /// Returns null on a malformed or truncated code; the C signature reports
-    /// that as -1.
+    /// Populate the 256-entry 8-bit direct lookup table for codes of length 1..8.
+    fn assignFastLookup(self: *Table) void {
+        @memset(&self.fast, 0);
+        for (0..self.total) |k| {
+            const len = self.huffsize[k];
+            if (len == 0 or len > 8) continue;
+            const pad: u4 = @intCast(8 - len);
+            const base: usize = @as(usize, self.huffcode[k]) << pad;
+            const count: usize = @as(usize, 1) << pad;
+            const entry: u16 = (@as(u16, len) << 8) | self.vals[k];
+            if (base + count <= self.fast.len) {
+                @memset(self.fast[base .. base + count], entry);
+            }
+        }
+    }
+
+    /// Decode one Huffman symbol using the 8-bit fast lookup table for common
+    /// codes (1..8 bits), falling back to T.81 Figure F.16 for 9..16-bit codes
+    /// or stream tails with fewer than 8 buffered bits.
     pub fn decode(self: *const Table, reader: anytype) ?u8 {
-        reader.fill();
-        if (reader.nbits == 0) return null;
+        if (reader.nbits < 8) reader.fill();
+        if (reader.nbits == 0 or reader.nbits > 32) return null;
+
+        if (reader.nbits >= 8) {
+            const shift: u5 = @intCast(reader.nbits - 8);
+            const peek8: usize = @intCast((reader.acc >> shift) & 0xFF);
+            const entry = self.fast[peek8];
+            if (entry != 0) {
+                const len: u8 = @intCast(entry >> 8);
+                reader.nbits -= len;
+                reader.acc &= if (reader.nbits == 0)
+                    0
+                else
+                    (@as(u32, 1) << @as(u5, @intCast(reader.nbits))) - 1;
+                return @truncate(entry);
+            }
+        }
 
         var code: i32 = @intCast(reader.getBits(1) orelse return null);
 

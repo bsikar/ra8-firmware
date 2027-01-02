@@ -168,7 +168,18 @@ pub const Deflater = struct {
                 self.window[cand_pos + 2] == self.window[pos + 2])
             {
                 var mlen: usize = 3;
-                while (mlen < max_len and self.window[cand_pos + mlen] == self.window[pos + mlen]) : (mlen += 1) {}
+                while (mlen + 4 <= max_len) {
+                    const a = std.mem.readInt(u32, self.window[cand_pos + mlen ..][0..4], .little);
+                    const b = std.mem.readInt(u32, self.window[pos + mlen ..][0..4], .little);
+                    const diff = a ^ b;
+                    if (diff != 0) {
+                        mlen += @as(usize, @ctz(diff)) >> 3;
+                        break;
+                    }
+                    mlen += 4;
+                } else {
+                    while (mlen < max_len and self.window[cand_pos + mlen] == self.window[pos + mlen]) : (mlen += 1) {}
+                }
                 if (mlen > best.len) {
                     best = .{ .len = @intCast(mlen), .dist = @intCast(dist) };
                     if (mlen >= good_len or mlen == max_len) break;
