@@ -12,9 +12,5 @@
         .hil_timeout_s = 40,
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{
-        .enabled = false,
-        .skip_reason = "HIL-only (not in EIL gate)",
-        .budgets = .{ .max_instructions = 48000000 },
-    },
+    .eil = .{ .budgets = .{ .max_instructions = 48000000 } },
 }

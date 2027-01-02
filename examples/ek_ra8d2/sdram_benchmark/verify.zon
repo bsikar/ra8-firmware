@@ -14,5 +14,5 @@
         .hil_timeout_s = 20,
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+    .eil = .{ .enabled = true },
 }

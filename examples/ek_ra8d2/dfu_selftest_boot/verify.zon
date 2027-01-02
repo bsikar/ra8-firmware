@@ -15,5 +15,5 @@
         .hil_timeout_s = 60,
         .fixtures = .{ .usb_loop = true, .sw4_profile = "default" },
     },
-    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+    .eil = .{ .enabled = false, .skip_reason = "Blocked by RA8EMU-1771: .sram_text ITCM 0x0000_0000 copy BusFault in EIL" },
 }

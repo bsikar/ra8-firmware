@@ -13,6 +13,7 @@ app	audio_memory_replay_demo	examples/ek_ra8d2/audio_memory_replay_demo/app.zon	
 app	audio_memory_source_demo	examples/ek_ra8d2/audio_memory_source_demo/app.zon	ek_ra8d2	-	-	4096
 app	battery_monitor_demo	examples/ek_ra8d2/battery_monitor_demo/app.zon	ek_ra8d2	-	-	2200
 app	bkup_survival_demo	examples/ek_ra8d2/bkup_survival_demo/app.zon	ek_ra8d2	-	-	2200
+app	bkup_tamper_demo	examples/ek_ra8d2/bkup_tamper_demo/app.zon	ek_ra8d2	-	-	2200
 app	blink	examples/ek_ra8d2/blink/app.zon	ek_ra8d2	-	-	2200
 app	blink_hal	examples/ek_ra8d2/blink_hal/app.zon	ek_ra8d2	-	-	2200
 app	blink_m33	examples/ek_ra8d2/blink_m33/app.zon	ek_ra8d2	-	aux_srcs,cpu1_image	2200
@@ -38,6 +39,7 @@ app	can_classic_loopback	examples/ek_ra8d2/can_classic_loopback/app.zon	ek_ra8d2
 app	canfd_filter_demo	examples/ek_ra8d2/canfd_filter_demo/app.zon	ek_ra8d2	-	-	2200
 app	canfd_loopback	examples/ek_ra8d2/canfd_loopback/app.zon	ek_ra8d2	-	-	2200
 app	clock_check	examples/ek_ra8d2/clock_check/app.zon	ek_ra8d2	-	-	2200
+app	cnecc_demo	examples/ek_ra8d2/cnecc_demo/app.zon	ek_ra8d2	-	-	2200
 app	compress_demo	examples/ek_ra8d2/compress_demo/app.zon	ek_ra8d2	-	-	4096
 app	cpu1_pingpong	examples/ek_ra8d2/cpu1_pingpong/app.zon	ek_ra8d2	-	aux_srcs,cpu1_image	2200
 app	cpu1_pingpong_ipc	examples/ek_ra8d2/cpu1_pingpong_ipc/app.zon	ek_ra8d2	-	no_nsc,aux_srcs,cpu1_image,ns_inline_image,mram_length	2200
@@ -183,6 +185,7 @@ app	sprint4_hal_hil	examples/ek_ra8d2/sprint4_hal_hil/app.zon	ek_ra8d2	-	-	4096
 app	sprint4_hal_periph_demo	examples/ek_ra8d2/sprint4_hal_periph_demo/app.zon	ek_ra8d2	-	-	4096
 app	sprint4_hal_power_clock_demo	examples/ek_ra8d2/sprint4_hal_power_clock_demo/app.zon	ek_ra8d2	-	-	4096
 app	sprint4_storage_vault_hil	examples/ek_ra8d2/sprint4_storage_vault_hil/app.zon	ek_ra8d2	-	-	8192
+app	sram_security_demo	examples/ek_ra8d2/sram_security_demo/app.zon	ek_ra8d2	-	-	2200
 app	ssie_audio_loop	examples/ek_ra8d2/ssie_audio_loop/app.zon	ek_ra8d2	-	-	2200
 app	timer_capture_demo	examples/ek_ra8d2/timer_capture_demo/app.zon	ek_ra8d2	-	-	2200
 app	tls_client	examples/ek_ra8d2/tls_client/app.zon	ek_ra8d2	fw_rtos,fw_tls,ra8_tcpip	rtos_heap	4096
@@ -221,6 +224,7 @@ app	usb_selftest_soak	examples/ek_ra8d2/usb_selftest_soak/app.zon	ek_ra8d2	fw_rt
 app	usb_selftest_wlun	examples/ek_ra8d2/usb_selftest_wlun/app.zon	ek_ra8d2	fw_rtos,ra8_usb_core	rtos_heap	4000
 app	vfs_port_demo	examples/ek_ra8d2/vfs_port_demo/app.zon	ek_ra8d2	-	-	4096
 app	vin_capture_demo	examples/ek_ra8d2/vin_capture_demo/app.zon	ek_ra8d2	-	-	4096
+app	vreg_demo	examples/ek_ra8d2/vreg_demo/app.zon	ek_ra8d2	-	-	2200
 app	watchdog_demo	examples/ek_ra8d2/watchdog_demo/app.zon	ek_ra8d2	-	-	2200
 app	wdt_reset_recovery_demo	examples/ek_ra8d2/wdt_reset_recovery_demo/app.zon	ek_ra8d2	-	-	2200
 app	wdt_supervisor_demo	examples/ek_ra8d2/wdt_supervisor_demo/app.zon	ek_ra8d2	-	-	2200
