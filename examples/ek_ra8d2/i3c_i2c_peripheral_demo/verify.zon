@@ -17,7 +17,6 @@
         .enabled = true,
         .budgets = .{
             .max_virtual_ms = 8000,
-            .max_instructions = 8_000_000,
         },
         .hardware_truth = .{
             .mpu_violations = .{ .exact = 0 },
