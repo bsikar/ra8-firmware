@@ -9,6 +9,8 @@ pub const core = abi_types.core;
 pub const facade = @import("fw_audio.zig");
 pub const source_memory = @import("source_memory.zig");
 pub const abi_types = @import("audio_abi_types");
+pub const harness = @import("harness/root.zig");
+pub const Ra8SsieSink = harness.Ra8SsieSink;
 
 pub const Frame = core.Frame;
 pub const Info = core.Info;
