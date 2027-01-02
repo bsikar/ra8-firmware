@@ -21,8 +21,12 @@ const Ra8DacBCfg = extern struct {
 const ra8_dac_b_init_configured = hal.direct.ra8_dac_b_init_configured;
 const ra8_dac_b_set_output_enable = hal.direct.ra8_dac_b_set_output_enable;
 pub export var g_dac_b_demo_tick: u32 = 0;
+pub export var g_dac_b_demo_err: u32 = 0;
+pub export var g_dac_b_demo_last_code: u32 = 0;
 
 fn panicHalt() noreturn {
+    const err_ptr: *volatile u32 = &g_dac_b_demo_err;
+    err_ptr.* +%= 1;
     while (true) {
         asm volatile ("wfi");
     }
@@ -53,8 +57,11 @@ pub fn main() void {
     var code: u16 = 0;
     var up: bool = true;
     const tick: *volatile u32 = &g_dac_b_demo_tick;
+    const last_code: *volatile u32 = &g_dac_b_demo_last_code;
     while (true) {
+        if (code > dac_b_demo_full_scale) break;
         if (hal.abi.ra8_dac_b_write(dac_b_demo_channel, code) != core.err.ok) break;
+        last_code.* = code;
         tick.* += 1;
         if (up) {
             if (code +% dac_b_demo_step >= dac_b_demo_full_scale) {

@@ -3,7 +3,11 @@
     .shared = .{
         .lanes = .{"ek-ra8d2"},
         .mode = .jlink_memprobe,
-        .memprobe = .{ .symbol = "g_gpio_input_tick", .min_advance = 15 },
+        .memprobe = .{
+            .symbol = "g_gpio_input_tick",
+            .min_advance = 15,
+            .failure_symbol = "g_gpio_input_err",
+        },
         .fixtures = .{ .touch_script = .sw1_down, .sw4_profile = "default" },
     },
     .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },

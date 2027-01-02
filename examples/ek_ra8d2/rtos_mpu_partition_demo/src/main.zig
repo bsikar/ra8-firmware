@@ -69,27 +69,41 @@ var kernel: Kernel = undefined;
 var thread_stack: [mpu_thread_stack_bytes]u8 align(8) = undefined;
 
 export var g_rtos_mpu_partition_match: u32 = 0;
+export var g_rtos_mpu_partition_mismatch: u32 = 0;
+
+fn recordMismatch() void {
+    const err_ptr: *volatile u32 = &g_rtos_mpu_partition_mismatch;
+    err_ptr.* +%= 1;
+}
+
+fn failHalt() noreturn {
+    recordMismatch();
+    while (true) asm volatile ("wfi");
+}
 
 fn threadEntry(_: usize) void {
     const match_ptr: *volatile u32 = &g_rtos_mpu_partition_match;
     while (true) {
-        _ = ra8_board_led_toggle(ra8_board_led1);
-        match_ptr.* += 1;
-        kernel.sleep(mpu_blink_ticks) catch {};
+        if (ra8_board_led_toggle(ra8_board_led1) != ok) {
+            recordMismatch();
+        } else {
+            match_ptr.* += 1;
+        }
+        kernel.sleep(mpu_blink_ticks) catch recordMismatch();
     }
 }
 
 pub fn main() void {
     const cfg = BringupCfg{};
     var out = BringupOut{};
-    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) while (true) asm volatile ("wfi");
-    if (mpu.abi.ra8_mpu_configure(@ptrCast(@alignCast(&mpu_cfg))) != ok) while (true) asm volatile ("wfi");
-    if (ra8_board_led_init(ra8_board_led1) != ok) while (true) asm volatile ("wfi");
+    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) failHalt();
+    if (mpu.abi.ra8_mpu_configure(@ptrCast(@alignCast(&mpu_cfg))) != ok) failHalt();
+    if (ra8_board_led_init(ra8_board_led1) != ok) failHalt();
 
     kernel.initInPlace();
     Port.bind(&kernel);
-    Port.initLowLevel(out.cpuclk0_hz, rtos_cfg.tick_hz) catch while (true) asm volatile ("wfi");
-    _ = kernel.createThread(.{ .name = "mpu_blink", .entry = &threadEntry, .priority = mpu_thread_priority, .stack = &thread_stack }) catch while (true) asm volatile ("wfi");
-    _ = kernel.start() catch while (true) asm volatile ("wfi");
+    Port.initLowLevel(out.cpuclk0_hz, rtos_cfg.tick_hz) catch failHalt();
+    _ = kernel.createThread(.{ .name = "mpu_blink", .entry = &threadEntry, .priority = mpu_thread_priority, .stack = &thread_stack }) catch failHalt();
+    _ = kernel.start() catch failHalt();
     Port.startFirstThread();
 }

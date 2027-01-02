@@ -23,8 +23,16 @@ fn ra8_acmphs_channel_init(ch: u8, cfg: *const AcmphsCfg) u16 {
 }
 
 pub export var g_acmphs_compare_tick: u32 = 0;
+pub export var g_acmphs_compare_err: u32 = 0;
+pub export var g_acmphs_compare_last_level: u32 = 0;
+
+fn recordErr() void {
+    const err_ptr: *volatile u32 = &g_acmphs_compare_err;
+    err_ptr.* +%= 1;
+}
 
 fn panicHalt() noreturn {
+    recordErr();
     while (true) {
         asm volatile ("wfi");
     }
@@ -51,6 +59,9 @@ fn oneIter() u16 {
     var lv: u8 = ra8_level_low;
     const err = hal.abi.ra8_acmphs_read_output(acmphs_demo_channel, &lv);
     if (err != core.err.ok) return err;
+    if (lv > ra8_level_high) return core.err.invalid_state;
+    const last_lv: *volatile u32 = &g_acmphs_compare_last_level;
+    last_lv.* = lv;
     if (lv == ra8_level_high) {
         return board.leds.toggle(board.leds.led1);
     }

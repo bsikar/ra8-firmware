@@ -14,8 +14,11 @@ const payload_image: [32]u8 align(4) = .{
 
 export var g_dcr_run_sentinel: u32 linksection(".dfu_probe.sentinel") = undefined;
 export var g_dcr_run_heartbeat: u32 linksection(".dfu_probe.heartbeat") = undefined;
+export var g_dcr_run_err: u32 = 0;
 
 fn dcr_panic_halt() noreturn {
+    const err_ptr: *volatile u32 = &g_dcr_run_err;
+    err_ptr.* +%= 1;
     while (true) {
         asm volatile ("wfi");
     }

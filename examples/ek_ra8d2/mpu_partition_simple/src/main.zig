@@ -33,8 +33,10 @@ var fault_pending: u8 = 0;
 
 pub export var g_mpu_simple_match: u32 = 0;
 pub export var g_mpu_simple_fault_count: u32 = 0;
+pub export var g_mpu_simple_mismatch: u32 = 0;
 
 const mpu_simple_banner = "mpu: fault handled, recovered\r\n";
+const mpu_simple_fail_banner = "mpu: FAIL write was not faulted\r\n";
 
 fn panicHalt() noreturn {
     while (true) {
@@ -109,6 +111,9 @@ pub fn main() void {
     if (mpu.abi.ra8_mpu_configure(&cfg) != core.err.ok) panicHalt();
 
     if (probe() == core.err.ok) {
+        const mm: *volatile u32 = @ptrCast(&g_mpu_simple_mismatch);
+        mm.* +%= 1;
+        _ = board.console.write(mpu_simple_fail_banner);
         _ = board.leds.on(board.leds.led3);
     } else {
         _ = board.leds.on(board.leds.led1);

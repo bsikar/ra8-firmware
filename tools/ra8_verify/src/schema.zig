@@ -71,6 +71,7 @@ pub const MemprobeSpec = struct {
     boot_s: ?u32 = null,
     failure_symbol: ?[]const u8 = null,
     max_failure: u64 = 0,
+    heartbeat_only: bool = false,
 };
 
 pub const RttSpec = struct {

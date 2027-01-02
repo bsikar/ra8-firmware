@@ -75,6 +75,14 @@ var caps: display_pal.Caps = .{};
 var fb: display_pal.Fb = .{};
 var scroll_offset_val: u32 = 0;
 
+pub export var g_display_pal_frame: u32 = 0;
+pub export var g_display_pal_err: u32 = 0;
+
+fn recordErr() void {
+    const err_ptr: *volatile u32 = &g_display_pal_err;
+    err_ptr.* +%= 1;
+}
+
 const palette = [app_bar_count]u16{
     app_color_red,
     app_color_yellow,
@@ -85,6 +93,7 @@ const palette = [app_bar_count]u16{
 };
 
 fn appPanicHalt() noreturn {
+    recordErr();
     _ = board.leds.on(ra8_board_led_red);
     while (true) {
         asm volatile ("wfi");
@@ -129,14 +138,23 @@ pub fn main() void {
     appBringupDisplay();
 
     const hint: u8 = if (caps.continuous_refresh) display_refresh_fast_val else display_refresh_quality_val;
-    _ = display_pal.abi.display_clear(display, 0x0000);
-    _ = display_pal.abi.display_flush(display, display_pal.abi.display_full_rect(display), display_refresh_init);
+    if (display_pal.abi.display_clear(display, 0x0000) != ok) appPanicHalt();
+    if (display_pal.abi.display_flush(display, display_pal.abi.display_full_rect(display), display_refresh_init) != ok) appPanicHalt();
 
+    const frame_ptr: *volatile u32 = &g_display_pal_frame;
     while (true) {
         appPaintBars(scroll_offset_val);
-        _ = display_pal.abi.display_flush(display, display_pal.abi.display_full_rect(display), hint);
-        _ = board.leds.toggle(ra8_board_led_blue);
+        if (display_pal.abi.display_flush(display, display_pal.abi.display_full_rect(display), hint) != ok) {
+            recordErr();
+            break;
+        }
+        if (board.leds.toggle(ra8_board_led_blue) != ok) {
+            recordErr();
+            break;
+        }
+        frame_ptr.* +%= 1;
         scroll_offset_val = (scroll_offset_val + 1) % fb.height_px;
         core.time.delayMs(app_frame_period_ms);
     }
+    appPanicHalt();
 }

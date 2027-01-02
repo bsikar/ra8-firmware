@@ -7,6 +7,7 @@
             .symbol = "g_rtos_mpu_partition_match",
             .min_advance = 3,
             .probe_seconds = 5,
+            .failure_symbol = "g_rtos_mpu_partition_mismatch",
         },
         .fixtures = .{ .sw4_profile = "default" },
     },
@@ -14,5 +15,9 @@
         .enabled = false,
         .skip_reason = "HIL-only (not in EIL gate)",
         .budgets = .{ .max_virtual_ms = 8000 },
+        .hardware_truth = .{
+            .mpu_violations = .{ .exact = 0 },
+            .bus_faults = .{ .exact = 0 },
+        },
     },
 }

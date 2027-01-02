@@ -176,19 +176,31 @@ fn bringUp() void {
 fn workerA(_: usize) void {
     bringUp();
     const tick: *volatile u32 = &g_wdt_supervisor_demo_tick;
+    const err_val: *volatile u32 = &g_wdt_supervisor_demo_last_err;
     while (true) {
         if (wdt_sup.checkin(handle_a)) |_| {
             tick.* += 1;
-        } else |_| {}
-        kernel.sleep(worker_a_period_ms) catch {};
+        } else |_| {
+            err_val.* +%= 1;
+        }
+        kernel.sleep(worker_a_period_ms) catch {
+            err_val.* +%= 1;
+        };
     }
 }
 
 fn workerB(_: usize) void {
-    kernel.sleep(worker_b_period_ms) catch {};
+    const err_val: *volatile u32 = &g_wdt_supervisor_demo_last_err;
+    kernel.sleep(worker_b_period_ms) catch {
+        err_val.* +%= 1;
+    };
     while (true) {
-        wdt_sup.checkin(handle_b) catch {};
-        kernel.sleep(worker_b_period_ms) catch {};
+        wdt_sup.checkin(handle_b) catch {
+            err_val.* +%= 1;
+        };
+        kernel.sleep(worker_b_period_ms) catch {
+            err_val.* +%= 1;
+        };
     }
 }
 

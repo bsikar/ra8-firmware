@@ -3,7 +3,11 @@
     .shared = .{
         .lanes = .{"ek-ra8d2"},
         .mode = .jlink_memprobe,
-        .memprobe = .{ .symbol = "g_dac_waveform_tick", .min_advance = 10 },
+        .memprobe = .{
+            .symbol = "g_dac_waveform_tick",
+            .min_advance = 10,
+            .failure_symbol = "g_dac_waveform_err",
+        },
         .fixtures = .{ .sw4_profile = "default" },
     },
     .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },
