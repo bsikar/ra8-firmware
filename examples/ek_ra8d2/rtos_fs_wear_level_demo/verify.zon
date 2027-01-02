@@ -4,7 +4,7 @@
         .lanes = .{"ek-ra8d2"},
         .mode = .uart_scrape,
         .expect = "[fslx] readback: Hello from wear-leveled FAT!",
-        .expect_negative = .{ "\\[fslx\\] (lx_nor_flash_(format|open)|lx_fs_backend_bind|ra8_fs_(format|mount|write_file|open\\(read\\)|set_lock)) failed", "HardFault" },
+        .expect_negative = .{ "\\[fslx\\] (nor_(format|open)|wear_fs_backend_bind|ra8_fs_(format|mount|write_file|open\\(read\\)|set_lock)) failed", "HardFault" },
         .fixtures = .{ .sw4_profile = "default" },
     },
     .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },

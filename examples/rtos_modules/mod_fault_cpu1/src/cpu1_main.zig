@@ -25,7 +25,7 @@ var loaded_mid: rtos.ModuleId = 0xFF;
 var stack: [stack_bytes]u8 align(8) = undefined;
 var module_ram: [module_ram_bytes]u8 align(32) = undefined;
 
-extern const g_ra8_ls_cpu1_txm_module_start: u8;
+extern const g_ra8_ls_cpu1_mod_start: u8;
 
 fn moduleSlice(base: *const anyopaque) []const u8 {
     const ptr: [*]const u8 = @ptrCast(base);
@@ -48,10 +48,10 @@ fn faulted(mid: rtos.ModuleId, _: rtos.ThreadId, info: *const rtos.module_loader
 
 fn loadAndStart(block: *volatile shared.Block) bool {
     mgr.fault_callback = &faulted;
-    const blob = moduleSlice(&g_ra8_ls_cpu1_txm_module_start);
+    const blob = moduleSlice(&g_ra8_ls_cpu1_mod_start);
     loaded_mid = mgr.loadModuleInPlace(
         blob,
-        @intFromPtr(&g_ra8_ls_cpu1_txm_module_start),
+        @intFromPtr(&g_ra8_ls_cpu1_mod_start),
         &module_ram,
         @intFromPtr(&module_ram),
         rtos.grant.Capabilities.all_standard,

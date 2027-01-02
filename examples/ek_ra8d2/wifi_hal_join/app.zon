@@ -16,7 +16,7 @@
     .rtos_heap = "SDRAM",
     .local = .{
         .extra_sources = .{
-            "libs/net/ra8_tcpip/src/nx_ether_driver_c6.zig",
+            "libs/net/ra8_tcpip/src/eth_driver_c6.zig",
             "libs/net/ra8_tcpip/src/ra8_ipif.zig",
             "libs/net/ra8_tcpip/src/ra8_ipif_wifi.zig",
         },

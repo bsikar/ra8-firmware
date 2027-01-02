@@ -4,7 +4,7 @@
 //! Unified Zig ESP-Hosted port module (zero internal C-ABI externs/exports).
 
 pub const types = @import("esp_hosted_types.zig");
-pub const tx = @import("esp_hosted_tx.zig");
+pub const rtos_ops = @import("esp_hosted_rtos_ops.zig");
 pub const pins = @import("ra8_esp_hosted_pins.zig");
 pub const fmt = @import("ra8_esp_hosted_fmt.zig");
 pub const log = @import("ra8_esp_hosted_log.zig");

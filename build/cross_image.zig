@@ -122,9 +122,9 @@ fn moduleToolchain(tools: cross_build.Tools) middleware.Toolchain {
     return cross_build.middlewareToolchain(gnu_tools);
 }
 
-fn txmModuleObjects(b: *std.Build, named: ?[]const u8, tools: cross_build.Tools, _: build_type.Globals) []const std.Build.LazyPath {
+fn rtosModuleObjects(b: *std.Build, named: ?[]const u8, tools: cross_build.Tools, _: build_type.Globals) []const std.Build.LazyPath {
     const wanted = named orelse return &.{};
-    const module = cpu1_mod_hello.find(wanted) orelse @panic("unknown txm_module");
+    const module = cpu1_mod_hello.find(wanted) orelse @panic("unknown rtos_module");
     const built = cpu1_mod_hello.image(b, moduleToolchain(tools), tools.objcopy, tools.zigcc, module);
     return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_mod_hello.pack(b, tools.zigcc, tools.objcopy, module, built.bin)}) catch @panic("OOM");
 }
@@ -302,7 +302,7 @@ pub fn addCrossAppWithExtra(
         .image = image,
         .global_link_flags = app_globals.link_flags,
         .zig_optimize = opt,
-        .extra_objects = txmModuleObjects(b, image.txm_module, tools, app_globals),
+        .extra_objects = rtosModuleObjects(b, image.rtos_module, tools, app_globals),
         .zigcc = tools.zigcc,
     }) else null;
 
@@ -329,7 +329,7 @@ pub fn addCrossAppWithExtra(
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
     if (cpu1_blob) |blob| link.addFileArg(blob);
-    for (txmModuleObjects(b, app.txm_module, tools, app_globals)) |blob| link.addFileArg(blob);
+    for (rtosModuleObjects(b, app.rtos_module, tools, app_globals)) |blob| link.addFileArg(blob);
     for (fwappModuleObjects(b, arm_step, app.fwapp_module, tools, app_globals)) |blob| link.addFileArg(blob);
     for (fwappModulesObjects(b, arm_step, app.fwapp_modules, tools, app_globals)) |blob| link.addFileArg(blob);
     for (objects.items) |object| link.addFileArg(object);

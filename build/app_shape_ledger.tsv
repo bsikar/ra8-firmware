@@ -20,7 +20,7 @@ app	blink_m33	examples/ek_ra8d2/blink_m33/app.zon	ek_ra8d2	-	aux_srcs,cpu1_image
 app	blink_m33_hal	examples/ek_ra8d2/blink_m33_hal/app.zon	ek_ra8d2	-	aux_srcs,cpu1_image	2200
 app	bscan_selftest	examples/ek_ra8d2/bscan_selftest/app.zon	ek_ra8d2	-	-	2048
 app	c6_ble_hci	examples/ek_ra8d2/c6_ble_hci/app.zon	ek_ra8d2	fw_rtos,ra8_c6proto	rtos_heap	8192
-app	c6_ble_nimble	examples/ek_ra8d2/c6_ble_nimble/app.zon	ek_ra8d2	fw_rtos,ra8_ble_host,ra8_c6proto	rtos_heap	8192
+app	c6_ble_host	examples/ek_ra8d2/c6_ble_host/app.zon	ek_ra8d2	fw_rtos,ra8_ble_host,ra8_c6proto	rtos_heap	8192
 app	c6_camera_livestream	examples/ek_ra8d2/c6_camera_livestream/app.zon	ek_ra8d2	fw_rtos,ra8_c6proto,ra8_tcpip	rtos_heap	12288
 app	c6_camera_mjpeg	examples/ek_ra8d2/c6_camera_mjpeg/app.zon	ek_ra8d2	fw_rtos,ra8_c6proto,ra8_tcpip	rtos_heap	12288
 app	c6_fw_version	examples/ek_ra8d2/c6_fw_version/app.zon	ek_ra8d2	fw_rtos,ra8_c6proto	rtos_heap	8192

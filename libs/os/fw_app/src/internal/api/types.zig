@@ -7,10 +7,10 @@
 //! holds no behaviour.
 //!
 //! A call is one `fw_rtos` module application request. The module's shim calls
-//! `txm_module_application_request(request, p1, p2, p3)`, the runtime adds
-//! `TXM_APPLICATION_REQUEST_ID_BASE` and traps into the Module Manager, and
+//! `fw_rtos.module.client.appRequest(request, p1, p2, p3)`, the runtime adds
+//! `fw_rtos` application-request base and traps into the Module Manager, and
 //! the manager hands `request` back to the resident image's
-//! `_txm_module_manager_application_request`, where `kernel.dispatch` checks
+//! `fw_rtos` module application-request handler, where `kernel.dispatch` checks
 //! and serves it. No kernel function pointer ever crosses into the module.
 //!
 //! Requests are append-only. A number is never reused or renumbered, and a
@@ -29,7 +29,7 @@ pub const version: u32 = 3;
 /// width on the host the tests run on.
 pub const Word = usize;
 
-/// The request numbers, below `TXM_APPLICATION_REQUEST_ID_BASE`.
+/// The request numbers, below `fw_rtos` application-request base.
 ///
 /// Append-only. Zero is never a request, so a zeroed word cannot be taken for
 /// one.
@@ -71,7 +71,7 @@ pub const Request = enum(u32) {
 };
 
 /// What a call answers in its status word. `ok` is zero, matching the
-/// `_tx_*` / `fw_rtos` service status convention.
+/// `fw_rtos` service status convention.
 pub const Status = enum(u32) {
     ok = 0,
     /// The request number is not one this firmware serves.

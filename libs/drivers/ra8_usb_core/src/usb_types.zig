@@ -1,104 +1,122 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C-ABI compatible Eclipse USBX device-stack structures and constants.
-//! Matches ILP32 ARM layout invariants assumed by RA8 firmware apps.
+//! Native Zig USB device-stack types, constants, descriptor parser, and
+//! `fw_rtos` synchronization bindings for `ra8_usb_core`.
 
 const std = @import("std");
-
-pub const is_64 = @sizeOf(usize) == 8;
-
-pub const UX_FALSE: u32 = 0;
-pub const UX_TRUE: u32 = 1;
-pub const UX_SUCCESS: u32 = 0x00;
-pub const UX_NO_TIME_WAIT: usize = 0;
-pub const UX_WAIT_FOREVER: usize = 0xFFFF_FFFF;
-pub const UX_ERROR: u32 = 0xFF;
-pub const UX_FUNCTION_NOT_SUPPORTED: u32 = 0x54;
-pub const UX_TRANSFER_ERROR: u32 = 0x55;
-pub const UX_CONTROLLER_UNKNOWN: u32 = 0;
-pub const UX_PERIODIC_RATE: usize = 1000;
-pub const UX_CONTROL_TRANSFER_TIMEOUT: usize = 1000;
-pub const UX_DEVICE_DESCRIPTOR_ENTRIES: u32 = 14;
-pub const UX_SLAVE_REQUEST_DATA_MAX_LENGTH: usize = 4096;
-
-pub const UX_DCD_STATUS_UNINITIALIZED: u32 = 0;
-pub const UX_DCD_STATUS_OPERATIONAL: u32 = 1;
-pub const UX_DCD_STATUS_HALTED: u32 = 2;
-
-pub const TX_SUCCESS: u32 = 0;
-pub const TX_WAIT_FOREVER: usize = 0xFFFF_FFFF;
-pub const UX_DEVICE_RESET: usize = 0;
-pub const UX_DEVICE_ATTACHED: usize = 1;
-pub const UX_DEVICE_ADDRESSED: usize = 2;
-pub const UX_DEVICE_CONFIGURED: usize = 3;
-pub const UX_DEVICE_SUSPENDED: usize = 4;
-pub const UX_FULL_SPEED_DEVICE: usize = 1;
-pub const UX_HIGH_SPEED_DEVICE: usize = 2;
-pub const UX_ENDPOINT_RESET: usize = 0;
-pub const UX_TRANSFER_PHASE_DATA_IN: usize = 1;
-pub const UX_TRANSFER_PHASE_DATA_OUT: usize = 2;
-
-pub const UX_DCD_DISABLE_CONTROLLER: u32 = 1;
-pub const UX_DCD_GET_FRAME_NUMBER: u32 = 10;
-pub const UX_DCD_TRANSFER_REQUEST: u32 = 12;
-pub const UX_DCD_TRANSFER_ABORT: u32 = 13;
-pub const UX_DCD_CREATE_ENDPOINT: u32 = 14;
-pub const UX_DCD_DESTROY_ENDPOINT: u32 = 15;
-pub const UX_DCD_RESET_ENDPOINT: u32 = 16;
-pub const UX_DCD_SET_DEVICE_ADDRESS: u32 = 17;
-pub const UX_DCD_ISR_PENDING: u32 = 18;
-pub const UX_DCD_CHANGE_STATE: u32 = 19;
-pub const UX_DCD_STALL_ENDPOINT: u32 = 20;
-pub const UX_DCD_ENDPOINT_STATUS: u32 = 21;
-
-pub const UX_SLAVE_CLASS_STORAGE_MEDIA_FAT_DISK: usize = 0x00;
-pub const UX_SLAVE_CLASS_STORAGE_MEDIA_CDROM: usize = 0x05;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_PERIPHERAL_TYPE: usize = 0;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_REMOVABLE_MEDIA: usize = 1;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_VENDOR_INFORMATION: usize = 8;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_PRODUCT_ID: usize = 16;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_PRODUCT_REVISION: usize = 32;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_LENGTH: usize = 36;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_LENGTH_CD_ROM: u8 = 0x5B;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE: usize = 2;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE_STANDARD: u8 = 0x00;
-pub const UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE_SERIAL: u8 = 0x80;
-pub const UX_SLAVE_CLASS_STORAGE_CSW_PASSED: usize = 0x00;
-pub const UX_SLAVE_CLASS_STORAGE_CSW_FAILED: usize = 0x01;
-pub const UX_SLAVE_CLASS_STORAGE_CSW_PHASE_ERROR: usize = 0x02;
-pub const UX_DEVICE_CLASS_STORAGE_CMD_READ: u8 = 0x01;
-pub const UX_DEVICE_CLASS_STORAGE_STATE_TRANS_START: u8 = 0x01;
-
-pub const UX_SLAVE_CLASS_COMMAND_INITIALIZE: u32 = 1;
-pub const UX_SLAVE_CLASS_COMMAND_QUERY: u32 = 2;
-pub const UX_SLAVE_CLASS_COMMAND_CHANGE: u32 = 3;
-pub const UX_SLAVE_CLASS_COMMAND_ACTIVATE: u32 = 4;
-pub const UX_SLAVE_CLASS_COMMAND_DEACTIVATE: u32 = 5;
-pub const UX_SLAVE_CLASS_COMMAND_REQUEST: u32 = 6;
-pub const UX_SLAVE_CLASS_COMMAND_UNINITIALIZE: u32 = 7;
-
-pub const UX_MAX_SLAVE_INTERFACES: usize = 16;
-pub const UX_MAX_SLAVE_LUN: usize = 2;
-pub const UX_MAX_CLASS_NAME_LEN: usize = 63;
-pub const UX_THREAD_PRIORITY_CLASS: u32 = 20;
-
-// `fw_rtos` `_tx_*` control-block storage matching 32-bit ARM (28B sem, 176B thread) and 64-bit host.
-pub const TxSemaphore = [if (is_64) 12 else 7]usize;
-pub const TxThread = [if (is_64) 48 else 44]usize;
-
 const usb_rtos_opts = @import("usb_rtos_options");
+
+pub const status_ok: u32 = 0x00;
+pub const status_error: u32 = 0xFF;
+pub const status_not_supported: u32 = 0x54;
+pub const status_transfer_error: u32 = 0x55;
+
+pub const rtos_ok: u32 = 0;
+pub const rtos_err: u32 = 1;
+
+pub const no_wait: usize = 0;
+pub const wait_forever: usize = 0xFFFF_FFFF;
+pub const controller_unknown: u32 = 0;
+pub const periodic_rate_hz: usize = 1000;
+pub const control_transfer_timeout_ticks: usize = 1000;
+pub const device_descriptor_entries: u32 = 14;
+pub const request_data_max_len: usize = 4096;
+
+pub const dcd_status_uninitialized: u32 = 0;
+pub const dcd_status_operational: u32 = 1;
+pub const dcd_status_halted: u32 = 2;
+
+pub const device_state_reset: usize = 0;
+pub const device_state_attached: usize = 1;
+pub const device_state_addressed: usize = 2;
+pub const device_state_configured: usize = 3;
+pub const device_state_suspended: usize = 4;
+
+pub const speed_full: usize = 1;
+pub const speed_high: usize = 2;
+
+pub const endpoint_reset: usize = 0;
+pub const transfer_phase_data_in: usize = 1;
+pub const transfer_phase_data_out: usize = 2;
+
+pub const dcd_cmd_disable_controller: u32 = 1;
+pub const dcd_cmd_get_frame_number: u32 = 10;
+pub const dcd_cmd_transfer_request: u32 = 12;
+pub const dcd_cmd_transfer_abort: u32 = 13;
+pub const dcd_cmd_create_endpoint: u32 = 14;
+pub const dcd_cmd_destroy_endpoint: u32 = 15;
+pub const dcd_cmd_reset_endpoint: u32 = 16;
+pub const dcd_cmd_set_device_address: u32 = 17;
+pub const dcd_cmd_isr_pending: u32 = 18;
+pub const dcd_cmd_change_state: u32 = 19;
+pub const dcd_cmd_stall_endpoint: u32 = 20;
+pub const dcd_cmd_endpoint_status: u32 = 21;
+
+pub const storage_media_fat_disk: u32 = 0x00;
+pub const storage_media_cdrom: u32 = 0x05;
+pub const storage_media_is_removable: u32 = 0x100;
+pub const storage_inquiry_off_peripheral_type: usize = 0;
+pub const storage_inquiry_off_removable: usize = 1;
+pub const storage_inquiry_off_vendor_id: usize = 8;
+pub const storage_inquiry_off_product_id: usize = 16;
+pub const storage_inquiry_off_product_rev: usize = 32;
+pub const storage_inquiry_std_len: usize = 36;
+pub const storage_inquiry_cdrom_addl_len: u8 = 0x5B;
+pub const storage_inquiry_off_page_code: usize = 2;
+pub const storage_inquiry_page_standard: u8 = 0x00;
+pub const storage_inquiry_page_serial: u8 = 0x80;
+pub const storage_csw_passed: usize = 0x00;
+pub const storage_csw_failed: usize = 0x01;
+pub const storage_csw_phase_error: usize = 0x02;
+pub const storage_cmd_read: u8 = 0x01;
+pub const storage_state_trans_start: u8 = 0x01;
+
+pub const hid_report_type_input: u32 = 1;
+
+pub const dfu_media_status_ok: u32 = 0;
+pub const dfu_media_status_error: u32 = 2;
+pub const dfu_notify_end_download: u32 = 0x02;
+pub const dfu_cap_can_download: u32 = 0x01;
+pub const dfu_cap_can_upload: u32 = 0x02;
+
+pub const class_cmd_initialize: u32 = 1;
+pub const class_cmd_query: u32 = 2;
+pub const class_cmd_change: u32 = 3;
+pub const class_cmd_activate: u32 = 4;
+pub const class_cmd_deactivate: u32 = 5;
+pub const class_cmd_request: u32 = 6;
+pub const class_cmd_uninitialize: u32 = 7;
+
+pub const max_interfaces: usize = 16;
+pub const max_storage_lun: usize = 2;
+pub const max_class_name_len: usize = 63;
+pub const class_thread_priority: u32 = 20;
+
+pub const RtosSemaphore = if (usb_rtos_opts.has_rtos_runtime) struct {
+    sem: @import("rtos_runtime").Sem = undefined,
+    active: bool = false,
+} else struct {
+    count: usize = 0,
+    active: bool = false,
+};
+
+pub const RtosThread = if (usb_rtos_opts.has_rtos_runtime) struct {
+    tid: ?@import("rtos_runtime").cfg_mod.ThreadId = null,
+} else struct {
+    active: bool = false,
+};
+
 pub const ThreadEntryFn = *const fn (usize) void;
 
 pub const RtosOps = struct {
-    semaphore_create: ?*const fn (*TxSemaphore, [*:0]u8, usize) u32 = null,
-    semaphore_delete: ?*const fn (*TxSemaphore) u32 = null,
-    semaphore_put: ?*const fn (*TxSemaphore) u32 = null,
-    semaphore_get: ?*const fn (*TxSemaphore, usize) u32 = null,
-    thread_create: ?*const fn (*TxThread, [*:0]u8, ThreadEntryFn, usize, ?*anyopaque, usize, u32, u32, usize, u32) u32 = null,
-    thread_terminate: ?*const fn (*TxThread) u32 = null,
-    thread_delete: ?*const fn (*TxThread) u32 = null,
-    thread_sleep: ?*const fn (usize) u32 = null,
+    sem_create: ?*const fn (*RtosSemaphore, u32) u32 = null,
+    sem_delete: ?*const fn (*RtosSemaphore) u32 = null,
+    sem_give: ?*const fn (*RtosSemaphore) u32 = null,
+    sem_take: ?*const fn (*RtosSemaphore, usize) u32 = null,
+    thread_create: ?*const fn (*RtosThread, []const u8, ThreadEntryFn, usize, []u8, u32) u32 = null,
+    thread_terminate: ?*const fn (*RtosThread) u32 = null,
+    thread_sleep: ?*const fn (u32) u32 = null,
 };
 
 var rtos_ops: RtosOps = .{};
@@ -111,94 +129,139 @@ pub fn resetRtosOps() void {
     rtos_ops = .{};
 }
 
-pub fn _tx_semaphore_create(sem: *TxSemaphore, name: [*:0]u8, initial_count: usize) u32 {
-    if (rtos_ops.semaphore_create) |f| return f(sem, name, initial_count);
+pub fn semCreate(sem: *RtosSemaphore, initial_count: u32) u32 {
+    if (rtos_ops.sem_create) |f| return f(sem, initial_count);
     if (comptime usb_rtos_opts.has_rtos_runtime) {
-        return @import("rtos_runtime").sync._tx_semaphore_create(@ptrCast(@alignCast(sem)), name, initial_count);
+        const rt = @import("rtos_runtime");
+        rt.ensureInit();
+        sem.sem = rt.Sem.init(&rt.kernel, initial_count, std.math.maxInt(u32)) catch return rtos_err;
+        sem.active = true;
+        return rtos_ok;
     }
-    return 0;
+    sem.count = initial_count;
+    sem.active = true;
+    return rtos_ok;
 }
 
-pub fn _tx_semaphore_delete(sem: *TxSemaphore) u32 {
-    if (rtos_ops.semaphore_delete) |f| return f(sem);
+pub fn semDelete(sem: *RtosSemaphore) u32 {
+    if (rtos_ops.sem_delete) |f| return f(sem);
     if (comptime usb_rtos_opts.has_rtos_runtime) {
-        return @import("rtos_runtime").sync._tx_semaphore_delete(@ptrCast(@alignCast(sem)));
+        if (!sem.active) return rtos_err;
+        sem.sem.deinit() catch return rtos_err;
+        sem.active = false;
+        return rtos_ok;
     }
-    return 0;
+    sem.active = false;
+    sem.count = 0;
+    return rtos_ok;
 }
 
-pub fn _tx_semaphore_put(sem: *TxSemaphore) u32 {
-    if (rtos_ops.semaphore_put) |f| return f(sem);
+pub fn semGive(sem: *RtosSemaphore) u32 {
+    if (rtos_ops.sem_give) |f| return f(sem);
     if (comptime usb_rtos_opts.has_rtos_runtime) {
-        return @import("rtos_runtime").sync._tx_semaphore_put(@ptrCast(@alignCast(sem)));
+        if (!sem.active) return rtos_err;
+        sem.sem.release() catch return rtos_err;
+        return rtos_ok;
     }
-    return 0;
+    sem.count +|= 1;
+    return rtos_ok;
 }
 
-pub fn _tx_semaphore_get(sem: *TxSemaphore, wait_opt: usize) u32 {
-    if (rtos_ops.semaphore_get) |f| return f(sem, wait_opt);
+pub fn semTake(sem: *RtosSemaphore, wait_opt: usize) u32 {
+    if (rtos_ops.sem_take) |f| return f(sem, wait_opt);
     if (comptime usb_rtos_opts.has_rtos_runtime) {
-        return @import("rtos_runtime").sync._tx_semaphore_get(@ptrCast(@alignCast(sem)), wait_opt);
+        const rt = @import("rtos_runtime");
+        if (!sem.active) return rtos_err;
+        if (!rt.kernel.started or rt.kernel.currentThread() == null or wait_opt == no_wait) {
+            sem.sem.tryAcquire() catch return rtos_err;
+            return rtos_ok;
+        }
+        const wait_ticks: u32 = if (wait_opt == wait_forever)
+            rt.cfg_mod.wait_forever
+        else if (wait_opt >= rt.cfg_mod.wait_forever)
+            rt.cfg_mod.wait_forever - 1
+        else
+            @intCast(wait_opt);
+        sem.sem.acquire(wait_ticks) catch return rtos_err;
+        return rtos_ok;
     }
-    return 0;
+    if (sem.count > 0) {
+        sem.count -= 1;
+        return rtos_ok;
+    }
+    return rtos_ok;
 }
 
-pub fn _tx_thread_create(
-    thread: *TxThread,
-    name: [*:0]u8,
+pub fn threadCreate(
+    thread: *RtosThread,
+    name: []const u8,
     entry_fn: ThreadEntryFn,
-    entry_input: usize,
-    stack_start: ?*anyopaque,
-    stack_size: usize,
+    entry_arg: usize,
+    stack: []u8,
     priority: u32,
-    preempt_threshold: u32,
-    time_slice: usize,
-    auto_start: u32,
 ) u32 {
     if (rtos_ops.thread_create) |f| {
-        return f(thread, name, entry_fn, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start);
+        return f(thread, name, entry_fn, entry_arg, stack, priority);
     }
     if (comptime usb_rtos_opts.has_rtos_runtime) {
-        return @import("rtos_runtime")._tx_thread_create(@ptrCast(@alignCast(thread)), name, entry_fn, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start);
+        const rt = @import("rtos_runtime");
+        rt.ensureInit();
+        const tid = rt.kernel.createThread(.{
+            .name = name,
+            .entry = entry_fn,
+            .arg = entry_arg,
+            .priority = rt.clampPriority(priority),
+            .stack = stack,
+            .time_slice_ticks = 0,
+            .auto_start = false,
+            .use_fp = true,
+        }) catch return rtos_err;
+        thread.tid = tid;
+        rt.kernel.resumeThread(tid) catch {
+            thread.tid = null;
+            return rtos_err;
+        };
+        return rtos_ok;
     }
-    return 0;
+    thread.active = true;
+    return rtos_ok;
 }
 
-pub fn _tx_thread_terminate(thread: *TxThread) u32 {
+pub fn threadTerminate(thread: *RtosThread) u32 {
     if (rtos_ops.thread_terminate) |f| return f(thread);
     if (comptime usb_rtos_opts.has_rtos_runtime) {
-        return @import("rtos_runtime")._tx_thread_terminate(@ptrCast(@alignCast(thread)));
+        const rt = @import("rtos_runtime");
+        const tid = thread.tid orelse return rtos_ok;
+        rt.kernel.terminateThread(tid) catch return rtos_err;
+        thread.tid = null;
+        return rtos_ok;
     }
-    return 0;
+    thread.active = false;
+    return rtos_ok;
 }
 
-pub fn _tx_thread_delete(thread: *TxThread) u32 {
-    if (rtos_ops.thread_delete) |f| return f(thread);
-    if (comptime usb_rtos_opts.has_rtos_runtime) {
-        return @import("rtos_runtime")._tx_thread_delete(@ptrCast(@alignCast(thread)));
-    }
-    return 0;
-}
-
-pub fn _tx_thread_sleep(ticks: usize) u32 {
+pub fn threadSleep(ticks: u32) u32 {
     if (rtos_ops.thread_sleep) |f| return f(ticks);
     if (comptime usb_rtos_opts.has_rtos_runtime) {
-        return @import("rtos_runtime")._tx_thread_sleep(ticks);
+        const rt = @import("rtos_runtime");
+        if (!rt.kernel.started) return rtos_ok;
+        rt.kernel.sleep(ticks) catch return rtos_err;
+        return rtos_ok;
     }
-    return 0;
+    return rtos_ok;
 }
 
-pub const UxEndpointDescriptor = extern struct {
+pub const EndpointDescriptor = extern struct {
     bLength: u8 = 0,
     bDescriptorType: u8 = 0,
     bEndpointAddress: u8 = 0,
     bmAttributes: u8 = 0,
     wMaxPacketSize: u16 = 0,
     bInterval: u8 = 0,
-    _align_size: [1]u8 = .{0},
+    _pad: [1]u8 = .{0},
 };
 
-pub const UxDeviceDescriptor = extern struct {
+pub const DeviceDescriptor = extern struct {
     bLength: u8 = 0,
     bDescriptorType: u8 = 0,
     bcdUSB: u16 = 0,
@@ -213,10 +276,10 @@ pub const UxDeviceDescriptor = extern struct {
     iProduct: u8 = 0,
     iSerialNumber: u8 = 0,
     bNumConfigurations: u8 = 0,
-    _align_size: [2]u8 = .{ 0, 0 },
+    _pad: [2]u8 = .{ 0, 0 },
 };
 
-pub const UxConfigurationDescriptor = extern struct {
+pub const ConfigurationDescriptor = extern struct {
     bLength: u8 = 0,
     bDescriptorType: u8 = 0,
     wTotalLength: u16 = 0,
@@ -227,7 +290,7 @@ pub const UxConfigurationDescriptor = extern struct {
     MaxPower: usize = 0,
 };
 
-pub const UxInterfaceDescriptor = extern struct {
+pub const InterfaceDescriptor = extern struct {
     bLength: u8 = 0,
     bDescriptorType: u8 = 0,
     bInterfaceNumber: u8 = 0,
@@ -237,267 +300,227 @@ pub const UxInterfaceDescriptor = extern struct {
     bInterfaceSubClass: u8 = 0,
     bInterfaceProtocol: u8 = 0,
     iInterface: u8 = 0,
-    _align_size: [3]u8 = .{ 0, 0, 0 },
+    _pad: [3]u8 = .{ 0, 0, 0 },
 };
 
-pub const UxSlaveTransfer = extern struct {
-    ux_slave_transfer_request_status: usize = 0,
-    ux_slave_transfer_request_type: usize = 0,
-    ux_slave_transfer_request_endpoint: ?*UxSlaveEndpoint = null,
-    ux_slave_transfer_request_data_pointer: ?[*]u8 = null,
-    ux_slave_transfer_request_current_data_pointer: ?[*]u8 = null,
-    ux_slave_transfer_request_requested_length: usize = 0,
-    ux_slave_transfer_request_actual_length: usize = 0,
-    ux_slave_transfer_request_in_transfer_length: usize = 0,
-    ux_slave_transfer_request_transfer_length: usize = 0,
-    ux_slave_transfer_request_completion_code: usize = 0,
-    ux_slave_transfer_request_phase: usize = 0,
-    ux_slave_transfer_request_completion_function: ?*const fn (?*UxSlaveTransfer) void = null,
-    ux_slave_transfer_request_semaphore: TxSemaphore = @splat(0),
-    ux_slave_transfer_request_timeout: usize = 0,
-    ux_slave_transfer_request_force_zlp: usize = 0,
-    ux_slave_transfer_request_setup: [8]u8 = @splat(0),
-    ux_slave_transfer_request_status_phase_ignore: usize = 0,
+pub const Transfer = struct {
+    status: usize = 0,
+    transfer_type: usize = 0,
+    endpoint: ?*Endpoint = null,
+    data_ptr: ?[*]u8 = null,
+    current_data_ptr: ?[*]u8 = null,
+    requested_len: usize = 0,
+    actual_len: usize = 0,
+    in_transfer_len: usize = 0,
+    transfer_len: usize = 0,
+    completion_code: usize = 0,
+    phase: usize = 0,
+    completion_fn: ?*const fn (?*Transfer) void = null,
+    semaphore: RtosSemaphore = .{},
+    timeout: usize = 0,
+    force_zlp: usize = 0,
+    setup: [8]u8 = @splat(0),
+    status_phase_ignore: usize = 0,
 };
 
-pub const UxSlaveEndpoint = extern struct {
-    ux_slave_endpoint_status: usize = 0,
-    ux_slave_endpoint_state: usize = 0,
-    ux_slave_endpoint_ed: ?*anyopaque = null,
-    ux_slave_endpoint_descriptor: UxEndpointDescriptor = .{},
-    ux_slave_endpoint_next_endpoint: ?*UxSlaveEndpoint = null,
-    ux_slave_endpoint_interface: ?*UxSlaveInterface = null,
-    ux_slave_endpoint_device: ?*UxSlaveDevice = null,
-    ux_slave_endpoint_transfer_request: UxSlaveTransfer = .{},
+pub const Endpoint = struct {
+    status: usize = 0,
+    state: usize = 0,
+    descriptor: EndpointDescriptor = .{},
+    transfer_request: Transfer = .{},
+    next_endpoint: ?*Endpoint = null,
+    interface: ?*Interface = null,
+    device: ?*Device = null,
+    ed: ?*anyopaque = null,
 };
 
-pub const UxSlaveClassCommand = extern struct {
-    ux_slave_class_command_request: u32 = 0,
-    ux_slave_class_command_container: ?*anyopaque = null,
-    ux_slave_class_command_interface: ?*anyopaque = null,
-    ux_slave_class_command_pid: u32 = 0,
-    ux_slave_class_command_vid: u32 = 0,
-    ux_slave_class_command_class: u32 = 0,
-    ux_slave_class_command_subclass: u32 = 0,
-    ux_slave_class_command_protocol: u32 = 0,
-    ux_slave_class_command_class_ptr: ?*UxSlaveClass = null,
-    ux_slave_class_command_parameter: ?*anyopaque = null,
-    ux_slave_class_command_interface_number: ?*anyopaque = null,
+pub const Interface = struct {
+    status: usize = 0,
+    descriptor: InterfaceDescriptor = .{},
+    class: ?*Class = null,
+    class_instance: ?*anyopaque = null,
+    first_endpoint: ?*Endpoint = null,
+    next_interface: ?*Interface = null,
 };
 
-pub const ClassEntryFn = *const fn (?*UxSlaveClassCommand) u32;
-
-pub const UxSlaveClass = extern struct {
-    ux_slave_class_name: [UX_MAX_CLASS_NAME_LEN + 1]u8 = @splat(0),
-    ux_slave_class_status: u32 = 0,
-    ux_slave_class_entry_function: ?ClassEntryFn = null,
-    ux_slave_class_instance: ?*anyopaque = null,
-    ux_slave_class_client: ?*anyopaque = null,
-    ux_slave_class_thread: TxThread = @splat(0),
-    ux_slave_class_thread_stack: ?*anyopaque = null,
-    ux_slave_class_interface_parameter: ?*anyopaque = null,
-    ux_slave_class_interface_number: usize = 0,
-    ux_slave_class_configuration_number: usize = 0,
-    ux_slave_class_interface: ?*UxSlaveInterface = null,
+pub const ClassCommand = struct {
+    request: u32 = 0,
+    container: ?*anyopaque = null,
+    interface: ?*anyopaque = null,
+    parameter: ?*anyopaque = null,
+    class_ptr: ?*Class = null,
 };
 
-pub const UxSlaveInterface = extern struct {
-    ux_slave_interface_status: usize = 0,
-    ux_slave_interface_class: ?*UxSlaveClass = null,
-    ux_slave_interface_class_instance: ?*anyopaque = null,
-    ux_slave_interface_descriptor: UxInterfaceDescriptor = .{},
-    ux_slave_interface_next_interface: ?*UxSlaveInterface = null,
-    ux_slave_interface_first_endpoint: ?*UxSlaveEndpoint = null,
+pub const ClassEntryFn = *const fn (?*ClassCommand) u32;
+
+pub const Class = struct {
+    status: usize = 0,
+    name: [max_class_name_len + 1]u8 = @splat(0),
+    entry_fn: ?ClassEntryFn = null,
+    instance: ?*anyopaque = null,
+    interface: ?*Interface = null,
+    configuration_number: usize = 0,
+    interface_number: usize = 0,
+    thread: RtosThread = .{},
+    thread_stack: ?*anyopaque = null,
+    client: ?*anyopaque = null,
+    ext: ?*anyopaque = null,
 };
 
-pub const UxSlaveDevice = extern struct {
-    ux_slave_device_state: usize = 0,
-    ux_slave_device_descriptor: UxDeviceDescriptor = .{},
-    ux_slave_device_control_endpoint: UxSlaveEndpoint = .{},
-    ux_slave_device_configuration_selected: usize = 0,
-    ux_slave_device_configuration_descriptor: UxConfigurationDescriptor = .{},
-    ux_slave_device_first_interface: ?*UxSlaveInterface = null,
-    ux_slave_device_interfaces_pool: ?[*]UxSlaveInterface = null,
-    ux_slave_device_interfaces_pool_number: usize = 0,
-    ux_slave_device_endpoints_pool: ?[*]UxSlaveEndpoint = null,
-    ux_slave_device_endpoints_pool_number: usize = 0,
-    ux_slave_device_power_state: usize = 0,
+pub const DcdFunction = *const fn (?*Dcd, u32, ?*anyopaque) u32;
+
+pub const Dcd = struct {
+    status: u32 = 0,
+    controller_type: u32 = 0,
+    io: u32 = 0,
+    irq: u32 = 0,
+    otg_capabilities: u32 = 0,
+    function: ?DcdFunction = null,
+    controller_hardware: ?*anyopaque = null,
+    device_address: usize = 0,
+    trigger_function: ?*const fn (?*Dcd) u32 = null,
 };
 
-pub const DcdFn = *const fn (?*UxSlaveDcd, u32, ?*anyopaque) u32;
-
-pub const UxSlaveDcd = extern struct {
-    ux_slave_dcd_status: u32 = 0,
-    ux_slave_dcd_controller_type: u32 = 0,
-    ux_slave_dcd_otg_capabilities: u32 = 0,
-    ux_slave_dcd_irq: u32 = 0,
-    ux_slave_dcd_io: usize = 0,
-    ux_slave_dcd_device_address: usize = 0,
-    ux_slave_dcd_function: ?DcdFn = null,
-    ux_slave_dcd_controller_hardware: ?*anyopaque = null,
+pub const Device = struct {
+    state: usize = 0,
+    descriptor: DeviceDescriptor = .{},
+    configuration_selected: usize = 0,
+    control_endpoint: Endpoint = .{},
+    first_interface: ?*Interface = null,
+    interfaces_pool: ?[*]Interface = null,
+    interfaces_pool_count: usize = 0,
+    endpoints_pool: ?[*]Endpoint = null,
+    endpoints_pool_count: usize = 0,
 };
 
-pub const UxSystemSlave = extern struct {
-    ux_system_slave_dcd: UxSlaveDcd = .{},
-    ux_system_slave_device: UxSlaveDevice = .{},
-    ux_system_slave_device_framework: ?[*]u8 = null,
-    ux_system_slave_device_framework_length: usize = 0,
-    ux_system_slave_device_framework_full_speed: ?[*]u8 = null,
-    ux_system_slave_device_framework_length_full_speed: usize = 0,
-    ux_system_slave_device_framework_high_speed: ?[*]u8 = null,
-    ux_system_slave_device_framework_length_high_speed: usize = 0,
-    ux_system_slave_string_framework: ?[*]u8 = null,
-    ux_system_slave_string_framework_length: usize = 0,
-    ux_system_slave_language_id_framework: ?[*]u8 = null,
-    ux_system_slave_language_id_framework_length: usize = 0,
-    ux_system_slave_dfu_framework: ?[*]u8 = null,
-    ux_system_slave_dfu_framework_length: usize = 0,
-    ux_system_slave_max_class: u32 = 0,
-    ux_system_slave_class_array: ?[*]UxSlaveClass = null,
-    ux_system_slave_interface_class_array: [UX_MAX_SLAVE_INTERFACES]?*UxSlaveClass = @splat(null),
-    ux_system_slave_speed: usize = 0,
-    ux_system_slave_power_state: usize = 0,
-    ux_system_slave_remote_wakeup_capability: usize = 0,
-    ux_system_slave_remote_wakeup_enabled: usize = 0,
-    ux_system_slave_device_dfu_capabilities: usize = 0,
-    ux_system_slave_device_dfu_detach_timeout: usize = 0,
-    ux_system_slave_device_dfu_transfer_size: usize = 0,
-    ux_system_slave_device_dfu_state_machine: usize = 0,
-    ux_system_slave_device_dfu_mode: usize = 0,
-    ux_system_slave_change_function: ?*const fn (usize) u32 = null,
-    ux_system_slave_device_vendor_request: usize = 0,
-    ux_system_slave_device_vendor_request_function: ?*const fn (usize, usize, usize, usize, ?[*]u8, ?*usize) u32 = null,
+pub const DeviceSystem = struct {
+    max_class: usize = 0,
+    class_array: ?[*]Class = null,
+    device_framework: ?[*]u8 = null,
+    device_framework_len: usize = 0,
+    device_framework_fs: ?[*]u8 = null,
+    device_framework_fs_len: usize = 0,
+    device_framework_hs: ?[*]u8 = null,
+    device_framework_hs_len: usize = 0,
+    device: Device = .{},
+    speed: usize = 0,
+    string_framework: ?[*]u8 = null,
+    string_framework_len: usize = 0,
+    language_id_framework: ?[*]u8 = null,
+    language_id_framework_len: usize = 0,
+    interface_class_array: [max_interfaces]?*Class = @splat(null),
+    change_fn: ?*const fn (usize) u32 = null,
+    dcd: Dcd = .{},
 };
 
-pub const UxSlaveClassCdcAcmParameter = extern struct {
-    ux_slave_class_cdc_acm_instance_activate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_cdc_acm_instance_deactivate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_cdc_acm_parameter_change: ?*const fn (?*anyopaque) void = null,
+pub const CdcAcmConfig = struct {
+    activate: ?*const fn (?*anyopaque) void = null,
+    deactivate: ?*const fn (?*anyopaque) void = null,
+    parameter_change: ?*const fn (?*anyopaque) void = null,
 };
 
-pub const UxSlaveClassHidEvent = extern struct {
-    ux_device_class_hid_event_report_id: usize = 0,
-    ux_device_class_hid_event_report_type: usize = 0,
-    ux_device_class_hid_event_length: usize = 0,
-    ux_device_class_hid_event_buffer: [32]u8 = @splat(0),
+pub const HidEvent = struct {
+    report_id: u32 = 0,
+    report_type: u32 = 0,
+    length: u32 = 0,
+    buffer: [64]u8 = @splat(0),
 };
 
-pub const UxSlaveClassHidParameter = extern struct {
-    ux_slave_class_hid_instance_activate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_hid_instance_deactivate: ?*const fn (?*anyopaque) void = null,
-    ux_device_class_hid_parameter_report_address: ?[*]u8 = null,
-    ux_device_class_hid_parameter_report_id: usize = 0,
-    ux_device_class_hid_parameter_report_length: usize = 0,
-    ux_device_class_hid_parameter_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) u32 = null,
-    ux_device_class_hid_parameter_get_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) u32 = null,
+pub const HidConfig = struct {
+    activate: ?*const fn (?*anyopaque) void = null,
+    deactivate: ?*const fn (?*anyopaque) void = null,
+    report_address: ?[*]const u8 = null,
+    report_id: u32 = 0,
+    report_length: u32 = 0,
+    callback: ?*const fn (?*anyopaque, *HidEvent) u32 = null,
+    get_callback: ?*const fn (?*anyopaque, *HidEvent) u32 = null,
 };
 
-pub const UxSlaveClassStorageLun = extern struct {
-    ux_slave_class_storage_media_last_lba: usize = 0,
-    ux_slave_class_storage_media_block_length: usize = 0,
-    ux_slave_class_storage_media_type: usize = 0,
-    ux_slave_class_storage_media_removable_flag: usize = 0,
-    ux_slave_class_storage_media_read_only_flag: usize = 0,
-    ux_slave_class_storage_media_id: usize = 0,
-    ux_slave_class_storage_request_sense_status: usize = 0,
-    ux_slave_class_storage_disk_status: usize = 0,
-    ux_slave_class_storage_last_session_state: usize = 0,
-    ux_slave_class_storage_prevent_medium_removal: usize = 0,
-    ux_slave_class_storage_medium_loaded_status: usize = 0,
-    ux_slave_class_storage_media_read: ?*const fn (?*anyopaque, usize, [*]u8, usize, usize, *usize) u32 = null,
-    ux_slave_class_storage_media_write: ?*const fn (?*anyopaque, usize, [*]u8, usize, usize, *usize) u32 = null,
-    ux_slave_class_storage_media_flush: ?*const fn (?*anyopaque, usize, usize, usize, *usize) u32 = null,
-    ux_slave_class_storage_media_status: ?*const fn (?*anyopaque, usize, usize, *usize) u32 = null,
-    ux_slave_class_storage_media_notification: ?*const fn (?*anyopaque, usize, usize, usize, *?[*]u8, *usize) u32 = null,
-    ux_slave_class_storage_media_start_stop: ?*const fn (?*anyopaque, usize, usize, usize, usize) u32 = null,
+pub const StorageLunConfig = struct {
+    last_lba: u32 = 0,
+    block_length: u32 = 0,
+    media_type: u32 = 0,
+    removable_flag: u32 = 0,
+    read_only_flag: u32 = 0,
+    media_id: u32 = 0,
+    request_sense_status: u32 = 0,
+    disk_status: u32 = 0,
+    last_session_state: u32 = 0,
+    prevent_medium_removal: u32 = 0,
+    medium_loaded_status: u32 = 0,
+    media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
+    media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
+    media_flush: ?*const fn (?*anyopaque, u32, u32, u32, *u32) u32 = null,
+    media_status: ?*const fn (?*anyopaque, u32, u32, *u32) u32 = null,
+    media_notification: ?*const fn (?*anyopaque, u32, u32, u32, *u32) u32 = null,
+    media_start_stop: ?*const fn (?*anyopaque, u32, u32, u32, u32) u32 = null,
 };
 
-pub const UxSlaveClassStorageParameter = extern struct {
-    ux_slave_class_storage_instance_activate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_storage_instance_deactivate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_storage_parameter_number_lun: usize = 0,
-    ux_slave_class_storage_parameter_lun: [UX_MAX_SLAVE_LUN]UxSlaveClassStorageLun = .{ .{}, .{} },
-    ux_slave_class_storage_parameter_vendor_id: ?[*]u8 = null,
-    ux_slave_class_storage_parameter_product_id: ?[*]u8 = null,
-    ux_slave_class_storage_parameter_product_rev: ?[*]u8 = null,
-    ux_slave_class_storage_parameter_product_serial: ?[*]u8 = null,
+pub const StorageConfig = struct {
+    activate: ?*const fn (?*anyopaque) void = null,
+    deactivate: ?*const fn (?*anyopaque) void = null,
+    number_lun: u32 = 0,
+    lun: [max_storage_lun]StorageLunConfig = .{ .{}, .{} },
+    vendor_id: ?[*]const u8 = null,
+    product_id: ?[*]const u8 = null,
+    product_rev: ?[*]const u8 = null,
+    product_serial: ?[*]const u8 = null,
 };
 
-pub const UxSlaveClassStorage = extern struct {
-    ux_slave_class_storage_interface: ?*UxSlaveInterface = null,
-    ux_slave_class_storage_number_lun: usize = 0,
-    ux_slave_class_storage_lun: [UX_MAX_SLAVE_LUN]UxSlaveClassStorageLun = .{ .{}, .{} },
-    ux_slave_class_storage_host_length: usize = 0,
-    ux_slave_class_storage_cbw_flags: u8 = 0,
-    ux_slave_class_storage_cbw_lun: u8 = 0,
-    ux_slave_class_storage_reserved: [2]u8 = .{ 0, 0 },
-    ux_slave_class_storage_scsi_tag: usize = 0,
-    ux_slave_class_storage_csw_residue: usize = 0,
-    ux_slave_class_storage_csw_status: usize = 0,
-    ux_slave_class_storage_instance_activate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_storage_instance_deactivate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_storage_vendor_id: ?[*]u8 = null,
-    ux_slave_class_storage_product_id: ?[*]u8 = null,
-    ux_slave_class_storage_product_rev: ?[*]u8 = null,
-    ux_slave_class_storage_product_serial: ?[*]u8 = null,
-    ux_device_class_storage_ep_out: ?*UxSlaveEndpoint = null,
-    ux_device_class_storage_ep_in: ?*UxSlaveEndpoint = null,
+pub const StorageInstance = struct {
+    interface: ?*Interface = null,
+    number_lun: u32 = 0,
+    lun: [max_storage_lun]StorageLunConfig = .{ .{}, .{} },
+    host_len: usize = 0,
+    cbw_flags: u8 = 0,
+    cbw_lun: u8 = 0,
+    scsi_tag: usize = 0,
+    csw_residue: usize = 0,
+    csw_status: usize = 0,
+    activate: ?*const fn (?*anyopaque) void = null,
+    deactivate: ?*const fn (?*anyopaque) void = null,
+    vendor_id: ?[*]const u8 = null,
+    product_id: ?[*]const u8 = null,
+    product_rev: ?[*]const u8 = null,
+    product_serial: ?[*]const u8 = null,
+    ep_out: ?*Endpoint = null,
+    ep_in: ?*Endpoint = null,
 };
 
-pub const UxSlaveClassDfuParameter = extern struct {
-    ux_slave_class_dfu_parameter_will_detach: usize = 0,
-    ux_slave_class_dfu_parameter_capabilities: usize = 0,
-    ux_slave_class_dfu_parameter_instance_activate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_dfu_parameter_instance_deactivate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_dfu_parameter_read: ?*const fn (?*anyopaque, usize, [*]u8, usize, *usize) u32 = null,
-    ux_slave_class_dfu_parameter_write: ?*const fn (?*anyopaque, usize, [*]u8, usize, *usize) u32 = null,
-    ux_slave_class_dfu_parameter_get_status: ?*const fn (?*anyopaque, *usize) u32 = null,
-    ux_slave_class_dfu_parameter_notify: ?*const fn (?*anyopaque, usize) u32 = null,
-    ux_slave_class_dfu_parameter_framework: ?[*]u8 = null,
-    ux_slave_class_dfu_parameter_framework_length: usize = 0,
+pub const DfuConfig = struct {
+    will_detach: u32 = 0,
+    capabilities: u32 = 0,
+    activate: ?*const fn (?*anyopaque) void = null,
+    deactivate: ?*const fn (?*anyopaque) void = null,
+    read: ?*const fn (?*anyopaque, u32, [*]u8, u32, *u32) u32 = null,
+    write: ?*const fn (?*anyopaque, u32, [*]u8, u32, *u32) u32 = null,
+    get_status: ?*const fn (?*anyopaque, *u32) u32 = null,
+    notify: ?*const fn (?*anyopaque, u32) u32 = null,
+    framework: ?[*]u8 = null,
+    framework_length: u32 = 0,
 };
-
-comptime {
-    if (!is_64) {
-        if (@offsetOf(UxSystemSlave, "ux_system_slave_device") != 32) {
-            @compileError("ux_system_slave_device must sit at byte offset 32");
-        }
-        if (@sizeOf(UxSlaveClassStorageLun) != 68) {
-            @compileError("UxSlaveClassStorageLun must be 68 bytes");
-        }
-        if (@offsetOf(UxSlaveClassStorageLun, "ux_slave_class_storage_media_read") != 44) {
-            @compileError("UxSlaveClassStorageLun media_read offset must be 44");
-        }
-        if (@sizeOf(UxSlaveClassStorageParameter) != 164) {
-            @compileError("UxSlaveClassStorageParameter must be 164 bytes");
-        }
-        if (@sizeOf(UxSlaveClassCdcAcmParameter) != 12) {
-            @compileError("UxSlaveClassCdcAcmParameter must be 12 bytes");
-        }
-    }
-}
 
 pub const device_descriptor_structure = [14]u8{
     1, 1, 2, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1,
 };
 
 /// Parse a packed little-endian USB descriptor into a naturally aligned
-/// C-layout struct described by `structure` (field widths 1, 2, or 4 bytes).
+/// struct described by `structure` (field widths 1, 2, or 4 bytes).
 pub fn parseDescriptor(raw: []const u8, structure: []const u8, dst: []u8) u32 {
-    const mem = @import("std").mem;
+    const mem = std.mem;
     var raw_off: usize = 0;
     var dst_off: usize = 0;
     for (structure) |width| {
         switch (width) {
             1 => {
-                if (raw_off + 1 > raw.len or dst_off + 1 > dst.len) return UX_ERROR;
+                if (raw_off + 1 > raw.len or dst_off + 1 > dst.len) return status_error;
                 dst[dst_off] = raw[raw_off];
                 raw_off += 1;
                 dst_off += 1;
             },
             2 => {
                 dst_off = mem.alignForward(usize, dst_off, 2);
-                if (raw_off + 2 > raw.len or dst_off + 2 > dst.len) return UX_ERROR;
+                if (raw_off + 2 > raw.len or dst_off + 2 > dst.len) return status_error;
                 const v = mem.readInt(u16, raw[raw_off..][0..2], .little);
                 @memcpy(dst[dst_off .. dst_off + 2], mem.asBytes(&v));
                 raw_off += 2;
@@ -505,14 +528,14 @@ pub fn parseDescriptor(raw: []const u8, structure: []const u8, dst: []u8) u32 {
             },
             4 => {
                 dst_off = mem.alignForward(usize, dst_off, @alignOf(u32));
-                if (raw_off + 4 > raw.len or dst_off + 4 > dst.len) return UX_ERROR;
+                if (raw_off + 4 > raw.len or dst_off + 4 > dst.len) return status_error;
                 const v = mem.readInt(u32, raw[raw_off..][0..4], .little);
                 @memcpy(dst[dst_off .. dst_off + 4], mem.asBytes(&v));
                 raw_off += 4;
                 dst_off += 4;
             },
-            else => return UX_ERROR,
+            else => return status_error,
         }
     }
-    return UX_SUCCESS;
+    return status_ok;
 }

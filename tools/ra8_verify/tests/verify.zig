@@ -182,7 +182,7 @@ test "app_zon native std.zon parser extracts verification metadata and ignores u
         \\        .entry_language = .zig,
         \\    },
         \\    .libs = .{ "ra8_hal", "fw_rot" },
-        \\    .uses = .{ "txm" },
+        \\    .uses = .{ "fw_app" },
         \\    .unknown_nested = .{ .foo = 1, .bar = .{ "x", "y" } },
         \\}
     ;
@@ -195,7 +195,7 @@ test "app_zon native std.zon parser extracts verification metadata and ignores u
     try std.testing.expect(meta.trust_zone);
     try std.testing.expect(meta.has_ns);
     try std.testing.expect(meta.has_cpu1);
-    try std.testing.expect(meta.txm_manager);
+    try std.testing.expect(meta.rtos_mod_manager);
     try std.testing.expectEqual(@as(usize, 3), meta.libs.len);
 }
 
@@ -277,7 +277,7 @@ test "hil_conf converter migrates HIL_EMU_ARGS, emu_fixtures, and all modes clea
         \\HIL_PAYLOAD_BYTES=256
         \\HIL_BOOT_TIMEOUT_S=25
         \\HIL_PROBE_TIMEOUT_S=15
-        \\HIL_EXPECT="[netx] echoed 23 bytes"
+        \\HIL_EXPECT="[tcpip] echoed 23 bytes"
     ;
     const m_eth = try rv.hil_conf.convertLegacyToManifest(
         arena,

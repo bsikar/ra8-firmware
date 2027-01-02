@@ -8,21 +8,21 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const tx = @import("api.zig");
+const qapi = @import("api.zig");
 
 const is_armv8m_target = builtin.target.cpu.arch == .thumb and builtin.target.os.tag == .freestanding;
 
 pub const Dispatcher = *const fn (
-    request: tx.Ulong,
-    param_1: tx.Ulong,
-    param_2: tx.Ulong,
-    param_3: tx.Ulong,
-) tx.Ulong;
+    request: qapi.Ulong,
+    param_1: qapi.Ulong,
+    param_2: qapi.Ulong,
+    param_3: qapi.Ulong,
+) qapi.Ulong;
 
 pub const Request = struct {
-    pub const queue_info_get: tx.Ulong = 38;
-    pub const queue_receive: tx.Ulong = 42;
-    pub const queue_send: tx.Ulong = 43;
+    pub const queue_info_get: qapi.Ulong = 38;
+    pub const queue_receive: qapi.Ulong = 42;
+    pub const queue_send: qapi.Ulong = 43;
 };
 
 pub const Extra = struct {
@@ -38,12 +38,12 @@ pub const QueueRef = struct {
     dispatcher: Dispatcher,
     queue: *anyopaque,
 
-    pub fn handle(self: *QueueRef) tx.Handle {
+    pub fn handle(self: *QueueRef) qapi.Handle {
         return self;
     }
 };
 
-pub const api: tx.Api = .{ .send = send, .receive = receive, .info_get = infoGet };
+pub const api: qapi.Api = .{ .send = send, .receive = receive, .info_get = infoGet };
 
 const SvcKind = enum(u32) {
     queue_send = 6,
@@ -80,86 +80,86 @@ const ModuleQueueInfo = extern struct {
     available: u32 = 0,
 };
 
-fn mapSvcCall(kind: SvcKind, arg0: u32, arg1: u32, arg2: u32) tx.Ulong {
-    const rc = invokeSvc(kind, arg0, arg1, arg2) catch return tx.Status.failure;
-    return tx.statusFromReturnCode(rc);
+fn mapSvcCall(kind: SvcKind, arg0: u32, arg1: u32, arg2: u32) qapi.Ulong {
+    const rc = invokeSvc(kind, arg0, arg1, arg2) catch return qapi.Status.failure;
+    return qapi.statusFromReturnCode(rc);
 }
 
 /// Returns a `Dispatcher` backed by `fw_rtos` `SVC #2` syscalls for
 /// queues with fixed `msg_bytes` messages.
 pub fn moduleDispatcher(comptime msg_bytes: u32) Dispatcher {
     const S = struct {
-        fn dispatch(request: tx.Ulong, p1: tx.Ulong, p2: tx.Ulong, p3: tx.Ulong) tx.Ulong {
-            const qid: u32 = if (p1 > 0) std.math.cast(u32, p1 - 1) orelse return tx.Status.failure else return tx.Status.failure;
+        fn dispatch(request: qapi.Ulong, p1: qapi.Ulong, p2: qapi.Ulong, p3: qapi.Ulong) qapi.Ulong {
+            const qid: u32 = if (p1 > 0) std.math.cast(u32, p1 - 1) orelse return qapi.Status.failure else return qapi.Status.failure;
             switch (request) {
                 Request.queue_send => {
-                    if (p2 == 0) return tx.Status.failure;
-                    const p2_u32 = std.math.cast(u32, p2) orelse return tx.Status.failure;
+                    if (p2 == 0) return qapi.Status.failure;
+                    const p2_u32 = std.math.cast(u32, p2) orelse return qapi.Status.failure;
                     return mapSvcCall(.queue_send, qid, p2_u32, msg_bytes);
                 },
                 Request.queue_receive => {
-                    if (p2 == 0) return tx.Status.failure;
-                    const p2_u32 = std.math.cast(u32, p2) orelse return tx.Status.failure;
+                    if (p2 == 0) return qapi.Status.failure;
+                    const p2_u32 = std.math.cast(u32, p2) orelse return qapi.Status.failure;
                     return mapSvcCall(.queue_recv, qid, p2_u32, msg_bytes);
                 },
                 Request.queue_info_get => {
-                    const p3_addr = std.math.cast(usize, p3) orelse return tx.Status.failure;
-                    if (p3_addr == 0 or (p3_addr % @alignOf(tx.Ulong)) != 0) return tx.Status.failure;
-                    const extra: *[Extra.words]tx.Ulong = @ptrFromInt(p3_addr);
+                    const p3_addr = std.math.cast(usize, p3) orelse return qapi.Status.failure;
+                    if (p3_addr == 0 or (p3_addr % @alignOf(qapi.Ulong)) != 0) return qapi.Status.failure;
+                    const extra: *[Extra.words]qapi.Ulong = @ptrFromInt(p3_addr);
                     var info = ModuleQueueInfo{};
-                    const info_addr = std.math.cast(u32, @intFromPtr(&info)) orelse return tx.Status.failure;
-                    const rc = invokeSvc(.queue_info, qid, info_addr, 0) catch return tx.Status.failure;
-                    tx.decodeReturnCode(rc) catch return tx.Status.failure;
+                    const info_addr = std.math.cast(u32, @intFromPtr(&info)) orelse return qapi.Status.failure;
+                    const rc = invokeSvc(.queue_info, qid, info_addr, 0) catch return qapi.Status.failure;
+                    qapi.decodeReturnCode(rc) catch return qapi.Status.failure;
                     if (extra[Extra.enqueued] != 0) {
-                        const ea = std.math.cast(usize, extra[Extra.enqueued]) orelse return tx.Status.failure;
-                        if ((ea % @alignOf(tx.Ulong)) != 0) return tx.Status.failure;
-                        const out: *tx.Ulong = @ptrFromInt(ea);
+                        const ea = std.math.cast(usize, extra[Extra.enqueued]) orelse return qapi.Status.failure;
+                        if ((ea % @alignOf(qapi.Ulong)) != 0) return qapi.Status.failure;
+                        const out: *qapi.Ulong = @ptrFromInt(ea);
                         out.* = info.enqueued;
                     }
                     if (extra[Extra.available_storage] != 0) {
-                        const aa = std.math.cast(usize, extra[Extra.available_storage]) orelse return tx.Status.failure;
-                        if ((aa % @alignOf(tx.Ulong)) != 0) return tx.Status.failure;
-                        const out: *tx.Ulong = @ptrFromInt(aa);
+                        const aa = std.math.cast(usize, extra[Extra.available_storage]) orelse return qapi.Status.failure;
+                        if ((aa % @alignOf(qapi.Ulong)) != 0) return qapi.Status.failure;
+                        const out: *qapi.Ulong = @ptrFromInt(aa);
                         out.* = info.available;
                     }
-                    return tx.Status.success;
+                    return qapi.Status.success;
                 },
-                else => return tx.Status.failure,
+                else => return qapi.Status.failure,
             }
         }
     };
     return &S.dispatch;
 }
 
-fn from(handle: tx.Handle) *const QueueRef {
+fn from(handle: qapi.Handle) *const QueueRef {
     return @ptrCast(@alignCast(handle));
 }
 
-fn word(pointer: anytype) tx.Ulong {
+fn word(pointer: anytype) qapi.Ulong {
     return @intCast(@intFromPtr(pointer));
 }
 
-fn send(handle: tx.Handle, source: *anyopaque, wait: tx.Ulong) tx.Uint {
+fn send(handle: qapi.Handle, source: *anyopaque, wait: qapi.Ulong) qapi.Uint {
     const ref = from(handle);
     return @truncate(ref.dispatcher(Request.queue_send, word(ref.queue), word(source), wait));
 }
 
-fn receive(handle: tx.Handle, destination: *anyopaque, wait: tx.Ulong) tx.Uint {
+fn receive(handle: qapi.Handle, destination: *anyopaque, wait: qapi.Ulong) qapi.Uint {
     const ref = from(handle);
     return @truncate(ref.dispatcher(Request.queue_receive, word(ref.queue), word(destination), wait));
 }
 
 fn infoGet(
-    handle: tx.Handle,
+    handle: qapi.Handle,
     name: ?*?[*:0]u8,
-    enqueued: ?*tx.Ulong,
-    available_storage: ?*tx.Ulong,
+    enqueued: ?*qapi.Ulong,
+    available_storage: ?*qapi.Ulong,
     first_suspended: ?*?*anyopaque,
-    suspended_count: ?*tx.Ulong,
+    suspended_count: ?*qapi.Ulong,
     next_queue: ?*?*anyopaque,
-) tx.Uint {
+) qapi.Uint {
     const ref = from(handle);
-    var extra: [Extra.words]tx.Ulong = undefined;
+    var extra: [Extra.words]qapi.Ulong = undefined;
     extra[Extra.enqueued] = word(enqueued);
     extra[Extra.available_storage] = word(available_storage);
     extra[Extra.first_suspended] = word(first_suspended);
@@ -168,10 +168,10 @@ fn infoGet(
     return @truncate(ref.dispatcher(Request.queue_info_get, word(ref.queue), word(name), word(&extra)));
 }
 
-test "request numbers match the ThreadX module ABI for the three services" {
-    try testing.expectEqual(@as(tx.Ulong, 38), mod_self.Request.queue_info_get);
-    try testing.expectEqual(@as(tx.Ulong, 42), mod_self.Request.queue_receive);
-    try testing.expectEqual(@as(tx.Ulong, 43), mod_self.Request.queue_send);
+test "request numbers match the fw_rtos module ABI for the three services" {
+    try testing.expectEqual(@as(qapi.Ulong, 38), mod_self.Request.queue_info_get);
+    try testing.expectEqual(@as(qapi.Ulong, 42), mod_self.Request.queue_receive);
+    try testing.expectEqual(@as(qapi.Ulong, 43), mod_self.Request.queue_send);
 }
 
 test "the handle is the reference, and the reference names the queue" {
@@ -195,36 +195,36 @@ test "send is request 43 with the queue, the message and the wait option" {
     try testing.expectEqual(mod_self.Request.queue_send, call.request);
     try testing.expectEqual(bench.queueWord(), call.params[0]);
     try testing.expectEqual(address(&message), call.params[1]);
-    try testing.expectEqual(@as(tx.Ulong, 7), call.params[2]);
+    try testing.expectEqual(@as(qapi.Ulong, 7), call.params[2]);
 }
 
 test "receive is request 42 with the queue, the destination and the wait option" {
     var bench: Bench = .{};
     try bench.init();
     var message: [test_words]u32 align(4) = undefined;
-    const status = mod_self.api.receive(bench.ref.handle(), &message, tx.Wait.none);
-    try testing.expectEqual(tx.Status.queue_empty, status);
+    const status = mod_self.api.receive(bench.ref.handle(), &message, qapi.Wait.none);
+    try testing.expectEqual(qapi.Status.queue_empty, status);
 
     const call = dispLast();
     try testing.expectEqual(@as(usize, 1), dispCalls().len);
     try testing.expectEqual(mod_self.Request.queue_receive, call.request);
     try testing.expectEqual(bench.queueWord(), call.params[0]);
     try testing.expectEqual(address(&message), call.params[1]);
-    try testing.expectEqual(tx.Wait.none, call.params[2]);
+    try testing.expectEqual(qapi.Wait.none, call.params[2]);
 }
 
 test "info_get is request 38 with the queue, the name and five more in an array" {
     var bench: Bench = .{};
     try bench.init();
     var name: ?[*:0]u8 = null;
-    var enqueued: tx.Ulong = 99;
-    var available: tx.Ulong = 99;
-    var suspended: tx.Ulong = 99;
+    var enqueued: qapi.Ulong = 99;
+    var available: qapi.Ulong = 99;
+    var suspended: qapi.Ulong = 99;
     var first: ?*anyopaque = null;
     var next: ?*anyopaque = null;
     // The fake service takes only the two counts, so it is told to answer
     // without looking; this is about where each pointer lands on the way.
-    bench.kernel.force_info = tx.Status.success;
+    bench.kernel.force_info = qapi.Status.success;
     _ = mod_self.api.info_get(
         bench.ref.handle(),
         &name,
@@ -251,19 +251,19 @@ test "info_get is request 38 with the queue, the name and five more in an array"
 test "an output nobody asked for goes to the dispatcher as zero" {
     var bench: Bench = .{};
     try bench.init();
-    var enqueued: tx.Ulong = 99;
-    var available: tx.Ulong = 99;
+    var enqueued: qapi.Ulong = 99;
+    var available: qapi.Ulong = 99;
     const handle = bench.ref.handle();
     const status = mod_self.api.info_get(handle, null, &enqueued, &available, null, null, null);
-    try testing.expectEqual(tx.Status.success, status);
-    try testing.expectEqual(@as(tx.Ulong, 0), enqueued);
-    try testing.expectEqual(@as(tx.Ulong, test_depth), available);
+    try testing.expectEqual(qapi.Status.success, status);
+    try testing.expectEqual(@as(qapi.Ulong, 0), enqueued);
+    try testing.expectEqual(@as(qapi.Ulong, test_depth), available);
 
-    try testing.expectEqual(@as(tx.Ulong, 0), dispLast().params[1]);
+    try testing.expectEqual(@as(qapi.Ulong, 0), dispLast().params[1]);
     const extra = disp_last_extra;
     try testing.expectEqual(address(&enqueued), extra[0]);
     try testing.expectEqual(address(&available), extra[1]);
-    for (extra[2..]) |extra_word| try testing.expectEqual(@as(tx.Ulong, 0), extra_word);
+    for (extra[2..]) |extra_word| try testing.expectEqual(@as(qapi.Ulong, 0), extra_word);
 }
 
 test "the status that comes back is the one the dispatcher returned" {
@@ -291,8 +291,8 @@ test "a bound queue sends and receives through the dispatcher, without waiting" 
     try testing.expectEqualSlices(u8, "abcdefgh", &got);
 
     // Nothing reached the fake kernel except through the dispatcher, and
-    // every send and receive carried TX_NO_WAIT.
-    const requests = [_]tx.Ulong{
+    // every send and receive carried Wait.none.
+    const requests = [_]qapi.Ulong{
         mod_self.Request.queue_send,
         mod_self.Request.queue_info_get,
         mod_self.Request.queue_info_get,
@@ -303,8 +303,8 @@ test "a bound queue sends and receives through the dispatcher, without waiting" 
         try testing.expectEqual(request, call.request);
         try testing.expectEqual(bench.queueWord(), call.params[0]);
     }
-    try testing.expectEqual(tx.Wait.none, dispCalls()[0].params[2]);
-    try testing.expectEqual(tx.Wait.none, dispCalls()[3].params[2]);
+    try testing.expectEqual(qapi.Wait.none, dispCalls()[0].params[2]);
+    try testing.expectEqual(qapi.Wait.none, dispCalls()[3].params[2]);
 }
 
 test "a full queue is QueueFull and an empty one is no message, as on the resident side" {
@@ -344,16 +344,16 @@ test "any other status takes the queue down and the dispatcher is not asked agai
 test "moduleCreateQueue returns null and moduleDispatcher fails cleanly on host" {
     try testing.expectEqual(@as(?*anyopaque, null), mod_self.moduleCreateQueue(8));
     const disp = mod_self.moduleDispatcher(8);
-    try testing.expectEqual(@as(tx.Ulong, tx.Status.failure), disp(mod_self.Request.queue_send, 0, 0, 0));
-    try testing.expectEqual(@as(tx.Ulong, tx.Status.failure), disp(999, 1, 0, 0));
+    try testing.expectEqual(@as(qapi.Ulong, qapi.Status.failure), disp(mod_self.Request.queue_send, 0, 0, 0));
+    try testing.expectEqual(@as(qapi.Ulong, qapi.Status.failure), disp(999, 1, 0, 0));
 }
 
 test "a request the manager does not serve takes the queue down too" {
     var bench: Bench = .{};
     try bench.init();
-    // A dispatcher that serves nothing: every request is TX_NOT_AVAILABLE.
+    // A dispatcher that serves nothing: every request is Status.failure.
     const Deaf = struct {
-        fn dispatch(_: tx.Ulong, _: tx.Ulong, _: tx.Ulong, _: tx.Ulong) tx.Ulong {
+        fn dispatch(_: qapi.Ulong, _: qapi.Ulong, _: qapi.Ulong, _: qapi.Ulong) qapi.Ulong {
             return disp_not_available;
         }
     };
@@ -364,9 +364,9 @@ test "a request the manager does not serve takes the queue down too" {
 
 const testing = std.testing;
 const rpc = @import("fw_rpc");
-const rpc_tx = @import("fw_rpc_rtos.zig");
+const rpc_rtos = @import("fw_rpc_rtos.zig");
 const mod_self = @This();
-const TxQueue = rpc_tx.TxQueue(mod_self.api);
+const RtosQueue = rpc_rtos.RtosQueue(mod_self.api);
 const test_words = 2;
 const test_msg_bytes = test_words * 4;
 const test_depth = 4;
@@ -374,30 +374,30 @@ const Bench = struct {
     storage: [test_depth * test_words]u32 = undefined,
     kernel: FakeQueue = undefined,
     ref: mod_self.QueueRef = undefined,
-    bound: TxQueue = undefined,
+    bound: RtosQueue = undefined,
 
     fn init(self: *Bench) !void {
         dispClear();
         self.kernel = FakeQueue.init(&self.storage, test_words);
         self.ref = .{ .dispatcher = dispDispatch, .queue = self.kernel.handle() };
-        self.bound = try TxQueue.init(self.ref.handle(), test_msg_bytes);
+        self.bound = try RtosQueue.init(self.ref.handle(), test_msg_bytes);
     }
 
-    /// The `TX_QUEUE *` as the word the dispatcher should be given.
-    fn queueWord(self: *Bench) tx.Ulong {
+    /// The opaque queue as the word the dispatcher should be given.
+    fn queueWord(self: *Bench) qapi.Ulong {
         return @intCast(@intFromPtr(self.kernel.handle()));
     }
 };
 
-fn address(pointer: anytype) tx.Ulong {
+fn address(pointer: anytype) qapi.Ulong {
     return @intCast(@intFromPtr(pointer));
 }
 
 const FakeStatus = struct {
-    const deleted: tx.Uint = 0x01;
-    const ptr_error: tx.Uint = 0x03;
-    const wait_error: tx.Uint = 0x04;
-    const queue_error: tx.Uint = 0x09;
+    const deleted: qapi.Uint = 0x01;
+    const ptr_error: qapi.Uint = 0x03;
+    const wait_error: qapi.Uint = 0x04;
+    const queue_error: qapi.Uint = 0x09;
 };
 
 const fake_valid_id = 0x5155_4555;
@@ -408,9 +408,9 @@ const FakeQueue = struct {
     words: usize,
     head: usize = 0,
     count: usize = 0,
-    force_send: ?tx.Uint = null,
-    force_receive: ?tx.Uint = null,
-    force_info: ?tx.Uint = null,
+    force_send: ?qapi.Uint = null,
+    force_receive: ?qapi.Uint = null,
+    force_info: ?qapi.Uint = null,
     sends: usize = 0,
     receives: usize = 0,
     infos: usize = 0,
@@ -419,7 +419,7 @@ const FakeQueue = struct {
         return .{ .storage = storage, .words = word_count };
     }
 
-    fn handle(self: *FakeQueue) tx.Handle {
+    fn handle(self: *FakeQueue) qapi.Handle {
         return self;
     }
 
@@ -437,57 +437,57 @@ const FakeQueue = struct {
     }
 };
 
-const fake_api: tx.Api = .{ .send = fakeSend, .receive = fakeReceive, .info_get = fakeInfoGet };
+const fake_api: qapi.Api = .{ .send = fakeSend, .receive = fakeReceive, .info_get = fakeInfoGet };
 
-fn fakeFrom(queue: tx.Handle) *FakeQueue {
+fn fakeFrom(queue: qapi.Handle) *FakeQueue {
     return @ptrCast(@alignCast(queue));
 }
 
-fn fakeCheck(self: *FakeQueue, msg: *anyopaque, wait: tx.Ulong) tx.Uint {
+fn fakeCheck(self: *FakeQueue, msg: *anyopaque, wait: qapi.Ulong) qapi.Uint {
     if (self.id != fake_valid_id) return FakeStatus.queue_error;
     if (@intFromPtr(msg) % @alignOf(u32) != 0) return FakeStatus.ptr_error;
-    if (wait != tx.Wait.none) return FakeStatus.wait_error;
-    return tx.Status.success;
+    if (wait != qapi.Wait.none) return FakeStatus.wait_error;
+    return qapi.Status.success;
 }
 
-fn fakeSend(queue: tx.Handle, source: *anyopaque, wait: tx.Ulong) tx.Uint {
+fn fakeSend(queue: qapi.Handle, source: *anyopaque, wait: qapi.Ulong) qapi.Uint {
     const self = fakeFrom(queue);
     self.sends += 1;
     if (self.force_send) |status| return status;
     const checked = fakeCheck(self, source, wait);
-    if (checked != tx.Status.success) return checked;
-    if (self.count == self.depth()) return tx.Status.queue_full;
+    if (checked != qapi.Status.success) return checked;
+    if (self.count == self.depth()) return qapi.Status.queue_full;
 
     const src_words: [*]const u32 = @ptrCast(@alignCast(source));
     @memcpy(self.message(self.count), src_words[0..self.words]);
     self.count += 1;
-    return tx.Status.success;
+    return qapi.Status.success;
 }
 
-fn fakeReceive(queue: tx.Handle, destination: *anyopaque, wait: tx.Ulong) tx.Uint {
+fn fakeReceive(queue: qapi.Handle, destination: *anyopaque, wait: qapi.Ulong) qapi.Uint {
     const self = fakeFrom(queue);
     self.receives += 1;
     if (self.force_receive) |status| return status;
     const checked = fakeCheck(self, destination, wait);
-    if (checked != tx.Status.success) return checked;
-    if (self.count == 0) return tx.Status.queue_empty;
+    if (checked != qapi.Status.success) return checked;
+    if (self.count == 0) return qapi.Status.queue_empty;
 
     const dst_words: [*]u32 = @ptrCast(@alignCast(destination));
     @memcpy(dst_words[0..self.words], self.message(0));
     self.head = (self.head + 1) % self.depth();
     self.count -= 1;
-    return tx.Status.success;
+    return qapi.Status.success;
 }
 
 fn fakeInfoGet(
-    queue: tx.Handle,
+    queue: qapi.Handle,
     name: ?*?[*:0]u8,
-    enqueued: ?*tx.Ulong,
-    available_storage: ?*tx.Ulong,
+    enqueued: ?*qapi.Ulong,
+    available_storage: ?*qapi.Ulong,
     first_suspended: ?*?*anyopaque,
-    suspended_count: ?*tx.Ulong,
+    suspended_count: ?*qapi.Ulong,
     next_queue: ?*?*anyopaque,
-) tx.Uint {
+) qapi.Uint {
     const self = fakeFrom(queue);
     self.infos += 1;
     if (self.force_info) |status| return status;
@@ -496,14 +496,14 @@ fn fakeInfoGet(
     std.debug.assert(suspended_count == null and next_queue == null);
     enqueued.?.* = @intCast(self.count);
     available_storage.?.* = @intCast(self.depth() - self.count);
-    return tx.Status.success;
+    return qapi.Status.success;
 }
-const disp_not_available: tx.Uint = 0x1D;
-const DispCall = struct { request: tx.Ulong, params: [3]tx.Ulong };
+const disp_not_available: qapi.Uint = 0x1D;
+const DispCall = struct { request: qapi.Ulong, params: [3]qapi.Ulong };
 const disp_capacity = 64;
 var disp_log: [disp_capacity]DispCall = undefined;
 var disp_count: usize = 0;
-var disp_last_extra: [mod_self.Extra.words]tx.Ulong = undefined;
+var disp_last_extra: [mod_self.Extra.words]qapi.Ulong = undefined;
 
 fn dispClear() void {
     disp_count = 0;
@@ -517,23 +517,23 @@ fn dispLast() DispCall {
     return disp_log[disp_count - 1];
 }
 
-fn dispPointer(comptime T: type, raw: tx.Ulong) T {
+fn dispPointer(comptime T: type, raw: qapi.Ulong) T {
     return @ptrFromInt(@as(usize, @intCast(raw)));
 }
 
 fn dispDispatch(
-    request: tx.Ulong,
-    param_1: tx.Ulong,
-    param_2: tx.Ulong,
-    param_3: tx.Ulong,
-) tx.Ulong {
+    request: qapi.Ulong,
+    param_1: qapi.Ulong,
+    param_2: qapi.Ulong,
+    param_3: qapi.Ulong,
+) qapi.Ulong {
     if (disp_count < disp_capacity) disp_log[disp_count] = .{
         .request = request,
         .params = .{ param_1, param_2, param_3 },
     };
     disp_count += 1;
 
-    const queue = dispPointer(tx.Handle, param_1);
+    const queue = dispPointer(qapi.Handle, param_1);
     switch (request) {
         mod_self.Request.queue_send => {
             return fake_api.send(queue, dispPointer(*anyopaque, param_2), param_3);
@@ -542,15 +542,15 @@ fn dispDispatch(
             return fake_api.receive(queue, dispPointer(*anyopaque, param_2), param_3);
         },
         mod_self.Request.queue_info_get => {
-            const extra = dispPointer(*const [mod_self.Extra.words]tx.Ulong, param_3);
+            const extra = dispPointer(*const [mod_self.Extra.words]qapi.Ulong, param_3);
             disp_last_extra = extra.*;
             return fake_api.info_get(
                 queue,
                 dispPointer(?*?[*:0]u8, param_2),
-                dispPointer(?*tx.Ulong, extra[mod_self.Extra.enqueued]),
-                dispPointer(?*tx.Ulong, extra[mod_self.Extra.available_storage]),
+                dispPointer(?*qapi.Ulong, extra[mod_self.Extra.enqueued]),
+                dispPointer(?*qapi.Ulong, extra[mod_self.Extra.available_storage]),
                 dispPointer(?*?*anyopaque, extra[mod_self.Extra.first_suspended]),
-                dispPointer(?*tx.Ulong, extra[mod_self.Extra.suspended_count]),
+                dispPointer(?*qapi.Ulong, extra[mod_self.Extra.suspended_count]),
                 dispPointer(?*?*anyopaque, extra[mod_self.Extra.next_queue]),
             );
         },

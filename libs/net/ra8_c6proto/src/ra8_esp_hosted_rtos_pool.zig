@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Fixed ThreadX byte-pool allocator and message queues.
+//! Fixed `fw_rtos` byte-pool allocator and message queues.
 
 const std = @import("std");
 const abi = @import("esp_hosted_types.zig");
-const tx = @import("esp_hosted_tx.zig");
+const rtos_ops = @import("esp_hosted_rtos_ops.zig");
 
 const mem_tag: [:0]const u8 = "ESPH_MEM";
 const hdr_bytes: usize = 16;
@@ -31,15 +31,15 @@ comptime {
 }
 
 const QueueSlot = struct {
-    cb: tx.TxQueue = .{},
+    cb: rtos_ops.RtosQueue = .{},
     storage: ?*anyopaque = null,
     enqueued: u32 = 0,
     used: bool = false,
 };
 
 const PoolState = struct {
-    transport: tx.TxBytePool = .{},
-    queue_pool: tx.TxBytePool = .{},
+    transport: rtos_ops.RtosBytePool = .{},
+    queue_pool: rtos_ops.RtosBytePool = .{},
     queues: [max_queues]QueueSlot = @splat(.{}),
     ready: bool = false,
 };
@@ -47,8 +47,6 @@ const PoolState = struct {
 var pool_state: PoolState = .{};
 var transport_mem: [pool_bytes]u8 align(align_max) = @splat(0);
 var queue_mem: [queue_pool_bytes]u8 align(align_max) = @splat(0);
-var tx_name_esph_buf: [8:0]u8 = "esph_buf".*;
-var tx_name_esph_q: [6:0]u8 = "esph_q".*;
 
 pub fn rtosPoolInit() abi.Ra8Err {
     if (pool_state.ready) {
@@ -56,22 +54,20 @@ pub fn rtosPoolInit() abi.Ra8Err {
         return abi.invalid_state;
     }
     pool_state = .{};
-    if (tx.bytePoolCreate(
+    if (rtos_ops.bytePoolCreate(
         &pool_state.transport,
-        &tx_name_esph_buf,
         &transport_mem,
         @intCast(transport_mem.len),
-    ) != tx.TX_SUCCESS) {
+    ) != rtos_ops.status_ok) {
         abi.ra8_log_emit_error(mem_tag, "transport byte pool refused");
         return abi.rtos_error;
     }
-    if (tx.bytePoolCreate(
+    if (rtos_ops.bytePoolCreate(
         &pool_state.queue_pool,
-        &tx_name_esph_q,
         &queue_mem,
         @intCast(queue_mem.len),
-    ) != tx.TX_SUCCESS) {
-        _ = tx.bytePoolDelete(&pool_state.transport);
+    ) != rtos_ops.status_ok) {
+        _ = rtos_ops.bytePoolDelete(&pool_state.transport);
         pool_state = .{};
         abi.ra8_log_emit_error(mem_tag, "queue byte pool refused");
         return abi.rtos_error;
@@ -88,12 +84,12 @@ pub fn rtosPoolDeinit() abi.Ra8Err {
     var worst: abi.Ra8Err = abi.ok;
     for (&pool_state.queues) |*q| {
         if (!q.used) continue;
-        if (tx.queueDelete(&q.cb) != tx.TX_SUCCESS) worst = abi.rtos_error;
-        if (tx.byteRelease(q.storage) != tx.TX_SUCCESS) worst = abi.rtos_error;
+        if (rtos_ops.queueDelete(&q.cb) != rtos_ops.status_ok) worst = abi.rtos_error;
+        if (rtos_ops.byteRelease(q.storage) != rtos_ops.status_ok) worst = abi.rtos_error;
         q.used = false;
     }
-    if (tx.bytePoolDelete(&pool_state.queue_pool) != tx.TX_SUCCESS) worst = abi.rtos_error;
-    if (tx.bytePoolDelete(&pool_state.transport) != tx.TX_SUCCESS) worst = abi.rtos_error;
+    if (rtos_ops.bytePoolDelete(&pool_state.queue_pool) != rtos_ops.status_ok) worst = abi.rtos_error;
+    if (rtos_ops.bytePoolDelete(&pool_state.transport) != rtos_ops.status_ok) worst = abi.rtos_error;
     pool_state = .{};
     return worst;
 }
@@ -102,10 +98,10 @@ pub fn rtosPoolStats(
     out_available: ?*u32,
     out_fragments: ?*u32,
 ) void {
-    var available: tx.TxWord = 0;
-    var fragments: tx.TxWord = 0;
+    var available: rtos_ops.Word = 0;
+    var fragments: rtos_ops.Word = 0;
     if (pool_state.ready) {
-        _ = tx.bytePoolInfoGet(&pool_state.transport, &available, &fragments);
+        _ = rtos_ops.bytePoolInfoGet(&pool_state.transport, &available, &fragments);
     }
     if (out_available) |ptr| ptr.* = @intCast(available);
     if (out_fragments) |ptr| ptr.* = @intCast(fragments);
@@ -117,8 +113,8 @@ pub fn rtosAlloc(size: usize, align_val: usize) ?*anyopaque {
     if (align_val == 0 or align_val > align_max or (align_val & (align_val - 1)) != 0) return null;
 
     var base_opt: ?*anyopaque = null;
-    const total: tx.TxWord = @intCast(size + hdr_bytes + align_val - 1);
-    if (tx.byteAllocate(&pool_state.transport, &base_opt, total, tx.TX_NO_WAIT) != tx.TX_SUCCESS or base_opt == null) {
+    const total: rtos_ops.Word = @intCast(size + hdr_bytes + align_val - 1);
+    if (rtos_ops.byteAllocate(&pool_state.transport, &base_opt, total, rtos_ops.wait_none) != rtos_ops.status_ok or base_opt == null) {
         return null;
     }
     const raw: usize = @intFromPtr(base_opt.?) + hdr_bytes;
@@ -153,7 +149,7 @@ pub fn rtosRelease(ptr_opt: ?*anyopaque) abi.Ra8Err {
     var cleared = hdr;
     cleared.magic = 0;
     @memcpy(hdr_ptr[0..@sizeOf(AllocHdr)], std.mem.asBytes(&cleared));
-    if (tx.byteRelease(hdr.base) != tx.TX_SUCCESS) return abi.rtos_error;
+    if (rtos_ops.byteRelease(hdr.base) != rtos_ops.status_ok) return abi.rtos_error;
     return abi.ok;
 }
 
@@ -260,12 +256,12 @@ fn hCreateQueue(qnum_elem: u32, qitem_size: u32) ?*anyopaque {
     for (&pool_state.queues) |*q| {
         if (q.used) continue;
         var ring: ?*anyopaque = null;
-        const bytes: tx.TxWord = @intCast(qnum_elem * words * queue_word_bytes);
-        if (tx.byteAllocate(&pool_state.queue_pool, &ring, bytes, tx.TX_NO_WAIT) != tx.TX_SUCCESS) {
+        const bytes: rtos_ops.Word = @intCast(qnum_elem * words * queue_word_bytes);
+        if (rtos_ops.byteAllocate(&pool_state.queue_pool, &ring, bytes, rtos_ops.wait_none) != rtos_ops.status_ok) {
             return null;
         }
-        if (tx.queueCreate(&q.cb, &tx_name_esph_q, words, ring, bytes) != tx.TX_SUCCESS) {
-            _ = tx.byteRelease(ring);
+        if (rtos_ops.queueCreate(&q.cb, words, ring, bytes) != rtos_ops.status_ok) {
+            _ = rtos_ops.byteRelease(ring);
             return null;
         }
         q.storage = ring;
@@ -280,8 +276,8 @@ fn hCreateQueue(qnum_elem: u32, qitem_size: u32) ?*anyopaque {
 fn queueItemImpl(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) abi.OsiError!void {
     const slot = findQueueSlot(queue_handle) orelse return error.InvalidArg;
     const item = item_opt orelse return error.InvalidArg;
-    const ticks: tx.TxWord = @intCast(abi.rtosMsToTicks(timeout));
-    tx.checkStatus(tx.queueSend(&slot.cb, item, ticks)) catch |err| switch (err) {
+    const ticks: rtos_ops.Word = @intCast(abi.rtosMsToTicks(timeout));
+    rtos_ops.checkStatus(rtos_ops.queueSend(&slot.cb, item, ticks)) catch |err| switch (err) {
         error.QueueFull => return error.Timeout,
         else => return error.Failed,
     };
@@ -295,8 +291,8 @@ fn hQueueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) i3
 fn dequeueItemImpl(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) abi.OsiError!void {
     const slot = findQueueSlot(queue_handle) orelse return error.InvalidArg;
     const item = item_opt orelse return error.InvalidArg;
-    const ticks: tx.TxWord = @intCast(abi.rtosMsToTicks(timeout));
-    tx.checkStatus(tx.queueReceive(&slot.cb, item, ticks)) catch |err| switch (err) {
+    const ticks: rtos_ops.Word = @intCast(abi.rtosMsToTicks(timeout));
+    rtos_ops.checkStatus(rtos_ops.queueReceive(&slot.cb, item, ticks)) catch |err| switch (err) {
         error.QueueEmpty => return error.Timeout,
         else => return error.Failed,
     };
@@ -318,7 +314,7 @@ fn hQueueMsgWaiting(queue_handle: ?*anyopaque) i32 {
 
 fn resetQueueImpl(queue_handle: ?*anyopaque) abi.OsiError!void {
     const slot = findQueueSlot(queue_handle) orelse return error.InvalidArg;
-    tx.checkStatus(tx.queueFlush(&slot.cb)) catch return error.Failed;
+    rtos_ops.checkStatus(rtos_ops.queueFlush(&slot.cb)) catch return error.Failed;
     slot.enqueued = 0;
 }
 
@@ -329,10 +325,10 @@ fn hResetQueue(queue_handle: ?*anyopaque) i32 {
 fn destroyQueueImpl(queue_handle: ?*anyopaque) abi.OsiError!void {
     const slot = findQueueSlot(queue_handle) orelse return error.InvalidArg;
     var failed = false;
-    tx.checkStatus(tx.queueDelete(&slot.cb)) catch {
+    rtos_ops.checkStatus(rtos_ops.queueDelete(&slot.cb)) catch {
         failed = true;
     };
-    tx.checkStatus(tx.byteRelease(slot.storage)) catch {
+    rtos_ops.checkStatus(rtos_ops.byteRelease(slot.storage)) catch {
         failed = true;
     };
     slot.storage = null;

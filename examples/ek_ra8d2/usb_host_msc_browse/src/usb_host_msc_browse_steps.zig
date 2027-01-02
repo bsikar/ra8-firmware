@@ -1,4 +1,4 @@
-//! Device-side FAT16 synthesis + USBX storage media callbacks.
+//! Device-side FAT16 synthesis + ra8_usb_core storage media callbacks.
 
 const abi = @import("example_helpers").usb_selftest;
 
@@ -88,7 +88,7 @@ pub fn mscRead(_: ?*anyopaque, _: u32, data: [*]u8, blocks: u32, lba: u32, media
     calls_ptr.* += 1;
     if (lba + blocks > abi.fat_total_sectors) {
         media_status.* = 0x05 | (0x21 << 8);
-        return abi.ux_error;
+        return abi.usb_status_error;
     }
     for (0..blocks) |i| {
         const dst = (data + i * abi.block_size_val)[0..abi.block_size_val];
@@ -96,15 +96,15 @@ pub fn mscRead(_: ?*anyopaque, _: u32, data: [*]u8, blocks: u32, lba: u32, media
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 pub fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = 0x07 | (0x27 << 8);
-    return abi.ux_error;
+    return abi.usb_status_error;
 }
 
 pub fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = 0;
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared C6 camera-stream application workflow (`c6_cam_app_run` and `tx_application_define`).
+//! Shared C6 camera-stream application workflow (`c6_cam_app_run` and `appDefine`).
 
 const fw_core = @import("fw_core");
 const board = @import("ra8_board");
@@ -14,7 +14,7 @@ const audio = @import("audio.zig");
 const console = @import("console_uart.zig");
 const net = @import("net.zig");
 
-const tx = c6proto.tx_types;
+const rtos_rt = @import("rtos_runtime");
 const Ra8Err = fw_core.err.Err;
 
 const c6_cam_uart_baud: u32 = 115200;
@@ -40,8 +40,7 @@ const Ra8EspHostedPortCfg = extern struct {
 var cpuclk_hz: u32 = 0;
 var pclka_hz_state: u32 = 0;
 var port_err: Ra8Err = fw_core.err.not_initialized;
-var worker: tx.TxThread = .{};
-var worker_name = "c6_cam_stream".*;
+var worker: rtos_rt.Thread = .{};
 var worker_stack: [c6_cam_worker_stack]u8 align(8) = @splat(0);
 var arena_state: [c6_cam_arena_bytes]u8 = @splat(0);
 var link: c6link.Link = .{};
@@ -116,7 +115,7 @@ fn openLink() Ra8Err {
     cfg.arena = &arena_state;
     cfg.arena_bytes = arena_state.len;
     cfg.event_cb = onEvent;
-    cfg.rx_cb = nt.nx_ether_driver_c6_rx;
+    cfg.rx_cb = nt.eth_driver_c6_rx;
     cfg.cb_ctx = null;
     return c6link.abi.fw_c6link_open(&link, &cfg);
 }
@@ -126,7 +125,7 @@ fn waitConnected() bool {
         _ = c6link.abi.fw_c6link_poll(&link, ra8_c6link_announce_transfers, null);
         if (@atomicLoad(bool, &connected, .monotonic)) return true;
         if (@atomicLoad(bool, &disconnected, .monotonic)) return false;
-        _ = tx._tx_thread_sleep(c6_cam_assoc_gap_ms);
+        rtos_rt.sleepTicks(c6_cam_assoc_gap_ms);
     }
     return false;
 }
@@ -289,7 +288,7 @@ fn workerEntry(input: usize) void {
     net.httpServe();
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg: Ra8EspHostedPortCfg = .{
         .pclk_hz = pclka_hz_state,
@@ -298,28 +297,17 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
         .sci_channel = board.pmod1_sci_channel,
     };
     port_err = c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(&cfg)));
-    if (tx._tx_thread_create(
-        &worker,
-        &worker_name,
-        workerEntry,
-        0,
-        &worker_stack,
-        worker_stack.len,
-        c6_cam_worker_prio,
-        c6_cam_worker_prio,
-        tx.TX_NO_TIME_SLICE,
-        tx.TX_AUTO_START,
-    ) != tx.TX_SUCCESS) {
+    worker.spawn(.{ .name = "c6_cam", .entry = &workerEntry, .stack = &worker_stack, .priority = c6_cam_worker_prio }) catch {
         console.puts("c6_cam: FAIL worker create\r\n");
-    }
+    };
 }
 
 pub fn run(ops: net.CameraOps) i32 {
     net.setCameraOps(ops);
     setupOrHalt();
     hal.isr.enableGlobals();
-    console.puts("c6_cam: entering ThreadX\r\n");
-    tx.setAppDefine(&txApplicationDefine);
-    _ = tx._tx_initialize_kernel_enter();
+    console.puts("c6_cam: entering fw_rtos\r\n");
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     halt();
 }

@@ -1,12 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The deterministic `rand()` the firmware links instead of newlib's.
+//! Deterministic zero-heap `rand()` for freestanding firmware.
 //!
-//! Newlib heap-allocates per-thread PRNG state on the first call, which trips
-//! `ra8_sbrk_trap`, and NetX Duo calls `rand()` for ISN, cookie and jitter
-//! generation. So the firmware owes itself a working generator that never
-//! allocates: one xorshift32 word, Marsaglia's 13/17/5 constants.
+//! Provides a lightweight non-allocating xorshift32 PRNG (Marsaglia's
+//! 13/17/5 constants) for non-cryptographic callers such as jitter and
+//! test helpers without touching any libc heap state.
 //!
 //! NOT cryptographically secure. A caller needing a CSPRNG goes through the
 //! `ra8_rsip` TRNG.

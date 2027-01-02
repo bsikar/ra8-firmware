@@ -55,7 +55,7 @@ live under `tests/fuzz/corpus/<target>/` and are embedded at comptime through
 The 14 existing Zig facade/peripheral fuzz suites remain registered and
 active in `fuzz_specs`: `fuzz_ra8_jpeg_sw`, `fuzz_ra8_jpeg_sw_block`,
 `fuzz_ra8_modem_at`, `fuzz_ra8_usb_pal`, `fuzz_ra8_tls`, `fuzz_ra8_canfd`,
-`fuzz_ra8_etha`, `fuzz_ra8_fs_fat`, `fuzz_ra8_stb_image`, `fuzz_ra8_stbtt`,
+`fuzz_ra8_etha`, `fuzz_ra8_fs_fat`, `fuzz_fw_imgdec`, `fuzz_ra8_stbtt`,
 `fuzz_ra8_rar`, `fuzz_ra8_webp`, `fuzz_ra8_decomp_limits`, and
 `fuzz_ra8_c6link_rpc`.
 

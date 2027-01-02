@@ -15,11 +15,11 @@ Everything is Zig:
   thread (initialize, object pool, in-place load, start). The kernel uses
   `fw_rtos` module-manager mode (`threadx_m85_modules`, with the dual-core
   scheduler and MPU budget).
-- `linker_append.ld`: `.txm_module` in MRAM, 1 KiB aligned, where the packed
+- `linker_append.ld`: `.fw_module` in MRAM, 1 KiB aligned, where the packed
   module sits.
 
 The module is the same blob `mod_manager_cpu1` loads on CPU1, built as
-`mod_hello_m33` and packed into `.txm_module` by the build graph. There is no
+`mod_hello_m33` and packed into `.fw_module` by the build graph. There is no
 CPU1 image.
 
 Build with `zig build arm`, which emits

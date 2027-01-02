@@ -7,14 +7,14 @@ CPU0 brings up the micro-SD card, mounts its FAT volume and reads the signed
 `mod_tour_m33.fwapp` (card.zig), admits it through fw_app's gate with the
 pinned test key and refuses a tampered copy (verify.zig), reads the
 manifest, and runs the module through the `fw_rtos` Module Manager
-(module.zig). The image's `_txm_module_manager_application_request`
+(module.zig). The image's `fw_rtos` module application-request handler
 (backend.zig) is the hook the manager's kernel dispatch calls: it names the
 module from the admitted manifest, reads the module's data range off the
 manager's module instance, and serves each request through
 `app_api.kernel.dispatch` with this app's backend:
 
 - a 64x64 ARGB8888 screen region backed by a shadow buffer,
-- files under `/apps/com.ra8.txm_tour_m33/` on the same volume (fw_fs),
+- files under `/apps/com.ra8.mod_tour_m33/` on the same volume (fw_fs),
 - the tick clock (1 ms per tick) and a sleep,
 - an empty touch queue.
 

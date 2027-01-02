@@ -25,7 +25,7 @@ var ipc_pool = rtos.module.IpcQueuePool(4, 16, 8).init();
 var stack: [stack_bytes]u8 align(8) = undefined;
 var module_ram: [module_ram_bytes]u8 align(32) = undefined;
 
-extern const g_ra8_ls_cpu1_txm_module_start: u8;
+extern const g_ra8_ls_cpu1_mod_start: u8;
 
 const Request = struct {
     const base: u32 = 0x10000;
@@ -69,10 +69,10 @@ fn moduleSlice(base: *const anyopaque) []const u8 {
 }
 
 fn loadAndStart(block: *volatile shared.Block) bool {
-    const blob = moduleSlice(&g_ra8_ls_cpu1_txm_module_start);
+    const blob = moduleSlice(&g_ra8_ls_cpu1_mod_start);
     _ = mgr.loadModuleInPlace(
         blob,
-        @intFromPtr(&g_ra8_ls_cpu1_txm_module_start),
+        @intFromPtr(&g_ra8_ls_cpu1_mod_start),
         &module_ram,
         @intFromPtr(&module_ram),
         rtos.grant.Capabilities.all_standard,

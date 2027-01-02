@@ -6,7 +6,7 @@
     .libs = .{
         "ra8_board_ek_ra8d2",
         "fw_c6link",
-        "ra8_nimble_c6link",
+        "ra8_ble_host",
     },
     .rtos_heap = "SDRAM",
 }

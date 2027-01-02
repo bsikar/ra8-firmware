@@ -33,7 +33,7 @@ fn resetWorld() void {
 }
 
 // MC/DC: Decision `ra8_usb_pal_init() != ok` (speed=fs vector).
-test "usbx_cdc_demo: pal_init full-speed" {
+test "rtos_usb_cdc_demo: pal_init full-speed" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs));
     var state: defs.Ra8UsbPalState = defs.ra8_usb_pal_state_attached;
@@ -42,7 +42,7 @@ test "usbx_cdc_demo: pal_init full-speed" {
 }
 
 // MC/DC: Decision `init != ok || set_event_handler != ok || attach != ok` (all-ok vector).
-test "usbx_cdc_demo: init + set_event_handler + attach" {
+test "rtos_usb_cdc_demo: init + set_event_handler + attach" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs));
     try std.testing.expectEqual(
@@ -56,7 +56,7 @@ test "usbx_cdc_demo: init + set_event_handler + attach" {
 }
 
 // MC/DC: Decision `ep_open != ok` for both directions (all-valid vector).
-test "usbx_cdc_demo: open bulk EP1 IN + EP1 OUT" {
+test "rtos_usb_cdc_demo: open bulk EP1 IN + EP1 OUT" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs));
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_attach(@intFromBool(true)));
@@ -81,7 +81,7 @@ test "usbx_cdc_demo: open bulk EP1 IN + EP1 OUT" {
 }
 
 // MC/DC: Decision `ep_send != ok` (all-valid vector).
-test "usbx_cdc_demo: echo one bulk-IN packet" {
+test "rtos_usb_cdc_demo: echo one bulk-IN packet" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs));
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_attach(@intFromBool(true)));
@@ -105,7 +105,7 @@ test "usbx_cdc_demo: echo one bulk-IN packet" {
 }
 
 // MC/DC: State-machine vector attached -> detached transition under attach(false).
-test "usbx_cdc_demo: attach(false) returns to detached" {
+test "rtos_usb_cdc_demo: attach(false) returns to detached" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs));
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_attach(@intFromBool(true)));
@@ -116,7 +116,7 @@ test "usbx_cdc_demo: attach(false) returns to detached" {
 }
 
 // MC/DC: Decision `data == NULL && len > 0` (data == NULL failure vector).
-test "usbx_cdc_demo: ep_send rejects NULL data" {
+test "rtos_usb_cdc_demo: ep_send rejects NULL data" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs));
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_attach(@intFromBool(true)));
@@ -134,7 +134,7 @@ test "usbx_cdc_demo: ep_send rejects NULL data" {
 }
 
 // MC/DC: Decision `initialized == false` invariant in ep_open.
-test "usbx_cdc_demo: ep_open before init rejected" {
+test "rtos_usb_cdc_demo: ep_open before init rejected" {
     resetWorld();
     const err = usb_pal.abi.ra8_usb_pal_ep_open(
         test_ucdc_ep_bulk_in,

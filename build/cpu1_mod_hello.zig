@@ -93,7 +93,7 @@ pub fn find(wanted: []const u8) ?Module {
 pub const linker_script = module_object.linker_script;
 pub const entry_symbol = module_object.entry_symbol;
 pub const preamble_id: u32 = 0x444F4D52; // "RMOD"
-pub const module_section = ".txm_module";
+pub const module_section = ".fw_module";
 
 pub const link_flags = [_][]const u8{
     "-mcpu=cortex-m33",

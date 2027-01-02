@@ -5,7 +5,7 @@
 //! - Enforces 100% `<app>/verify.zon` coverage across all `ci/hil-lanes.json` `app_roots`
 //!   (and `examples/ra8p1_foundation` EIL apps) or audited `exclude` with YouTrack ID.
 //! - Cross-validates `verify.zon` against sibling `app.zon` (`board`, `stack_bytes`,
-//!   `trust_zone`, `ns`, `cpu1`, `txm_manager`).
+//!   `trust_zone`, `ns`, `cpu1`, `rtos_mod_manager`).
 //! - Enforces mode completeness, SW4 profile fidelity, fixture fidelity, and golden paths.
 
 const std = @import("std");

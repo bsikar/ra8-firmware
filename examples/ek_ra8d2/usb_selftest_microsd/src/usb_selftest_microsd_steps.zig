@@ -1,6 +1,6 @@
 //! Device MSC worker (over SD snapshot) & host verification ladder for usb_selftest_microsd.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const con = @import("usb_selftest_microsd_console.zig");
@@ -18,7 +18,7 @@ const dev_step_parked: u32 = 5;
 pub export var s_usb_selftest_microsd_sd_snapshot: [app_cfg.microsd_snap_bytes]u8 = @splat(0);
 pub export var s_usb_selftest_microsd_dbg_bootsig: u32 = 0;
 
-var usbx_pool: [app_cfg.microsd_usbx_pool_bytes]u8 align(8) = @splat(0);
+var usb_pool: [app_cfg.microsd_usb_pool_bytes]u8 align(8) = @splat(0);
 var msc_vendor_id = "RA8D2   ".*;
 var msc_product_id = "MICROSD CARD RO ".*;
 var msc_product_rev = "0001".*;
@@ -73,24 +73,24 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     @as(*volatile u32, &dbg_read_calls).* += 1;
     if ((lba + number_blocks) > app_cfg.microsd_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.ux_error;
+        return abi.usb_status_error;
     }
     const off = lba * app_cfg.microsd_block_size;
     const bytes = number_blocks * app_cfg.microsd_block_size;
     @memcpy(data_pointer[0..bytes], s_usb_selftest_microsd_sd_snapshot[off..][0..bytes]);
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = abi.senseStatus(0x07, 0x27, 0x00);
-    return abi.ux_error;
+    return abi.usb_status_error;
 }
 
 fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = 0;
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn usbOpen() u32 {
@@ -106,9 +106,9 @@ fn usbOpen() u32 {
         msc_params.lun[idx] = .{
             .last_lba = app_cfg.microsd_sectors - 1,
             .block_length = app_cfg.microsd_block_size,
-            .media_type = abi.ux_media_fat_disk,
-            .removable_flag = abi.ux_media_is_removable,
-            .read_only_flag = abi.ux_true,
+            .media_type = abi.usb_media_fat_disk,
+            .removable_flag = abi.usb_media_is_removable,
+            .read_only_flag = abi.usb_true,
             .media_read = mscRead,
             .media_write = mscWrite,
             .media_status = mscStatus,
@@ -129,24 +129,24 @@ fn usbOpen() u32 {
         .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = app_cfg.microsd_usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = app_cfg.microsd_usb_pool_bytes,
+        .pool = &usb_pool,
         .frameworks = &fw,
-        .ops = abi.ux_device_port_stack_ops(),
+        .ops = abi.usb_device_port_stack_ops(),
         .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);
 }
 
-pub fn microsdDeviceWorker(_: u32) void {
+pub fn microsdDeviceWorker(_: usize) void {
     var e = usbOpen();
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = dev_step_class;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    e = abi.usb_dcd_init(abi.ra8_usb_speed_fs);
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
@@ -160,7 +160,7 @@ pub fn microsdDeviceWorker(_: u32) void {
     @as(*volatile u32, &dbg_dev_step).* = dev_step_attach;
     while (true) {
         @as(*volatile u32, &dbg_dev_step).* = dev_step_parked;
-        _ = tx_rt._tx_thread_sleep(app_cfg.microsd_idle_ticks);
+        rtos_rt.sleepTicks(app_cfg.microsd_idle_ticks);
     }
 }
 
@@ -260,11 +260,11 @@ fn hostPass() u32 {
     return abi.ok;
 }
 
-pub fn microsdHostWorker(_: u32) void {
-    _ = tx_rt._tx_thread_sleep(app_cfg.microsd_boot_wait_ticks);
+pub fn microsdHostWorker(_: usize) void {
+    rtos_rt.sleepTicks(app_cfg.microsd_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;
-        _ = tx_rt._tx_thread_sleep(app_cfg.microsd_retry_ticks);
+        rtos_rt.sleepTicks(app_cfg.microsd_retry_ticks);
     }
-    while (true) _ = tx_rt._tx_thread_sleep(app_cfg.microsd_idle_ticks);
+    while (true) rtos_rt.sleepTicks(app_cfg.microsd_idle_ticks);
 }

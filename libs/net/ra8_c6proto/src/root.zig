@@ -4,7 +4,7 @@
 //! freestanding Zig 0.17.0 ESP-Hosted SPI transport framing and
 //! fixed-schema RPC protobuf3 codec (`ra8_c6proto`, RA8FW-1613).
 //! Zig codec modules live in portable `fw_c6link` (`c6proto` module)
-//! and are re-exported here alongside RA8-specific `rpc_types`.
+//! and are re-exported here alongside the ESP-Hosted port and socket bridge.
 
 pub const c6proto = @import("c6proto");
 pub const spi_frame = c6proto.spi_frame;
@@ -15,8 +15,6 @@ pub const codec_resp = c6proto.codec_resp;
 pub const codec_event = c6proto.codec_event;
 pub const codec_rpc = c6proto.codec_rpc;
 pub const transport = c6proto.transport;
-pub const rpc_types = @import("rpc_types");
-pub const tx_types = @import("tx_types");
 pub const esp_port = @import("esp_hosted_root.zig");
 pub const spi_host = @import("ra8_esp_hosted_spi.zig");
 pub const spi_socket_bridge = @import("spi_socket_bridge.zig");

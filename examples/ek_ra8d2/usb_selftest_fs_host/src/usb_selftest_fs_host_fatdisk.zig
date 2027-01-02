@@ -1,9 +1,9 @@
 //! Device-side synthesized FAT16 MRAM disk & USB-HS MSC worker for usb_selftest_fs_host.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const abi = @import("example_helpers").usb_selftest;
 
-var usbx_pool: [abi.usbx_pool_bytes]u8 align(8) = @splat(0);
+var usb_pool: [abi.usb_pool_bytes]u8 align(8) = @splat(0);
 var msc_vendor_id = "RA8D2   ".*;
 var msc_product_id = "SELFTEST MRAM RO".*;
 var msc_product_rev = "0001".*;
@@ -14,7 +14,7 @@ const fat_file_name = "MRAM    BIN".*;
 
 var dbg_read_calls: u32 = 0;
 var dbg_dev_state: u32 = 0;
-var dbg_ux_speed: u32 = 0;
+var dbg_usb_speed: u32 = 0;
 var dbg_thr_runs: u32 = 0;
 var dbg_thr_state: u32 = 0;
 var dbg_state3_seen: u32 = 0;
@@ -133,7 +133,7 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     @as(*volatile u32, &dbg_read_calls).* += 1;
     if ((lba + number_blocks) > abi.fat_total_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.ux_error;
+        return abi.usb_status_error;
     }
     for (0..number_blocks) |i| {
         const idx: u32 = @intCast(i);
@@ -141,17 +141,17 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = abi.senseStatus(0x07, 0x27, 0x00);
-    return abi.ux_error;
+    return abi.usb_status_error;
 }
 
 fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = 0;
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn buildFrameworks() u32 {
@@ -192,9 +192,9 @@ fn usbOpen() u32 {
     msc_params.lun[0] = .{
         .last_lba = abi.fat_total_sectors - 1,
         .block_length = abi.block_size_val,
-        .media_type = abi.ux_media_fat_disk,
-        .removable_flag = abi.ux_media_is_removable,
-        .read_only_flag = abi.ux_true,
+        .media_type = abi.usb_media_fat_disk,
+        .removable_flag = abi.usb_media_is_removable,
+        .read_only_flag = abi.usb_true,
         .media_read = mscRead,
         .media_write = mscWrite,
         .media_status = mscStatus,
@@ -214,42 +214,34 @@ fn usbOpen() u32 {
         .port = abi.ra8_usb_device_port_hs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = abi.usb_pool_bytes,
+        .pool = &usb_pool,
         .frameworks = &fw,
         .hs_device_framework = &device_framework_hs,
         .hs_device_framework_len = device_framework_hs_len,
-        .ops = abi.ux_device_port_stack_ops_with_dcd(),
+        .ops = abi.usb_device_port_stack_ops_with_dcd(),
         .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);
 }
 
-pub fn selftestDeviceWorker(_: u32) void {
+pub fn selftestDeviceWorker(_: usize) void {
     if (usbOpen() != abi.ok) return;
     if (abi.ra8_usb_device_attach(abi.ra8_usb_speed_hs, true) != abi.ok) return;
     @as(*volatile u32, &dbg_fw_fs_addr).* = @intFromPtr(&device_framework_fs);
     @as(*volatile u32, &dbg_fw_hs_addr).* = @intFromPtr(&device_framework_hs);
     while (true) {
-        if (@import("ra8_usb_core_runtime").system.system_slave) |slave| {
-            const base = @intFromPtr(slave);
-            const dev_st = @as(*volatile u32, @ptrFromInt(base + 32)).*;
+        if (@import("ra8_usb_core_runtime").system.deviceSystem()) |dev_sys| {
+            const dev_st: u32 = @truncate(dev_sys.device.state);
             @as(*volatile u32, &dbg_dev_state).* = dev_st;
-            @as(*volatile u32, &dbg_ux_speed).* = @as(*volatile u32, @ptrFromInt(base + 348)).*;
-            @as(*volatile u32, &dbg_framework).* = @as(*volatile u32, @ptrFromInt(base + 228)).*;
-            @as(*volatile u32, &dbg_fw_len).* = @as(*volatile u32, @ptrFromInt(base + 232)).*;
-            const thr_addr = base + 280 + 80;
-            const thr_state = @as(*volatile u32, @ptrFromInt(thr_addr + 48)).*;
-            @as(*volatile u32, &dbg_thr_state).* = thr_state;
-            @as(*volatile u32, &dbg_thr_runs).* = @as(*volatile u32, @ptrFromInt(thr_addr + 4)).*;
-            if (dev_st == abi.ux_device_configured) {
+            @as(*volatile u32, &dbg_usb_speed).* = @truncate(dev_sys.speed);
+            @as(*volatile u32, &dbg_framework).* = if (dev_sys.device_framework) |ptr| @intFromPtr(ptr) else 0;
+            @as(*volatile u32, &dbg_fw_len).* = @truncate(dev_sys.device_framework_len);
+            if (dev_st == abi.usb_device_configured) {
                 @as(*volatile u32, &dbg_state3_seen).* += 1;
-                if (thr_state == abi.tx_suspended) {
-                    _ = abi._txe_thread_resume(@ptrFromInt(thr_addr));
-                }
             }
         }
-        _ = tx_rt._tx_thread_sleep(1);
+        rtos_rt.sleepTicks(1);
     }
 }

@@ -1,6 +1,12 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Portable lifecycle driver for `ra8_cache_store_demo` (shared by firmware and host tests).
+
 const std = @import("std");
 const cache_store = @import("fw_cache_store");
-pub const lx = @import("lx_nor_ram.zig");
+const wl_nor = @import("ra8_wear_level_nor");
+pub const ram_nor = @import("ram_nor_driver.zig");
 
 const ok: u16 = 0;
 const invalid_state: u16 = 0x104;
@@ -47,52 +53,10 @@ const demo_seed_tile_c: u8 = 0x33;
 const demo_seed_tile_d: u8 = 0x55;
 const demo_survivors: u32 = 4;
 
-pub const NorInitFn = *const fn (?*lx.LxNorFlash) u32;
-
-pub const Ra8CacheStoreEntry = extern struct {
-    key: u32 = 0,
-    start_sector: u32 = 0,
-    byte_len: u32 = 0,
-    sector_count: u16 = 0,
-    flags: u8 = 0,
-    reserved: u8 = 0,
-};
-
-pub const Ra8CacheStoreCfg = extern struct {
-    nor_flash: ?*lx.LxNorFlash = null,
-    nor_driver_init: ?NorInitFn = null,
-    name: ?[*:0]const u8 = null,
-    index: ?[*]Ra8CacheStoreEntry = null,
-    staging: ?[*]u8 = null,
-    staging_bytes: u32 = 0,
-    logical_sectors: u32 = 0,
-    index_cap: u16 = 0,
-    overprovision_pct: u8 = 0,
-    format: bool = false,
-};
-
-pub const Ra8CacheStore = extern struct {
-    flash: ?*lx.LxNorFlash = null,
-    index: ?[*]Ra8CacheStoreEntry = null,
-    staging: ?[*]u8 = null,
-    index_cap: u16 = 0,
-    checkpoint_dirs: u16 = 0,
-    logical_sectors: u32 = 0,
-    log_start: u32 = 0,
-    data_capacity: u32 = 0,
-    live_sectors: u32 = 0,
-    next_seq: u32 = 0,
-    checkpoint_seq: u32 = 0,
-    flash_state: u8 = 0,
-    inited: bool = false,
-};
-
-pub const Ra8CacheStoreReader = extern struct {
-    store: ?*const Ra8CacheStore = null,
-    data_start: u32 = 0,
-    data_sectors: u32 = 0,
-    byte_len: u32 = 0,
-};
+pub const Ra8CacheStoreEntry = cache_store.Entry;
+pub const Ra8CacheStoreCfg = cache_store.Config;
+pub const Ra8CacheStore = cache_store.Store;
+pub const Ra8CacheStoreReader = cache_store.Reader;
 
 pub const CacheStoreDemoResult = extern struct {
     status: u8 = status_err_arg,
@@ -103,9 +67,9 @@ pub const CacheStoreDemoResult = extern struct {
     pin_survived: bool = false,
 };
 
-pub const CacheStoreDemoCfg = extern struct {
-    nor_flash: ?*lx.LxNorFlash = null,
-    nor_driver_init: ?NorInitFn = null,
+pub const CacheStoreDemoCfg = struct {
+    nor_partition: ?*wl_nor.NorPartition = null,
+    nor_driver_init: ?wl_nor.DriverInitFn = null,
     index: ?[*]Ra8CacheStoreEntry = null,
     staging: ?[*]u8 = null,
     scratch: ?[*]u8 = null,
@@ -114,33 +78,6 @@ pub const CacheStoreDemoCfg = extern struct {
     logical_sectors: u32 = 0,
     index_cap: u16 = 0,
 };
-
-inline fn fw_cache_store_init(store: anytype, cfg: anytype) u16 {
-    const cfg_ptr: ?*const cache_store.Config = switch (@typeInfo(@TypeOf(cfg))) {
-        .null => null,
-        .optional => if (cfg) |c| @ptrCast(@alignCast(c)) else null,
-        else => @ptrCast(@alignCast(cfg)),
-    };
-    return cache_store.fw_cache_store_init(@ptrCast(@alignCast(store)), cfg_ptr);
-}
-inline fn fw_cache_store_put(store: anytype, key: u32, data: ?[*]const u8, len: u32) u16 {
-    return cache_store.fw_cache_store_put(@ptrCast(@alignCast(store)), key, data, len);
-}
-inline fn fw_cache_store_get(store: anytype, key: u32, out_reader: anytype) u16 {
-    return cache_store.fw_cache_store_get(@ptrCast(@alignCast(store)), key, @ptrCast(@alignCast(out_reader)));
-}
-inline fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
-    return cache_store.fw_cache_store_read(ctx, offset, buf, len);
-}
-inline fn fw_cache_store_evict(store: anytype, key: u32) u16 {
-    return cache_store.fw_cache_store_evict(@ptrCast(@alignCast(store)), key);
-}
-inline fn fw_cache_store_pin(store: anytype, key: u32, pin: bool) u16 {
-    return cache_store.fw_cache_store_pin(@ptrCast(@alignCast(store)), key, pin);
-}
-inline fn fw_cache_store_close(store: anytype) u16 {
-    return cache_store.fw_cache_store_close(@ptrCast(@alignCast(store)));
-}
 
 fn demoFill(buf: ?[*]u8, len: u32, seed: u8) void {
     const p = buf orelse return;
@@ -159,8 +96,8 @@ fn demoMatches(buf: ?[*]const u8, len: u32, seed: u8) bool {
 
 fn buildCfg(in: *const CacheStoreDemoCfg, format: bool) Ra8CacheStoreCfg {
     return .{
-        .nor_flash = in.nor_flash,
-        .nor_driver_init = in.nor_driver_init,
+        .nor_flash = if (in.nor_partition) |p| @ptrCast(p) else null,
+        .nor_driver_init = if (in.nor_driver_init) |f| @ptrCast(f) else null,
         .name = "rcs_demo",
         .index = in.index,
         .staging = in.staging,
@@ -176,14 +113,14 @@ fn putAndVerify(st: *Ra8CacheStore, key: u32, seed: u8, len: u32, cfg: *const Ca
     if (len > cfg.scratch_bytes) return invalid_size;
     const scratch = cfg.scratch orelse return null_ptr;
     demoFill(scratch, len, seed);
-    var rc = fw_cache_store_put(st, key, scratch, len);
+    var rc = cache_store.fw_cache_store_put(st, key, scratch, len);
     if (rc != ok) return rc;
     var rd = Ra8CacheStoreReader{};
-    rc = fw_cache_store_get(st, key, &rd);
+    rc = cache_store.fw_cache_store_get(st, key, &rd);
     if (rc != ok) return rc;
     if (rd.byte_len != len) return invalid_state;
     @memset(scratch[0..len], 0);
-    rc = fw_cache_store_read(&rd, 0, scratch, len);
+    rc = cache_store.fw_cache_store_read(&rd, 0, scratch, len);
     if (rc != ok) return rc;
     if (!demoMatches(scratch, len, seed)) return invalid_state;
     return ok;
@@ -192,11 +129,11 @@ fn putAndVerify(st: *Ra8CacheStore, key: u32, seed: u8, len: u32, cfg: *const Ca
 fn getAndVerify(st: *const Ra8CacheStore, key: u32, seed: u8, len: u32, cfg: *const CacheStoreDemoCfg) u16 {
     const scratch = cfg.scratch orelse return null_ptr;
     var rd = Ra8CacheStoreReader{};
-    var rc = fw_cache_store_get(st, key, &rd);
+    var rc = cache_store.fw_cache_store_get(st, key, &rd);
     if (rc != ok) return rc;
     if (rd.byte_len != len) return invalid_state;
     @memset(scratch[0..len], 0);
-    rc = fw_cache_store_read(&rd, 0, scratch, len);
+    rc = cache_store.fw_cache_store_read(&rd, 0, scratch, len);
     if (rc != ok) return rc;
     if (!demoMatches(scratch, len, seed)) return invalid_state;
     return ok;
@@ -213,15 +150,15 @@ fn phaseSeed(st: *Ra8CacheStore, cfg: *const CacheStoreDemoCfg) u16 {
 }
 
 fn phaseEvict(st: *Ra8CacheStore) u16 {
-    var rc = fw_cache_store_pin(st, demo_key_cover, true);
+    var rc = cache_store.fw_cache_store_pin(st, demo_key_cover, true);
     if (rc != ok) return rc;
-    rc = fw_cache_store_evict(st, demo_key_tile_b);
+    rc = cache_store.fw_cache_store_evict(st, demo_key_tile_b);
     if (rc != ok) return rc;
     var rd = Ra8CacheStoreReader{};
-    if (fw_cache_store_get(st, demo_key_tile_b, &rd) != not_found) return invalid_state;
-    if (fw_cache_store_get(st, demo_key_tile_a, &rd) != ok) return invalid_state;
-    if (fw_cache_store_get(st, demo_key_tile_c, &rd) != ok) return invalid_state;
-    if (fw_cache_store_evict(st, demo_key_cover) != busy) return invalid_state;
+    if (cache_store.fw_cache_store_get(st, demo_key_tile_b, &rd) != not_found) return invalid_state;
+    if (cache_store.fw_cache_store_get(st, demo_key_tile_a, &rd) != ok) return invalid_state;
+    if (cache_store.fw_cache_store_get(st, demo_key_tile_c, &rd) != ok) return invalid_state;
+    if (cache_store.fw_cache_store_evict(st, demo_key_cover) != busy) return invalid_state;
     return ok;
 }
 
@@ -244,7 +181,7 @@ fn phaseRemount(cfg: *const CacheStoreDemoCfg, out: *CacheStoreDemoResult) u16 {
     }
     const cs2 = buildCfg(cfg, false);
     var st2 = Ra8CacheStore{};
-    if (fw_cache_store_init(&st2, &cs2) != ok) {
+    if (cache_store.fw_cache_store_init(&st2, &cs2) != ok) {
         out.status = status_err_remount;
         return invalid_state;
     }
@@ -255,17 +192,17 @@ fn phaseRemount(cfg: *const CacheStoreDemoCfg, out: *CacheStoreDemoResult) u16 {
     }
     out.survivors = demo_survivors;
     var rd = Ra8CacheStoreReader{};
-    if (fw_cache_store_get(&st2, demo_key_tile_b, &rd) != not_found) {
+    if (cache_store.fw_cache_store_get(&st2, demo_key_tile_b, &rd) != not_found) {
         out.status = status_err_persist;
         return invalid_state;
     }
     out.evicted_stayed_gone = true;
-    if (fw_cache_store_evict(&st2, demo_key_cover) != busy) {
+    if (cache_store.fw_cache_store_evict(&st2, demo_key_cover) != busy) {
         out.status = status_err_persist;
         return invalid_state;
     }
     out.pin_survived = true;
-    _ = fw_cache_store_close(&st2);
+    _ = cache_store.fw_cache_store_close(&st2);
     return ok;
 }
 
@@ -276,7 +213,7 @@ pub fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: ?*Cache
 
     const cs = buildCfg(cfg, true);
     var st = Ra8CacheStore{};
-    if (fw_cache_store_init(&st, &cs) != ok) {
+    if (cache_store.fw_cache_store_init(&st, &cs) != ok) {
         out.status = status_err_mount;
         return invalid_state;
     }
@@ -300,7 +237,7 @@ pub fn cache_store_demo_run(cfg_opt: ?*const CacheStoreDemoCfg, out_opt: ?*Cache
     }
     out.last_stage = stage_reused;
 
-    if (fw_cache_store_close(&st) != ok) {
+    if (cache_store.fw_cache_store_close(&st) != ok) {
         out.status = status_err_close;
         return invalid_state;
     }

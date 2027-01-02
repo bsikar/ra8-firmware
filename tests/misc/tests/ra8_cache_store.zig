@@ -9,12 +9,12 @@ const c = @import("storage_special_helpers.zig");
 var state_staging: [c.t_sector_bytes]u8 = @splat(0);
 var state_index: [c.t_index_cap]c.FwCacheStoreEntry =
     @splat(.{});
-var flash_pool: [c.t_flash_pool]c.LX_NOR_FLASH =
+var flash_pool: [c.t_flash_pool]c.NorPartition =
     @splat(.{});
 var flash_next: u32 = 0;
 var big: [c.cs_bytes_budget_hog]u8 = @splat(0);
 
-fn nextFlash() !*c.LX_NOR_FLASH {
+fn nextFlash() !*c.NorPartition {
     try std.testing.expect(flash_next < c.t_flash_pool);
     const f = &flash_pool[flash_next];
     flash_next += 1;
@@ -22,10 +22,10 @@ fn nextFlash() !*c.LX_NOR_FLASH {
     return f;
 }
 
-fn cfgHelper(f: *c.LX_NOR_FLASH, format: bool) c.FwCacheStoreCfg {
+fn cfgHelper(f: *c.NorPartition, format: bool) c.FwCacheStoreCfg {
     return .{
         .nor_flash = f,
-        .nor_driver_init = @ptrCast(&c.lx_nor_fake_ram_init),
+        .nor_driver_init = @ptrCast(&c.nor_fake_ram.init),
         .name = "cs",
         .index = &state_index,
         .staging = &state_staging,
@@ -101,7 +101,7 @@ test "fw_cache_store put/get roundtrip" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -130,7 +130,7 @@ test "fw_cache_store vsource integration" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -167,7 +167,7 @@ test "fw_cache_store put edge cases" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -190,7 +190,7 @@ test "fw_cache_store evict + reuse" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -217,7 +217,7 @@ test "fw_cache_store pin blocks evict" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -237,7 +237,7 @@ test "fw_cache_store recovery: clean checkpoint" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -273,7 +273,7 @@ test "fw_cache_store checkpoint seq monotonic across mount" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -311,7 +311,7 @@ test "fw_cache_store checkpoint seq replay and corrupt" {
     fill(&a, c.cs_seed_checkpoint_a);
 
     // Unclean mount: the put marked the store dirty, which stamped a super.
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -328,7 +328,7 @@ test "fw_cache_store checkpoint seq replay and corrupt" {
     try std.testing.expectEqual(c.ok, c.fw_cache_store_close(&st2));
 
     // Unparseable super: nothing on media is worth continuing, so start over.
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st3: c.FwCacheStore = .{};
     const cfg3 = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st3, &cfg3));
@@ -348,7 +348,7 @@ test "fw_cache_store recovery: crash replay" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -463,7 +463,7 @@ test "fw_cache_store limits + sync" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -503,7 +503,7 @@ test "fw_cache_store evict then crash" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -531,7 +531,7 @@ test "fw_cache_store corrupt super replays" {
     defer c.ra8_log_set_byte_sink(null, null);
 
     for (0..2) |variant| {
-        c.lx_nor_fake_ram_wipe();
+        c.nor_fake_ram.wipe();
         var st: c.FwCacheStore = .{};
         const cfg = cfgHelper(try nextFlash(), true);
         try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -558,7 +558,7 @@ test "fw_cache_store scan rejects bad headers" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -592,7 +592,7 @@ test "fw_cache_store write fault propagates" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    c.lx_nor_fake_ram_wipe();
+    c.nor_fake_ram.wipe();
     var st: c.FwCacheStore = .{};
     const cfg = cfgHelper(try nextFlash(), true);
     try std.testing.expectEqual(c.ok, c.fw_cache_store_init(&st, &cfg));
@@ -603,8 +603,8 @@ test "fw_cache_store write fault propagates" {
 
     // Store is now dirty; the next put skips the mark-dirty write and fails on
     // the payload/header write instead.
-    c.lx_nor_fake_ram_fail_writes(256);
-    defer c.lx_nor_fake_ram_fail_writes(0);
+    c.nor_fake_ram.failWrites(256);
+    defer c.nor_fake_ram.failWrites(0);
     try std.testing.expectEqual(
         c.hw_init_failed,
         c.fw_cache_store_put(&st, c.t_key_b, &a, a.len),

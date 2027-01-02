@@ -633,8 +633,8 @@ pub const rtosPoolStats = @import("ra8_esp_hosted_rtos_pool.zig").rtosPoolStats;
 pub const rtosSyncInit = @import("ra8_esp_hosted_rtos_sync.zig").rtosSyncInit;
 pub const rtosSyncDeinit = @import("ra8_esp_hosted_rtos_sync.zig").rtosSyncDeinit;
 const is_thumb = (@import("builtin").cpu.arch == .thumb);
-const rtos_tx_no_wait: u32 = 0;
-const rtos_tx_wait_forever: u32 = 0xFFFF_FFFF;
+const rtos_no_wait: u32 = 0;
+const rtos_wait_forever: u32 = 0xFFFF_FFFF;
 pub const rtos_ms_per_tick: u32 = 1;
 
 fn irqSave() u32 {
@@ -700,7 +700,7 @@ pub fn rtosSlotIndex(
 }
 
 pub fn rtosMsToTicks(timeout_ms: i32) u32 {
-    if (timeout_ms < 0) return rtos_tx_wait_forever;
-    if (timeout_ms == 0) return rtos_tx_no_wait;
+    if (timeout_ms < 0) return rtos_wait_forever;
+    if (timeout_ms == 0) return rtos_no_wait;
     return @as(u32, @intCast(timeout_ms)) / rtos_ms_per_tick;
 }

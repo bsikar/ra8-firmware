@@ -110,9 +110,9 @@ fn openCard() Fail!?*anyopaque {
     return mount;
 }
 
-/// Fallback images carried in MRAM (.txm_module, linker_append.ld).
-extern const g_ra8_ls_txm_module_start: u8;
-extern const g_ra8_ls_txm_module_end: u8;
+/// Fallback images carried in MRAM (.fw_module, linker_append.ld).
+extern const g_ra8_ls_fw_module_start: u8;
+extern const g_ra8_ls_fw_module_end: u8;
 
 fn embeddedAppLen(slice: []const u8) ?usize {
     if (slice.len < header_bytes) return null;
@@ -127,11 +127,11 @@ fn embeddedAppLen(slice: []const u8) ?usize {
 }
 
 fn readEmbeddedApp(name: [*:0]const u8, buf: []u8) Fail!usize {
-    const start_ptr = @intFromPtr(&g_ra8_ls_txm_module_start);
-    const end_ptr = @intFromPtr(&g_ra8_ls_txm_module_end);
+    const start_ptr = @intFromPtr(&g_ra8_ls_fw_module_start);
+    const end_ptr = @intFromPtr(&g_ra8_ls_fw_module_end);
     if (end_ptr <= start_ptr) return error.open;
     const total = end_ptr - start_ptr;
-    const bytes: [*]const u8 = @ptrCast(&g_ra8_ls_txm_module_start);
+    const bytes: [*]const u8 = @ptrCast(&g_ra8_ls_fw_module_start);
 
     const is_hello = std.mem.orderZ(u8, name, hello_name) == .eq;
     const is_fault = std.mem.orderZ(u8, name, fault_name) == .eq;

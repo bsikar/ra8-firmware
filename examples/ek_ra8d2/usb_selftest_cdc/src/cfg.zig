@@ -2,7 +2,7 @@
 
 pub const cdc_thread_stack: u32 = 4096;
 pub const cdc_host_stack: u32 = 8192;
-pub const cdc_usbx_pool_bytes: u32 = 32768;
+pub const cdc_usb_pool_bytes: u32 = 32768;
 pub const cdc_idle_ticks: u32 = 50;
 pub const cdc_boot_wait_ticks: u32 = 500;
 pub const cdc_retry_ticks: u32 = 3000;

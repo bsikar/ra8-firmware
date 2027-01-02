@@ -12,7 +12,7 @@ const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
 const mocks = @import("ra8_test_mocks");
 const role_flip = @import("usb_role_flip");
-const mock_dcd = @import("ux_dcd_ra8_usb");
+const mock_dcd = @import("ra8_usb_dcd");
 
 fn prep() void {
     _ = usb_pal.abi.ra8_usb_pal_deinit();

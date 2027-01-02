@@ -31,19 +31,19 @@ Where each column comes from:
 - **Apps** -- app directories under `examples/` and `apps/` calling one of its
   symbols.
 
-122 drivers: 86 named by a host test, 76 named by an app, 34 by neither.
+122 drivers: 86 named by a host test, 77 named by an app, 33 by neither.
 
 | Driver | Src | API | Tests | Apps |
 |---|---:|---:|---:|---:|
 | `ra8_abi` | 1 | 0 | 0 | 0 |
 | `ra8_acmphs` | 4 | 12 | 3 | 3 |
 | `ra8_acmplp` | 1 | 5 | 0 | 0 |
-| `ra8_adc` | 5 | 99 | 84 | 137 |
+| `ra8_adc` | 5 | 99 | 84 | 146 |
 | `ra8_adc12` | 3 | 12 | 0 | 15 |
 | `ra8_agt` | 4 | 11 | 2 | 4 |
 | `ra8_audio_npu` | 1 | 62 | 10 | 8 |
 | `ra8_audio_source_pdm` | 2 | 3 | 16 | 11 |
-| `ra8_bkup` | 8 | 34 | 23 | 186 |
+| `ra8_bkup` | 8 | 34 | 24 | 186 |
 | `ra8_bscan` | 4 | 6 | 1 | 1 |
 | `ra8_bus` | 3 | 27 | 0 | 0 |
 | `ra8_cac` | 4 | 9 | 1 | 1 |
@@ -58,7 +58,7 @@ Where each column comes from:
 | `ra8_common` | 1 | 4 | 0 | 0 |
 | `ra8_comms` | 1 | 59 | 26 | 35 |
 | `ra8_cpscu` | 1 | 4 | 0 | 0 |
-| `ra8_cpu_ocd` | 3 | 21 | 0 | 0 |
+| `ra8_cpu_ocd` | 3 | 21 | 0 | 2 |
 | `ra8_crc` | 4 | 1 | 3 | 1 |
 | `ra8_dac12` | 1 | 3 | 0 | 0 |
 | `ra8_dac_b` | 4 | 0 | 2 | 1 |
@@ -90,7 +90,7 @@ Where each column comes from:
 | `ra8_hw_cache` | 1 | 6 | 0 | 0 |
 | `ra8_hw_eth_gwca_mode` | 1 | 3 | 0 | 0 |
 | `ra8_hw_eth_gwca_rx` | 1 | 4 | 0 | 0 |
-| `ra8_hw_i3c_i2c_peripheral` | 1 | 5 | 32 | 18 |
+| `ra8_hw_i3c_i2c_peripheral` | 1 | 5 | 34 | 23 |
 | `ra8_hw_lpm` | 2 | 8 | 0 | 0 |
 | `ra8_hw_rmac_phy` | 1 | 7 | 67 | 7 |
 | `ra8_hw_rsip` | 1 | 13 | 0 | 0 |

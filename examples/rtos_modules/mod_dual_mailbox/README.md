@@ -5,13 +5,13 @@ core's module answered by the other core's module.
 
 - The Cortex-M85 links `threadx_m85_modules` and carries mod_dual_client_m33,
   the `fw_rpc` client module built from `src/client_module.zig`
-  (it began as mod_rpc_cpu1's), in its own `.txm_module` in MRAM
+  (it began as mod_rpc_cpu1's), in its own `.fw_module` in MRAM
   (`linker_append.ld`). Its Module Manager thread loads and starts it in
   place. The module creates two queues and attaches them through an
   application request, greets the server, then calls `add` ten times, a tick
   apart, and reports each sum. Then it calls `fault`.
 - CPU1, the Cortex-M33, links `threadx_m33_modules` and carries
-  mod_dual_server_m33 in `.txm_module` in MRAM_CPU1 (`linker_script_cpu1.ld`),
+  mod_dual_server_m33 in `.fw_module` in MRAM_CPU1 (`linker_script_cpu1.ld`),
   built from `src/server_module.zig`. Its Module Manager
   thread loads and starts it. The module creates two queues in its own memory,
   attaches them through an application request, and runs the `fw_rpc` server
@@ -23,7 +23,7 @@ core's module answered by the other core's module.
   slot holds one `fw_rtos` queue message (sixteen words), and the sender waits
   for the receiver's ack before writing the next, so `fw_rpc` frames cross
   untouched.
-- Each side checks the start thread's TX_THREAD_ID before trusting its run
+- Each side checks the start thread's thread ID before trusting its run
   count: instance + 0xC0 in the M85's threadx_m85_modules build,
   instance + 0xD0 in CPU1's threadx_m33_modules build (measured, and what
   mod_manager_cpu1 reads). CPU1 rewrites the block's signature every tick.

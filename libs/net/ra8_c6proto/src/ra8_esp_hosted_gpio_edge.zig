@@ -4,7 +4,7 @@
 //! Timer-polled edge detector for side-band pins lacking an ICU channel (DATA_READY).
 
 const abi = @import("esp_hosted_types.zig");
-const tx = @import("esp_hosted_tx.zig");
+const rtos_ops = @import("esp_hosted_rtos_ops.zig");
 
 const edge_tag: [:0]const u8 = "eh_edge";
 const row_max: usize = abi.ra8_esp_hosted_gpio_row_max;
@@ -21,10 +21,9 @@ const EdgeRow = struct {
 };
 
 var rows: [row_max]EdgeRow = @splat(.{});
-var timer: tx.TxTimer = .{};
+var timer: rtos_ops.RtosTimer = .{};
 var timer_live: bool = false;
 var poll_ms: u16 = abi.ra8_esp_hosted_gpio_poll_ms_default;
-var tx_name_eh_edge: [7:0]u8 = "eh_edge".*;
 
 pub fn gpioEdgeSeen(prev_level: u8, now_level: u8, sense: u8) bool {
     if (sense > abi.ra8_icu_irqmd_low) return false;
@@ -57,24 +56,23 @@ fn samplePin(pin: abi.PortPin) ?u8 {
     return if (level == abi.ra8_level_high) edge_high else edge_low;
 }
 
-fn timerExpiry(arg: tx.TxWord) void {
+fn timerExpiry(arg: rtos_ops.Word) void {
     _ = arg;
     gpioEdgePollOnce();
 }
 
 fn armTimer() abi.Ra8Err {
     if (timer_live) return abi.ok;
-    const ticks: tx.TxWord = poll_ms;
-    const st = tx.timerCreate(
+    const ticks: rtos_ops.Word = poll_ms;
+    const st = rtos_ops.timerCreate(
         &timer,
-        &tx_name_eh_edge,
         timerExpiry,
         0,
         ticks,
         ticks,
-        tx.TX_AUTO_ACTIVATE,
+        true,
     );
-    if (st != tx.TX_SUCCESS) {
+    if (st != rtos_ops.status_ok) {
         abi.ra8_log_emit_error_val(edge_tag, "edge timer create failed", st);
         return abi.rtos_error;
     }
@@ -84,8 +82,8 @@ fn armTimer() abi.Ra8Err {
 
 fn disarmTimer() abi.Ra8Err {
     if (!timer_live) return abi.ok;
-    const st = tx.timerDelete(&timer);
-    if (st != tx.TX_SUCCESS) {
+    const st = rtos_ops.timerDelete(&timer);
+    if (st != rtos_ops.status_ok) {
         abi.ra8_log_emit_error_val(edge_tag, "edge timer delete failed", st);
         return abi.rtos_error;
     }

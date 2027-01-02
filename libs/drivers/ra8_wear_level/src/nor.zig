@@ -998,36 +998,36 @@ test {
 }
 
 const nor_tests = struct {
-    const lx = @import("root.zig");
+    const wl = @import("root.zig");
     const sim = @import("sim");
 
     const NorHarness = struct {
         allocator: std.mem.Allocator,
         sim_flash: sim.NorSim,
-        cache: []lx.SectorCacheEntry,
+        cache: []wl.SectorCacheEntry,
         erase_counts: []u32,
-        block_meta: []lx.NorBlockMeta,
-        block_usages: []lx.BlockUsage,
+        block_meta: []wl.NorBlockMeta,
+        block_usages: []wl.BlockUsage,
         bbt_storage: []u8,
         scratch: []u8,
-        store: lx.NorStore,
+        store: wl.NorStore,
 
         fn init(
             allocator: std.mem.Allocator,
-            cfg: lx.NorConfig,
+            cfg: wl.NorConfig,
             cache_entries: usize,
         ) !*NorHarness {
             const h = try allocator.create(NorHarness);
             h.allocator = allocator;
             h.sim_flash = try sim.NorSim.init(allocator, cfg.total_blocks, cfg.block_size);
-            h.cache = try allocator.alloc(lx.SectorCacheEntry, cache_entries);
+            h.cache = try allocator.alloc(wl.SectorCacheEntry, cache_entries);
             h.erase_counts = try allocator.alloc(u32, cfg.total_blocks);
-            h.block_meta = try allocator.alloc(lx.NorBlockMeta, cfg.total_blocks);
-            h.block_usages = try allocator.alloc(lx.BlockUsage, cfg.total_blocks);
-            h.bbt_storage = try allocator.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            h.block_meta = try allocator.alloc(wl.NorBlockMeta, cfg.total_blocks);
+            h.block_usages = try allocator.alloc(wl.BlockUsage, cfg.total_blocks);
+            h.bbt_storage = try allocator.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
             h.scratch = try allocator.alloc(u8, cfg.sector_size);
 
-            h.store = try lx.NorStore.init(h.sim_flash.driver(), cfg, .{
+            h.store = try wl.NorStore.init(h.sim_flash.driver(), cfg, .{
                 .sector_cache = h.cache,
                 .erase_counts = h.erase_counts,
                 .block_meta = h.block_meta,
@@ -1052,7 +1052,7 @@ const nor_tests = struct {
 
     test "NOR unformatted open fails, format/write/read/release/reopen persists" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 8,
             .block_size = 4096,
             .sector_size = 512,
@@ -1061,12 +1061,12 @@ const nor_tests = struct {
         const h = try NorHarness.init(alloc, cfg, 64);
         defer h.deinit();
 
-        // Exact LevelX density on 4KB blocks: 7 slots/block -> (8-1)*7 - 1 = 48 usable sectors.
+        // Density on 4KB blocks: 7 slots/block -> (8-1)*7 - 1 = 48 usable sectors.
         try std.testing.expectEqual(@as(u16, 7), h.store.slots_per_block);
         try std.testing.expectEqual(@as(u32, 48), h.store.usable_sectors);
 
         // Unformatted flash must return NotFormatted.
-        try std.testing.expectError(lx.Error.NotFormatted, h.store.open());
+        try std.testing.expectError(wl.Error.NotFormatted, h.store.open());
 
         try h.store.format();
 
@@ -1074,7 +1074,7 @@ const nor_tests = struct {
         var rbuf: [512]u8 = undefined;
 
         // Unmapped sector returns SectorNotFound.
-        try std.testing.expectError(lx.Error.SectorNotFound, h.store.readSector(0, &rbuf));
+        try std.testing.expectError(wl.Error.SectorNotFound, h.store.readSector(0, &rbuf));
 
         // Write, overwrite, and release.
         sim.fillPattern(&wbuf, 3, 1);
@@ -1090,12 +1090,12 @@ const nor_tests = struct {
         sim.fillPattern(&wbuf, 10, 7);
         try h.store.writeSector(10, &wbuf);
         try h.store.releaseSector(3);
-        try std.testing.expectError(lx.Error.SectorNotFound, h.store.readSector(3, &rbuf));
+        try std.testing.expectError(wl.Error.SectorNotFound, h.store.readSector(3, &rbuf));
 
         // Close and remount cleanly.
         h.store.close();
         try h.store.open();
-        try std.testing.expectError(lx.Error.SectorNotFound, h.store.readSector(3, &rbuf));
+        try std.testing.expectError(wl.Error.SectorNotFound, h.store.readSector(3, &rbuf));
         try h.store.readSector(10, &rbuf);
         try std.testing.expectEqualSlices(u8, &wbuf, &rbuf);
 
@@ -1107,7 +1107,7 @@ const nor_tests = struct {
 
     test "NOR 100% capacity saturation + random overwrite & release stress (full L2P)" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 6,
             .block_size = 4096,
             .sector_size = 512,
@@ -1165,7 +1165,7 @@ const nor_tests = struct {
                 sim.fillPattern(&expected, lba, golden_gen[i]);
                 try std.testing.expectEqualSlices(u8, &expected, &rbuf);
             } else {
-                try std.testing.expectError(lx.Error.SectorNotFound, h.store.readSector(lba, &rbuf));
+                try std.testing.expectError(wl.Error.SectorNotFound, h.store.readSector(lba, &rbuf));
             }
         }
         try std.testing.expect(h.store.stats().reclaim_count > 10);
@@ -1173,7 +1173,7 @@ const nor_tests = struct {
 
     test "NOR bounded tiny RAM cache mode matches golden model under thrashing" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 8,
             .block_size = 4096,
             .sector_size = 512,
@@ -1206,7 +1206,7 @@ const nor_tests = struct {
         for (0..n) |i| {
             const lba: u32 = @intCast(i);
             if (golden_gen[i] == 0) {
-                try std.testing.expectError(lx.Error.SectorNotFound, h.store.readSector(lba, &rbuf));
+                try std.testing.expectError(wl.Error.SectorNotFound, h.store.readSector(lba, &rbuf));
             } else {
                 try h.store.readSector(lba, &rbuf);
                 sim.fillPattern(&expected, lba, golden_gen[i]);
@@ -1217,7 +1217,7 @@ const nor_tests = struct {
 
     test "NOR static wear-leveling balances cold blocks under hot-sector hammering" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 8,
             .block_size = 4096,
             .sector_size = 512,
@@ -1260,12 +1260,12 @@ const nor_tests = struct {
 
     test "NOR runtime bad-block retirement and SoftwareEcc correction/detection" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 8,
             .block_size = 4096,
             .sector_size = 512,
             .spare_blocks = 2,
-            .ecc = lx.SoftwareEcc.hook(512),
+            .ecc = wl.SoftwareEcc.hook(512),
         };
         const h = try NorHarness.init(alloc, cfg, 64);
         defer h.deinit();
@@ -1291,7 +1291,7 @@ const nor_tests = struct {
         // Flip 2 bits in chunk 1 (bytes 256..511) -> must report EccUncorrectable!
         h.sim_flash.flipBit(data_off + 260, 0);
         h.sim_flash.flipBit(data_off + 270, 7);
-        try std.testing.expectError(lx.Error.EccUncorrectable, h.store.readSector(0, &rbuf));
+        try std.testing.expectError(wl.Error.EccUncorrectable, h.store.readSector(0, &rbuf));
         try std.testing.expectEqual(@as(u64, 1), h.store.stats().ecc_failures);
 
         // Inject runtime erase failure on block 2 and hammer writes to trigger retirement.
@@ -1307,7 +1307,7 @@ const nor_tests = struct {
 
     test "NOR large 64KB block / 1024B sector geometry and BlockBackend unmapped-0xFF semantics" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 4,
             .block_size = 65536,
             .sector_size = 1024,
@@ -1321,7 +1321,7 @@ const nor_tests = struct {
         try std.testing.expectEqual(@as(u16, 61), h.store.slots_per_block);
         try std.testing.expectEqual(@as(u32, 182), h.store.usable_sectors);
 
-        const be = lx.BlockBackend.fromNor(&h.store);
+        const be = wl.BlockBackend.fromNor(&h.store);
         const cap = try be.getCapacity();
         try std.testing.expectEqual(@as(u64, 182), cap.block_count);
         try std.testing.expectEqual(@as(u32, 1024), cap.block_size);
@@ -1334,19 +1334,19 @@ const nor_tests = struct {
         // Multi-sector read spanning unmapped (3), mapped (4, 5), unmapped (6).
         var r4: [4096]u8 = undefined;
         try be.readBlocks(3, 4, &r4);
-        try std.testing.expect(lx.types.isAllErased(r4[0..1024]));
+        try std.testing.expect(wl.types.isAllErased(r4[0..1024]));
         try std.testing.expectEqualSlices(u8, w2[0..1024], r4[1024..2048]);
         try std.testing.expectEqualSlices(u8, w2[1024..2048], r4[2048..3072]);
-        try std.testing.expect(lx.types.isAllErased(r4[3072..4096]));
+        try std.testing.expect(wl.types.isAllErased(r4[3072..4096]));
 
         try be.releaseBlocks(4, 1);
         try be.readBlocks(4, 1, r4[0..1024]);
-        try std.testing.expect(lx.types.isAllErased(r4[0..1024]));
+        try std.testing.expect(wl.types.isAllErased(r4[0..1024]));
     }
 
     test "NOR O(N) mount read count scales linearly in full_map_mode" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 32,
             .block_size = 4096,
             .sector_size = 512,
@@ -1387,7 +1387,7 @@ const nor_tests = struct {
         for (0..180) |i| {
             const lba: u32 = @intCast(i);
             if (i >= 160) {
-                try std.testing.expectError(lx.Error.SectorNotFound, h.store.readSector(lba, &rbuf));
+                try std.testing.expectError(wl.Error.SectorNotFound, h.store.readSector(lba, &rbuf));
             } else {
                 const gen: u32 = if (i < 60) 2 else 1;
                 sim.fillPattern(&wbuf, i, gen);
@@ -1399,7 +1399,7 @@ const nor_tests = struct {
 
     test "NOR O(N) recovery handles duplicate LBAs, corrupt payloads, and tombstones identically in full and bounded cache" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 8,
             .block_size = 4096,
             .sector_size = 512,
@@ -1513,20 +1513,20 @@ const nor_tests = struct {
             var flash = try base.clone(alloc);
             errdefer flash.deinit();
 
-            const cache = try alloc.alloc(lx.SectorCacheEntry, csz);
+            const cache = try alloc.alloc(wl.SectorCacheEntry, csz);
             defer alloc.free(cache);
             const ecs = try alloc.alloc(u32, cfg.total_blocks);
             defer alloc.free(ecs);
-            const bmeta = try alloc.alloc(lx.NorBlockMeta, cfg.total_blocks);
+            const bmeta = try alloc.alloc(wl.NorBlockMeta, cfg.total_blocks);
             defer alloc.free(bmeta);
-            const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+            const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
             defer alloc.free(usages);
-            const bbt_buf = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            const bbt_buf = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
             defer alloc.free(bbt_buf);
             const scratch = try alloc.alloc(u8, cfg.sector_size);
             defer alloc.free(scratch);
 
-            var store = try lx.NorStore.init(flash.driver(), cfg, .{
+            var store = try wl.NorStore.init(flash.driver(), cfg, .{
                 .sector_cache = cache,
                 .erase_counts = ecs,
                 .block_meta = bmeta,
@@ -1546,8 +1546,8 @@ const nor_tests = struct {
             try std.testing.expectEqualSlices(u8, &p2_new, &rbuf);
             try store.readSector(3, &rbuf);
             try std.testing.expectEqualSlices(u8, &p3_good, &rbuf);
-            try std.testing.expectError(lx.Error.SectorNotFound, store.readSector(4, &rbuf));
-            try std.testing.expectError(lx.Error.SectorNotFound, store.readSector(5, &rbuf));
+            try std.testing.expectError(wl.Error.SectorNotFound, store.readSector(4, &rbuf));
+            try std.testing.expectError(wl.Error.SectorNotFound, store.readSector(5, &rbuf));
             try store.readSector(6, &rbuf);
             try std.testing.expectEqualSlices(u8, &p6, &rbuf);
             try store.readSector(11, &rbuf);

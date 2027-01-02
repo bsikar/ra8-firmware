@@ -14,7 +14,7 @@ pub const RxView = extern struct {
     if_num: u8,
 };
 
-/// protobuf-c's `ProtobufCBinaryData`: a length and a pointer, in that order.
+/// Length-prefixed byte slice view for binary RPC field copy helpers.
 pub const BinaryData = extern struct {
     len: usize,
     data: ?[*]const u8,

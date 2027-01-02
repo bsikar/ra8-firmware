@@ -1,183 +1,340 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI-compatible NetX Duo control-block layouts, constants, shared ThreadX
-//! bindings (re-exported from `tx_types`), and Zig runtime/driver facade.
+//! Native Zig `ra8_tcpip` runtime types, link-driver contracts, and high-level
+//! `PacketPool` / `IpStack` / `TcpSocket` / `UdpSocket` / `DhcpClient` / `IcmpClient` facade.
 
-pub const tx = @import("tx_types");
+const std = @import("std");
 const fw_wifi = @import("fw_wifi");
 
+pub const rtos = @import("rtos_sync.zig");
 pub const net_pool = @import("net_pool.zig");
 pub const net_ip = @import("net_ip.zig");
 pub const net_sock = @import("net_sock.zig");
-pub const ether_common = @import("nx_ether_common.zig");
+pub const ether_common = @import("eth_driver_common.zig");
 pub const ipif = @import("ipif_core.zig");
 pub const ipif_wifi = @import("ra8_ipif_wifi.zig");
-pub const driver_c6 = @import("nx_ether_driver_c6.zig");
-pub const driver_ra8_eth = @import("nx_ether_driver_ra8_eth.zig");
-pub const driver_netif = @import("nx_ether_driver_netif.zig");
-pub const glue_c6 = @import("nx_ether_driver_netif_glue_c6.zig");
-pub const glue_net_pal = @import("nx_ether_driver_netif_glue_net_pal.zig");
+pub const driver_c6 = @import("eth_driver_c6.zig");
+pub const driver_ra8_eth = @import("eth_driver_ra8.zig");
+pub const driver_netif = @import("eth_driver_netif.zig");
+pub const glue_c6 = @import("eth_driver_netif_glue_c6.zig");
+pub const glue_net_pal = @import("eth_driver_netif_glue_net_pal.zig");
 
-pub const NX_SUCCESS: u32 = 0x00;
-pub const NX_NO_PACKET: u32 = 0x01;
-pub const NX_PTR_ERROR: u32 = 0x07;
-pub const NX_SIZE_ERROR: u32 = 0x09;
-pub const NX_CALLER_ERROR: u32 = 0x11;
-pub const NX_NOT_ENABLED: u32 = 0x14;
-pub const NX_NOT_BOUND: u32 = 0x24;
-pub const NX_NOT_CONNECTED: u32 = 0x38;
-pub const NX_WINDOW_OVERFLOW: u32 = 0x39;
-pub const NX_NOT_SUCCESSFUL: u32 = 0x43;
-
-pub const NX_TRUE: u32 = 1;
-pub const NX_FALSE: u32 = 0;
-pub const NX_WAIT_FOREVER: usize = 0xFFFF_FFFF;
-pub const NX_NO_WAIT: usize = 0;
-
-pub const NX_IP_INITIALIZE_DONE: usize = 0x0001;
-pub const NX_IP_ADDRESS_RESOLVED: usize = 0x0004;
-pub const NX_IP_LINK_ENABLED: usize = 0x0008;
-pub const NX_IP_ARP_ENABLED: usize = 0x0010;
-pub const NX_IP_UDP_ENABLED: usize = 0x0020;
-pub const NX_IP_TCP_ENABLED: usize = 0x0040;
-
-pub const NX_LINK_INITIALIZE: u32 = 1;
-pub const NX_LINK_UNINITIALIZE: u32 = 2;
-pub const NX_LINK_ENABLE: u32 = 3;
-pub const NX_LINK_DISABLE: u32 = 4;
-pub const NX_LINK_PACKET_SEND: u32 = 5;
-pub const NX_LINK_PACKET_BROADCAST: u32 = 6;
-pub const NX_LINK_ARP_SEND: u32 = 7;
-pub const NX_LINK_ARP_RESPONSE_SEND: u32 = 8;
-pub const NX_LINK_RARP_SEND: u32 = 9;
-pub const NX_LINK_INTERFACE_ATTACH: u32 = 12;
-pub const NX_LINK_INTERFACE_DETACH: u32 = 13;
-pub const NX_LINK_SET_PHYSICAL_ADDRESS: u32 = 14;
-pub const NX_LINK_GET_STATUS: u32 = 16;
-
-pub const NX_POOL_ID: usize = 0x5041_434B;
-pub const NX_TCP_ID: usize = 0x5443_5020;
-pub const NX_UDP_ID: usize = 0x5544_5020;
-pub const NX_DHCP_ID: usize = 0x4448_4350;
-
-pub const NxPacket = extern struct {
-    nx_packet_pool_owner: ?*NxPacketPool = null,
-    nx_packet_queue_next: ?*NxPacket = null,
-    nx_packet_next: ?*NxPacket = null,
-    nx_packet_last: ?*NxPacket = null,
-    nx_packet_prepend_ptr: ?[*]u8 = null,
-    nx_packet_append_ptr: ?[*]u8 = null,
-    nx_packet_data_start: ?[*]u8 = null,
-    nx_packet_data_end: ?[*]u8 = null,
-    _nx_packet_hdr_pad: usize = 0,
-    nx_packet_length: usize = 0,
-    nx_packet_address: extern union {
-        nx_packet_interface_ptr: ?*NxInterface,
-        _align: usize,
-    } = .{ ._align = 0 },
-    _nx_packet_tail: [4]usize = @splat(0),
+pub const NetError = error{
+    NoPacket,
+    InvalidArg,
+    InvalidSize,
+    NotEnabled,
+    NotBound,
+    NotConnected,
+    WindowOverflow,
+    Timeout,
+    Failed,
+    Busy,
+    NoMemory,
 };
 
-pub const NxPacketPool = extern struct {
-    nx_packet_pool_id: usize = 0,
-    nx_packet_pool_name: ?[*:0]u8 = null,
-    nx_packet_pool_available: usize = 0,
-    nx_packet_pool_total: usize = 0,
-    nx_packet_pool_payload_size: usize = 0,
-    nx_packet_pool_start: ?[*]u8 = null,
-    nx_packet_pool_size: usize = 0,
-    nx_packet_pool_available_list: ?*NxPacket = null,
-    _nx_packet_pool_pad: [7]usize = @splat(0),
-};
+pub const wait_forever: usize = std.math.maxInt(usize);
+pub const no_wait: usize = 0;
 
-pub const NxInterface = extern struct {
-    nx_interface_physical_address_msw: usize = 0,
-    nx_interface_physical_address_lsw: usize = 0,
-    nx_interface_ip_mtu_size: usize = 1500,
-    nx_interface_address_mapping_needed: u32 = 1,
-    nx_interface_link_up: u32 = 0,
-    _nx_interface_pad: [3]usize = @splat(0),
-};
+pub const IpStatus = packed struct(u32) {
+    initialized: bool = false,
+    address_resolved: bool = false,
+    link_enabled: bool = false,
+    arp_enabled: bool = false,
+    udp_enabled: bool = false,
+    tcp_enabled: bool = false,
+    _reserved: u26 = 0,
 
-pub const NxIp = extern struct {
-    nx_ip_default_packet_pool: ?*NxPacketPool = null,
-    nx_ip_interface: [2]NxInterface = @splat(.{}),
-    _nx_ip_reserved: [if (@sizeOf(usize) == 4) (3796 - @sizeOf(usize) - 2 * @sizeOf(NxInterface)) else 3700]u8 = @splat(0),
-};
-
-pub const NxIpDriver = extern struct {
-    nx_ip_driver_command: u32 = 0,
-    nx_ip_driver_ptr: ?*NxIp = null,
-    nx_ip_driver_packet: ?*NxPacket = null,
-    nx_ip_driver_interface: ?*NxInterface = null,
-    nx_ip_driver_physical_address_msw: usize = 0,
-    nx_ip_driver_physical_address_lsw: usize = 0,
-    nx_ip_driver_return_ptr: ?*usize = null,
-    nx_ip_driver_status: u32 = 0,
-};
-
-pub const NxTcpSocket = extern struct {
-    nx_tcp_socket_id: usize = 0,
-    _nx_tcp_socket_reserved: [if (@sizeOf(usize) == 4) (316 - @sizeOf(usize)) else 512]u8 = @splat(0),
-};
-
-pub const NxUdpSocket = extern struct {
-    nx_udp_socket_id: usize = 0,
-    _nx_udp_socket_reserved: [256]u8 = @splat(0),
-};
-
-pub const NxDhcp = extern struct {
-    nx_dhcp_id: usize = 0,
-    _nx_dhcp_reserved: [if (@sizeOf(usize) == 4) (8020 - @sizeOf(usize)) else 8192]u8 = @splat(0),
-};
-
-comptime {
-    if (@sizeOf(usize) == 4) {
-        if (@sizeOf(NxPacket) != 60) @compileError("NxPacket 32-bit size != 60");
-        if (@offsetOf(NxPacket, "nx_packet_length") != 36) @compileError("nx_packet_length offset != 36");
-        if (@sizeOf(NxPacketPool) != 60) @compileError("NxPacketPool 32-bit size != 60");
-        if (@sizeOf(NxIp) != 3796) @compileError("NxIp 32-bit size != 3796");
-        if (@sizeOf(NxTcpSocket) != 316) @compileError("NxTcpSocket 32-bit size != 316");
-        if (@sizeOf(NxDhcp) != 8020) @compileError("NxDhcp 32-bit size != 8020");
+    pub fn satisfies(self: IpStatus, needed: IpStatus) bool {
+        const cur_bits: u32 = @bitCast(self);
+        const need_bits: u32 = @bitCast(needed);
+        return (cur_bits & need_bits) == need_bits;
     }
-}
+};
 
-pub const NX_IP_NORMAL: usize = 0;
-pub const NX_FRAGMENT_OKAY: usize = 0;
-pub const NX_RECEIVE_PACKET: u32 = 2;
+pub const LinkCommand = enum(u8) {
+    initialize,
+    uninitialize,
+    enable,
+    disable,
+    send_ipv4,
+    send_broadcast,
+    send_arp,
+    send_arp_response,
+    send_rarp,
+    multicast_join,
+    multicast_leave,
+    interface_attach,
+    interface_detach,
+    set_physical_address,
+    deferred_rx,
+    get_status,
+};
 
-pub const NX_LINK_MULTICAST_JOIN: u32 = 10;
-pub const NX_LINK_MULTICAST_LEAVE: u32 = 11;
-pub const NX_LINK_DEFERRED_PROCESSING: u32 = 15;
+pub const AddressInfo = struct {
+    ip: u32 = 0,
+    mask: u32 = 0,
+};
 
-// Single canonical ThreadX ABI types/constants/externs from `tx_types`
-pub const ULONG = tx.ULONG;
-pub const UINT = tx.UINT;
-pub const CHAR = tx.CHAR;
-pub const TX_SUCCESS = tx.TX_SUCCESS;
-pub const TX_INHERIT = tx.TX_INHERIT;
-pub const TX_NO_TIME_SLICE = tx.TX_NO_TIME_SLICE;
-pub const TX_AUTO_START = tx.TX_AUTO_START;
-pub const TX_WAIT_FOREVER = tx.TX_WAIT_FOREVER;
-pub const TxTimerInternal = tx.TxTimerInternal;
-pub const TxThread = tx.TxThread;
-pub const TxMutex = tx.TxMutex;
+pub const PeerEndpoint = struct {
+    ip: u32 = 0,
+    port: u16 = 0,
+};
 
-pub const _tx_thread_create = tx._tx_thread_create;
-pub const _txe_thread_create = tx._txe_thread_create;
-pub const _tx_thread_terminate = tx._tx_thread_terminate;
-pub const _tx_thread_delete = tx._tx_thread_delete;
-pub const _tx_thread_sleep = tx._tx_thread_sleep;
-pub const _tx_mutex_create = tx._tx_mutex_create;
-pub const _txe_mutex_create = tx._txe_mutex_create;
-pub const _tx_mutex_delete = tx._tx_mutex_delete;
-pub const _tx_mutex_get = tx._tx_mutex_get;
-pub const _tx_mutex_put = tx._tx_mutex_put;
-pub const setAppDefine = tx.setAppDefine;
-pub const _tx_initialize_kernel_enter = tx._tx_initialize_kernel_enter;
+pub const IpConfig = struct {
+    name: []const u8 = "ip",
+    ip_address: u32 = 0,
+    subnet_mask: u32 = 0,
+    pool: *PacketPool,
+    driver: LinkDriverFn,
+    worker_stack: ?[]u8 = null,
+    worker_priority: u32 = 4,
+};
 
-pub const NxNetifBackendOps = extern struct {
+pub const TcpSocketConfig = struct {
+    name: []const u8 = "tcp",
+    recv_window: usize = 4096,
+    ttl: u8 = 64,
+};
+
+pub const UdpSocketConfig = struct {
+    name: []const u8 = "udp",
+    queue_max: usize = 4,
+    ttl: u8 = 64,
+};
+
+pub const Packet = struct {
+    pool_owner: ?*PacketPool = null,
+    queue_next: ?*Packet = null,
+    next: ?*Packet = null,
+    last: ?*Packet = null,
+    prepend_ptr: ?[*]u8 = null,
+    append_ptr: ?[*]u8 = null,
+    data_start: ?[*]u8 = null,
+    data_end: ?[*]u8 = null,
+    length: usize = 0,
+    iface: ?*NetInterface = null,
+
+    pub fn len(self: *const Packet) usize {
+        return self.length;
+    }
+
+    pub fn append(self: *Packet, data: []const u8) NetError!void {
+        return packetAppend(self, data);
+    }
+
+    pub fn extractOffset(self: *const Packet, offset: usize, dst: []u8) NetError!usize {
+        return net_pool.extractOffset(self, offset, dst);
+    }
+
+    pub fn retrieve(self: *const Packet, dst: []u8) NetError!usize {
+        return net_pool.retrieve(self, dst);
+    }
+
+    pub fn release(self: *Packet) NetError!void {
+        return packetRelease(self);
+    }
+
+    pub fn transmitRelease(self: *Packet) NetError!void {
+        return packetTransmitRelease(self);
+    }
+};
+
+pub const PacketPool = struct {
+    magic: u32 = 0,
+    name: []const u8 = "",
+    available: usize = 0,
+    total: usize = 0,
+    payload_size: usize = 0,
+    start: ?[*]u8 = null,
+    size: usize = 0,
+    available_list: ?*Packet = null,
+
+    pub fn init(self: *PacketPool, name: []const u8, payload_size: usize, memory: []u8) NetError!void {
+        return net_pool.init(self, name, payload_size, memory);
+    }
+
+    pub fn deinit(self: *PacketPool) NetError!void {
+        return net_pool.deinit(self);
+    }
+
+    pub fn allocate(self: *PacketPool) NetError!*Packet {
+        return packetAllocate(self);
+    }
+};
+
+pub const NetInterface = struct {
+    mac: [6]u8 = @splat(0),
+    mtu: usize = 1500,
+    address_mapping_needed: bool = true,
+    link_up: bool = false,
+};
+
+pub const IpStack = struct {
+    default_pool: ?*PacketPool = null,
+    interfaces: [2]NetInterface = @splat(.{}),
+
+    pub fn init(self: *IpStack, cfg: IpConfig) NetError!void {
+        return net_ip.init(self, cfg);
+    }
+
+    pub fn deinit(self: *IpStack) NetError!void {
+        return net_ip.deinit(self);
+    }
+
+    pub fn getAddress(self: *const IpStack) NetError!AddressInfo {
+        return net_ip.getAddress(self);
+    }
+
+    pub fn setGateway(self: *IpStack, gw: u32) NetError!void {
+        return net_ip.setGateway(self, gw);
+    }
+
+    pub fn getGateway(self: *const IpStack) NetError!u32 {
+        return net_ip.getGateway(self);
+    }
+
+    pub fn setMac(self: *IpStack, iface_idx: usize, mac: [6]u8) NetError!void {
+        return net_ip.setMac(self, iface_idx, mac);
+    }
+
+    pub fn waitStatus(self: *const IpStack, needed: IpStatus, wait_ticks: usize) NetError!IpStatus {
+        return net_ip.waitStatus(self, needed, wait_ticks);
+    }
+
+    pub fn enableArp(self: *IpStack, cache_bytes: usize) NetError!void {
+        return net_ip.enableArp(self, cache_bytes);
+    }
+
+    pub fn enableUdp(self: *IpStack) NetError!void {
+        return net_ip.enableUdp(self);
+    }
+
+    pub fn enableTcp(self: *IpStack) NetError!void {
+        return net_ip.enableTcp(self);
+    }
+
+    pub fn enableIcmp(self: *IpStack) NetError!void {
+        return net_ip.enableIcmp(self);
+    }
+
+    pub fn ping(self: *IpStack, target_ip: u32, payload: []const u8, wait_ticks: usize) NetError!?*Packet {
+        return net_ip.ping(self, target_ip, payload, wait_ticks);
+    }
+};
+
+pub const LinkRequest = struct {
+    command: LinkCommand = .initialize,
+    ip: ?*IpStack = null,
+    packet: ?*Packet = null,
+    iface: ?*NetInterface = null,
+    dst_mac: [6]u8 = @splat(0),
+    link_up_out: ?*bool = null,
+    ok: bool = false,
+};
+
+pub const LinkDriverFn = *const fn (*LinkRequest) void;
+
+pub const TcpSocket = struct {
+    magic: u32 = 0,
+
+    pub fn init(self: *TcpSocket, ip: *IpStack, cfg: TcpSocketConfig) NetError!void {
+        return net_sock.tcpInit(self, ip, cfg);
+    }
+
+    pub fn deinit(self: *TcpSocket) NetError!void {
+        return net_sock.tcpDeinit(self);
+    }
+
+    pub fn bindClient(self: *TcpSocket, port: u16) NetError!void {
+        return net_sock.tcpBindClient(self, port);
+    }
+
+    pub fn connect(self: *TcpSocket, server_ip: u32, server_port: u16, wait_ticks: usize) NetError!void {
+        return net_sock.tcpConnect(self, server_ip, server_port, wait_ticks);
+    }
+
+    pub fn listen(self: *TcpSocket, ip: *IpStack, port: u16, backlog: u32) NetError!void {
+        return net_sock.tcpListen(self, ip, port, backlog);
+    }
+
+    pub fn accept(self: *TcpSocket, wait_ticks: usize) NetError!void {
+        return net_sock.tcpAccept(self, wait_ticks);
+    }
+
+    pub fn unaccept(self: *TcpSocket) NetError!void {
+        return net_sock.tcpUnaccept(self);
+    }
+
+    pub fn relisten(self: *TcpSocket, port: u16) NetError!void {
+        return net_sock.tcpRelisten(self, port);
+    }
+
+    pub fn send(self: *TcpSocket, pkt: *Packet, wait_ticks: usize) NetError!void {
+        return net_sock.tcpSend(self, pkt, wait_ticks);
+    }
+
+    pub fn sendOwned(self: *TcpSocket, pkt_ptr: *?*Packet, wait_ticks: usize) NetError!void {
+        return net_sock.tcpSendOwned(self, pkt_ptr, wait_ticks);
+    }
+
+    pub fn receive(self: *TcpSocket, wait_ticks: usize) NetError!*Packet {
+        return net_sock.tcpReceive(self, wait_ticks);
+    }
+
+    pub fn disconnect(self: *TcpSocket, wait_ticks: usize) NetError!void {
+        return net_sock.tcpDisconnect(self, wait_ticks);
+    }
+
+    pub fn peerInfo(self: *const TcpSocket) NetError!PeerEndpoint {
+        return net_sock.tcpPeerInfo(self);
+    }
+};
+
+pub const UdpSocket = struct {
+    magic: u32 = 0,
+
+    pub fn init(self: *UdpSocket, ip: *IpStack, cfg: UdpSocketConfig) NetError!void {
+        return net_sock.udpInit(self, ip, cfg);
+    }
+
+    pub fn deinit(self: *UdpSocket) NetError!void {
+        return net_sock.udpDeinit(self);
+    }
+};
+
+pub const DhcpClient = struct {
+    magic: u32 = 0,
+
+    pub fn init(self: *DhcpClient, ip: *IpStack, name: []const u8) NetError!void {
+        return net_ip.dhcpInit(self, ip, name);
+    }
+
+    pub fn start(self: *DhcpClient) NetError!void {
+        return net_ip.dhcpStart(self);
+    }
+
+    pub fn stop(self: *DhcpClient) NetError!void {
+        return net_ip.dhcpStop(self);
+    }
+
+    pub fn deinit(self: *DhcpClient) NetError!void {
+        return net_ip.dhcpDeinit(self);
+    }
+
+    pub fn serverAddress(self: *const DhcpClient) NetError!u32 {
+        return net_ip.dhcpServerAddress(self);
+    }
+};
+
+pub const IcmpClient = struct {
+    pub fn ping(ip: *IpStack, target_ip: u32, payload: []const u8, wait_ticks: usize) NetError!?*Packet {
+        return net_ip.ping(ip, target_ip, payload, wait_ticks);
+    }
+};
+
+pub const NetifBackendOps = struct {
     open: ?*const fn (?[*]const u8) u16 = null,
     close: ?*const fn () void = null,
     link_up: ?*const fn () bool = null,
@@ -187,13 +344,13 @@ pub const NxNetifBackendOps = extern struct {
 pub const ra8_ipif_name_max: usize = 32;
 pub const ra8_ipif_pkt_payload_min: u32 = 1520;
 
-pub const Ra8IpifCfg = extern struct {
+pub const Ra8IpifCfg = struct {
     name: ?[*:0]const u8 = null,
-    driver: ?*const fn (?*NxIpDriver) void = null,
-    pool_mem: ?*anyopaque = null,
+    driver: ?LinkDriverFn = null,
+    pool_mem: ?[*]u8 = null,
     pool_bytes: u32 = 0,
     pkt_payload: u32 = 0,
-    ip_stack: ?*anyopaque = null,
+    ip_stack: ?[*]u8 = null,
     ip_stack_bytes: u32 = 0,
     ip_prio: u32 = 0,
     arp_cache: ?*anyopaque = null,
@@ -205,33 +362,33 @@ pub const Ra8IpifCfg = extern struct {
     dhcp_wait_ms: u32 = 0,
 };
 
-pub const Ra8Ipif = extern struct {
-    pool: NxPacketPool = .{},
-    ip: NxIp = .{},
-    dhcp: NxDhcp = .{},
-    pool_name: [ra8_ipif_name_max]CHAR = @splat(0),
-    ip_name: [ra8_ipif_name_max]CHAR = @splat(0),
-    dhcp_name: [ra8_ipif_name_max]CHAR = @splat(0),
+pub const Ra8Ipif = struct {
+    pool: PacketPool = .{},
+    ip: IpStack = .{},
+    dhcp: DhcpClient = .{},
+    pool_name: [ra8_ipif_name_max]u8 = @splat(0),
+    ip_name: [ra8_ipif_name_max]u8 = @splat(0),
+    dhcp_name: [ra8_ipif_name_max]u8 = @splat(0),
     dhcp_wait_ms: u32 = 0,
     up: bool = false,
     dhcp_started: bool = false,
 };
 
-pub const Ra8IpifWifi = extern struct {
+pub const Ra8IpifWifi = struct {
     ipif: ?*Ra8Ipif = null,
     cfg: ?*const Ra8IpifCfg = null,
     link: ?*anyopaque = null,
 };
 
-/// Optional test hooks allowing isolated driver unit tests without C symbol overrides.
+/// Optional test hooks allowing isolated driver unit tests without link-time symbol overrides.
 pub const Hooks = struct {
-    packet_allocate: ?*const fn (?*NxPacketPool, ?*?*NxPacket, u32, usize) u32 = null,
-    packet_data_append: ?*const fn (?*NxPacket, ?*anyopaque, usize, ?*NxPacketPool, usize) u32 = null,
-    packet_release: ?*const fn (?*NxPacket) u32 = null,
-    packet_transmit_release: ?*const fn (?*NxPacket) u32 = null,
-    ip_deferred_receive: ?*const fn (?*NxIp, ?*NxPacket) void = null,
-    arp_deferred_receive: ?*const fn (?*NxIp, ?*NxPacket) void = null,
-    rarp_deferred_receive: ?*const fn (?*NxIp, ?*NxPacket) void = null,
+    packet_allocate: ?*const fn (*PacketPool) NetError!*Packet = null,
+    packet_append: ?*const fn (*Packet, []const u8) NetError!void = null,
+    packet_release: ?*const fn (*Packet) NetError!void = null,
+    packet_transmit_release: ?*const fn (*Packet) NetError!void = null,
+    ip_deferred_receive: ?*const fn (?*IpStack, *Packet) void = null,
+    arp_deferred_receive: ?*const fn (?*IpStack, *Packet) void = null,
+    rarp_deferred_receive: ?*const fn (?*IpStack, *Packet) void = null,
 };
 
 var active_hooks: Hooks = .{};
@@ -244,147 +401,70 @@ pub fn resetHooks() void {
     active_hooks = .{};
 }
 
-pub fn ipCreatedCount() ULONG {
+pub fn ipCreatedCount() usize {
     return net_ip.ip_created_count;
 }
 
-// Zig runtime bindings
-pub const nx_system_initialize = net_ip.nx_system_initialize;
-pub const _nx_system_initialize = net_ip._nx_system_initialize;
-pub const _nx_packet_pool_create = net_pool._nx_packet_pool_create;
-pub const _nxe_packet_pool_create = net_pool._nxe_packet_pool_create;
-pub const nx_packet_pool_delete = net_pool.nx_packet_pool_delete;
-pub const _nxe_packet_pool_delete = net_pool._nxe_packet_pool_delete;
-
-pub fn nx_packet_allocate(
-    pool_ptr: ?*NxPacketPool,
-    packet_ptr: ?*?*NxPacket,
-    packet_type: u32,
-    wait_option: usize,
-) u32 {
-    if (active_hooks.packet_allocate) |f| return f(pool_ptr, packet_ptr, packet_type, wait_option);
-    return net_pool.nx_packet_allocate(pool_ptr, packet_ptr, packet_type, wait_option);
+pub fn packetAllocate(pool: *PacketPool) NetError!*Packet {
+    if (active_hooks.packet_allocate) |f| return f(pool);
+    return net_pool.allocate(pool);
 }
 
-pub const _nxe_packet_allocate = net_pool._nxe_packet_allocate;
-
-pub fn nx_packet_data_append(
-    packet_ptr: ?*NxPacket,
-    data_start: ?*anyopaque,
-    data_size: usize,
-    pool_ptr: ?*NxPacketPool,
-    wait_option: usize,
-) u32 {
-    if (active_hooks.packet_data_append) |f| return f(packet_ptr, data_start, data_size, pool_ptr, wait_option);
-    return net_pool.nx_packet_data_append(packet_ptr, data_start, data_size, pool_ptr, wait_option);
+pub fn packetAppend(pkt: *Packet, data: []const u8) NetError!void {
+    if (active_hooks.packet_append) |f| return f(pkt, data);
+    return net_pool.append(pkt, data);
 }
 
-pub const _nxe_packet_data_append = net_pool._nxe_packet_data_append;
-pub const nx_packet_data_extract_offset = net_pool.nx_packet_data_extract_offset;
-pub const nx_packet_data_retrieve = net_pool.nx_packet_data_retrieve;
-pub const nx_packet_length_get = net_pool.nx_packet_length_get;
-
-pub fn nx_packet_release(packet_ptr: ?*NxPacket) u32 {
-    if (active_hooks.packet_release) |f| return f(packet_ptr);
-    return net_pool.nx_packet_release(packet_ptr);
+pub fn packetRelease(pkt: *Packet) NetError!void {
+    if (active_hooks.packet_release) |f| return f(pkt);
+    return net_pool.release(pkt);
 }
 
-pub const _nxe_packet_release = net_pool._nxe_packet_release;
-
-pub fn nx_packet_transmit_release(packet_ptr: ?*NxPacket) u32 {
-    if (active_hooks.packet_transmit_release) |f| return f(packet_ptr);
-    return net_pool.nx_packet_transmit_release(packet_ptr);
+pub fn packetReleaseOwned(pkt_ptr: *?*Packet) void {
+    if (pkt_ptr.*) |pkt| {
+        pkt_ptr.* = null;
+        packetRelease(pkt) catch {};
+    }
 }
 
-pub const _nxe_packet_transmit_release = net_pool._nxe_packet_transmit_release;
-
-pub const _nx_ip_create = net_ip._nx_ip_create;
-pub const _nxe_ip_create = net_ip._nxe_ip_create;
-pub const nx_ip_delete = net_ip.nx_ip_delete;
-pub const nx_ip_address_get = net_ip.nx_ip_address_get;
-pub const nx_ip_gateway_address_set = net_ip.nx_ip_gateway_address_set;
-pub const _nxe_ip_gateway_address_set = net_ip._nxe_ip_gateway_address_set;
-pub const nx_ip_gateway_address_get = net_ip.nx_ip_gateway_address_get;
-pub const nx_ip_interface_physical_address_set = net_ip.nx_ip_interface_physical_address_set;
-pub const _nxe_ip_interface_physical_address_set = net_ip._nxe_ip_interface_physical_address_set;
-pub const nx_ip_status_check = net_ip.nx_ip_status_check;
-pub const nx_ip_fragment_enable = net_ip.nx_ip_fragment_enable;
-pub const _nxe_ip_fragment_enable = net_ip._nxe_ip_fragment_enable;
-pub const nx_arp_enable = net_ip.nx_arp_enable;
-pub const _nxe_arp_enable = net_ip._nxe_arp_enable;
-pub const nx_udp_enable = net_ip.nx_udp_enable;
-pub const _nxe_udp_enable = net_ip._nxe_udp_enable;
-pub const nx_tcp_enable = net_ip.nx_tcp_enable;
-pub const _nxe_tcp_enable = net_ip._nxe_tcp_enable;
-pub const nx_icmp_enable = net_ip.nx_icmp_enable;
-pub const _nxe_icmp_enable = net_ip._nxe_icmp_enable;
-pub const nx_icmp_ping = net_ip.nx_icmp_ping;
-pub const _nxe_icmp_ping = net_ip._nxe_icmp_ping;
-
-pub const nx_dhcp_create = net_ip.nx_dhcp_create;
-pub const nx_dhcp_start = net_ip.nx_dhcp_start;
-pub const nx_dhcp_stop = net_ip.nx_dhcp_stop;
-pub const nx_dhcp_delete = net_ip.nx_dhcp_delete;
-pub const nx_dhcp_server_address_get = net_ip.nx_dhcp_server_address_get;
-
-pub fn _nx_ip_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) void {
-    if (active_hooks.ip_deferred_receive) |f| return f(ip_ptr, packet_ptr);
-    net_ip._nx_ip_packet_deferred_receive(ip_ptr, packet_ptr);
+pub fn packetTransmitRelease(pkt: *Packet) NetError!void {
+    if (active_hooks.packet_transmit_release) |f| return f(pkt);
+    return net_pool.transmitRelease(pkt);
 }
 
-pub fn _nx_arp_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) void {
-    if (active_hooks.arp_deferred_receive) |f| return f(ip_ptr, packet_ptr);
-    net_ip._nx_arp_packet_deferred_receive(ip_ptr, packet_ptr);
+pub fn deliverIpFrame(ip: ?*IpStack, pkt: *Packet) void {
+    if (active_hooks.ip_deferred_receive) |f| return f(ip, pkt);
+    net_ip.deliverIpFrame(ip, pkt);
 }
 
-pub fn _nx_rarp_packet_deferred_receive(ip_ptr: ?*NxIp, packet_ptr: ?*NxPacket) void {
-    if (active_hooks.rarp_deferred_receive) |f| return f(ip_ptr, packet_ptr);
-    net_ip._nx_rarp_packet_deferred_receive(ip_ptr, packet_ptr);
+pub fn deliverArpFrame(ip: ?*IpStack, pkt: *Packet) void {
+    if (active_hooks.arp_deferred_receive) |f| return f(ip, pkt);
+    net_ip.deliverArpFrame(ip, pkt);
 }
 
-pub const _nx_udp_socket_create = net_sock._nx_udp_socket_create;
-pub const _nxe_udp_socket_create = net_sock._nxe_udp_socket_create;
-pub const nx_udp_socket_delete = net_sock.nx_udp_socket_delete;
-pub const _nx_tcp_socket_create = net_sock._nx_tcp_socket_create;
-pub const _nxe_tcp_socket_create = net_sock._nxe_tcp_socket_create;
-pub const nx_tcp_socket_delete = net_sock.nx_tcp_socket_delete;
-pub const nx_tcp_client_socket_bind = net_sock.nx_tcp_client_socket_bind;
-pub const _nxe_tcp_client_socket_bind = net_sock._nxe_tcp_client_socket_bind;
-pub const nx_tcp_client_socket_connect = net_sock.nx_tcp_client_socket_connect;
-pub const _nxe_tcp_client_socket_connect = net_sock._nxe_tcp_client_socket_connect;
-pub const nx_tcp_server_socket_listen = net_sock.nx_tcp_server_socket_listen;
-pub const _nxe_tcp_server_socket_listen = net_sock._nxe_tcp_server_socket_listen;
-pub const nx_tcp_server_socket_accept = net_sock.nx_tcp_server_socket_accept;
-pub const _nxe_tcp_server_socket_accept = net_sock._nxe_tcp_server_socket_accept;
-pub const nx_tcp_server_socket_unaccept = net_sock.nx_tcp_server_socket_unaccept;
-pub const _nxe_tcp_server_socket_unaccept = net_sock._nxe_tcp_server_socket_unaccept;
-pub const nx_tcp_server_socket_relisten = net_sock.nx_tcp_server_socket_relisten;
-pub const _nxe_tcp_server_socket_relisten = net_sock._nxe_tcp_server_socket_relisten;
-pub const nx_tcp_socket_send = net_sock.nx_tcp_socket_send;
-pub const _nxe_tcp_socket_send = net_sock._nxe_tcp_socket_send;
-pub const nx_tcp_socket_receive = net_sock.nx_tcp_socket_receive;
-pub const _nxe_tcp_socket_receive = net_sock._nxe_tcp_socket_receive;
-pub const nx_tcp_socket_disconnect = net_sock.nx_tcp_socket_disconnect;
-pub const _nxe_tcp_socket_disconnect = net_sock._nxe_tcp_socket_disconnect;
-pub const nx_tcp_socket_peer_info_get = net_sock.nx_tcp_socket_peer_info_get;
-pub const _nxe_tcp_socket_peer_info_get = net_sock._nxe_tcp_socket_peer_info_get;
-
-pub const nx_ether_driver_c6 = driver_c6.nx_ether_driver_c6;
-pub fn nx_ether_driver_c6_bind(link: ?*anyopaque) void {
-    driver_c6.nx_ether_driver_c6_bind(@ptrCast(@alignCast(link)));
+pub fn deliverRarpFrame(ip: ?*IpStack, pkt: *Packet) void {
+    if (active_hooks.rarp_deferred_receive) |f| return f(ip, pkt);
+    net_ip.deliverRarpFrame(ip, pkt);
 }
-pub const nx_ether_driver_c6_set_mac = driver_c6.nx_ether_driver_c6_set_mac;
-pub const nx_ether_driver_c6_rx = driver_c6.nx_ether_driver_c6_rx;
 
-pub const nx_ether_driver_ra8_eth = driver_ra8_eth.nx_ether_driver_ra8_eth;
-pub const nx_ether_driver_ra8_eth_set_mac = driver_ra8_eth.nx_ether_driver_ra8_eth_set_mac;
+// Link drivers
+pub const eth_driver_c6 = driver_c6.ethDriverC6;
+pub fn eth_driver_c6_bind(link: ?*anyopaque) void {
+    driver_c6.bind(@ptrCast(@alignCast(link)));
+}
+pub const eth_driver_c6_set_mac = driver_c6.setMac;
+pub const eth_driver_c6_rx = driver_c6.onRx;
 
-pub const nx_ether_driver_netif = driver_netif.nx_ether_driver_netif;
-pub const nx_ether_driver_netif_bind = driver_netif.nx_ether_driver_netif_bind;
-pub const nx_ether_driver_netif_set_mac = driver_netif.nx_ether_driver_netif_set_mac;
-pub const nx_ether_driver_netif_c6_ops = glue_c6.nx_ether_driver_netif_c6_ops;
-pub const nx_ether_driver_netif_net_pal_ops = glue_net_pal.nx_ether_driver_netif_net_pal_ops;
+pub const eth_driver_ra8 = driver_ra8_eth.ethDriverRa8;
+pub const eth_driver_ra8_set_mac = driver_ra8_eth.setMac;
 
+pub const eth_driver_netif = driver_netif.ethDriverNetif;
+pub const eth_driver_netif_bind = driver_netif.bind;
+pub const eth_driver_netif_set_mac = driver_netif.setMac;
+pub const eth_driver_netif_c6_ops = glue_c6.c6Ops;
+pub const eth_driver_netif_net_pal_ops = glue_net_pal.netPalOps;
+
+// Interface bring-up helpers
 pub const ra8_ipif_up = ipif.ra8_ipif_up;
 pub fn ra8_ipif_dhcp(ipif_ptr: ?*Ra8Ipif, out: ?*anyopaque) u16 {
     return ipif.ra8_ipif_dhcp(ipif_ptr, @ptrCast(@alignCast(out)));
@@ -395,6 +475,7 @@ pub fn ra8_ipif_wifi_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const fw_wifi.Mac, out
 }
 
 test {
+    _ = net_pool;
     _ = net_ip;
     _ = net_sock;
     _ = driver_netif;

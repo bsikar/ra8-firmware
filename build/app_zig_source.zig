@@ -30,7 +30,7 @@ fn addPureZigImports(
     if (!comptime @hasDecl(root, "dependencies")) return;
     const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
 
-    if (std.mem.endsWith(u8, source, "lx_fs_backend.zig")) {
+    if (std.mem.endsWith(u8, source, "wear_fs_backend.zig")) {
         const wl_dep = workspace.dependency(b, "ra8_wear_level", dep_args);
         module.addImport("ra8_wear_level", wl_dep.module("ra8_wear_level"));
         module.addImport("ra8_wear_level_nor", wl_dep.module("ra8_wear_level_nor"));
@@ -38,7 +38,7 @@ fn addPureZigImports(
         module.addImport("fw_fs", workspace.dependency(b, "fw_fs", dep_args).module("fw_fs"));
         return;
     }
-    if (std.mem.endsWith(u8, source, "ux_dcd_ra8_usb.zig")) {
+    if (std.mem.endsWith(u8, source, "ra8_usb_dcd.zig")) {
         module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
         module.addImport("ra8_hal", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal"));
         module.addImport("ra8_regs", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_regs"));
@@ -51,7 +51,7 @@ fn addPureZigImports(
         module.addImport("usb_dcd_options", opts.createModule());
         return;
     }
-    if (std.mem.endsWith(u8, source, "ux_device_class_storage_inquiry.zig")) {
+    if (std.mem.endsWith(u8, source, "msc_inquiry.zig")) {
         module.addImport("usb_types", workspace.dependency(b, "ra8_usb_core", dep_args).module("usb_types"));
         return;
     }
@@ -64,7 +64,7 @@ fn addPureZigImports(
         module.addImport("ra8_io", workspace.dependency(b, "ra8_io", dep_args).module("ra8_io"));
         module.addImport("ra8_net_pal", workspace.dependency(b, "ra8_net_pal", dep_args).module("ra8_net_pal"));
         module.addImport("net_types", tcpip_dep.module("net_types"));
-        module.addImport("nx_ether_common", tcpip_dep.module("nx_ether_common"));
+        module.addImport("eth_driver_common", tcpip_dep.module("eth_driver_common"));
         return;
     }
     if (std.mem.startsWith(u8, source, "examples/")) {

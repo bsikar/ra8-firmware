@@ -37,13 +37,13 @@ test "dual-core CPU1 apps all have Zig entries and valid board linker script fal
     try std.testing.expect(dual_count >= 10);
 }
 
-test "only Module Manager CPU1 images carry a txm_module and board txm fragment" {
+test "only Module Manager CPU1 images carry an rtos_module and board module fragment" {
     const alloc = std.testing.allocator;
     const mod_mgr = appNamed("mod_manager_cpu1");
-    try std.testing.expectEqualStrings("mod_hello_m33", mod_mgr.cpu1.?.txm_module.?);
-    const frag = cpu1_image.txmModuleFragment(alloc, mod_mgr.board);
+    try std.testing.expectEqualStrings("mod_hello_m33", mod_mgr.cpu1.?.rtos_module.?);
+    const frag = cpu1_image.rtosModuleFragment(alloc, mod_mgr.board);
     defer alloc.free(frag);
-    try std.testing.expectEqualStrings("libs/boards/ra8_board_ek_ra8d2/ld/txm_module_cpu1.ld", frag);
+    try std.testing.expectEqualStrings("libs/boards/ra8_board_ek_ra8d2/ld/fw_module_cpu1.ld", frag);
 }
 
 test "RA8P1 ping-pong pairs link CPU1 from ra8_board_ra8p1" {

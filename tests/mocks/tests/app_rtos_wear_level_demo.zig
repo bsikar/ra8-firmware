@@ -13,8 +13,8 @@ const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
 
 const sys_oscsf_all_ready: u8 = 0xFF;
-const test_lx_baud: u32 = 115200;
-const test_lx_burnin_iters: u8 = 5;
+const test_wl_baud: u32 = 115200;
+const test_wl_burnin_iters: u8 = 5;
 
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
@@ -35,18 +35,18 @@ test "rtos_wear_level_demo: pre-kernel CGC + SysTick" {
 test "rtos_wear_level_demo: console init at 115200" {
     resetWorld();
     try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
-    try std.testing.expectEqual(err.ok, board.abi.ra8_board_uart_console_init(test_lx_baud));
+    try std.testing.expectEqual(err.ok, board.abi.ra8_board_uart_console_init(test_wl_baud));
 }
 
 // MC/DC: Decision `ra8_board_uart_console_write != ra8_ok` (ok-loop vector).
 test "rtos_wear_level_demo: console heartbeat N iterations" {
     resetWorld();
     try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
-    try std.testing.expectEqual(err.ok, board.abi.ra8_board_uart_console_init(test_lx_baud));
+    try std.testing.expectEqual(err.ok, board.abi.ra8_board_uart_console_init(test_wl_baud));
     const heartbeat = "[lx] cycle\r\n";
     const sci_reg = soc.sci.ra8_sci(@intCast(defs.ra8_board_uart_console_sci_channel));
     var i: u8 = 0;
-    while (i < test_lx_burnin_iters) : (i += 1) {
+    while (i < test_wl_burnin_iters) : (i += 1) {
         sci_reg.?.CSR = @as(u32, 1) << @intCast(soc.sci.ra8_sci_csr_bit_tdre);
         try std.testing.expectEqual(
             err.ok,

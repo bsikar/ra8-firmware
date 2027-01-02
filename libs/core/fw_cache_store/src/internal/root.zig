@@ -5,13 +5,13 @@
 //! the CRC-32 that seals it, the free-run allocator over the live index and the
 //! sector arithmetic the streaming reader walks.
 //!
-//! Nothing here touches LevelX, the staging buffer or the C ABI. Every function
+//! Nothing here touches the wear-leveling layer, the staging buffer or hardware. Every function
 //! is total over its arguments, which is what lets the allocator and the read
 //! splitter be tested without a medium.
 
 const std = @import("std");
 
-/// LevelX logical-sector size.
+/// Logical sector size in bytes.
 pub const sector_bytes: u32 = 512;
 /// Longest run the 16-bit `sector_count` field carries.
 pub const max_run: u32 = 0xFFFF;

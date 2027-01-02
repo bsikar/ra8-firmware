@@ -3,7 +3,7 @@
 //!
 //! Join the bench Wi-Fi over the ESP32-C6 and obtain an IP by DHCP.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const std = @import("std");
 const net_prov = @import("network_provision");
 const core = @import("fw_core");
@@ -16,10 +16,6 @@ const con = @import("c6_join_console.zig");
 const net = @import("c6_join_net.zig");
 
 pub const panic = std.debug.no_panic;
-
-const TxThread = extern struct {
-    words: [44]u32 = @splat(0),
-};
 
 const Ra8EspHostedPortCfg = extern struct {
     pclk_hz: u32 = 0,
@@ -121,10 +117,6 @@ const c6_join_arena_bytes: usize = 4096;
 const c6_join_assoc_tries: u32 = 200;
 const c6_join_assoc_gap_ms: u32 = 50;
 
-const TX_SUCCESS: u32 = 0;
-const TX_NO_TIME_SLICE: u32 = 0;
-const TX_AUTO_START: u32 = 1;
-
 fn provisionConsoleWrite(data: [*]const u8, len: usize) u16 {
     return board.console.write(data[0..len]);
 }
@@ -164,8 +156,8 @@ fn fw_c6link_sta_cfg_set(cfg: *Ra8C6linkStaCfg, ssid: [*]const u8, pass: [*]cons
 fn fw_c6link_wifi_join(link: *Ra8C6link, cfg: *const Ra8C6linkStaCfg) u16 {
     return c6link.abi.fw_c6link_wifi_join(link, cfg);
 }
-fn nx_ether_driver_c6_rx(ctx: ?*anyopaque, frame: [*]const u8, len: u16) void {
-    nt.nx_ether_driver_c6_rx(ctx, frame, len);
+fn eth_driver_c6_rx(ctx: ?*anyopaque, frame: [*]const u8, len: u16) void {
+    nt.eth_driver_c6_rx(ctx, frame, len);
 }
 fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) u16 {
     return net_prov.ra8_net_provision_receive(@ptrCast(uart), timeout_ms, @ptrCast(out));
@@ -177,8 +169,7 @@ fn ra8_net_provision_clear(credentials: *Ra8NetCredentials) void {
 var cpuclk_hz: u32 = 0;
 var pclka_hz_val: u32 = 0;
 var init_err: u16 = not_initialized;
-var worker = TxThread{};
-var worker_name = "c6_wifi_join".*;
+var worker: rtos_rt.Thread = .{};
 var worker_stack: [c6_join_worker_stack]u8 align(8) = @splat(0);
 var arena_val: [c6_join_arena_bytes]u8 align(8) = @splat(0);
 var link_val = Ra8C6link{};
@@ -236,7 +227,7 @@ fn c6JoinOpenLink() u16 {
     cfg.arena = &arena_val;
     cfg.arena_bytes = arena_val.len;
     cfg.event_cb = c6JoinOnEvent;
-    cfg.rx_cb = nx_ether_driver_c6_rx;
+    cfg.rx_cb = eth_driver_c6_rx;
     cfg.cb_ctx = null;
     return fw_c6link_open(&link_val, &cfg);
 }
@@ -271,7 +262,7 @@ fn c6JoinWaitConnected() bool {
         _ = fw_c6link_poll(&link_val, ra8_c6link_announce_transfers, &stats);
         if (@as(*const volatile u8, &connected).* != 0) return true;
         if (@as(*const volatile u8, &disconnected).* != 0) return false;
-        _ = tx_rt._tx_thread_sleep(c6_join_assoc_gap_ms);
+        rtos_rt.sleepTicks(c6_join_assoc_gap_ms);
     }
     return false;
 }
@@ -341,11 +332,11 @@ fn c6JoinPhaseIp(mac: *const con.Ra8C6linkMac) bool {
 fn c6JoinHeartbeat(passed: bool) noreturn {
     while (true) {
         con.c6_join_puts(if (passed) "c6_join: alive PASS\r\n" else "c6_join: alive FAIL\r\n");
-        _ = tx_rt._tx_thread_sleep(c6_join_heartbeat_ms);
+        rtos_rt.sleepTicks(c6_join_heartbeat_ms);
     }
 }
 
-fn c6JoinWorkerEntry(thread_input: u32) void {
+fn c6JoinWorkerEntry(thread_input: usize) void {
     _ = thread_input;
     con.c6_join_puts("c6_join: port_init=");
     con.c6_join_puts(core.err.toStr(init_err));
@@ -384,7 +375,7 @@ fn c6JoinWorkerEntry(thread_input: u32) void {
     c6JoinHeartbeat(ok);
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = pclka_hz_val,
@@ -393,17 +384,17 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     init_err = ra8_esp_hosted_port_init(&cfg);
-    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&worker)), &worker_name, @ptrCast(&c6JoinWorkerEntry), 0, &worker_stack, worker_stack.len, c6_join_worker_prio, c6_join_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    worker.spawn(.{ .name = "c6_join", .entry = &c6JoinWorkerEntry, .stack = &worker_stack, .priority = c6_join_worker_prio }) catch {
         con.c6_join_puts("c6_join: worker thread creation failed\r\n");
-    }
+    };
 }
 
 pub fn main() void {
     c6JoinSetupOrHalt();
     hal.isr.enableGlobals();
     con.c6_join_print_banner(cpuclk_hz, pclka_hz_val);
-    con.c6_join_puts("c6_join: entering ThreadX; port init runs from tx_application_define\r\n");
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    con.c6_join_puts("c6_join: entering fw_rtos\r\n");
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     c6JoinPanicHalt();
 }

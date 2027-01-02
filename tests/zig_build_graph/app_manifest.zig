@@ -38,8 +38,8 @@ test "app.zon schema parses all ra8_add_app keywords and round-trips through ren
         .trust_zone = true,
         .cmse_implib = "app_implib.o",
         .zig_main = "src/main.zig",
-        .txm_module = "hello",
-        .txm_manager = true,
+        .rtos_module = "hello",
+        .rtos_mod_manager = true,
         .fwapp_module = "setup",
         .fwapp_modules = &.{ "a", "b" },
     };

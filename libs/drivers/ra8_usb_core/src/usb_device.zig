@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USBX device-stack C ABI (`_ux_device_stack_*`): framework storage,
+//! Native Zig USB device stack (`usb_device`): framework storage,
 //! class registration, Chapter 9 EP0 control dispatch, configuration
-//! activation/teardown, and endpoint transfer forwarding via `UX_SLAVE_DCD`.
+//! activation/teardown, and endpoint transfer forwarding via `usb_types.Dcd`.
 
 const std = @import("std");
 const req_get_status: u8 = 0;
@@ -26,26 +26,24 @@ const desc_endpoint: u8 = 0x05;
 const desc_qualifier: u8 = 0x06;
 const desc_other_speed: u8 = 0x07;
 
-var sem_name = "ux_ep_sem".*;
-
 fn le16(p: []const u8) u16 {
     return std.mem.readInt(u16, p[0..2], .little);
 }
 
-fn activeFramework(slave: *t.UxSystemSlave) ?[]const u8 {
-    if (slave.ux_system_slave_device_framework) |p| {
-        if (slave.ux_system_slave_device_framework_length > 0) {
-            return p[0..slave.ux_system_slave_device_framework_length];
+fn activeFramework(slave: *t.DeviceSystem) ?[]const u8 {
+    if (slave.device_framework) |p| {
+        if (slave.device_framework_len > 0) {
+            return p[0..slave.device_framework_len];
         }
     }
-    if (slave.ux_system_slave_device_framework_full_speed) |p| {
-        if (slave.ux_system_slave_device_framework_length_full_speed > 0) {
-            return p[0..slave.ux_system_slave_device_framework_length_full_speed];
+    if (slave.device_framework_fs) |p| {
+        if (slave.device_framework_fs_len > 0) {
+            return p[0..slave.device_framework_fs_len];
         }
     }
-    if (slave.ux_system_slave_device_framework_high_speed) |p| {
-        if (slave.ux_system_slave_device_framework_length_high_speed > 0) {
-            return p[0..slave.ux_system_slave_device_framework_length_high_speed];
+    if (slave.device_framework_hs) |p| {
+        if (slave.device_framework_hs_len > 0) {
+            return p[0..slave.device_framework_hs_len];
         }
     }
     return null;
@@ -95,18 +93,18 @@ fn findConfigByValue(fw: []const u8, cfg_val: u8) ?[]const u8 {
     return findDescriptor(fw, desc_config, 0);
 }
 
-fn buildStringDescriptor(slave: *t.UxSystemSlave, str_index: u8, out: []u8) ?usize {
+fn buildStringDescriptor(slave: *t.DeviceSystem, str_index: u8, out: []u8) ?usize {
     if (str_index == 0) {
-        const lang = slave.ux_system_slave_language_id_framework orelse return null;
-        if (slave.ux_system_slave_language_id_framework_length < 2 or out.len < 4) return null;
+        const lang = slave.language_id_framework orelse return null;
+        if (slave.language_id_framework_len < 2 or out.len < 4) return null;
         out[0] = 4;
         out[1] = desc_string;
         out[2] = lang[0];
         out[3] = lang[1];
         return 4;
     }
-    const fw_ptr = slave.ux_system_slave_string_framework orelse return null;
-    const fw = fw_ptr[0..slave.ux_system_slave_string_framework_length];
+    const fw_ptr = slave.string_framework orelse return null;
+    const fw = fw_ptr[0..slave.string_framework_len];
     var pos: usize = 0;
     while (fw.len - pos >= 4) {
         const idx = fw[pos + 2];
@@ -129,65 +127,65 @@ fn buildStringDescriptor(slave: *t.UxSystemSlave, str_index: u8, out: []u8) ?usi
     return null;
 }
 
-fn findClass(slave: *t.UxSystemSlave, cfg_val: u8, iface_num: u8) ?*t.UxSlaveClass {
-    const arr = slave.ux_system_slave_class_array orelse return null;
+fn findClass(slave: *t.DeviceSystem, cfg_val: u8, iface_num: u8) ?*t.Class {
+    const arr = slave.class_array orelse return null;
     var i: usize = 0;
-    while (i < slave.ux_system_slave_max_class) : (i += 1) {
-        if (arr[i].ux_slave_class_status != 0 and
-            arr[i].ux_slave_class_configuration_number == cfg_val and
-            arr[i].ux_slave_class_interface_number == iface_num)
+    while (i < slave.max_class) : (i += 1) {
+        if (arr[i].status != 0 and
+            arr[i].configuration_number == cfg_val and
+            arr[i].interface_number == iface_num)
         {
             return &arr[i];
         }
     }
     i = 0;
-    while (i < slave.ux_system_slave_max_class) : (i += 1) {
-        if (arr[i].ux_slave_class_status != 0) return &arr[i];
+    while (i < slave.max_class) : (i += 1) {
+        if (arr[i].status != 0) return &arr[i];
     }
     return null;
 }
 
-fn teardownConfiguration(slave: *t.UxSystemSlave) void {
-    const dev = &slave.ux_system_slave_device;
-    const dcd = &slave.ux_system_slave_dcd;
-    var iface_opt = dev.ux_slave_device_first_interface;
+fn teardownConfiguration(slave: *t.DeviceSystem) void {
+    const dev = &slave.device;
+    const dcd = &slave.dcd;
+    var iface_opt = dev.first_interface;
     while (iface_opt) |iface| {
-        if (iface.ux_slave_interface_class) |cls| {
-            if (cls.ux_slave_class_entry_function) |entry| {
-                var cmd: t.UxSlaveClassCommand = .{
-                    .ux_slave_class_command_request = t.UX_SLAVE_CLASS_COMMAND_DEACTIVATE,
-                    .ux_slave_class_command_interface = iface,
-                    .ux_slave_class_command_class_ptr = cls,
+        if (iface.class) |cls| {
+            if (cls.entry_fn) |entry| {
+                var cmd: t.ClassCommand = .{
+                    .request = t.class_cmd_deactivate,
+                    .interface = iface,
+                    .class_ptr = cls,
                 };
                 _ = entry(&cmd);
             }
         }
-        var ep_opt = iface.ux_slave_interface_first_endpoint;
+        var ep_opt = iface.first_endpoint;
         while (ep_opt) |ep| {
-            if (dcd.ux_slave_dcd_function) |dcd_fn| {
-                _ = dcd_fn(dcd, t.UX_DCD_DESTROY_ENDPOINT, ep);
+            if (dcd.function) |dcd_fn| {
+                _ = dcd_fn(dcd, t.dcd_cmd_destroy_endpoint, ep);
             }
-            ep_opt = ep.ux_slave_endpoint_next_endpoint;
+            ep_opt = ep.next_endpoint;
         }
-        iface_opt = iface.ux_slave_interface_next_interface;
+        iface_opt = iface.next_interface;
     }
-    dev.ux_slave_device_first_interface = null;
-    dev.ux_slave_device_configuration_selected = 0;
+    dev.first_interface = null;
+    dev.configuration_selected = 0;
 }
 
-fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
-    const fw = activeFramework(slave) orelse return t.UX_ERROR;
-    const cfg_slice = findConfigByValue(fw, cfg_val) orelse return t.UX_ERROR;
-    const dev = &slave.ux_system_slave_device;
-    const dcd = &slave.ux_system_slave_dcd;
+fn activateConfiguration(slave: *t.DeviceSystem, cfg_val: u8) u32 {
+    const fw = activeFramework(slave) orelse return t.status_error;
+    const cfg_slice = findConfigByValue(fw, cfg_val) orelse return t.status_error;
+    const dev = &slave.device;
+    const dcd = &slave.dcd;
 
     teardownConfiguration(slave);
 
     var iface_idx: usize = 0;
     var ep_idx: usize = 0;
-    var prev_iface: ?*t.UxSlaveInterface = null;
-    var cur_iface: ?*t.UxSlaveInterface = null;
-    var prev_ep: ?*t.UxSlaveEndpoint = null;
+    var prev_iface: ?*t.Interface = null;
+    var cur_iface: ?*t.Interface = null;
+    var prev_ep: ?*t.Endpoint = null;
     var pos: usize = 0;
 
     while (cfg_slice.len - pos >= 2) {
@@ -197,8 +195,8 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
         if (kind == desc_interface and len >= 9 and cfg_slice[pos + 3] == 0 and iface_idx < sys.max_ifaces) {
             const iface = &sys.ifaces[iface_idx];
             iface.* = .{};
-            iface.ux_slave_interface_status = 1;
-            iface.ux_slave_interface_descriptor = .{
+            iface.status = 1;
+            iface.descriptor = .{
                 .bLength = cfg_slice[pos],
                 .bDescriptorType = desc_interface,
                 .bInterfaceNumber = cfg_slice[pos + 2],
@@ -209,11 +207,11 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
                 .bInterfaceProtocol = cfg_slice[pos + 7],
                 .iInterface = cfg_slice[pos + 8],
             };
-            iface.ux_slave_interface_class = findClass(slave, cfg_val, cfg_slice[pos + 2]);
-            if (iface.ux_slave_interface_descriptor.bInterfaceNumber < t.UX_MAX_SLAVE_INTERFACES) {
-                slave.ux_system_slave_interface_class_array[iface.ux_slave_interface_descriptor.bInterfaceNumber] = iface.ux_slave_interface_class;
+            iface.class = findClass(slave, cfg_val, cfg_slice[pos + 2]);
+            if (iface.descriptor.bInterfaceNumber < t.max_interfaces) {
+                slave.interface_class_array[iface.descriptor.bInterfaceNumber] = iface.class;
             }
-            if (prev_iface) |p| p.ux_slave_interface_next_interface = iface else dev.ux_slave_device_first_interface = iface;
+            if (prev_iface) |p| p.next_interface = iface else dev.first_interface = iface;
             prev_iface = iface;
             cur_iface = iface;
             prev_ep = null;
@@ -222,7 +220,7 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
             if (cur_iface) |iface| {
                 const ep = &sys.endpoints[ep_idx];
                 ep.* = .{};
-                ep.ux_slave_endpoint_descriptor = .{
+                ep.descriptor = .{
                     .bLength = cfg_slice[pos],
                     .bDescriptorType = desc_endpoint,
                     .bEndpointAddress = cfg_slice[pos + 2],
@@ -230,14 +228,14 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
                     .wMaxPacketSize = le16(cfg_slice[pos + 4 ..]),
                     .bInterval = cfg_slice[pos + 6],
                 };
-                ep.ux_slave_endpoint_interface = iface;
-                ep.ux_slave_endpoint_device = dev;
-                ep.ux_slave_endpoint_transfer_request.ux_slave_transfer_request_endpoint = ep;
-                _ = t._tx_semaphore_create(&ep.ux_slave_endpoint_transfer_request.ux_slave_transfer_request_semaphore, &sem_name, 0);
-                if (dcd.ux_slave_dcd_function) |dcd_fn| {
-                    _ = dcd_fn(dcd, t.UX_DCD_CREATE_ENDPOINT, ep);
+                ep.interface = iface;
+                ep.device = dev;
+                ep.transfer_request.endpoint = ep;
+                _ = t.semCreate(&ep.transfer_request.semaphore, 0);
+                if (dcd.function) |dcd_fn| {
+                    _ = dcd_fn(dcd, t.dcd_cmd_create_endpoint, ep);
                 }
-                if (prev_ep) |p| p.ux_slave_endpoint_next_endpoint = ep else iface.ux_slave_interface_first_endpoint = ep;
+                if (prev_ep) |p| p.next_endpoint = ep else iface.first_endpoint = ep;
                 prev_ep = ep;
                 ep_idx += 1;
             }
@@ -245,77 +243,77 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
         pos += len;
     }
 
-    dev.ux_slave_device_configuration_selected = cfg_val;
-    dev.ux_slave_device_state = t.UX_DEVICE_CONFIGURED;
+    dev.configuration_selected = cfg_val;
+    dev.state = t.device_state_configured;
 
-    var walk = dev.ux_slave_device_first_interface;
+    var walk = dev.first_interface;
     while (walk) |iface| {
-        if (iface.ux_slave_interface_class) |cls| {
-            cls.ux_slave_class_interface = iface;
-            if (cls.ux_slave_class_entry_function) |entry| {
-                var cmd: t.UxSlaveClassCommand = .{
-                    .ux_slave_class_command_request = t.UX_SLAVE_CLASS_COMMAND_ACTIVATE,
-                    .ux_slave_class_command_interface = iface,
-                    .ux_slave_class_command_class_ptr = cls,
+        if (iface.class) |cls| {
+            cls.interface = iface;
+            if (cls.entry_fn) |entry| {
+                var cmd: t.ClassCommand = .{
+                    .request = t.class_cmd_activate,
+                    .interface = iface,
+                    .class_ptr = cls,
                 };
                 _ = entry(&cmd);
             }
         }
-        walk = iface.ux_slave_interface_next_interface;
+        walk = iface.next_interface;
     }
 
-    if (slave.ux_system_slave_change_function) |chg| {
-        _ = chg(t.UX_DEVICE_CONFIGURED);
+    if (slave.change_fn) |chg| {
+        _ = chg(t.device_state_configured);
     }
-    return t.UX_SUCCESS;
+    return t.status_ok;
 }
 
-fn dispatchClassSetup(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, iface_hint: u8) u32 {
-    if (iface_hint < t.UX_MAX_SLAVE_INTERFACES) {
-        if (slave.ux_system_slave_interface_class_array[iface_hint]) |cls| {
-            if (cls.ux_slave_class_entry_function) |entry| {
-                var cmd: t.UxSlaveClassCommand = .{
-                    .ux_slave_class_command_request = t.UX_SLAVE_CLASS_COMMAND_REQUEST,
-                    .ux_slave_class_command_interface = cls.ux_slave_class_interface,
-                    .ux_slave_class_command_class_ptr = cls,
-                    .ux_slave_class_command_parameter = tr,
+fn dispatchClassSetup(slave: *t.DeviceSystem, tr: *t.Transfer, iface_hint: u8) u32 {
+    if (iface_hint < t.max_interfaces) {
+        if (slave.interface_class_array[iface_hint]) |cls| {
+            if (cls.entry_fn) |entry| {
+                var cmd: t.ClassCommand = .{
+                    .request = t.class_cmd_request,
+                    .interface = cls.interface,
+                    .class_ptr = cls,
+                    .parameter = tr,
                 };
                 return entry(&cmd);
             }
         }
     }
-    const arr = slave.ux_system_slave_class_array orelse return t.UX_ERROR;
+    const arr = slave.class_array orelse return t.status_error;
     var i: usize = 0;
-    while (i < slave.ux_system_slave_max_class) : (i += 1) {
-        if (arr[i].ux_slave_class_status != 0) {
-            if (arr[i].ux_slave_class_entry_function) |entry| {
-                var cmd: t.UxSlaveClassCommand = .{
-                    .ux_slave_class_command_request = t.UX_SLAVE_CLASS_COMMAND_REQUEST,
-                    .ux_slave_class_command_interface = arr[i].ux_slave_class_interface,
-                    .ux_slave_class_command_class_ptr = &arr[i],
-                    .ux_slave_class_command_parameter = tr,
+    while (i < slave.max_class) : (i += 1) {
+        if (arr[i].status != 0) {
+            if (arr[i].entry_fn) |entry| {
+                var cmd: t.ClassCommand = .{
+                    .request = t.class_cmd_request,
+                    .interface = arr[i].interface,
+                    .class_ptr = &arr[i],
+                    .parameter = tr,
                 };
                 const rc = entry(&cmd);
-                if (rc == t.UX_SUCCESS) return rc;
+                if (rc == t.status_ok) return rc;
             }
         }
     }
-    return t.UX_ERROR;
+    return t.status_error;
 }
 
-pub fn replyEp0In(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, bytes: []const u8, w_length: u16) u32 {
+pub fn replyEp0In(slave: *t.DeviceSystem, tr: *t.Transfer, bytes: []const u8, w_length: u16) u32 {
     const n: usize = @min(bytes.len, @min(@as(usize, w_length), sys.ep0_buf_bytes));
-    const dst = tr.ux_slave_transfer_request_data_pointer orelse &sys.ep0_buf;
+    const dst = tr.data_ptr orelse &sys.ep0_buf;
     if (n > 0) @memcpy(dst[0..n], bytes[0..n]);
-    tr.ux_slave_transfer_request_in_transfer_length = @intCast(n);
-    tr.ux_slave_transfer_request_requested_length = @intCast(n);
-    tr.ux_slave_transfer_request_phase = t.UX_TRANSFER_PHASE_DATA_IN;
-    const dcd = &slave.ux_system_slave_dcd;
-    const dcd_fn = dcd.ux_slave_dcd_function orelse return t.UX_ERROR;
-    return dcd_fn(dcd, t.UX_DCD_TRANSFER_REQUEST, tr);
+    tr.in_transfer_len = @intCast(n);
+    tr.requested_len = @intCast(n);
+    tr.phase = t.transfer_phase_data_in;
+    const dcd = &slave.dcd;
+    const dcd_fn = dcd.function orelse return t.status_error;
+    return dcd_fn(dcd, t.dcd_cmd_transfer_request, tr);
 }
 
-pub fn _ux_device_stack_initialize(
+pub fn init(
     hs_fw: ?[*]u8,
     hs_len: usize,
     fs_fw: ?[*]u8,
@@ -326,107 +324,107 @@ pub fn _ux_device_stack_initialize(
     lang_len: usize,
     change_fn: ?*const fn (usize) u32,
 ) u32 {
-    const slave = sys.system_slave orelse return t.UX_ERROR;
-    slave.ux_system_slave_device_framework_high_speed = hs_fw;
-    slave.ux_system_slave_device_framework_length_high_speed = hs_len;
-    slave.ux_system_slave_device_framework_full_speed = fs_fw;
-    slave.ux_system_slave_device_framework_length_full_speed = fs_len;
+    const slave = sys.system_device orelse return t.status_error;
+    slave.device_framework_hs = hs_fw;
+    slave.device_framework_hs_len = hs_len;
+    slave.device_framework_fs = fs_fw;
+    slave.device_framework_fs_len = fs_len;
     if (fs_fw != null and fs_len > 0) {
-        slave.ux_system_slave_device_framework = fs_fw;
-        slave.ux_system_slave_device_framework_length = fs_len;
-        slave.ux_system_slave_speed = t.UX_FULL_SPEED_DEVICE;
+        slave.device_framework = fs_fw;
+        slave.device_framework_len = fs_len;
+        slave.speed = t.speed_full;
     } else {
-        slave.ux_system_slave_device_framework = hs_fw;
-        slave.ux_system_slave_device_framework_length = hs_len;
-        slave.ux_system_slave_speed = t.UX_HIGH_SPEED_DEVICE;
+        slave.device_framework = hs_fw;
+        slave.device_framework_len = hs_len;
+        slave.speed = t.speed_high;
     }
-    slave.ux_system_slave_string_framework = str_fw;
-    slave.ux_system_slave_string_framework_length = str_len;
-    slave.ux_system_slave_language_id_framework = lang_fw;
-    slave.ux_system_slave_language_id_framework_length = lang_len;
-    slave.ux_system_slave_change_function = change_fn;
-    return t.UX_SUCCESS;
+    slave.string_framework = str_fw;
+    slave.string_framework_len = str_len;
+    slave.language_id_framework = lang_fw;
+    slave.language_id_framework_len = lang_len;
+    slave.change_fn = change_fn;
+    return t.status_ok;
 }
 
-pub fn _ux_device_stack_class_register(
+pub fn registerClass(
     class_name: ?[*:0]u8,
     class_entry_function: ?t.ClassEntryFn,
     configuration_number: usize,
     interface_number: usize,
     parameter: ?*anyopaque,
 ) u32 {
-    const slave = sys.system_slave orelse return t.UX_ERROR;
-    const name = class_name orelse return t.UX_ERROR;
-    const entry = class_entry_function orelse return t.UX_ERROR;
-    const arr = slave.ux_system_slave_class_array orelse return t.UX_ERROR;
+    const slave = sys.system_device orelse return t.status_error;
+    const name = class_name orelse return t.status_error;
+    const entry = class_entry_function orelse return t.status_error;
+    const arr = slave.class_array orelse return t.status_error;
 
     var i: usize = 0;
-    while (i < slave.ux_system_slave_max_class) : (i += 1) {
-        if (arr[i].ux_slave_class_status == 0) {
+    while (i < slave.max_class) : (i += 1) {
+        if (arr[i].status == 0) {
             arr[i] = .{};
             const src = std.mem.sliceTo(name, 0);
-            const copy_len = @min(src.len, t.UX_MAX_CLASS_NAME_LEN);
-            @memcpy(arr[i].ux_slave_class_name[0..copy_len], src[0..copy_len]);
-            arr[i].ux_slave_class_status = 1;
-            arr[i].ux_slave_class_entry_function = entry;
-            arr[i].ux_slave_class_configuration_number = configuration_number;
-            arr[i].ux_slave_class_interface_number = interface_number;
-            arr[i].ux_slave_class_interface_parameter = parameter;
+            const copy_len = @min(src.len, t.max_class_name_len);
+            @memcpy(arr[i].name[0..copy_len], src[0..copy_len]);
+            arr[i].status = 1;
+            arr[i].entry_fn = entry;
+            arr[i].configuration_number = configuration_number;
+            arr[i].interface_number = interface_number;
+            arr[i].ext = parameter;
 
-            var cmd: t.UxSlaveClassCommand = .{
-                .ux_slave_class_command_request = t.UX_SLAVE_CLASS_COMMAND_INITIALIZE,
-                .ux_slave_class_command_class_ptr = &arr[i],
-                .ux_slave_class_command_parameter = parameter,
+            var cmd: t.ClassCommand = .{
+                .request = t.class_cmd_initialize,
+                .class_ptr = &arr[i],
+                .parameter = parameter,
             };
             return entry(&cmd);
         }
     }
-    return t.UX_ERROR;
+    return t.status_error;
 }
 
-pub fn _ux_device_stack_disconnect() u32 {
-    const slave = sys.system_slave orelse return t.UX_ERROR;
+pub fn disconnect() u32 {
+    const slave = sys.system_device orelse return t.status_error;
     teardownConfiguration(slave);
-    slave.ux_system_slave_device.ux_slave_device_state = t.UX_DEVICE_ATTACHED;
-    if (slave.ux_system_slave_change_function) |chg| {
-        _ = chg(t.UX_DEVICE_ATTACHED);
+    slave.device.state = t.device_state_attached;
+    if (slave.change_fn) |chg| {
+        _ = chg(t.device_state_attached);
     }
-    return t.UX_SUCCESS;
+    return t.status_ok;
 }
 
-pub fn endpointStall(endpoint: ?*t.UxSlaveEndpoint) u32 {
-    const ep = endpoint orelse return t.UX_ERROR;
-    const slave = sys.system_slave orelse return t.UX_ERROR;
-    const dcd = &slave.ux_system_slave_dcd;
-    const dcd_fn = dcd.ux_slave_dcd_function orelse return t.UX_ERROR;
-    return dcd_fn(dcd, t.UX_DCD_STALL_ENDPOINT, ep);
+pub fn endpointStall(endpoint: ?*t.Endpoint) u32 {
+    const ep = endpoint orelse return t.status_error;
+    const slave = sys.system_device orelse return t.status_error;
+    const dcd = &slave.dcd;
+    const dcd_fn = dcd.function orelse return t.status_error;
+    return dcd_fn(dcd, t.dcd_cmd_stall_endpoint, ep);
 }
 
 pub fn transferRequest(
-    transfer_request: ?*t.UxSlaveTransfer,
+    transfer_request: ?*t.Transfer,
     slave_length: usize,
     host_length: usize,
 ) u32 {
-    const tr = transfer_request orelse return t.UX_ERROR;
-    const slave = sys.system_slave orelse return t.UX_ERROR;
-    const dcd = &slave.ux_system_slave_dcd;
-    const dcd_fn = dcd.ux_slave_dcd_function orelse return t.UX_ERROR;
+    const tr = transfer_request orelse return t.status_error;
+    const slave = sys.system_device orelse return t.status_error;
+    const dcd = &slave.dcd;
+    const dcd_fn = dcd.function orelse return t.status_error;
 
     const req_len: usize = @min(slave_length, host_length);
-    tr.ux_slave_transfer_request_requested_length = req_len;
-    tr.ux_slave_transfer_request_in_transfer_length = req_len;
-    tr.ux_slave_transfer_request_transfer_length = req_len;
-    tr.ux_slave_transfer_request_actual_length = 0;
-    return dcd_fn(dcd, t.UX_DCD_TRANSFER_REQUEST, tr);
+    tr.requested_len = req_len;
+    tr.in_transfer_len = req_len;
+    tr.transfer_len = req_len;
+    tr.actual_len = 0;
+    return dcd_fn(dcd, t.dcd_cmd_transfer_request, tr);
 }
 
-pub fn _ux_device_stack_control_request_process(
-    transfer_request: ?*t.UxSlaveTransfer,
+pub fn processControlRequest(
+    transfer_request: ?*t.Transfer,
 ) u32 {
-    const tr = transfer_request orelse return t.UX_ERROR;
-    const slave = sys.system_slave orelse return t.UX_ERROR;
-    const dcd = &slave.ux_system_slave_dcd;
-    const setup = &tr.ux_slave_transfer_request_setup;
+    const tr = transfer_request orelse return t.status_error;
+    const slave = sys.system_device orelse return t.status_error;
+    const dcd = &slave.dcd;
+    const setup = &tr.setup;
     const bm_req = setup[0];
     const b_req = setup[1];
     const w_val = le16(setup[2..]);
@@ -435,7 +433,7 @@ pub fn _ux_device_stack_control_request_process(
 
     if ((bm_req & 0x60) != 0) {
         const rc = dispatchClassSetup(slave, tr, @truncate(w_idx));
-        if (rc != t.UX_SUCCESS) _ = endpointStall(&slave.ux_system_slave_device.ux_slave_device_control_endpoint);
+        if (rc != t.status_ok) _ = endpointStall(&slave.device.control_endpoint);
         return rc;
     }
 
@@ -458,44 +456,44 @@ pub fn _ux_device_stack_control_request_process(
                 }
             } else {
                 const rc = dispatchClassSetup(slave, tr, @truncate(w_idx));
-                if (rc == t.UX_SUCCESS) return rc;
+                if (rc == t.status_ok) return rc;
             }
         },
         req_set_address => {
-            dcd.ux_slave_dcd_device_address = w_val;
-            if (dcd.ux_slave_dcd_function) |dcd_fn| {
-                _ = dcd_fn(dcd, t.UX_DCD_SET_DEVICE_ADDRESS, @ptrFromInt(@as(usize, w_val)));
+            dcd.device_address = w_val;
+            if (dcd.function) |dcd_fn| {
+                _ = dcd_fn(dcd, t.dcd_cmd_set_device_address, @ptrFromInt(@as(usize, w_val)));
             }
-            if (slave.ux_system_slave_device.ux_slave_device_state < t.UX_DEVICE_ADDRESSED) {
-                slave.ux_system_slave_device.ux_slave_device_state = t.UX_DEVICE_ADDRESSED;
+            if (slave.device.state < t.device_state_addressed) {
+                slave.device.state = t.device_state_addressed;
             }
-            return t.UX_SUCCESS;
+            return t.status_ok;
         },
         req_set_configuration => {
             const cfg_val: u8 = @truncate(w_val);
             if (cfg_val == 0) {
                 teardownConfiguration(slave);
-                slave.ux_system_slave_device.ux_slave_device_state = t.UX_DEVICE_ADDRESSED;
-                return t.UX_SUCCESS;
+                slave.device.state = t.device_state_addressed;
+                return t.status_ok;
             }
             return activateConfiguration(slave, cfg_val);
         },
         req_get_configuration => {
-            const cfg_byte = [_]u8{@truncate(slave.ux_system_slave_device.ux_slave_device_configuration_selected)};
+            const cfg_byte = [_]u8{@truncate(slave.device.configuration_selected)};
             return replyEp0In(slave, tr, &cfg_byte, w_len);
         },
         req_get_interface => {
             const zero = [_]u8{0};
             return replyEp0In(slave, tr, &zero, w_len);
         },
-        req_set_interface => return t.UX_SUCCESS,
+        req_set_interface => return t.status_ok,
         req_get_status => {
             const st = [_]u8{ 0, 0 };
             return replyEp0In(slave, tr, &st, w_len);
         },
-        req_clear_feature, req_set_feature => return t.UX_SUCCESS,
+        req_clear_feature, req_set_feature => return t.status_ok,
         else => {},
     }
-    _ = endpointStall(&slave.ux_system_slave_device.ux_slave_device_control_endpoint);
-    return t.UX_ERROR;
+    _ = endpointStall(&slave.device.control_endpoint);
+    return t.status_error;
 }

@@ -5,10 +5,10 @@
 //! production builds, with lightweight Zig hooks under unit tests.
 
 const builtin = @import("builtin");
-const ux = @import("usb_types");
+const usb_types = @import("usb_types");
 
 pub const Hooks = struct {
-    slave: ?*ux.UxSystemSlave = null,
+    device_system: ?*usb_types.DeviceSystem = null,
     system_initialize: ?*const fn (?*anyopaque, usize, ?*anyopaque, usize) u32 = null,
     error_callback_register: ?*const fn (?*const fn (u32, u32, u32) void) void = null,
     device_stack_initialize: ?*const fn (
@@ -22,16 +22,16 @@ pub const Hooks = struct {
         usize,
         ?*const fn (usize) u32,
     ) u32 = null,
-    device_stack_class_register: ?*const fn (?[*:0]u8, ?ux.ClassEntryFn, usize, usize, ?*anyopaque) u32 = null,
+    device_stack_class_register: ?*const fn (?[*:0]u8, ?usb_types.ClassEntryFn, usize, usize, ?*anyopaque) u32 = null,
     device_stack_disconnect: ?*const fn () u32 = null,
-    device_stack_control_request_process: ?*const fn (?*ux.UxSlaveTransfer) u32 = null,
+    device_stack_control_request_process: ?*const fn (?*usb_types.Transfer) u32 = null,
 };
 
 pub var hooks: Hooks = .{};
 
-pub fn slave() ?*ux.UxSystemSlave {
-    if (builtin.is_test) return hooks.slave;
-    return @import("ra8_usb_core_runtime").system.slave();
+pub fn deviceSystem() ?*usb_types.DeviceSystem {
+    if (builtin.is_test) return hooks.device_system;
+    return @import("ra8_usb_core_runtime").system.deviceSystem();
 }
 
 pub fn systemInitialize(
@@ -42,9 +42,9 @@ pub fn systemInitialize(
 ) u32 {
     if (builtin.is_test) {
         if (hooks.system_initialize) |f| return f(regular_pool, regular_size, cache_safe_pool, cache_safe_size);
-        return ux.UX_ERROR;
+        return usb_types.status_error;
     }
-    return @import("ra8_usb_core_runtime").system._ux_system_initialize(regular_pool, regular_size, cache_safe_pool, cache_safe_size);
+    return @import("ra8_usb_core_runtime").system.init(regular_pool, regular_size, cache_safe_pool, cache_safe_size);
 }
 
 pub fn errorCallbackRegister(cb: ?*const fn (u32, u32, u32) void) void {
@@ -52,7 +52,7 @@ pub fn errorCallbackRegister(cb: ?*const fn (u32, u32, u32) void) void {
         if (hooks.error_callback_register) |f| f(cb);
         return;
     }
-    @import("ra8_usb_core_runtime").system._ux_utility_error_callback_register(cb);
+    @import("ra8_usb_core_runtime").system.registerErrorCallback(cb);
 }
 
 pub fn deviceStackInitialize(
@@ -70,9 +70,9 @@ pub fn deviceStackInitialize(
         if (hooks.device_stack_initialize) |f| {
             return f(hs_fw, hs_len, fs_fw, fs_len, str_fw, str_len, lang_fw, lang_len, change_cb);
         }
-        return ux.UX_ERROR;
+        return usb_types.status_error;
     }
-    return @import("ra8_usb_core_runtime").device._ux_device_stack_initialize(
+    return @import("ra8_usb_core_runtime").device.init(
         hs_fw,
         hs_len,
         fs_fw,
@@ -87,7 +87,7 @@ pub fn deviceStackInitialize(
 
 pub fn deviceStackClassRegister(
     class_name: ?[*:0]u8,
-    class_entry_fn: ?ux.ClassEntryFn,
+    class_entry_fn: ?usb_types.ClassEntryFn,
     configuration_number: usize,
     interface_number: usize,
     parameter: ?*anyopaque,
@@ -96,9 +96,9 @@ pub fn deviceStackClassRegister(
         if (hooks.device_stack_class_register) |f| {
             return f(class_name, class_entry_fn, configuration_number, interface_number, parameter);
         }
-        return ux.UX_ERROR;
+        return usb_types.status_error;
     }
-    return @import("ra8_usb_core_runtime").device._ux_device_stack_class_register(
+    return @import("ra8_usb_core_runtime").device.registerClass(
         class_name,
         class_entry_fn,
         configuration_number,
@@ -110,15 +110,15 @@ pub fn deviceStackClassRegister(
 pub fn deviceStackDisconnect() u32 {
     if (builtin.is_test) {
         if (hooks.device_stack_disconnect) |f| return f();
-        return ux.UX_SUCCESS;
+        return usb_types.status_ok;
     }
-    return @import("ra8_usb_core_runtime").device._ux_device_stack_disconnect();
+    return @import("ra8_usb_core_runtime").device.disconnect();
 }
 
-pub fn deviceStackControlRequestProcess(transfer_request: ?*ux.UxSlaveTransfer) u32 {
+pub fn deviceStackControlRequestProcess(transfer_request: ?*usb_types.Transfer) u32 {
     if (builtin.is_test) {
         if (hooks.device_stack_control_request_process) |f| return f(transfer_request);
-        return ux.UX_SUCCESS;
+        return usb_types.status_ok;
     }
-    return @import("ra8_usb_core_runtime").device._ux_device_stack_control_request_process(transfer_request);
+    return @import("ra8_usb_core_runtime").device.processControlRequest(transfer_request);
 }

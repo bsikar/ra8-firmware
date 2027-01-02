@@ -79,7 +79,7 @@ MEMORY
     /* Non-Secure partition placeholders. Lower halves of
      * MRAM and SRAM stay Secure (they hold the HAL + secure data);
      * the upper halves are exposed to the NS application
-     * (lwIP / CherryUSB / src/main.zig after the relocation lands).
+     * (ra8_tcpip / ra8_usb_core / src/main.zig).
      *
      * These regions overlap with MRAM / SRAM in the single-image
      * build because the linker treats them as views of the same
@@ -103,7 +103,7 @@ g_ra8_ls_stack_size = DEFINED(g_ra8_ls_stack_size) ? g_ra8_ls_stack_size : 8K;
 g_ra8_ls_stack_top = ORIGIN(SRAM) + LENGTH(SRAM);
 /* No heap: NASA Power of 10 Rule 3 -- zero dynamic allocation after
  * init. _sbrk() in libs/core/fw_core/src/sbrk_trap.zig traps any
- * accidental malloc() call from newlib. */
+ * accidental heap allocation in freestanding firmware. */
 
 /*
  * Option-setting region fixed addresses (HUM Ch 7 "Option-Setting Memory" Figure 7.1 p 279).

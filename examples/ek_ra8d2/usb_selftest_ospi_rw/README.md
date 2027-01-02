@@ -33,7 +33,7 @@ A host-to-device bulk-OUT data phase needs four things working together, all in
 2. **Device DBLB** -- double-buffer the device bulk-OUT pipe so the host's next
    packet lands in bank B while the ISR drains bank A.
 3. **Loop-drain** -- the DCD drains every ready OUT bank per interrupt.
-4. **Single-chunk buffer** -- `UX_SLAVE_REQUEST_DATA_MAX_LENGTH` is large enough
+4. **Single-chunk buffer** -- `usb_request_data_max_len` is large enough
    to keep a typical WRITE in one device transfer, with no inter-chunk gap.
 
 ## Pinout

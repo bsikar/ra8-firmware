@@ -10,26 +10,26 @@
 /// The raw Ed25519 seed, the same fill module_pack.zig signs with.
 pub const seed: [32]u8 = @splat(0x24);
 /// The manifest identity of the hello-world module.
-pub const app_id = "com.ra8.txm_hello_m33";
+pub const app_id = "com.ra8.mod_hello_m33";
 pub const display_name = "Hello M33";
 /// No capabilities: the hello-world module only prints.
 pub const capabilities = "0";
 
 /// The manifest identity of the syscall-tour module (RA8FW-1023): display
 /// and storage, the capabilities the tour exercises.
-pub const tour_app_id = "com.ra8.txm_tour_m33";
+pub const tour_app_id = "com.ra8.mod_tour_m33";
 pub const tour_display_name = "Tour M33";
 pub const tour_capabilities = "3";
 
 /// The manifest identity of the translation module's shell (RA8FW-680):
 /// display and storage, and no network, because translation is offline by
 /// design.
-pub const translate_app_id = "com.ra8.txm_translate_m33";
+pub const translate_app_id = "com.ra8.mod_translate_m33";
 pub const translate_display_name = "Translate M33";
 pub const translate_capabilities = "3";
 
 /// The manifest identity of the touch-to-LED demo module (RA8FW-1262):
 /// display (screen region + touch input, 0x1) and led (0x8).
-pub const touch_led_app_id = "com.ra8.txm_touch_led_m33";
+pub const touch_led_app_id = "com.ra8.mod_touch_led_m33";
 pub const touch_led_display_name = "Touch LED M33";
 pub const touch_led_capabilities = "9";

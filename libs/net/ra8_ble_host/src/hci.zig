@@ -786,7 +786,7 @@ test "HCI event decoding: Command Complete, LE Connection Complete, Adv Report, 
     try testing.expectEqual(@as(u8, 0), cc_pkt.event.command_complete.status());
     try testing.expectEqualSlices(u8, &.{ 0xCE, 0x4E, 0x0C, 0xE6, 0xEB, 0xAC }, cc_pkt.event.command_complete.return_params[1..7]);
 
-    // LE Connection Complete (exact bytes from test_app_c6_ble_nimble.c)
+    // LE Connection Complete (exact bytes from app_c6_ble_host.zig)
     const conn_evt = [_]u8{
         0x04, 0x3E, 19,   0x01, 0x00, 0x01, 0x00, 0x01, 0x00,
         0x8C, 0x04, 0x4D, 0x67, 0xCF, 0x2C, 0x18, 0x00, 0x00,

@@ -5,7 +5,6 @@
 //!   - ESP-Hosted SPI framing & fixed-schema RPC protobuf codec (`ra8_c6proto`)
 //!   - Board-agnostic `SPI_B` host transport & HCI/TCP/UDP socket bridge
 //!   - Unified Zig RA8D2 ESP-Hosted port (`esp_port`)
-//!   - Shared ThreadX ABI types module (`tx_types`) for `ra8_c6proto`, `ra8_ble_host`, `ra8_tcpip`
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -21,23 +20,10 @@ fn registerFreestandingCheck(b: *std.Build) void {
     const ra8_regs_mod = b.dependency("ra8_hal", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("ra8_regs");
     const c6proto_dep = b.dependency("fw_c6link", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("c6proto");
 
-    const tx_opts = b.addOptions();
-    tx_opts.addOption(u8, "rtos_backend", 0);
+    const rtos_opts = b.addOptions();
+    rtos_opts.addOption(u8, "rtos_backend", 0);
     const plat_opts = b.addOptions();
     plat_opts.addOption(bool, "has_platform", false);
-
-    const tx_types_mod = b.createModule(.{
-        .root_source_file = b.path("src/tx_types.zig"),
-        .target = cm85_target,
-        .optimize = .ReleaseSmall,
-    });
-    tx_types_mod.addOptions("tx_types_options", tx_opts);
-
-    const rpc_types_mod = b.createModule(.{
-        .root_source_file = b.path("src/rpc_types.zig"),
-        .target = cm85_target,
-        .optimize = .ReleaseSmall,
-    });
 
     const fs_root_mod = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
@@ -45,10 +31,9 @@ fn registerFreestandingCheck(b: *std.Build) void {
         .optimize = .ReleaseSmall,
         .imports = &.{
             .{ .name = "c6proto", .module = c6proto_dep },
-            .{ .name = "rpc_types", .module = rpc_types_mod },
             .{ .name = "err", .module = err_mod },
             .{ .name = "ra8_regs", .module = ra8_regs_mod },
-            .{ .name = "tx_types", .module = tx_types_mod },
+            .{ .name = "c6proto_rtos_options", .module = rtos_opts.createModule() },
             .{ .name = "c6proto_options", .module = plat_opts.createModule() },
         },
     });
@@ -104,22 +89,10 @@ pub fn build(b: *std.Build) void {
     const ra8_regs_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_regs");
     const c6proto_dep = b.dependency("fw_c6link", .{ .target = target, .optimize = optimize }).module("c6proto");
 
-    const tx_opts = b.addOptions();
-    tx_opts.addOption(u8, "rtos_backend", 0);
+    const rtos_opts = b.addOptions();
+    rtos_opts.addOption(u8, "rtos_backend", 0);
     const plat_opts = b.addOptions();
     plat_opts.addOption(bool, "has_platform", false);
-    const tx_types_mod = b.addModule("tx_types", .{
-        .root_source_file = b.path("src/tx_types.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    tx_types_mod.addOptions("tx_types_options", tx_opts);
-
-    const rpc_types_mod = b.addModule("rpc_types", .{
-        .root_source_file = b.path("src/rpc_types.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
 
     const root_mod = b.addModule("ra8_c6proto", .{
         .root_source_file = b.path("src/root.zig"),
@@ -127,10 +100,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "c6proto", .module = c6proto_dep },
-            .{ .name = "rpc_types", .module = rpc_types_mod },
             .{ .name = "err", .module = err_mod },
             .{ .name = "ra8_regs", .module = ra8_regs_mod },
-            .{ .name = "tx_types", .module = tx_types_mod },
+            .{ .name = "c6proto_rtos_options", .module = rtos_opts.createModule() },
             .{ .name = "c6proto_options", .module = plat_opts.createModule() },
         },
     });

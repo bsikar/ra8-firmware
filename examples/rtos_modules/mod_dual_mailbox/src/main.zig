@@ -40,7 +40,7 @@ var mod_id: ?rtos.ModuleId = null;
 var stack: [stack_bytes]u8 align(8) = undefined;
 var module_ram: [module_ram_bytes]u8 align(32) = undefined;
 
-extern const g_ra8_ls_txm_module_start: u8;
+extern const g_ra8_ls_fw_module_start: u8;
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
@@ -65,10 +65,10 @@ fn moduleSlice(base: *const anyopaque) []const u8 {
 }
 
 fn loadAndStart() bool {
-    const blob = moduleSlice(&g_ra8_ls_txm_module_start);
+    const blob = moduleSlice(&g_ra8_ls_fw_module_start);
     mod_id = mgr.loadModuleInPlace(
         blob,
-        @intFromPtr(&g_ra8_ls_txm_module_start),
+        @intFromPtr(&g_ra8_ls_fw_module_start),
         &module_ram,
         @intFromPtr(&module_ram),
         rtos.grant.Capabilities.all_standard,

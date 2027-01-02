@@ -3,7 +3,7 @@
 //!
 //! Complete an esp-hosted RPC round-trip against the ESP32-C6 and verify version.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
@@ -15,10 +15,6 @@ const prv = @import("c6_fwver_priv.zig");
 const rpc = @import("c6_fwver_rpc.zig");
 
 pub const panic = std.debug.no_panic;
-
-const TxThread = extern struct {
-    words: [44]u32 = @splat(0),
-};
 
 const Ra8EspHostedPortCfg = extern struct {
     pclk_hz: u32 = 0,
@@ -43,10 +39,6 @@ const c6_fwver_tx_max: usize = 512;
 const c6_fwver_caps_transfers: u16 = 8;
 const c6_fwver_max_transfers: u16 = 64;
 
-const TX_SUCCESS: u32 = 0;
-const TX_NO_TIME_SLICE: u32 = 0;
-const TX_AUTO_START: u32 = 1;
-
 fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
     return c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
 }
@@ -55,8 +47,7 @@ const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
 var c6_fwver_cpuclk_hz: u32 = 0;
 var c6_fwver_pclka_hz: u32 = 0;
 var c6_fwver_init_err: u16 = not_initialized;
-var c6_fwver_worker = TxThread{};
-var c6_fwver_worker_name = "c6_fw_version".*;
+var c6_fwver_worker: rtos_rt.Thread = .{};
 var c6_fwver_worker_stack_val: [c6_fwver_worker_stack]u8 align(8) = @splat(0);
 var c6_fwver_txbuf: [c6_fwver_tx_max]u8 = @splat(0);
 
@@ -123,7 +114,7 @@ fn c6FwverHeartbeat(passed: bool) noreturn {
         con.c6_fwver_put_u32(beat);
         con.c6_fwver_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = tx_rt._tx_thread_sleep(c6_fwver_heartbeat_ms);
+        rtos_rt.sleepMs(c6_fwver_heartbeat_ms);
     }
 }
 
@@ -144,7 +135,7 @@ fn c6FwverWorkerEntry(thread_input: u32) void {
     c6FwverHeartbeat(passed);
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = c6_fwver_pclka_hz,
@@ -153,17 +144,17 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     c6_fwver_init_err = ra8_esp_hosted_port_init(&cfg);
-    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&c6_fwver_worker)), &c6_fwver_worker_name, @ptrCast(&c6FwverWorkerEntry), 0, &c6_fwver_worker_stack_val, c6_fwver_worker_stack_val.len, c6_fwver_worker_prio, c6_fwver_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    c6_fwver_worker.spawn(.{ .name = "c6_fw_version", .entry = &c6FwverWorkerEntry, .stack = &c6_fwver_worker_stack_val, .priority = c6_fwver_worker_prio }) catch {
         con.c6_fwver_puts("c6_fwver: worker thread creation failed\r\n");
-    }
+    };
 }
 
 pub fn main() void {
     c6FwverSetupOrHalt();
     hal.isr.enableGlobals();
     con.c6_fwver_print_banner(c6_fwver_cpuclk_hz, c6_fwver_pclka_hz);
-    con.c6_fwver_puts("c6_fwver: entering ThreadX; port init runs from tx_application_define\r\n");
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    con.c6_fwver_puts("c6_fwver: entering fw_rtos; port init runs from appDefine\r\n");
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     c6FwverPanicHalt();
 }

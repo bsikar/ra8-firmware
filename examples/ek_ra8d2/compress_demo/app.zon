@@ -5,7 +5,7 @@
     .libs = .{
         "ra8_io",
         "fw_compress",
-        "miniz",
+        "fw_deflate",
         "fw_fs",
         "ra8_sdmmc_spi",
         "ra8_usb_pal",

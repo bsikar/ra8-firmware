@@ -2,14 +2,14 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Control-transfer (CTRT) handling: SETUP decode, chapter-9 dispatch
-//! into USBX, and deferred control-OUT data stage draining.
+//! into ra8_usb_core, and deferred control-OUT data stage draining.
 
 const runtime_hooks = @import("runtime_hooks.zig");
 const state = @import("state.zig");
 const fw_core = state.fw_core;
 const ra8_hal = state.ra8_hal;
 const soc = state.soc;
-const ux = state.ux;
+const usb_types = state.usb_types;
 const ep0_buf_bytes: usize = 4096;
 
 fn packSetupLe(buf: *volatile [8]u8, setup: *const ra8_hal.usb.Setup) void {
@@ -23,7 +23,7 @@ fn packSetupLe(buf: *volatile [8]u8, setup: *const ra8_hal.usb.Setup) void {
     buf[state.setup_idx_len_hi] = @truncate((setup.w_length >> state.setup_byte_shift) & state.setup_byte_mask);
 }
 
-fn tryDeferCtrlOut(setup: *const ra8_hal.usb.Setup, tr: *ux.UxSlaveTransfer) bool {
+fn tryDeferCtrlOut(setup: *const ra8_hal.usb.Setup, tr: *usb_types.Transfer) bool {
     state.volWrite(bool, &state.ctrl_out_pending, false);
     if ((setup.bm_request_type & state.ra8_usb_setup_dir_mask) == 0) {
         if (setup.w_length > 0) {
@@ -41,33 +41,33 @@ fn tryDeferCtrlOut(setup: *const ra8_hal.usb.Setup, tr: *ux.UxSlaveTransfer) boo
     return false;
 }
 
-/// Push a decoded SETUP packet into the USBX chapter-9 dispatcher.
+/// Push a decoded SETUP packet into the ra8_usb_core chapter-9 dispatcher.
 pub fn dispatchSetup(setup_opt: ?*const ra8_hal.usb.Setup) u32 {
-    const s = setup_opt orelse return ux.UX_ERROR;
+    const s = setup_opt orelse return usb_types.status_error;
 
     packSetupLe(@volatileCast(&state.setup_packet_buffer), s);
     state.volInc(u32, &state.setup_packet_count);
     state.traceEvent(state.dcd_trace_kind_setup, s.b_request, s.w_value);
 
-    const slave = runtime_hooks.slave() orelse {
+    const slave = runtime_hooks.deviceSystem() orelse {
         state.volOr(u32, &state.dispatch_skip_reason, 0x10);
-        return ux.UX_ERROR;
+        return usb_types.status_error;
     };
 
-    const device = &slave.ux_system_slave_device;
-    const tr = &device.ux_slave_device_control_endpoint.ux_slave_endpoint_transfer_request;
+    const device = &slave.device;
+    const tr = &device.control_endpoint.transfer_request;
 
-    packSetupLe(@volatileCast(&tr.ux_slave_transfer_request_setup), s);
-    tr.ux_slave_transfer_request_actual_length = 0;
-    tr.ux_slave_transfer_request_current_data_pointer = tr.ux_slave_transfer_request_data_pointer;
-    tr.ux_slave_transfer_request_completion_code = ux.UX_SUCCESS;
+    packSetupLe(@volatileCast(&tr.setup), s);
+    tr.actual_len = 0;
+    tr.current_data_ptr = tr.data_ptr;
+    tr.completion_code = usb_types.status_ok;
 
     if (tryDeferCtrlOut(s, tr)) {
-        return ux.UX_SUCCESS;
+        return usb_types.status_ok;
     }
 
     const rc = runtime_hooks.deviceStackControlRequestProcess(tr);
-    if (rc != ux.UX_SUCCESS) {
+    if (rc != usb_types.status_ok) {
         state.volOr(u32, &state.dispatch_skip_reason, 0x08);
     } else {
         state.volOr(u32, &state.dispatch_skip_reason, state.ra8_usb_skip_process_ok);
@@ -85,17 +85,17 @@ fn ctrtDispatchFreshSetup(speed: u8, fingerprint: u64, captured_setup: ra8_hal.u
         state.volWrite(u8, &state.dispatched_fp_ring_idx, (ring_idx +% 1) & 0x03);
     }
 
-    if (runtime_hooks.slave()) |slave| {
-        const dev = &slave.ux_system_slave_device;
-        switch (dev.ux_slave_device_state) {
-            ux.UX_DEVICE_ATTACHED, ux.UX_DEVICE_ADDRESSED, ux.UX_DEVICE_CONFIGURED => {},
+    if (runtime_hooks.deviceSystem()) |slave| {
+        const dev = &slave.device;
+        switch (dev.state) {
+            usb_types.device_state_attached, usb_types.device_state_addressed, usb_types.device_state_configured => {},
             else => {
-                dev.ux_slave_device_state = ux.UX_DEVICE_ATTACHED;
+                dev.state = usb_types.device_state_attached;
             },
         }
     }
-    const dev_state: u8 = if (runtime_hooks.slave()) |slave|
-        @truncate(slave.ux_system_slave_device.ux_slave_device_state)
+    const dev_state: u8 = if (runtime_hooks.deviceSystem()) |slave|
+        @truncate(slave.device.state)
     else
         state.ra8_usb_state_unknown;
     state.volWrite(u8, &state.state_at_dispatch, dev_state);
@@ -103,7 +103,7 @@ fn ctrtDispatchFreshSetup(speed: u8, fingerprint: u64, captured_setup: ra8_hal.u
     const rc = dispatchSetup(&setup);
     if ((setup.bm_request_type & state.ra8_usb_setup_dir_mask) == 0) {
         if (setup.w_length == 0) {
-            _ = ra8_hal.abi.ra8_usb_control_response(speed, rc == ux.UX_SUCCESS);
+            _ = ra8_hal.abi.ra8_usb_control_response(speed, rc == usb_types.status_ok);
             state.traceEvent(state.dcd_trace_kind_ccpl, setup.b_request, @truncate(rc));
         }
     }
@@ -173,7 +173,7 @@ pub fn handleCtrlOutData(speed: u8) void {
     state.volWrite(bool, &state.ctrl_out_pending, false);
     state.ctrl_out_tr = null;
     const valid_tr = tr orelse return;
-    const data_ptr = valid_tr.ux_slave_transfer_request_data_pointer orelse return;
+    const data_ptr = valid_tr.data_ptr orelse return;
 
     const wlen = state.volRead(u16, &state.ctrl_out_wlen);
     if (wlen > ep0_buf_bytes) {
@@ -190,7 +190,7 @@ pub fn handleCtrlOutData(speed: u8) void {
         _ = ra8_hal.abi.ra8_usb_control_response(speed, false);
         return;
     }
-    valid_tr.ux_slave_transfer_request_actual_length = rx;
+    valid_tr.actual_len = rx;
     state.volWrite(u32, &state.ctrl_out_rx, rx);
     state.volWrite(bool, &state.ctrl_out_done, true);
     _ = runtime_hooks.deviceStackControlRequestProcess(valid_tr);

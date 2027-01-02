@@ -11,7 +11,7 @@ pub const header = @import("c6link_api.zig");
 
 /// The public `fw_c6link` type view, re-exported for the host test.
 const c = header.c;
-/// protobuf-c's binary field.
+/// Length-prefixed binary field view.
 const BinaryData = header.BinaryData;
 
 comptime {

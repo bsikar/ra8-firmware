@@ -192,31 +192,31 @@ test {
 }
 
 const wear_bbt_enospc_tests = struct {
-    const lx = @import("root.zig");
+    const wl = @import("root.zig");
     const sim = @import("sim");
 
     const NorRig = struct {
         alloc: std.mem.Allocator,
         flash: sim.NorSim,
-        cache: []lx.SectorCacheEntry,
+        cache: []wl.SectorCacheEntry,
         ecs: []u32,
-        meta: []lx.NorBlockMeta,
-        usages: []lx.BlockUsage,
+        meta: []wl.NorBlockMeta,
+        usages: []wl.BlockUsage,
         bbt: []u8,
         scratch: []u8,
-        store: lx.NorStore,
+        store: wl.NorStore,
 
-        fn init(alloc: std.mem.Allocator, cfg: lx.NorConfig) !*NorRig {
+        fn init(alloc: std.mem.Allocator, cfg: wl.NorConfig) !*NorRig {
             const self = try alloc.create(NorRig);
             self.alloc = alloc;
             self.flash = try sim.NorSim.init(alloc, cfg.total_blocks, cfg.block_size);
-            self.cache = try alloc.alloc(lx.SectorCacheEntry, 128);
+            self.cache = try alloc.alloc(wl.SectorCacheEntry, 128);
             self.ecs = try alloc.alloc(u32, cfg.total_blocks);
-            self.meta = try alloc.alloc(lx.NorBlockMeta, cfg.total_blocks);
-            self.usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
-            self.bbt = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            self.meta = try alloc.alloc(wl.NorBlockMeta, cfg.total_blocks);
+            self.usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
+            self.bbt = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
             self.scratch = try alloc.alloc(u8, cfg.sector_size);
-            self.store = try lx.NorStore.init(self.flash.driver(), cfg, .{
+            self.store = try wl.NorStore.init(self.flash.driver(), cfg, .{
                 .sector_cache = self.cache,
                 .erase_counts = self.ecs,
                 .block_meta = self.meta,
@@ -246,13 +246,13 @@ const wear_bbt_enospc_tests = struct {
         l2p: []u32,
         ecs: []u32,
         gens: []u32,
-        usages: []lx.BlockUsage,
+        usages: []wl.BlockUsage,
         bbt: []u8,
         page_buf: []u8,
         spare_buf: []u8,
-        store: lx.NandStore,
+        store: wl.NandStore,
 
-        fn init(alloc: std.mem.Allocator, cfg: lx.NandConfig) !*NandRig {
+        fn init(alloc: std.mem.Allocator, cfg: wl.NandConfig) !*NandRig {
             const self = try alloc.create(NandRig);
             self.alloc = alloc;
             self.flash = try sim.NandSim.init(
@@ -265,11 +265,11 @@ const wear_bbt_enospc_tests = struct {
             self.l2p = try alloc.alloc(u32, cfg.total_blocks);
             self.ecs = try alloc.alloc(u32, cfg.total_blocks);
             self.gens = try alloc.alloc(u32, cfg.total_blocks);
-            self.usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
-            self.bbt = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            self.usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
+            self.bbt = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
             self.page_buf = try alloc.alloc(u8, cfg.page_size);
             self.spare_buf = try alloc.alloc(u8, cfg.spare_size);
-            self.store = try lx.NandStore.init(self.flash.driver(), cfg, .{
+            self.store = try wl.NandStore.init(self.flash.driver(), cfg, .{
                 .l2p_map = self.l2p,
                 .erase_counts = self.ecs,
                 .block_gens = self.gens,
@@ -295,7 +295,7 @@ const wear_bbt_enospc_tests = struct {
         }
     };
 
-    fn computeUniformityCv(erase_counts: []const u32, bbt: *const lx.BadBlockTable) struct {
+    fn computeUniformityCv(erase_counts: []const u32, bbt: *const wl.BadBlockTable) struct {
         min_ec: u32,
         max_ec: u32,
         mean: f64,
@@ -326,7 +326,7 @@ const wear_bbt_enospc_tests = struct {
 
     test "NOR wear-leveling uniformity under 1,500 hot overwrites with 60% cold data" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 12,
             .block_size = 4096,
             .sector_size = 512,
@@ -372,7 +372,7 @@ const wear_bbt_enospc_tests = struct {
 
     test "NAND wear-leveling uniformity under 600 hot block rewrites with cold static data" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NandConfig = .{
+        const cfg: wl.NandConfig = .{
             .total_blocks = 14,
             .pages_per_block = 4,
             .page_size = 512,
@@ -417,7 +417,7 @@ const wear_bbt_enospc_tests = struct {
 
     test "NOR progressive bad-block retirement preserves live data and persists across remount" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 10,
             .block_size = 4096,
             .sector_size = 512,
@@ -438,7 +438,7 @@ const wear_bbt_enospc_tests = struct {
             try rig.store.writeSector(@intCast(i), &wbuf);
         }
 
-        // Progressively fail blocks 1, 3, and 5 via runtime erase errors; LevelX must retire each one.
+        // Progressively fail blocks 1, 3, and 5 via runtime erase errors; wear-leveling must retire each one.
         const doomed = [_]u32{ 1, 3, 5 };
         var step: u32 = 100;
         for (doomed) |blk| {
@@ -466,7 +466,7 @@ const wear_bbt_enospc_tests = struct {
 
     test "NOR flash-full ENOSPC (Error.NoSpace) preserves committed data and recovers after release" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 5,
             .block_size = 4096,
             .sector_size = 512,
@@ -490,7 +490,7 @@ const wear_bbt_enospc_tests = struct {
 
         // Attempt writes beyond capacity -> must fail cleanly without corrupting existing data.
         sim.fillPattern(&wbuf, cap, 999);
-        try std.testing.expectError(lx.Error.OutOfRange, rig.store.writeSector(cap, &wbuf));
+        try std.testing.expectError(wl.Error.OutOfRange, rig.store.writeSector(cap, &wbuf));
 
         // Overwriting an existing sector at 100% fullness must succeed using the spare block!
         sim.fillPattern(&wbuf, 0, 7777);
@@ -517,7 +517,7 @@ const wear_bbt_enospc_tests = struct {
 
         // Released sectors must read SectorNotFound; retained sectors must match byte-for-byte.
         for (0..half) |i| {
-            try std.testing.expectError(lx.Error.SectorNotFound, rig.store.readSector(@intCast(i), &rbuf));
+            try std.testing.expectError(wl.Error.SectorNotFound, rig.store.readSector(@intCast(i), &rbuf));
         }
         for (half..cap) |i| {
             try rig.store.readSector(@intCast(i), &rbuf);
@@ -539,7 +539,7 @@ const wear_bbt_enospc_tests = struct {
 
     test "NAND factory + runtime bad-block exhaustion triggers ENOSPC and recovers cleanly after release" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NandConfig = .{
+        const cfg: wl.NandConfig = .{
             .total_blocks = 10,
             .pages_per_block = 4,
             .page_size = 512,
@@ -565,7 +565,7 @@ const wear_bbt_enospc_tests = struct {
         while (filled < cap) : (filled += 1) {
             sim.fillPattern(&wbuf, filled, @intCast(filled + 20));
             rig.store.writeSector(filled, &wbuf) catch |err| {
-                try std.testing.expectEqual(lx.Error.NoFreeSpace, err);
+                try std.testing.expectEqual(wl.Error.NoFreeSpace, err);
                 break;
             };
         }
@@ -573,7 +573,7 @@ const wear_bbt_enospc_tests = struct {
 
         // Out-of-range write returns OutOfRange cleanly.
         sim.fillPattern(&wbuf, cap, 888);
-        try std.testing.expectError(lx.Error.OutOfRange, rig.store.writeSector(cap, &wbuf));
+        try std.testing.expectError(wl.Error.OutOfRange, rig.store.writeSector(cap, &wbuf));
 
         // Verify all written sectors are intact.
         for (0..filled) |lba| {

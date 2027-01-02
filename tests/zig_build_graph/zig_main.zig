@@ -71,7 +71,7 @@ test "the apps in the table with a Zig main are these eighteen, in this order" {
         "c6_fw_version",
         "c6_ble_hci",
         "c6_wifi_join",
-        "c6_ble_nimble",
+        "c6_ble_host",
         "npu_infer",
     };
     var zig_mains: usize = 0;

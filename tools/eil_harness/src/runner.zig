@@ -294,6 +294,19 @@ fn runSinglePass(
         }
     }
 
+    var rtt_addr: ?u32 = null;
+    var rtt_buf: []u8 = &.{};
+    defer if (rtt_buf.len > 0) case_alloc.free(rtt_buf);
+    if (std.mem.eql(u8, case.mode, "rtt_scrape")) {
+        if (case.rtt) |r| {
+            if (ra8.session.symbols.addressOf(img, r.buf_symbol)) |raddr| {
+                rtt_addr = raddr;
+                rtt_buf = try case_alloc.alloc(u8, r.buf_bytes);
+                @memset(rtt_buf, 0);
+            }
+        }
+    }
+
     const max_ns: u64 = case.budgets.max_virtual_ms *| 1_000_000;
     const max_insns: u64 = case.budgets.max_instructions;
     const start_wall = std.Io.Clock.awake.now(io);
@@ -354,19 +367,19 @@ fn runSinglePass(
                 }
             }
         }
-    }
-
-    // Collect RTT buffer if rtt_scrape mode.
-    var rtt_buf: []u8 = &.{};
-    defer if (rtt_buf.len > 0) case_alloc.free(rtt_buf);
-    if (std.mem.eql(u8, case.mode, "rtt_scrape")) {
-        if (case.rtt) |r| {
-            if (ra8.session.symbols.addressOf(img, r.buf_symbol)) |raddr| {
-                rtt_buf = try case_alloc.alloc(u8, r.buf_bytes);
-                @memset(rtt_buf, 0);
-                sess.read(.cpu0, raddr, rtt_buf) catch {};
+        if (rtt_addr) |raddr| {
+            sess.read(.cpu0, raddr, rtt_buf) catch {};
+            if (case.expect) |exp| {
+                if (exp.len > 0 and std.mem.indexOf(u8, rtt_buf, exp) != null) {
+                    break;
+                }
             }
         }
+    }
+
+    // Final RTT buffer snapshot if loop terminated before match.
+    if (rtt_addr) |raddr| {
+        sess.read(.cpu0, raddr, rtt_buf) catch {};
     }
 
     // Evaluate baseline EIL == HIL contract & hardware_truth rules.

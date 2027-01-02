@@ -11,10 +11,10 @@
 
 SECTIONS
 {
-    .txm_module : ALIGN(1024)
+    .fw_module : ALIGN(1024)
     {
-        g_ra8_ls_txm_module_start = .;
-        KEEP(*(.txm_module))
-        g_ra8_ls_txm_module_end = .;
+        g_ra8_ls_fw_module_start = .;
+        KEEP(*(.fw_module))
+        g_ra8_ls_fw_module_end = .;
     } > MRAM
 }

@@ -17,5 +17,4 @@ that point.
 
 This is the file-operations counterpart to `rtos_fs_wear_level_demo`, which
 proves the wear-levelling integration itself. It also exercises the `ra8_fs_set_lock()`
-seam bound to an RTOS mutex. Both demos ran on the vendored FileX
-until `fw_fs` retired it -- `fw_fs` covers the whole surface they used.
+seam bound to an RTOS mutex. Both demos run directly on the native `fw_fs` + `ra8_wear_level` stack.

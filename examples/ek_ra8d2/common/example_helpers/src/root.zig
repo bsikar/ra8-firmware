@@ -14,7 +14,7 @@ const fs = @import("fw_fs");
 const if_api = @import("fw_if_api");
 const sdmmc = @import("ra8_sdmmc_spi");
 const usb_rt = @import("ra8_usb_core_runtime");
-const ux_dcd = @import("ux_dcd_ra8_usb");
+const usb_dcd = @import("ra8_usb_dcd");
 const rtos_rt = @import("rtos_runtime");
 
 pub const box_vectors = @import("box_vectors.zig");
@@ -26,13 +26,14 @@ pub const psa_kat = @import("psa_kat.zig");
 pub const ra8_io_roundtrip = @import("ra8_io_roundtrip.zig");
 pub const rabook_fixture = @import("rabook_fixture.zig");
 
-/// Direct Zig ThreadX runtime helpers (zero `extern fn`).
-pub const rtos_compat = struct {
-    pub fn _tx_timer_interrupt() void {
-        rtos_rt._tx_timer_interrupt();
+/// Direct Zig `fw_rtos` runtime helpers.
+pub const rtos_helpers = struct {
+    pub fn timerInterrupt() void {
+        rtos_rt.timerInterrupt();
     }
-    pub fn _txe_thread_resume(t: *anyopaque) u32 {
-        return rtos_rt._txe_thread_resume(@ptrCast(@alignCast(t)));
+    pub fn resumeThread(t: *rtos_rt.Thread) u32 {
+        t.resumeThread() catch return 1;
+        return 0;
     }
 };
 
@@ -88,24 +89,17 @@ pub const usb_selftest = struct {
     pub const invalid_size: u32 = core.err.invalid_size;
     pub const hw_error: u32 = 516;
     pub const hw_timeout: u32 = 515;
-    pub const tx_success_val: u32 = 0;
-    pub const tx_no_time_slice: u32 = 0;
-    pub const tx_auto_start: u32 = 1;
-    pub const tx_wait_forever: u32 = 0xFFFFFFFF;
-    pub const tx_thread_bytes: usize = 176;
-    pub const tx_sem_bytes: usize = 28;
-    pub const tx_suspended: u32 = 3;
-    pub const ux_success: u32 = 0;
-    pub const ux_error: u32 = 0xFF;
-    pub const ux_true: u32 = 1;
-    pub const ux_false: u32 = 0;
-    pub const ux_device_configured: u32 = 3;
-    pub const ux_hid_report_type_input: u32 = 1;
-    pub const ux_media_fat_disk: u32 = 0;
-    pub const ux_media_is_removable: u32 = 0x100;
-    pub const ux_dfu_media_status_ok: u32 = 0;
-    pub const ux_dfu_cap_can_download: u32 = 0x01;
-    pub const ux_dfu_cap_can_upload: u32 = 0x02;
+    pub const usb_status_ok: u32 = usb_rt.types.status_ok;
+    pub const usb_status_error: u32 = usb_rt.types.status_error;
+    pub const usb_true: u32 = 1;
+    pub const usb_false: u32 = 0;
+    pub const usb_device_configured: usize = usb_rt.types.device_state_configured;
+    pub const usb_hid_report_type_input: u32 = usb_rt.types.hid_report_type_input;
+    pub const usb_media_fat_disk: u32 = usb_rt.types.storage_media_fat_disk;
+    pub const usb_media_is_removable: u32 = usb_rt.types.storage_media_is_removable;
+    pub const usb_dfu_media_status_ok: u32 = usb_rt.types.dfu_media_status_ok;
+    pub const usb_dfu_cap_can_download: u32 = usb_rt.types.dfu_cap_can_download;
+    pub const usb_dfu_cap_can_upload: u32 = usb_rt.types.dfu_cap_can_upload;
     pub const ra8_board_led1: u8 = 0;
     pub const ra8_board_led2: u8 = 1;
     pub const ra8_board_bringup_led1: u32 = 1;
@@ -132,7 +126,7 @@ pub const usb_selftest = struct {
     pub const ra8_usb_desc_langid_en_us: u16 = 1033;
     pub const hid_thread_stack: u32 = 4096;
     pub const hid_host_stack: u32 = 8192;
-    pub const hid_usbx_pool_bytes: u32 = 32768;
+    pub const hid_usb_pool_bytes: u32 = 32768;
     pub const hid_idle_ticks: u32 = 50;
     pub const hid_boot_wait_ticks: u32 = 500;
     pub const hid_retry_ticks: u32 = 3000;
@@ -154,7 +148,7 @@ pub const usb_selftest = struct {
     pub const fs_type_exfat: u8 = 64;
     pub const thread_stack_val: u32 = 4096;
     pub const host_stack_val: u32 = 8192;
-    pub const usbx_pool_bytes: u32 = 32768;
+    pub const usb_pool_bytes: u32 = 32768;
     pub const block_size_val = 512;
     pub const idle_ticks: u32 = 50;
     pub const boot_wait_ticks: u32 = 500;
@@ -237,50 +231,10 @@ pub const usb_selftest = struct {
         error_cb: ?*const anyopaque = null,
         hs_device_framework_len: u32 = 0,
     };
-    pub const HidEvent = extern struct {
-        report_id: u32 = 0,
-        report_type: u32 = 0,
-        length: u32 = 0,
-        buffer: [32]u8 = @splat(0),
-    };
-    pub const HidParam = extern struct {
-        activate: ?*const fn (?*anyopaque) void = null,
-        deactivate: ?*const fn (?*anyopaque) void = null,
-        report_address: ?[*]u8 = null,
-        report_id: u32 = 0,
-        report_length: u32 = 0,
-        callback: ?*const fn (?*anyopaque, *HidEvent) u32 = null,
-        get_callback: ?*const fn (?*anyopaque, *HidEvent) u32 = null,
-    };
-    pub const StorageLun = extern struct {
-        last_lba: u32 = 0,
-        block_length: u32 = 0,
-        media_type: u32 = 0,
-        removable_flag: u32 = 0,
-        read_only_flag: u32 = 0,
-        media_id: u32 = 0,
-        request_sense_status: u32 = 0,
-        disk_status: u32 = 0,
-        last_session_state: u32 = 0,
-        prevent_medium_removal: u32 = 0,
-        medium_loaded_status: u32 = 0,
-        media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
-        media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
-        media_flush: ?*const anyopaque = null,
-        media_status: ?*const fn (?*anyopaque, u32, u32, *u32) u32 = null,
-        media_notification: ?*const anyopaque = null,
-        media_start_stop: ?*const anyopaque = null,
-    };
-    pub const StorageParam = extern struct {
-        activate: ?*const anyopaque = null,
-        deactivate: ?*const anyopaque = null,
-        number_lun: u32 = 0,
-        lun: [2]StorageLun = .{ .{}, .{} },
-        vendor_id: ?[*]u8 = null,
-        product_id: ?[*]u8 = null,
-        product_rev: ?[*]u8 = null,
-        product_serial: ?[*]u8 = null,
-    };
+    pub const HidEvent = usb_rt.types.HidEvent;
+    pub const HidParam = usb_rt.types.HidConfig;
+    pub const StorageLun = usb_rt.types.StorageLunConfig;
+    pub const StorageParam = usb_rt.types.StorageConfig;
     pub const HmscDevice = usb_host_compat.HmscDevice;
     pub const BlockDev = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
     pub const BlockDevUsbState = extern struct { lun: u8 = 0 };
@@ -292,23 +246,8 @@ pub const usb_selftest = struct {
         ctx: ?*anyopaque = null,
     };
     pub const FsMountHeader = extern struct { backend: FsBackend = .{}, type: u8 = 0 };
-    pub const CdcAcmParam = extern struct {
-        activate: ?*const fn (?*anyopaque) void = null,
-        deactivate: ?*const fn (?*anyopaque) void = null,
-        parameter_change: ?*const anyopaque = null,
-    };
-    pub const DfuParam = extern struct {
-        will_detach: u32 = 0,
-        capabilities: u32 = 0,
-        activate: ?*const fn (?*anyopaque) void = null,
-        deactivate: ?*const fn (?*anyopaque) void = null,
-        read: ?*const fn (?*anyopaque, u32, [*]u8, u32, *u32) u32 = null,
-        write: ?*const fn (?*anyopaque, u32, [*]u8, u32, *u32) u32 = null,
-        get_status: ?*const fn (?*anyopaque, *u32) u32 = null,
-        notify: ?*const fn (?*anyopaque, u32) u32 = null,
-        framework: ?[*]u8 = null,
-        framework_length: u32 = 0,
-    };
+    pub const CdcAcmParam = usb_rt.types.CdcAcmConfig;
+    pub const DfuParam = usb_rt.types.DfuConfig;
     pub const FwClockModule = extern struct { kind: u8 = 0, index: u8 = 0 };
     pub const SciSpiCfg = extern struct { baud_hz: u32 = 0, pclk_hz: u32 = 0, mode: u8 = 0, lsb_first: bool = false };
     pub const SdmmcSpiTransport = extern struct {
@@ -318,10 +257,10 @@ pub const usb_selftest = struct {
         ctx: ?*const anyopaque = null,
     };
 
-    pub const hid_driver: ClassDriver = .{ .name = "ux_slave_class_hid", .entry = @ptrCast(&usb_rt.cdc_hid._ux_device_class_hid_entry) };
-    pub const msc_driver: ClassDriver = .{ .name = "ux_slave_class_storage", .entry = @ptrCast(&usb_rt.msc._ux_device_class_storage_entry) };
-    pub const cdc_driver: ClassDriver = .{ .name = "ux_slave_class_cdc_acm", .entry = @ptrCast(&usb_rt.cdc_hid._ux_device_class_cdc_acm_entry) };
-    pub const dfu_driver: ClassDriver = .{ .name = "ux_slave_class_dfu", .entry = @ptrCast(&usb_rt.dfu._ux_device_class_dfu_entry) };
+    pub const hid_driver: ClassDriver = .{ .name = "ra8_usb_class_hid", .entry = @ptrCast(&usb_rt.cdc_hid.hidClassEntry) };
+    pub const msc_driver: ClassDriver = .{ .name = "ra8_usb_class_storage", .entry = @ptrCast(&usb_rt.msc.storageClassEntry) };
+    pub const cdc_driver: ClassDriver = .{ .name = "ra8_usb_class_cdc_acm", .entry = @ptrCast(&usb_rt.cdc_hid.cdcAcmClassEntry) };
+    pub const dfu_driver: ClassDriver = .{ .name = "ra8_usb_class_dfu", .entry = @ptrCast(&usb_rt.dfu.dfuClassEntry) };
 
     pub inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
         return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
@@ -360,22 +299,22 @@ pub const usb_selftest = struct {
     pub const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
     pub const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
     pub const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
-    pub const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
-    pub const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
-    pub inline fn ux_device_port_stack_ops() *const anyopaque {
-        return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+    pub const usb_dcd_init = usb_dcd.ra8UsbDcdInit;
+    pub const usb_dcd_irq_reenable = usb_dcd.ra8UsbDcdIrqReenable;
+    pub inline fn usb_device_port_stack_ops() *const anyopaque {
+        return @ptrCast(usb_dcd.portStackOps());
     }
-    pub inline fn ux_device_port_stack_ops_with_dcd() *const anyopaque {
-        return @ptrCast(ux_dcd.ux_device_port_stack_ops_with_dcd());
+    pub inline fn usb_device_port_stack_ops_with_dcd() *const anyopaque {
+        return @ptrCast(usb_dcd.portStackOpsWithDcd());
     }
-    pub inline fn _ux_device_class_hid_event_set(hid: ?*anyopaque, ev: *HidEvent) u32 {
-        return usb_rt.cdc_hid._ux_device_class_hid_event_set(@ptrCast(@alignCast(hid)), @ptrCast(@alignCast(ev)));
+    pub inline fn usb_hid_event_set(hid: ?*anyopaque, ev: *HidEvent) u32 {
+        return usb_rt.cdc_hid.hidEventSet(@ptrCast(@alignCast(hid)), ev);
     }
-    pub inline fn _ux_device_class_cdc_acm_read(cdc: ?*anyopaque, buf: [*]u8, req_len: u32, actual: *u32) u32 {
-        return usb_rt.cdc_hid._ux_device_class_cdc_acm_read(@ptrCast(@alignCast(cdc)), buf, req_len, @ptrCast(actual));
+    pub inline fn usb_cdc_acm_read(cdc: ?*anyopaque, buf: [*]u8, req_len: u32, actual: *u32) u32 {
+        return usb_rt.cdc_hid.cdcAcmRead(@ptrCast(@alignCast(cdc)), buf, req_len, @ptrCast(actual));
     }
-    pub inline fn _ux_device_class_cdc_acm_write(cdc: ?*anyopaque, buf: [*]u8, req_len: u32, actual: *u32) u32 {
-        return usb_rt.cdc_hid._ux_device_class_cdc_acm_write(@ptrCast(@alignCast(cdc)), buf, req_len, @ptrCast(actual));
+    pub inline fn usb_cdc_acm_write(cdc: ?*anyopaque, buf: [*]u8, req_len: u32, actual: *u32) u32 {
+        return usb_rt.cdc_hid.cdcAcmWrite(@ptrCast(@alignCast(cdc)), buf, req_len, @ptrCast(actual));
     }
     pub inline fn ra8_io_blockdev_usbmsc_init(bd: *BlockDev, st: *BlockDevUsbState, lun: u8) u32 {
         return io.abi.ra8_io_blockdev_usbmsc_init(@ptrCast(@alignCast(bd)), st, lun);
@@ -410,8 +349,8 @@ pub const usb_selftest = struct {
     pub const ra8_xspi_flash_read_id = hal.abi.ra8_xspi_flash_read_id;
 
     pub fn markDeviceConfigured() void {
-        if (usb_rt.system.slave()) |slave| {
-            slave.ux_system_slave_device.ux_slave_device_state = ux_device_configured;
+        if (usb_rt.system.deviceSystem()) |dev_sys| {
+            dev_sys.device.state = usb_device_configured;
         }
     }
 
@@ -419,6 +358,6 @@ pub const usb_selftest = struct {
         return @as(u32, key) | (@as(u32, code) << 8) | (@as(u32, qualifier) << 16);
     }
 
-    pub const _tx_timer_interrupt = rtos_compat._tx_timer_interrupt;
-    pub const _txe_thread_resume = rtos_compat._txe_thread_resume;
+    pub const timerInterrupt = rtos_helpers.timerInterrupt;
+    pub const resumeThread = rtos_helpers.resumeThread;
 };

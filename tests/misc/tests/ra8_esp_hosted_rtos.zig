@@ -21,7 +21,7 @@ fn resetPort() !void {
     if (ep.rtos.rtosIsReady()) {
         _ = ep.rtos.rtosDeinit();
     }
-    esp.txShimReset();
+    esp.rtosShimReset();
     funcs = .{};
     try std.testing.expectEqual(err.ok, ep.rtos.rtosInit());
     try std.testing.expectEqual(err.ok, ep.rtos.rtosBind(&funcs));
@@ -99,7 +99,7 @@ test "slot_index resolves only live rows of the named table" {
 test "init rejects a second call; deinit rejects an uninitialised port" {
     defer cleanupPort();
     cleanupPort();
-    esp.txShimReset();
+    esp.rtosShimReset();
     try std.testing.expect(!ep.rtos.rtosIsReady());
     try std.testing.expectEqual(err.not_initialized, ep.rtos.rtosDeinit());
     try std.testing.expectEqual(err.ok, ep.rtos.rtosInit());
@@ -112,8 +112,8 @@ test "init rejects a second call; deinit rejects an uninitialised port" {
 test "init reports a refused byte pool" {
     defer cleanupPort();
     cleanupPort();
-    esp.txShimReset();
-    esp.txShimArm(ep.tx.TxShimFamily.pool, ep.tx.TX_NO_MEMORY);
+    esp.rtosShimReset();
+    esp.rtosShimArm(ep.rtos_ops.RtosShimFamily.pool, ep.rtos_ops.status_no_memory);
     try std.testing.expectEqual(err.rtos_error, ep.rtos.rtosInit());
     try std.testing.expect(!ep.rtos.rtosIsReady());
 }
@@ -150,9 +150,9 @@ test "thread create bounds, entry shim, cancel, fixed table" {
 
     const t = funcs._h_thread_create.?("spi_trans", esp.DFLT_TASK_PRIO, esp.DFLT_TASK_STACK_SIZE, threadBody, &marker);
     try std.testing.expect(t != null);
-    const cb: *const ep.tx.TxThread = @ptrCast(@alignCast(t.?));
-    try std.testing.expectEqual(@as(ep.tx.UINT, esp.DFLT_TASK_PRIO), cb.priority);
-    try std.testing.expectEqual(@as(ep.tx.ULONG, esp.DFLT_TASK_STACK_SIZE), cb.stack_size);
+    const cb: *const ep.rtos_ops.RtosThread = @ptrCast(@alignCast(t.?));
+    try std.testing.expectEqual(@as(u32, esp.DFLT_TASK_PRIO), cb.priority);
+    try std.testing.expectEqual(@as(ep.rtos_ops.Word, esp.DFLT_TASK_STACK_SIZE), cb.stack_size);
     cb.entry.?(cb.input);
     try std.testing.expect(thread_arg_seen == @as(?*const anyopaque, &marker));
 
@@ -184,19 +184,19 @@ test "one-shot timers stop after one expiry; periodic ones repeat" {
 
     const one = funcs._h_timer_start.?("once", 50, ep.types.H_TIMER_TYPE_ONESHOT, timerCb, null);
     try std.testing.expect(one != null);
-    const one_tm: *ep.tx.TxTimer = @ptrCast(@alignCast(one.?));
-    try std.testing.expectEqual(@as(ep.tx.ULONG, 0), one_tm.reschedule);
-    try std.testing.expect(esp.txShimFireTimer(one_tm));
+    const one_tm: *ep.rtos_ops.RtosTimer = @ptrCast(@alignCast(one.?));
+    try std.testing.expectEqual(@as(ep.rtos_ops.Word, 0), one_tm.reschedule);
+    try std.testing.expect(esp.rtosShimFireTimer(one_tm));
     try std.testing.expectEqual(@as(u32, 1), timer_hits);
     try std.testing.expect(!one_tm.active);
-    try std.testing.expect(!esp.txShimFireTimer(one_tm));
+    try std.testing.expect(!esp.rtosShimFireTimer(one_tm));
 
     const rep = funcs._h_timer_start.?("rep", 20, ep.types.H_TIMER_TYPE_PERIODIC, timerCb, null);
     try std.testing.expect(rep != null);
-    const rep_tm: *ep.tx.TxTimer = @ptrCast(@alignCast(rep.?));
-    try std.testing.expectEqual(@as(ep.tx.ULONG, 20), rep_tm.reschedule);
-    try std.testing.expect(esp.txShimFireTimer(rep_tm));
-    try std.testing.expect(esp.txShimFireTimer(rep_tm));
+    const rep_tm: *ep.rtos_ops.RtosTimer = @ptrCast(@alignCast(rep.?));
+    try std.testing.expectEqual(@as(ep.rtos_ops.Word, 20), rep_tm.reschedule);
+    try std.testing.expect(esp.rtosShimFireTimer(rep_tm));
+    try std.testing.expect(esp.rtosShimFireTimer(rep_tm));
     try std.testing.expectEqual(@as(u32, 3), timer_hits);
     try std.testing.expect(rep_tm.active);
 
@@ -228,20 +228,20 @@ test "timer table refuses beyond its budget and recovers on stop" {
 test "get_time_ms extends across a 32-bit tick rollover" {
     defer cleanupPort();
     try resetPort();
-    esp.txShimSetTicks(t_rtos_ticks_pre_wrap);
+    esp.rtosShimSetTicks(t_rtos_ticks_pre_wrap);
     const before = funcs._h_get_time_ms.?();
     try std.testing.expectEqual(@as(u64, t_rtos_ticks_pre_wrap), before);
 
-    esp.txShimSetTicks(t_rtos_ticks_late_pre_wrap);
+    esp.rtosShimSetTicks(t_rtos_ticks_late_pre_wrap);
     const later = funcs._h_get_time_ms.?();
     try std.testing.expectEqual(@as(u64, t_rtos_ticks_late_pre_wrap), later);
 
-    esp.txShimSetTicks(0x00000010);
+    esp.rtosShimSetTicks(0x00000010);
     const wrapped = funcs._h_get_time_ms.?();
     try std.testing.expectEqual(@as(u64, 0x100000010), wrapped);
     try std.testing.expect(wrapped > later);
 
-    esp.txShimSetTicks(0x00000020);
+    esp.rtosShimSetTicks(0x00000020);
     try std.testing.expectEqual(@as(u64, 0x100000020), funcs._h_get_time_ms.?());
 
     try std.testing.expectEqual(err.ok, ep.rtos.rtosDeinit());
@@ -251,36 +251,36 @@ test "get_time_ms extends across a 32-bit tick rollover" {
 test "sleeps advance the kernel clock; usleep splits; delays spin" {
     defer cleanupPort();
     try resetPort();
-    esp.txShimSetTicks(0);
+    esp.rtosShimSetTicks(0);
 
     try std.testing.expectEqual(@as(u32, 7), funcs._h_msleep.?(7));
-    try std.testing.expectEqual(@as(ep.tx.ULONG, 7), esp.txShim().ticks);
+    try std.testing.expectEqual(@as(ep.rtos_ops.Word, 7), esp.rtosShim().ticks);
     try std.testing.expectEqual(@as(u32, 2), funcs._h_sleep.?(2));
-    try std.testing.expectEqual(@as(ep.tx.ULONG, 2007), esp.txShim().ticks);
+    try std.testing.expectEqual(@as(ep.rtos_ops.Word, 2007), esp.rtosShim().ticks);
 
-    const sleeps_before = esp.txShim().sleeps;
+    const sleeps_before = esp.rtosShim().sleeps;
     try std.testing.expectEqual(@as(u32, 0), funcs._h_usleep.?(0));
     try std.testing.expectEqual(@as(u32, 250), funcs._h_usleep.?(250));
-    try std.testing.expectEqual(sleeps_before, esp.txShim().sleeps);
-    try std.testing.expectEqual(@as(ep.tx.ULONG, 2007), esp.txShim().ticks);
+    try std.testing.expectEqual(sleeps_before, esp.rtosShim().sleeps);
+    try std.testing.expectEqual(@as(ep.rtos_ops.Word, 2007), esp.rtosShim().ticks);
 
     try std.testing.expectEqual(@as(u32, 2500), funcs._h_usleep.?(2500));
-    try std.testing.expectEqual(sleeps_before + 1, esp.txShim().sleeps);
-    try std.testing.expectEqual(@as(ep.tx.ULONG, 2009), esp.txShim().ticks);
+    try std.testing.expectEqual(sleeps_before + 1, esp.rtosShim().sleeps);
+    try std.testing.expectEqual(@as(ep.rtos_ops.Word, 2009), esp.rtosShim().ticks);
 
-    try std.testing.expectEqual(@as(u32, 0), esp.txShim().relinquishes);
+    try std.testing.expectEqual(@as(u32, 0), esp.rtosShim().relinquishes);
     funcs._h_thread_yield.?();
-    try std.testing.expectEqual(@as(u32, 1), esp.txShim().relinquishes);
+    try std.testing.expectEqual(@as(u32, 1), esp.rtosShim().relinquishes);
 
     try std.testing.expectEqual(@as(u32, 100), funcs._h_blocking_delay.?(100));
     try std.testing.expectEqual(@as(u32, 2_000_000), funcs._h_blocking_delay.?(2_000_000));
-    try std.testing.expectEqual(@as(ep.tx.ULONG, 2009), esp.txShim().ticks);
+    try std.testing.expectEqual(@as(ep.rtos_ops.Word, 2009), esp.rtosShim().ticks);
 
     try std.testing.expectEqual(err.ok, ep.rtos.rtosDeinit());
     try std.testing.expectEqual(@as(u32, 5), funcs._h_msleep.?(5));
-    try std.testing.expectEqual(@as(ep.tx.ULONG, 2009), esp.txShim().ticks);
+    try std.testing.expectEqual(@as(ep.rtos_ops.Word, 2009), esp.rtosShim().ticks);
     funcs._h_thread_yield.?();
-    try std.testing.expectEqual(@as(u32, 1), esp.txShim().relinquishes);
+    try std.testing.expectEqual(@as(u32, 1), esp.rtosShim().relinquishes);
 }
 
 test "deinit releases every outstanding object" {
@@ -313,28 +313,28 @@ test "deinit reports a refused delete" {
     defer cleanupPort();
     try resetPort();
     try std.testing.expect(funcs._h_create_queue.?(4, 28) != null);
-    esp.txShimArm(ep.tx.TxShimFamily.queue, ep.tx.TX_QUEUE_ERROR);
+    esp.rtosShimArm(ep.rtos_ops.RtosShimFamily.queue, ep.rtos_ops.status_queue_error);
     try std.testing.expectEqual(err.rtos_error, ep.rtos.rtosDeinit());
     try std.testing.expect(!ep.rtos.rtosIsReady());
 
     try resetPort();
     try std.testing.expect(funcs._h_timer_start.?("t", 10, ep.types.H_TIMER_TYPE_PERIODIC, timerCb, null) != null);
-    esp.txShimArm(ep.tx.TxShimFamily.timer, ep.tx.TX_TIMER_ERROR);
+    esp.rtosShimArm(ep.rtos_ops.RtosShimFamily.timer, ep.rtos_ops.status_timer_error);
     try std.testing.expectEqual(err.rtos_error, ep.rtos.rtosDeinit());
 
     try resetPort();
     try std.testing.expect(funcs._h_thread_create.?("t", esp.DFLT_TASK_PRIO, esp.DFLT_TASK_STACK_SIZE, threadBody, null) != null);
-    esp.txShimArm(ep.tx.TxShimFamily.thread, ep.tx.TX_THREAD_ERROR);
+    esp.rtosShimArm(ep.rtos_ops.RtosShimFamily.thread, ep.rtos_ops.status_thread_error);
     try std.testing.expectEqual(err.rtos_error, ep.rtos.rtosDeinit());
 
     try resetPort();
     try std.testing.expect(funcs._h_create_semaphore.?(1) != null);
-    esp.txShimArm(ep.tx.TxShimFamily.semaphore, ep.tx.TX_SEMAPHORE_ERROR);
+    esp.rtosShimArm(ep.rtos_ops.RtosShimFamily.semaphore, ep.rtos_ops.status_semaphore_error);
     try std.testing.expectEqual(err.rtos_error, ep.rtos.rtosDeinit());
 
     try resetPort();
     try std.testing.expect(funcs._h_create_mutex.?() != null);
-    esp.txShimArm(ep.tx.TxShimFamily.mutex, ep.tx.TX_MUTEX_ERROR);
+    esp.rtosShimArm(ep.rtos_ops.RtosShimFamily.mutex, ep.rtos_ops.status_mutex_error);
     try std.testing.expectEqual(err.rtos_error, ep.rtos.rtosDeinit());
     try std.testing.expect(!ep.rtos.rtosIsReady());
 }

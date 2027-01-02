@@ -3,22 +3,14 @@
 //!
 //! fw_rtos + ra8_usb_core CDC-ACM worker steps for tz_secure_only_usb_hs.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const board = @import("ra8_board");
 const usb_rt = @import("ra8_usb_core_runtime");
-const ux_dcd = @import("ux_dcd_ra8_usb");
+const usb_dcd = @import("ra8_usb_dcd");
 const hal = @import("ra8_hal");
 const tz = @import("ra8_tz_secure_boot");
 const usb_pal = @import("ra8_usb_pal");
 const desc = @import("tz_secure_only_usb_hs_descriptors.zig");
-
-const TxThread = extern struct {
-    words: [44]u32 = @splat(0),
-};
-
-const TxSemaphore = extern struct {
-    words: [7]u32 = @splat(0),
-};
 
 const Ra8UsbDeviceClassDriver = extern struct {
     name: [*:0]const u8,
@@ -41,11 +33,7 @@ const Ra8UsbDeviceOpenCfg = extern struct {
     hs_device_framework_len: u32 = 0,
 };
 
-const UxSlaveClassCdcAcmParameter = extern struct {
-    ux_slave_class_cdc_acm_instance_activate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_cdc_acm_instance_deactivate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_cdc_acm_parameter_change: ?*const fn (?*anyopaque) void = null,
-};
+const CdcAcmConfig = usb_rt.types.CdcAcmConfig;
 
 const DemoDiag = extern struct {
     loop_iter: u32 = 0,
@@ -67,43 +55,41 @@ const ra8_usb_device_port_hs: u8 = 1;
 
 const ra8_int0_full_mask: u16 = 0x9F00;
 
-const TX_NO_TIME_SLICE: u32 = 0;
-const TX_AUTO_START: u32 = 1;
-const UX_SUCCESS: u32 = 0;
-const UX_DEVICE_CONFIGURED: u32 = 3;
+const usb_status_ok: u32 = 0;
+const usb_device_configured: u32 = 3;
 
 const demo_thread_stack: u32 = 8192;
-const demo_usbx_pool_bytes: u32 = 32768;
+const demo_usb_pool_bytes: u32 = 32768;
 const demo_echo_buf_bytes: usize = 512;
 const demo_idle_ticks: u32 = 1;
 
-fn ux_device_port_stack_ops() ?*const anyopaque {
-    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+fn usbDevicePortStackOps() ?*const anyopaque {
+    return @ptrCast(usb_dcd.portStackOps());
 }
-const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
-const ux_dcd_ra8_usb_auto_echo_enable = ux_dcd.ux_dcd_ra8_usb_auto_echo_enable;
-fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) u32 {
-    return usb_rt.cdc_hid._ux_device_class_cdc_acm_entry(@ptrCast(@alignCast(command)));
+const usbDcdInit = usb_dcd.ra8UsbDcdInit;
+const usbDcdAutoEchoEnable = usb_dcd.ra8UsbDcdAutoEchoEnable;
+fn usbCdcAcmClassEntry(command: ?*anyopaque) u32 {
+    return usb_rt.cdc_hid.cdcAcmClassEntry(@ptrCast(@alignCast(command)));
 }
-fn _ux_device_class_cdc_acm_read(cdc_acm: ?*anyopaque, buffer: [*]u8, requested_length: u32, actual_length: *u32) u32 {
-    return usb_rt.cdc_hid._ux_device_class_cdc_acm_read(@ptrCast(@alignCast(cdc_acm)), buffer, requested_length, actual_length);
+fn usbCdcAcmRead(cdc_acm: ?*anyopaque, buffer: [*]u8, requested_length: u32, actual_length: *u32) u32 {
+    return usb_rt.cdc_hid.cdcAcmRead(@ptrCast(@alignCast(cdc_acm)), buffer, requested_length, actual_length);
 }
-fn _ux_device_class_cdc_acm_write(cdc_acm: ?*anyopaque, buffer: [*]u8, requested_length: u32, actual_length: *u32) u32 {
-    return usb_rt.cdc_hid._ux_device_class_cdc_acm_write(@ptrCast(@alignCast(cdc_acm)), buffer, requested_length, actual_length);
+fn usbCdcAcmWrite(cdc_acm: ?*anyopaque, buffer: [*]u8, requested_length: u32, actual_length: *u32) u32 {
+    return usb_rt.cdc_hid.cdcAcmWrite(@ptrCast(@alignCast(cdc_acm)), buffer, requested_length, actual_length);
 }
 
 const cdc_driver_val = Ra8UsbDeviceClassDriver{
-    .name = "ux_slave_class_cdc_acm",
-    .entry = _ux_device_class_cdc_acm_entry,
+    .name = "ra8_usb_class_cdc_acm",
+    .entry = usbCdcAcmClassEntry,
 };
 
-var demo_thread = TxThread{};
+var demo_thread: rtos_rt.Thread = .{};
 var demo_stack: [demo_thread_stack]u8 align(8) = @splat(0);
-var intenb0_watchdog_thread = TxThread{};
+var intenb0_watchdog_thread: rtos_rt.Thread = .{};
 var intenb0_watchdog_stack: [1024]u8 align(8) = @splat(0);
-var usbx_pool: [demo_usbx_pool_bytes]u8 align(8) = @splat(0);
+var usb_pool: [demo_usb_pool_bytes]u8 align(8) = @splat(0);
 var cdc_acm_val: ?*anyopaque = null;
-var cdc_active_sem = TxSemaphore{};
+var cdc_active_sem: rtos_rt.RtSemaphore = .{};
 var boot_probe: u32 = 0;
 
 pub export var s_intenb0_rearm_count: u32 = 0;
@@ -120,8 +106,8 @@ pub export var s_psar_state: u32 = 0;
 pub export var s_ppar_state: u32 = 0;
 
 fn pinConfiguredState() void {
-    if (usb_rt.system.slave()) |slave| {
-        slave.ux_system_slave_device.ux_slave_device_state = UX_DEVICE_CONFIGURED;
+    if (usb_rt.system.deviceSystem()) |slave| {
+        slave.device.state = usb_device_configured;
     }
 }
 
@@ -129,8 +115,8 @@ fn demoCdcActivate(cdc_instance: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &cdc_acm_val).* = cdc_instance;
     pinConfiguredState();
     @as(*volatile u32, &s_cdc_activate_count).* +%= 1;
-    ux_dcd_ra8_usb_auto_echo_enable(2, 1);
-    _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(&cdc_active_sem)));
+    usbDcdAutoEchoEnable(2, 1);
+    cdc_active_sem.release() catch {};
     @as(*volatile u32, &s_cdc_activate_post_put).* +%= 1;
 }
 
@@ -143,17 +129,17 @@ fn demoCdcDeactivate(cdc_instance: ?*anyopaque) void {
 fn cdcRead(cdc_acm: ?*anyopaque, buf: []u8, actual_len: *u32) u16 {
     if (cdc_acm == null) return 259;
     var actual: u32 = 0;
-    const status = _ux_device_class_cdc_acm_read(cdc_acm, buf.ptr, @intCast(buf.len), &actual);
+    const status = usbCdcAcmRead(cdc_acm, buf.ptr, @intCast(buf.len), &actual);
     actual_len.* = actual;
-    return if (status == UX_SUCCESS) ok else invalid_state;
+    return if (status == usb_status_ok) ok else invalid_state;
 }
 
 fn cdcWrite(cdc_acm: ?*anyopaque, buf: []const u8, actual_len: *u32) u16 {
     if (cdc_acm == null) return 259;
     var actual: u32 = 0;
-    const status = _ux_device_class_cdc_acm_write(cdc_acm, @constCast(buf.ptr), @intCast(buf.len), &actual);
+    const status = usbCdcAcmWrite(cdc_acm, @constCast(buf.ptr), @intCast(buf.len), &actual);
     actual_len.* = actual;
-    return if (status == UX_SUCCESS) ok else invalid_state;
+    return if (status == usb_status_ok) ok else invalid_state;
 }
 
 fn demoWorkerUsbOpen() bool {
@@ -169,21 +155,21 @@ fn demoWorkerUsbOpen() bool {
         .langid_cap = desc.language_id_framework.len,
         .langid_len = desc.language_id_framework_len,
     };
-    var cdc_params = UxSlaveClassCdcAcmParameter{
-        .ux_slave_class_cdc_acm_instance_activate = demoCdcActivate,
-        .ux_slave_class_cdc_acm_instance_deactivate = demoCdcDeactivate,
-        .ux_slave_class_cdc_acm_parameter_change = null,
+    var cdc_params = CdcAcmConfig{
+        .activate = demoCdcActivate,
+        .deactivate = demoCdcDeactivate,
+        .parameter_change = null,
     };
     const cfg = Ra8UsbDeviceOpenCfg{
         .port = ra8_usb_device_port_hs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = demo_usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = demo_usb_pool_bytes,
+        .pool = &usb_pool,
         .device_cfg = null,
         .frameworks = &fw,
         .hs_device_framework = &desc.device_framework_hs,
-        .ops = ux_device_port_stack_ops(),
+        .ops = usbDevicePortStackOps(),
         .class_driver = &cdc_driver_val,
         .class_param = &cdc_params,
         .hs_device_framework_len = desc.device_framework_hs_len,
@@ -196,14 +182,14 @@ fn demoWorkerStartDcd() bool {
     @as(*volatile u32, &boot_probe).* = 7;
     @as(*volatile u32, &s_host_kick_done).* = 0;
     @as(*volatile u32, &boot_probe).* = 8;
-    if (ux_dcd_ra8_usb_initialize(ra8_usb_speed_hs) != ok) return false;
+    if (usbDcdInit(ra8_usb_speed_hs) != ok) return false;
     @as(*volatile u32, &boot_probe).* = 10;
     if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_hs, true) != ok) return false;
     @as(*volatile u32, &boot_probe).* = 11;
     return true;
 }
 
-fn intenb0WatchdogEntry(arg: u32) void {
+fn intenb0WatchdogEntry(arg: usize) void {
     _ = arg;
     const usbhs = hal.regs.usb.ra8_usb_hs();
     @as(*volatile u32, &s_intenb0_watchdog_started).* = 1;
@@ -212,13 +198,12 @@ fn intenb0WatchdogEntry(arg: u32) void {
             usbhs.INTENB0 = ra8_int0_full_mask;
             @as(*volatile u32, &s_intenb0_rearm_count).* +%= 1;
         }
-        _ = tx_rt._tx_thread_sleep(1);
+        rtos_rt.sleepTicks(1);
     }
 }
 
 fn demoWorkerSpawnIntenb0Watchdog() void {
-    var thread_name = "usbhs_intenb0_wdog".*;
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&intenb0_watchdog_thread)), &thread_name, @ptrCast(&intenb0WatchdogEntry), 0, &intenb0_watchdog_stack, intenb0_watchdog_stack.len, 15, 15, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
+    intenb0_watchdog_thread.spawn(.{ .name = "usbhs_intenb0_wdog", .entry = &intenb0WatchdogEntry, .stack = &intenb0_watchdog_stack, .priority = 15 }) catch {};
 }
 
 fn demoWorkerCaptureEchoProbes() void {
@@ -235,7 +220,7 @@ fn demoWorkerEchoLoop() void {
         @as(*volatile u32, &s_demo_diag.loop_iter).* +%= 1;
         const cdc_snap = @as(*const volatile ?*anyopaque, &cdc_acm_val).* orelse {
             @as(*volatile u32, &s_demo_diag.loop_cdc_null).* +%= 1;
-            _ = tx_rt._tx_thread_sleep(demo_idle_ticks);
+            rtos_rt.sleepTicks(demo_idle_ticks);
             continue;
         };
         pinConfiguredState();
@@ -244,7 +229,7 @@ fn demoWorkerEchoLoop() void {
         const read_status = cdcRead(cdc_snap, &buf, &n);
         @as(*volatile u32, &s_demo_diag.loop_post_read).* +%= 1;
         if (read_status != ok) {
-            _ = tx_rt._tx_thread_sleep(demo_idle_ticks);
+            rtos_rt.sleepTicks(demo_idle_ticks);
             continue;
         }
         @as(*volatile u32, &s_demo_diag.loop_read_ok).* +%= 1;
@@ -262,7 +247,7 @@ fn demoWorkerEchoLoop() void {
     }
 }
 
-fn demoWorker(arg: u32) void {
+fn demoWorker(arg: usize) void {
     _ = arg;
     @as(*volatile u32, &boot_probe).* = 1;
     if (!demoWorkerUsbOpen()) return;
@@ -273,10 +258,8 @@ fn demoWorker(arg: u32) void {
     demoWorkerEchoLoop();
 }
 
-pub fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
-    var sem_name = "cdc_active".*;
-    var thread_name = "usb_cdc_echo_hs".*;
+pub fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
-    _ = tx_rt._tx_semaphore_create(@ptrCast(@alignCast(&cdc_active_sem)), &sem_name, 0);
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&demoWorker), 0, &demo_stack, demo_thread_stack, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
+    cdc_active_sem.init(0) catch {};
+    demo_thread.spawn(.{ .name = "usb_cdc_echo_hs", .entry = &demoWorker, .stack = &demo_stack, .priority = 8 }) catch {};
 }

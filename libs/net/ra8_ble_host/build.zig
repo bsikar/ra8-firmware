@@ -3,7 +3,7 @@
 //!
 //! Zig freestanding package providing:
 //!   - BLE host stack (`ra8_ble_host`)
-//!   - NimBLE runtime, static SRAM pool, ThreadX NPL, `ra8_ble` & `fw_c6link` HCI bridges
+//!   - Native Zig host runtime, `ra8_ble` HCI ring bridge, and `fw_c6link` HCI bridge
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -14,18 +14,24 @@ fn wireBleImports(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
     link_hal_externs: bool,
+    has_rtos_runtime: bool,
 ) void {
     const fw_core = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const fw_c6link = b.dependency("fw_c6link", .{ .target = target, .optimize = optimize }).module("fw_c6link");
     const c6proto_dep = b.dependency("ra8_c6proto", .{ .target = target, .optimize = optimize });
     const opts = b.addOptions();
     opts.addOption(bool, "link_hal_externs", link_hal_externs);
+    opts.addOption(bool, "has_rtos_runtime", has_rtos_runtime);
     opts.addOption([]const u8, "pkg_id", if (link_hal_externs) "ra8_ble_host" else "ra8_ble_host_mock");
     mod.addOptions("ble_host_options", opts);
     mod.addImport("fw_core", fw_core);
     mod.addImport("fw_c6link", fw_c6link);
     mod.addImport("ra8_c6proto", c6proto_dep.module("ra8_c6proto"));
-    mod.addImport("tx_types", c6proto_dep.module("tx_types"));
+    if (has_rtos_runtime) {
+        const fw_rtos_dep = b.dependency("fw_rtos", .{ .target = target, .optimize = optimize });
+        mod.addImport("fw_rtos", fw_rtos_dep.module("fw_rtos"));
+        mod.addImport("rtos_runtime", fw_rtos_dep.module("rtos_runtime"));
+    }
 }
 
 fn registerFreestandingCheck(b: *std.Build) void {
@@ -40,7 +46,7 @@ fn registerFreestandingCheck(b: *std.Build) void {
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
-    wireBleImports(b, cm85_ble_mod, cm85_target, .ReleaseSmall, true);
+    wireBleImports(b, cm85_ble_mod, cm85_target, .ReleaseSmall, true, true);
     const check_freestanding = b.step(
         "check-freestanding",
         "Verify freestanding Cortex-M85 compilation with zero OS/heap dependencies",
@@ -69,14 +75,14 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    wireBleImports(b, ble_module, target, optimize, true);
+    wireBleImports(b, ble_module, target, optimize, true, false);
 
     const ble_mock_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    wireBleImports(b, ble_mock_module, target, optimize, false);
+    wireBleImports(b, ble_mock_module, target, optimize, false, false);
 
     registerFreestandingCheck(b);
     registerTests(b, ble_module, ble_mock_module);

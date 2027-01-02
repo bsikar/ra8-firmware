@@ -118,12 +118,12 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8, define_flags:
     module.addImport("ra8_usb_core_runtime", usb_dep.module("ra8_usb_core_runtime"));
     if (polled_only or ns_alias or log_info) {
         const dcd_opts = b.addOptions();
-        dcd_opts.addOption([]const u8, "pkg_id", "ns_ux_dcd");
+        dcd_opts.addOption([]const u8, "pkg_id", "ns_usb_dcd");
         dcd_opts.addOption(bool, "polled_only", polled_only);
         dcd_opts.addOption(bool, "ns_alias", ns_alias);
         dcd_opts.addOption(bool, "log_info", log_info);
         const dcd_mod = b.createModule(.{
-            .root_source_file = b.path("libs/drivers/ra8_usb_core/src/ux_dcd_ra8_usb.zig"),
+            .root_source_file = b.path("libs/drivers/ra8_usb_core/src/ra8_usb_dcd.zig"),
             .target = target,
             .optimize = ctx.zig_optimize,
             .unwind_tables = .none,
@@ -138,11 +138,11 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8, define_flags:
                 .{ .name = "usb_dcd_options", .module = dcd_opts.createModule() },
             },
         });
-        module.addImport("ux_dcd_ra8_usb", dcd_mod);
+        module.addImport("ra8_usb_dcd", dcd_mod);
     } else {
-        module.addImport("ux_dcd_ra8_usb", usb_dep.module("ux_dcd_ra8_usb"));
+        module.addImport("ra8_usb_dcd", usb_dep.module("ra8_usb_dcd"));
     }
-    // Fold freestanding compiler-rt builtins (and rtos_runtime when the NS image uses ThreadX/fw_rtos).
+    // Fold freestanding compiler-rt builtins (and rtos_runtime when the NS image uses fw_rtos).
     const uses_rtos = std.mem.indexOf(u8, ctx.image.uses, "fw_rtos") != null;
     const wrapper_src = b.addWriteFiles().add(
         b.fmt("{s}_ns_entry.zig", .{ctx.image.name}),

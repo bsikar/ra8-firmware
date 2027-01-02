@@ -37,7 +37,7 @@ pub fn set(next: RtosHooks) void {
     active_hooks = next;
 }
 
-/// Register the application-define callback invoked by `_tx_initialize_kernel_enter`.
+/// Register the application-define callback invoked by `enterKernel`.
 pub fn setAppDefine(cb: ?*const fn (first_unused_memory: ?*anyopaque) void) void {
     active_hooks.on_app_define_opt = cb;
 }

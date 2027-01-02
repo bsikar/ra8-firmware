@@ -1,18 +1,18 @@
-//! USBX HID boot-keyboard device worker for usb_host_keyboard.
+//! ra8_usb_core HID boot-keyboard device worker for usb_host_keyboard.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 
 const kbd_keys = [5]u8{ 0x15, 0x04, 0x25, 0x07, 0x1F };
 
-var device_thread: [abi.tx_thread_bytes]u8 align(4) = undefined;
+var device_thread: rtos_rt.Thread = .{};
 var device_stack: [abi.hid_thread_stack]u8 align(8) = undefined;
-var usbx_pool: [abi.hid_usbx_pool_bytes]u8 align(4) = undefined;
+var usb_pool: [abi.hid_usb_pool_bytes]u8 align(4) = undefined;
 var hid_class: ?*anyopaque = null;
 var device_thread_name: [11]u8 = "hid_device\x00".*;
 
-pub var active_sem_ptr: ?*anyopaque = null;
+pub var active_sem_ptr: ?*rtos_rt.RtSemaphore = null;
 
 var dbg_dev_sent: u32 = 0;
 var dbg_dev_step: u32 = 0;
@@ -71,7 +71,7 @@ fn hidActivate(inst: ?*anyopaque) void {
     cls_val.* = inst;
     pinConfigured();
     if (active_sem_ptr) |sem| {
-        _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(sem)));
+        sem.release() catch {};
     }
 }
 
@@ -83,10 +83,10 @@ fn hidDeactivate(_: ?*anyopaque) void {
 fn hidGetCallback(_: ?*anyopaque, ev: *abi.HidEvent) u32 {
     ev.length = abi.hid_report_len;
     ev.report_id = 0;
-    ev.report_type = abi.ux_hid_report_type_input;
+    ev.report_type = abi.usb_hid_report_type_input;
     fillReportBody(ev.buffer[0..abi.hid_report_len]);
     ev.buffer[0] = 0;
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn buildFrameworks() u32 {
@@ -132,10 +132,10 @@ fn hidUsbOpen() u32 {
         .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.hid_usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = abi.hid_usb_pool_bytes,
+        .pool = &usb_pool,
         .frameworks = &fw,
-        .ops = abi.ux_device_port_stack_ops(),
+        .ops = abi.usb_device_port_stack_ops(),
         .class_driver = &abi.hid_driver,
         .class_param = &hid_params,
     };
@@ -146,24 +146,24 @@ fn sendIter(seq: *u32) void {
     pinConfigured();
     var ev: abi.HidEvent = .{
         .report_id = 0,
-        .report_type = abi.ux_hid_report_type_input,
+        .report_type = abi.usb_hid_report_type_input,
         .length = abi.hid_report_len,
     };
     fillReportBody(ev.buffer[0..abi.hid_report_len]);
     ev.buffer[0] = @intCast(seq.* & 0xFF);
     const cls_val: *const volatile ?*anyopaque = &hid_class;
     if (cls_val.*) |cls| {
-        if (abi._ux_device_class_hid_event_set(cls, &ev) == abi.ux_success) {
+        if (abi.usb_hid_event_set(cls, &ev) == abi.usb_status_ok) {
             seq.* += 1;
             const sent: *volatile u32 = &dbg_dev_sent;
             sent.* += 1;
             _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
         }
     }
-    _ = tx_rt._tx_thread_sleep(1);
+    rtos_rt.sleepTicks(1);
 }
 
-fn deviceWorker(_: u32) void {
+fn deviceWorker(_: usize) void {
     const err_val: *volatile u32 = &dbg_dev_err;
     const step: *volatile u32 = &dbg_dev_step;
     var e = hidUsbOpen();
@@ -172,7 +172,7 @@ fn deviceWorker(_: u32) void {
         return;
     }
     step.* = 2;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    e = abi.usb_dcd_init(abi.ra8_usb_speed_fs);
     if (e != abi.ok) {
         err_val.* = e;
         return;
@@ -190,7 +190,7 @@ fn deviceWorker(_: u32) void {
     while (true) {
         if (cls_val.* == null) {
             if (active_sem_ptr) |sem| {
-                _ = tx_rt._tx_semaphore_get(@ptrCast(@alignCast(sem)), abi.tx_wait_forever);
+                sem.acquire(rtos_rt.wait_forever) catch {};
             }
             continue;
         }
@@ -200,5 +200,5 @@ fn deviceWorker(_: u32) void {
 }
 
 pub fn createDeviceThread() void {
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), @ptrCast(&device_thread_name), @ptrCast(&deviceWorker), 0, &device_stack, abi.hid_thread_stack, abi.hid_dev_priority, abi.hid_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    device_thread.spawn(.{ .name = "hid_device", .entry = &deviceWorker, .stack = &device_stack, .priority = abi.hid_dev_priority }) catch {};
 }

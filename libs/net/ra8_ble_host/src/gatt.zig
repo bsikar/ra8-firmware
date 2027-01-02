@@ -286,7 +286,7 @@ pub const Database = struct {
     }
 
     /// Populate standard GAP (`0x1800`), GATT (`0x1801`), and Battery (`0x180F`)
-    /// services matching `c6_ble_nimble` peripheral profile.
+    /// services matching `c6_ble_host` peripheral profile.
     pub fn initStandardServices(self: *Database, device_name: []const u8, initial_battery_pct: u8) BleError!void {
         // GAP Service (0x1800)
         _ = try self.addPrimaryService(Uuid.from16(Uuid16.gap_service));

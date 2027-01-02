@@ -1,70 +1,35 @@
 //! RTOS + wear-levelling demo for EK-RA8D2 OSPI flash.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const std = @import("std");
+const rtos_rt = @import("rtos_runtime");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const wl = @import("ra8_wear_level");
 const wl_nor = @import("ra8_wear_level_nor");
-const lx_fs = @import("ra8_lx_fs_backend");
-const lx_xspi = @import("ra8_lx_xspi");
+const xspi_nor = @import("ra8_wear_level_xspi");
 
 const ok: u16 = 0;
-const lx_log_every_n: u32 = 100;
+const wl_log_every_n: u32 = 100;
 const demo_baud: u32 = 115200;
 const demo_thread_stack: usize = 4096;
 const demo_sector_index: u32 = 0;
 const demo_burnin_writes: u32 = 10000;
 const demo_tick_ms: u32 = 1000;
-const demo_sector_bytes: usize = 512;
+const demo_sector_bytes: usize = wl_nor.sector_bytes;
 const demo_radix_dec: u32 = 10;
-
-const TX_NO_TIME_SLICE: u32 = 0;
-const TX_AUTO_START: u32 = 1;
-const LX_SUCCESS: u32 = 0;
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const LxNorFlash = extern struct { raw: [122]u32 = @splat(0) };
-const TxThread = extern struct { raw: [44]u32 = @splat(0) };
 
-comptime {
-    if (@sizeOf(LxNorFlash) != 488) @compileError("LxNorFlash size mismatch");
-    if (@sizeOf(TxThread) != 176) @compileError("TxThread size mismatch");
-}
+comptime {}
 
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) u32 {
-    lx_xspi.setBoardHooks(.{
-        .io_expander_set_octospi_active = board.io_expander.setOctospiActive,
-        .xspi_pins_init = board.pins.xspiInit,
-    });
-    return lx_xspi.lx_nor_driver_ra8_xspi_initialize(@ptrCast(nor_flash));
-}
-inline fn fw_wl_nor_initialize() u32 {
-    return wl_nor.fw_wl_nor_initialize();
-}
-inline fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) u32, info: ?*anyopaque) u32 {
-    return wl_nor.fw_wl_nor_format(@ptrCast(nor_flash), name, @ptrCast(&init_fn), info);
-}
-inline fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) u32) u32 {
-    return wl_nor.fw_wl_nor_open(@ptrCast(nor_flash), name, @ptrCast(init_fn));
-}
-inline fn fw_wl_nor_close(nor_flash: *LxNorFlash) u32 {
-    return wl_nor.fw_wl_nor_close(@ptrCast(nor_flash));
-}
-inline fn fw_wl_nor_sector_write(nor_flash: *LxNorFlash, sec: u32, buf: *anyopaque) u32 {
-    return wl_nor.fw_wl_nor_sector_write(@ptrCast(nor_flash), sec, buf);
-}
-inline fn fw_wl_nor_sector_read(nor_flash: *LxNorFlash, sec: u32, buf: *anyopaque) u32 {
-    return wl_nor.fw_wl_nor_sector_read(@ptrCast(nor_flash), sec, buf);
-}
 
-var nor_flash_val: LxNorFlash = .{};
-var demo_sector_io: [demo_sector_bytes / 4]u32 = undefined;
-var demo_thread: TxThread = .{};
+var nor_partition: wl_nor.NorPartition = .{};
+var demo_sector_io: [demo_sector_bytes]u8 = @splat(0);
+var demo_thread: rtos_rt.Thread = .{};
 var demo_stack: [demo_thread_stack]u8 align(8) = undefined;
-var flash_name = "ra8_xspi_nor".*;
-var thread_name = "lx_demo".*;
 
 fn panicHalt() noreturn {
     _ = ra8_board_uart_console_flush();
@@ -92,47 +57,49 @@ fn demoPrintU32(value_in: u32) void {
     demoPrint(buf[i..]);
 }
 
-fn demoPrintStat(label: []const u8, byte_off: usize) void {
+fn demoPrintStat(label: []const u8, val: u32) void {
     demoPrint("  ");
     demoPrint(label);
     demoPrint(": ");
-    demoPrintU32(nor_flash_val.raw[byte_off / 4]);
+    demoPrintU32(val);
     demoPrint("\r\n");
 }
 
-fn lxFormatOrPanic() void {
-    if (fw_wl_nor_format(&nor_flash_val, &flash_name, &lx_nor_driver_ra8_xspi_initialize, null) != LX_SUCCESS) {
+fn norFormatOrPanic() void {
+    xspi_nor.setBoardHooks(.{
+        .io_expander_set_octospi_active = board.io_expander.setOctospiActive,
+        .xspi_pins_init = board.pins.xspiInit,
+    });
+    nor_partition.format(&xspi_nor.init) catch {
         demoPrint("[lx] format failed\r\n");
         panicHalt();
-    }
-    if (fw_wl_nor_open(&nor_flash_val, &flash_name, &lx_nor_driver_ra8_xspi_initialize) != LX_SUCCESS) {
+    };
+    nor_partition.open(&xspi_nor.init) catch {
         demoPrint("[lx] open failed\r\n");
         panicHalt();
-    }
+    };
 }
 
-fn heartbeat(counter: u32) u32 {
-    demo_sector_io[0] = counter;
-    const st = fw_wl_nor_sector_write(&nor_flash_val, demo_sector_index, @ptrCast(&demo_sector_io[0]));
-    if (st != LX_SUCCESS) return st;
-    demo_sector_io[0] = 0;
-    return fw_wl_nor_sector_read(&nor_flash_val, demo_sector_index, @ptrCast(&demo_sector_io[0]));
+fn heartbeat(counter: u32) wl.Error!void {
+    std.mem.writeInt(u32, demo_sector_io[0..4], counter, .little);
+    try nor_partition.writeSector(demo_sector_index, &demo_sector_io);
+    std.mem.writeInt(u32, demo_sector_io[0..4], 0, .little);
+    try nor_partition.readSector(demo_sector_index, &demo_sector_io);
 }
 
 fn printWearStats() void {
+    const st = nor_partition.stats();
     demoPrint("[lx] wear stats:\r\n");
-    demoPrintStat("write_requests       ", 80);
-    demoPrintStat("read_requests        ", 84);
-    demoPrintStat("minimum_erase_count  ", 56);
-    demoPrintStat("maximum_erase_count  ", 64);
-    demoPrintStat("free_physical_sectors", 44);
-    demoPrintStat("mapped_phys_sectors  ", 48);
-    demoPrintStat("obsolete_phys_sectors", 52);
-    demoPrintStat("phys_block_allocates ", 96);
-    demoPrintStat("sector_cache_hits    ", 88);
-    demoPrintStat("sector_cache_misses  ", 92);
-    demoPrintStat("extended_cache_hits  ", 468);
-    demoPrintStat("extended_cache_misses", 472);
+    demoPrintStat("write_requests       ", @truncate(st.total_writes));
+    demoPrintStat("read_requests        ", @truncate(st.total_reads));
+    demoPrintStat("minimum_erase_count  ", st.min_erase_count);
+    demoPrintStat("maximum_erase_count  ", st.max_erase_count);
+    demoPrintStat("usable_sectors       ", @truncate(st.usable_sectors));
+    demoPrintStat("mapped_sectors       ", @truncate(st.mapped_sectors));
+    demoPrintStat("free_sectors         ", @truncate(st.usable_sectors -| st.mapped_sectors));
+    demoPrintStat("total_erases         ", @truncate(st.total_erases));
+    demoPrintStat("reclaim_count        ", @truncate(st.reclaim_count));
+    demoPrintStat("static_wear_moves    ", @truncate(st.static_wear_moves));
 }
 
 fn reportRwOnce(counter: u32, readback: u32) void {
@@ -146,41 +113,41 @@ fn reportRwOnce(counter: u32, readback: u32) void {
     }
 }
 
-fn threadEntry(thread_input: u32) void {
+fn threadEntry(thread_input: usize) void {
     _ = thread_input;
     demoPrint("[lx] booting xSPI flash\r\n");
-    demoPrint("[lx] formatting + opening LevelX partition\r\n");
-    lxFormatOrPanic();
+    demoPrint("[lx] formatting + opening wear-level partition\r\n");
+    norFormatOrPanic();
     demoPrint("[lx] heartbeat begins\r\n");
     var counter: u32 = 0;
     while (counter < demo_burnin_writes) {
         counter += 1;
-        if (heartbeat(counter) != LX_SUCCESS) {
+        heartbeat(counter) catch {
             demoPrint("[lx] heartbeat I/O error at #");
             demoPrintU32(counter);
             demoPrint("\r\n");
             break;
-        }
-        reportRwOnce(counter, demo_sector_io[0]);
-        if ((counter % lx_log_every_n) == 0) {
+        };
+        const readback = std.mem.readInt(u32, demo_sector_io[0..4], .little);
+        reportRwOnce(counter, readback);
+        if ((counter % wl_log_every_n) == 0) {
             demoPrint("[lx] cycle #");
             demoPrintU32(counter);
             demoPrint(" readback=");
-            demoPrintU32(demo_sector_io[0]);
+            demoPrintU32(readback);
             demoPrint("\r\n");
         }
-        _ = tx_rt._tx_thread_sleep(demo_tick_ms);
+        rtos_rt.sleepMs(demo_tick_ms);
     }
     demoPrint("[lx] burn-in complete\r\n");
     printWearStats();
-    _ = fw_wl_nor_close(&nor_flash_val);
+    nor_partition.close() catch {};
     demoPrint("[lx] done\r\n");
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
-    _ = fw_wl_nor_initialize();
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&threadEntry), 0, @ptrCast(&demo_stack), demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
+    demo_thread.spawn(.{ .name = "wl_demo", .entry = &threadEntry, .stack = &demo_stack, .priority = 8 }) catch {};
 }
 
 pub fn main() void {
@@ -189,7 +156,7 @@ pub fn main() void {
     if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
     ra8_isr_globals_enable();
     demoPrint("[lx] booting RTOS + wear-levelling...\r\n");
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     panicHalt();
 }

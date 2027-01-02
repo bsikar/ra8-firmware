@@ -2,7 +2,7 @@
 
 pub const dfu_thread_stack: u32 = 4096;
 pub const dfu_host_stack: u32 = 8192;
-pub const dfu_usbx_pool_bytes: u32 = 32768;
+pub const dfu_usb_pool_bytes: u32 = 32768;
 pub const dfu_idle_ticks: u32 = 50;
 pub const dfu_boot_wait_ticks: u32 = 500;
 pub const dfu_retry_ticks: u32 = 3000;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: fw_fs-on-LevelX FAT format + read/write flow.
+//! Integration test: fw_fs-on-ra8_wear_level FAT format + read/write flow.
 
 const std = @import("std");
 const err = fw_core.err;

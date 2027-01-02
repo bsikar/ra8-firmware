@@ -3,7 +3,7 @@
 //!
 //! mod_manager_ra8p1 (RA8FW-680, under RA8FW-1186): the `fw_rtos` Module
 //! Manager on the RA8P1, carrying the translation module's signed `.fwapp`
-//! in its own `.txm_module` in MRAM (linker_append.ld, CrossApp.fwapp_module).
+//! in its own `.fw_module` in MRAM (linker_append.ld, CrossApp.fwapp_module).
 //! No card: the blob is in the image. The manager thread copies it out to
 //! SRAM (MRAM stays read-only storage), admits it against the pinned key
 //! (verify.zig, with RA8FW-831's tamper refusal), memory-loads it through
@@ -29,7 +29,6 @@ pub const pass_line = "mod_manager_ra8p1: translate shell PASS\r\n";
 pub const stack_bytes = 4096;
 pub const priority: u32 = 1;
 
-const tx_success: u32 = 0;
 const no_time_slice: u32 = 0;
 const auto_start: u32 = 1;
 
@@ -46,9 +45,9 @@ const App = struct {
     capabilities: u32,
 };
 
-/// `.txm_module` in MRAM, set by this app's linker_append.ld.
-extern const g_ra8_ls_txm_module_start: u8;
-extern const g_ra8_ls_txm_module_end: u8;
+/// `.fw_module` in MRAM, set by this app's linker_append.ld.
+extern const g_ra8_ls_fw_module_start: u8;
+extern const g_ra8_ls_fw_module_end: u8;
 
 fn fail(err: anyerror) void {
     var line: [64]u8 = undefined;
@@ -61,11 +60,11 @@ fn fail(err: anyerror) void {
 /// shell's calls with. The copy is what memory_load consumes, so MRAM stays
 /// read-only storage the whole way (RA8FW-830's pattern).
 fn admit() anyerror!App {
-    const start = @intFromPtr(&g_ra8_ls_txm_module_start);
-    const end = @intFromPtr(&g_ra8_ls_txm_module_end);
+    const start = @intFromPtr(&g_ra8_ls_fw_module_start);
+    const end = @intFromPtr(&g_ra8_ls_fw_module_end);
     const len = end - start;
     if (len == 0 or len > blob_max) return error.blob;
-    @memcpy(image[0..len], @as([*]const u8, @ptrCast(&g_ra8_ls_txm_module_start))[0..len]);
+    @memcpy(image[0..len], @as([*]const u8, @ptrCast(&g_ra8_ls_fw_module_start))[0..len]);
     if (!verify.admitted(image[0..len])) return error.signature;
     if (!verify.refusesTamper(image[0..len])) return error.tamper;
     backend.say(tamper_line);

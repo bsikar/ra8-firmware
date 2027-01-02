@@ -1,16 +1,16 @@
 //! USB host-mode MSC browse over the on-board self-loop.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const abi = @import("example_helpers").usb_selftest;
 const host = @import("usb_host_msc_browse_host.zig");
 const steps = @import("usb_host_msc_browse_steps.zig");
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.tx_thread_bytes]u8 align(4) = undefined;
+var device_thread: rtos_rt.Thread = .{};
 var device_stack: [abi.thread_stack_val]u8 align(8) = undefined;
-var host_thread: [abi.tx_thread_bytes]u8 align(4) = undefined;
+var host_thread: rtos_rt.Thread = .{};
 var host_stack: [abi.host_stack_val]u8 align(8) = undefined;
-var usbx_pool: [abi.usbx_pool_bytes]u8 align(4) = undefined;
+var usb_pool: [abi.usb_pool_bytes]u8 align(4) = undefined;
 
 var msc_vendor_id: [9]u8 = "RA8D2   \x00".*;
 var msc_product_id: [17]u8 = "SELFTEST MRAM RO\x00".*;
@@ -47,8 +47,8 @@ pub export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
     const p: *const volatile bool = &tx_kernel_up;
     if (p.*) {
-        abi._tx_timer_interrupt();
-        abi.ux_dcd_ra8_usb_irq_reenable();
+        abi.timerInterrupt();
+        abi.usb_dcd_irq_reenable();
     }
 }
 
@@ -83,9 +83,9 @@ fn usbOpen() u32 {
     msc_params.lun[0] = .{
         .last_lba = abi.fat_total_sectors - 1,
         .block_length = abi.block_size_val,
-        .media_type = abi.ux_media_fat_disk,
-        .removable_flag = abi.ux_media_is_removable,
-        .read_only_flag = abi.ux_true,
+        .media_type = abi.usb_media_fat_disk,
+        .removable_flag = abi.usb_media_is_removable,
+        .read_only_flag = abi.usb_true,
         .media_read = steps.mscRead,
         .media_write = steps.mscWrite,
         .media_status = steps.mscStatus,
@@ -105,40 +105,40 @@ fn usbOpen() u32 {
         .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = abi.usb_pool_bytes,
+        .pool = &usb_pool,
         .frameworks = &fw,
-        .ops = abi.ux_device_port_stack_ops_with_dcd(),
+        .ops = abi.usb_device_port_stack_ops_with_dcd(),
         .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);
 }
 
-fn deviceWorker(_: u32) void {
+fn deviceWorker(_: usize) void {
     if (usbOpen() != abi.ok) return;
     if (abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true) != abi.ok) return;
     while (true) {
-        _ = tx_rt._tx_thread_sleep(abi.idle_ticks);
+        rtos_rt.sleepTicks(abi.idle_ticks);
     }
 }
 
-fn hostWorker(_: u32) void {
-    _ = tx_rt._tx_thread_sleep(abi.boot_wait_ticks);
+fn hostWorker(_: usize) void {
+    rtos_rt.sleepTicks(abi.boot_wait_ticks);
     while (true) {
         if (host.hostPass() == abi.ok) break;
-        _ = tx_rt._tx_thread_sleep(abi.retry_ticks);
+        rtos_rt.sleepTicks(abi.retry_ticks);
     }
     while (true) {
-        _ = tx_rt._tx_thread_sleep(abi.idle_ticks);
+        rtos_rt.sleepTicks(abi.idle_ticks);
     }
 }
 
-fn txApplicationDefine(_: ?*anyopaque) void {
+fn appDefine(_: ?*anyopaque) void {
     const up_ptr: *volatile bool = &tx_kernel_up;
     up_ptr.* = true;
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), @ptrCast(&dev_name), @ptrCast(&deviceWorker), 0, &device_stack, abi.thread_stack_val, abi.dev_priority, abi.dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), @ptrCast(&host_name), @ptrCast(&hostWorker), 0, &host_stack, abi.host_stack_val, abi.host_priority, abi.host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    device_thread.spawn(.{ .name = "msc_dev", .entry = &deviceWorker, .stack = &device_stack, .priority = abi.dev_priority }) catch {};
+    host_thread.spawn(.{ .name = "msc_host", .entry = &hostWorker, .stack = &host_stack, .priority = abi.host_priority }) catch {};
 }
 
 fn panicHalt() noreturn {
@@ -161,7 +161,7 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "selftest.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     panicHalt();
 }

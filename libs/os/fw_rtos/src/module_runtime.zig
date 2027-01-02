@@ -11,6 +11,24 @@ const grant_mod = @import("grant.zig");
 const ml_mod = @import("module_loader.zig");
 const arch_mod = @import("arch_armv8m.zig");
 
+/// Native `fw_rtos` module-loader memory-protection fault diagnostic record,
+/// exported as `g_fw_mod_memory_fault_info` (matching `ra8-target-model` seam).
+pub const ModuleMemoryFaultInfo = extern struct {
+    thread_id: u32 = 0,
+    module_id: u32 = 0,
+    pc: u32 = 0,
+    shcsr: u32 = 0,
+    cfsr: u32 = 0,
+    mmfar: u32 = 0,
+    bfar: u32 = 0,
+    control: u32 = 0,
+};
+
+/// Native `fw_rtos` module-loader linked-list head of loaded modules.
+pub export var g_fw_mod_loaded_list: ?*anyopaque = null;
+/// Native `fw_rtos` module-loader last memory-protection fault diagnostic record.
+pub export var g_fw_mod_memory_fault_info: ModuleMemoryFaultInfo = .{};
+
 const SyscallKind = grant_mod.SyscallKind;
 pub const ModuleHeader = ml_mod.ModuleHeader;
 pub const RelocEntry = ml_mod.RelocEntry;
@@ -45,7 +63,7 @@ pub const QueueError = error{
     QueueEmpty,
 };
 
-/// Map a `QueueError` onto the `SVC #2` / `_tx_queue_*` wire status code.
+/// Map a `QueueError` onto the `SVC #2` / `fw_rtos` queue wire status code.
 pub fn statusFromQueueError(e: QueueError) i32 {
     return switch (e) {
         error.QueueEmpty => QueueStatus.empty,
@@ -280,6 +298,7 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
 
         pub fn bind(mgr: *Mgr) void {
             active_mgr = mgr;
+            g_fw_mod_loaded_list = @ptrCast(mgr);
             Port.bind(mgr.kernel);
             Port.svc_callback = &onSvc;
             Port.fault_handler = &onFault;
@@ -410,6 +429,16 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
             const tid = mgr.kernel.currentThread() orelse return false;
             const tcb = mgr.kernel.tcbConst(tid) catch return false;
             const info = ml_mod.FaultInfo{
+                .thread_id = tid,
+                .module_id = tcb.module_id,
+                .pc = frame.pc,
+                .shcsr = shcsr,
+                .cfsr = cfsr,
+                .mmfar = mmfar,
+                .bfar = bfar,
+                .control = tcb.arch.control_npriv,
+            };
+            g_fw_mod_memory_fault_info = .{
                 .thread_id = tid,
                 .module_id = tcb.module_id,
                 .pc = frame.pc,

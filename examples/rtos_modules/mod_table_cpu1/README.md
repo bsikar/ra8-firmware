@@ -26,18 +26,18 @@ not rebased would not come back with these values.
 
 - `src/main.zig`: the M85 application.
 - `src/cpu1_main.zig`: CPU1's `tx_application_define`, the Module Manager
-  thread, and `_txm_module_manager_application_request`, which works each
+  thread, and `fw_rtos` module application-request handler, which works each
   value out for itself and records whether the module's matched. The vector
   table, reset path and SysTick retune come from the `rtos_cpu1` glue; the
   kernel is `threadx_m33_modules`.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000. It records the
   first manager step that failed, how many values were reported, how many
   were wrong, and the first four.
-- `linker_script_cpu1.ld`: the board's M33 map plus `.txm_module`, where the
+- `linker_script_cpu1.ld`: the board's M33 map plus `.fw_module`, where the
   packed module sits.
 
 The module is `build/rtos_module_probes/table.zig`, built as
-`mod_table_m33` and packed into `.txm_module` by the build graph. It is the
+`mod_table_m33` and packed into `.fw_module` by the build graph. It is the
 same source `zig build rtos-module-check` holds to the relocation check.
 
 Build with `zig build arm`, which emits

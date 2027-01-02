@@ -26,7 +26,7 @@ comptime {
 const AllocFn = *const fn (?*anyopaque, usize) ?*anyopaque;
 const FreeFn = *const fn (?*anyopaque, ?*anyopaque) void;
 
-/// protobuf-c's `ProtobufCAllocator`.
+/// Caller-bound scratch arena allocator descriptor.
 const Allocator = extern struct {
     alloc: ?AllocFn,
     free: ?FreeFn,

@@ -21,7 +21,7 @@ const ra8_board_usbfs_pin_vbusen: u16 = 1280;
 const ra8_board_usbhs_pin_pwr: u16 = 3335;
 
 const core = @import("fw_core");
-const ux_dcd = @import("ux_dcd_ra8_usb");
+const usb_dcd = @import("ra8_usb_dcd");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
@@ -32,8 +32,8 @@ const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
 const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
 const ra8_usb_host_init = hal.abi.ra8_usb_host_init;
 const ra8_usb_host_deinit = hal.abi.ra8_usb_host_deinit;
-const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
-const ux_dcd_ra8_usb_uninitialize = ux_dcd.ux_dcd_ra8_usb_uninitialize;
+const usbDcdInit = usb_dcd.ra8UsbDcdInit;
+const usbDcdDeinit = usb_dcd.ra8UsbDcdDeinit;
 
 fn usbRoleFlipReleasePins() void {
     _ = ra8_pin_validator_release(ra8_board_usbfs_pin_vbus);
@@ -50,14 +50,14 @@ pub fn usb_role_flip_setup_cfg_a() Ra8Err {
     if (err != ok) return err;
     err = ra8_usb_pal_init(ra8_usb_speed_fs);
     if (err != ok) return err;
-    err = ux_dcd_ra8_usb_initialize(ra8_usb_speed_fs);
+    err = usbDcdInit(ra8_usb_speed_fs);
     if (err != ok) {
         _ = ra8_usb_pal_deinit();
         return err;
     }
     err = ra8_usb_host_init(ra8_usb_speed_hs);
     if (err != ok) {
-        _ = ux_dcd_ra8_usb_uninitialize();
+        _ = usbDcdDeinit();
         _ = ra8_usb_pal_deinit();
         return err;
     }
@@ -69,7 +69,7 @@ pub fn usb_role_flip_setup_cfg_a() Ra8Err {
 pub fn usb_role_flip_teardown_cfg_a() Ra8Err {
     _ = usb_pal.abi.ra8_usb_pal_attach(@intFromBool(false));
     _ = ra8_usb_device_attach(ra8_usb_speed_fs, false);
-    const dcd_err = ux_dcd_ra8_usb_uninitialize();
+    const dcd_err = usbDcdDeinit();
     if (dcd_err != ok) return dcd_err;
     const pal_err = ra8_usb_pal_deinit();
     if (pal_err != ok) return pal_err;
@@ -86,14 +86,14 @@ pub fn usb_role_flip_setup_cfg_b() Ra8Err {
     if (err != ok) return err;
     err = ra8_usb_pal_init(ra8_usb_speed_hs);
     if (err != ok) return err;
-    err = ux_dcd_ra8_usb_initialize(ra8_usb_speed_hs);
+    err = usbDcdInit(ra8_usb_speed_hs);
     if (err != ok) {
         _ = ra8_usb_pal_deinit();
         return err;
     }
     err = ra8_usb_host_init(ra8_usb_speed_fs);
     if (err != ok) {
-        _ = ux_dcd_ra8_usb_uninitialize();
+        _ = usbDcdDeinit();
         _ = ra8_usb_pal_deinit();
         return err;
     }
@@ -105,7 +105,7 @@ pub fn usb_role_flip_setup_cfg_b() Ra8Err {
 pub fn usb_role_flip_teardown_cfg_b() Ra8Err {
     _ = usb_pal.abi.ra8_usb_pal_attach(@intFromBool(false));
     _ = ra8_usb_device_attach(ra8_usb_speed_hs, false);
-    const dcd_err = ux_dcd_ra8_usb_uninitialize();
+    const dcd_err = usbDcdDeinit();
     if (dcd_err != ok) return dcd_err;
     const pal_err = ra8_usb_pal_deinit();
     if (pal_err != ok) return pal_err;

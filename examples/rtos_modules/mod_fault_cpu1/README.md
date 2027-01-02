@@ -20,7 +20,7 @@ Everything is Zig:
   `threadx_m33_modules`).
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000, with the fault count,
   CFSR, MMFAR and the ticks since the fault.
-- `linker_script_cpu1.ld`: the board's M33 map plus `.txm_module`.
+- `linker_script_cpu1.ld`: the board's M33 map plus `.fw_module`.
 
 The module is `examples/rtos_modules/mod_fault_m33/module_start.zig`. Its
 store goes to 0x2210_0040, past the shared block, so a store an absent MPU lets

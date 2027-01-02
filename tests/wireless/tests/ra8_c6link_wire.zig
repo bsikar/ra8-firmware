@@ -422,7 +422,7 @@ test "c6link caps guard vectors" {
     try std.testing.expectEqual(@as(u8, 0), fw_c6link.lib.wire.capsAbi(&frame, caps_bytes - 1));
 }
 
-test "c6link protobuf-c UB regression vectors" {
+test "c6link protobuf wire UB regression vectors" {
     const tag5_cont = [5]u8{ 0x88, 0x80, 0x80, 0x80, 0xC0 };
     try std.testing.expect(!try consumeWrappedProto(&tag5_cont));
     try std.testing.expectError(error.UnexpectedEof, ra8_c6proto.codec_rpc.decodeRpc(&tag5_cont));

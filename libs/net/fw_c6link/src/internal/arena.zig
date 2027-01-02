@@ -9,11 +9,11 @@
 //! takes is released by the matching `rpc__free_unpacked()` and the RPC layer
 //! empties the arena straight after, so the peak is one message, not one run.
 //!
-//! `free` is not a no-op: protobuf-c unwinds a failed decode newest-first, so
+//! `free` is not a no-op: RPC decode unwinds a failed decode newest-first, so
 //! freeing the newest block rolls the bump offset back and reclaims exactly the
 //! space that decode would otherwise strand.
 
-/// Alignment of every block the arena hands out. protobuf-c stores `uint64_t`
+/// Alignment of every block the arena hands out. RPC decode stores `uint64_t`
 /// fields in these blocks, so eight bytes is a correctness requirement.
 pub const alignment: u32 = 8;
 

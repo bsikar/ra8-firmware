@@ -18,10 +18,10 @@
 
 const rtos = @import("fw_rtos");
 const rpc = @import("fw_rpc");
-const rpc_tx = @import("fw_rpc_rtos");
+const rpc_rtos = @import("fw_rpc_rtos");
 const service = @import("service.zig");
-const module = rpc_tx.module;
-const ModuleQueue = rpc_tx.TxQueue(module.api);
+const module = rpc_rtos.module;
+const ModuleQueue = rpc_rtos.RtosQueue(module.api);
 const Client = rpc.Client(service.in_flight, service.max_body);
 const Stage = service.Stage;
 var up_ref: module.QueueRef = undefined;

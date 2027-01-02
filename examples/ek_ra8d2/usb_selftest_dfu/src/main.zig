@@ -1,16 +1,16 @@
 //! USB self-loop: HS host DFU-downloads firmware to an FS DFU device, uploads + verifies.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_dfu_steps.zig");
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var device_thread: rtos_rt.Thread = .{};
 var device_stack: [app_cfg.dfu_thread_stack]u8 align(8) = @splat(0);
-var host_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var host_thread: rtos_rt.Thread = .{};
 var host_stack: [app_cfg.dfu_host_stack]u8 align(8) = @splat(0);
-var usbx_pool: [app_cfg.dfu_usbx_pool_bytes]u8 align(8) = @splat(0);
+var usb_pool: [app_cfg.dfu_usb_pool_bytes]u8 align(8) = @splat(0);
 var dfu_image: [app_cfg.dfu_image_bytes]u8 = @splat(0);
 var dfu_image_len: u32 = 0;
 
@@ -24,9 +24,6 @@ var string_framework: [256]u8 = @splat(0);
 var string_framework_len: u32 = 0;
 var language_id_framework: [4]u8 = @splat(0);
 var language_id_framework_len: u32 = 0;
-
-var dev_name = "dfu_device".*;
-var host_name = "dfu_host".*;
 
 const demo_usb_dev: abi.DescDevice = .{
     .vid = 0x1209,
@@ -53,8 +50,8 @@ const demo_usb_dfu: abi.DescDfu = .{
 export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
     if (@as(*volatile bool, &tx_kernel_up).*) {
-        abi._tx_timer_interrupt();
-        abi.ux_dcd_ra8_usb_irq_reenable();
+        abi.timerInterrupt();
+        abi.usb_dcd_irq_reenable();
     }
 }
 
@@ -70,8 +67,8 @@ fn dfuWrite(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, media_s
         }
         @as(*volatile u32, &dbg_dev_writes).* += 1;
     }
-    media_status.* = abi.ux_dfu_media_status_ok;
-    return abi.ux_success;
+    media_status.* = abi.usb_dfu_media_status_ok;
+    return abi.usb_status_ok;
 }
 
 fn dfuRead(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, actual_length: *u32) u32 {
@@ -79,22 +76,22 @@ fn dfuRead(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, actual_l
     const cur_len = @as(*volatile u32, &dfu_image_len).*;
     if (off >= cur_len) {
         actual_length.* = 0;
-        return abi.ux_success;
+        return abi.usb_status_ok;
     }
     var remain = cur_len - off;
     if (remain > length) remain = length;
     @memcpy(data[0..remain], dfu_image[off..][0..remain]);
     actual_length.* = remain;
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn dfuGetStatus(_: ?*anyopaque, media_status: *u32) u32 {
-    media_status.* = abi.ux_dfu_media_status_ok;
-    return abi.ux_success;
+    media_status.* = abi.usb_dfu_media_status_ok;
+    return abi.usb_status_ok;
 }
 
 fn dfuNotify(_: ?*anyopaque, _: u32) u32 {
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn buildFrameworks() u32 {
@@ -131,7 +128,7 @@ fn usbOpen() u32 {
     };
     var params: abi.DfuParam = .{
         .will_detach = 0,
-        .capabilities = abi.ux_dfu_cap_can_download | abi.ux_dfu_cap_can_upload,
+        .capabilities = abi.usb_dfu_cap_can_download | abi.usb_dfu_cap_can_upload,
         .activate = dfuActivate,
         .deactivate = dfuDeactivate,
         .read = dfuRead,
@@ -145,24 +142,24 @@ fn usbOpen() u32 {
         .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = app_cfg.dfu_usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = app_cfg.dfu_usb_pool_bytes,
+        .pool = &usb_pool,
         .frameworks = &fw,
-        .ops = abi.ux_device_port_stack_ops(),
+        .ops = abi.usb_device_port_stack_ops(),
         .class_driver = &abi.dfu_driver,
         .class_param = &params,
     };
     return abi.ra8_usb_device_open(&cfg);
 }
 
-fn dfuDeviceWorker(_: u32) void {
+fn dfuDeviceWorker(_: usize) void {
     var e = usbOpen();
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_host_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = 2;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    e = abi.usb_dcd_init(abi.ra8_usb_speed_fs);
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_host_err).* = e;
         return;
@@ -174,24 +171,24 @@ fn dfuDeviceWorker(_: u32) void {
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = 4;
-    while (true) _ = tx_rt._tx_thread_sleep(app_cfg.dfu_idle_ticks);
+    while (true) rtos_rt.sleepTicks(app_cfg.dfu_idle_ticks);
 }
 
-fn dfuHostWorker(_: u32) void {
-    _ = tx_rt._tx_thread_sleep(app_cfg.dfu_boot_wait_ticks);
+fn dfuHostWorker(_: usize) void {
+    rtos_rt.sleepTicks(app_cfg.dfu_boot_wait_ticks);
     while (true) {
         const err = steps.dfuHostPass();
         if (err == abi.ok) break;
         @as(*volatile u32, &dbg_host_err).* = err;
-        _ = tx_rt._tx_thread_sleep(app_cfg.dfu_retry_ticks);
+        rtos_rt.sleepTicks(app_cfg.dfu_retry_ticks);
     }
-    while (true) _ = tx_rt._tx_thread_sleep(app_cfg.dfu_idle_ticks);
+    while (true) rtos_rt.sleepTicks(app_cfg.dfu_idle_ticks);
 }
 
-fn txApplicationDefine(_: ?*anyopaque) void {
+fn appDefine(_: ?*anyopaque) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &dev_name, @ptrCast(&dfuDeviceWorker), 0, &device_stack, app_cfg.dfu_thread_stack, app_cfg.dfu_dev_priority, app_cfg.dfu_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&dfuHostWorker), 0, &host_stack, app_cfg.dfu_host_stack, app_cfg.dfu_host_priority, app_cfg.dfu_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    device_thread.spawn(.{ .name = "device_thread", .entry = &dfuDeviceWorker, .stack = &device_stack, .priority = app_cfg.dfu_dev_priority }) catch {};
+    host_thread.spawn(.{ .name = "host_thread", .entry = &dfuHostWorker, .stack = &host_stack, .priority = app_cfg.dfu_host_priority }) catch {};
 }
 
 fn panicHalt() noreturn {
@@ -212,7 +209,7 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "dfu.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     panicHalt();
 }

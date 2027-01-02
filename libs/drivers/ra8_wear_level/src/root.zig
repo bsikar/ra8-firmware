@@ -9,8 +9,7 @@ pub const bbt = @import("bbt.zig");
 pub const wear = @import("wear.zig");
 pub const nor = @import("nor.zig");
 pub const nand = @import("nand.zig");
-pub const adapter = @import("lx_adapter.zig");
-pub const lx_abi_types = @import("lx_abi_types.zig");
+pub const block_backend = @import("block_backend.zig");
 
 pub const Error = types.Error;
 pub const EccHook = types.EccHook;
@@ -32,8 +31,8 @@ pub const NandDriver = nand.NandDriver;
 pub const NandConfig = nand.NandConfig;
 pub const NandBuffers = nand.NandBuffers;
 
-pub const BlockBackend = adapter.BlockBackend;
-pub const Capacity = adapter.Capacity;
+pub const BlockBackend = block_backend.BlockBackend;
+pub const Capacity = block_backend.Capacity;
 
 test {
     _ = unit_tests;
@@ -44,13 +43,13 @@ test {
 
 const unit_tests = struct {
     const std = @import("std");
-    const lx = @import("root.zig");
+    const wl = @import("root.zig");
 
     test "SoftwareEcc corrects every single-bit flip in 512-byte sector and parity" {
         var orig: [512]u8 = undefined;
         for (&orig, 0..) |*b, i| b.* = @truncate((i * 73) ^ 0x5A);
 
-        const hook = lx.SoftwareEcc.hook(orig.len);
+        const hook = wl.SoftwareEcc.hook(orig.len);
         try std.testing.expectEqual(@as(u16, 6), hook.spare_bytes);
 
         var spare: [6]u8 = undefined;
@@ -92,7 +91,7 @@ const unit_tests = struct {
         var orig: [512]u8 = undefined;
         for (&orig, 0..) |*b, i| b.* = @truncate(i * 17 + 3);
 
-        const hook = lx.SoftwareEcc.hook(orig.len);
+        const hook = wl.SoftwareEcc.hook(orig.len);
         var spare: [6]u8 = undefined;
         try hook.encode(&orig, &spare);
 
@@ -124,7 +123,7 @@ const unit_tests = struct {
 
     test "BadBlockTable packing, factory-bad preservation, and CRC serialization" {
         var buf: [16]u8 = undefined;
-        var table = try lx.BadBlockTable.init(&buf, 37);
+        var table = try wl.BadBlockTable.init(&buf, 37);
 
         try std.testing.expectEqual(@as(u32, 37), table.countGood());
         try std.testing.expectEqual(@as(u32, 0), table.countBad());
@@ -148,10 +147,10 @@ const unit_tests = struct {
         // Serialize and reload into a fresh table.
         var img: [64]u8 = undefined;
         const n = try table.serialize(&img);
-        try std.testing.expectEqual(lx.BadBlockTable.serializedBytes(37), n);
+        try std.testing.expectEqual(wl.BadBlockTable.serializedBytes(37), n);
 
         var buf2: [16]u8 = undefined;
-        var bbt2 = try lx.BadBlockTable.init(&buf2, 37);
+        var bbt2 = try wl.BadBlockTable.init(&buf2, 37);
         try bbt2.markFactoryBad(11); // New factory bad observed on flash must survive load!
         const loaded_gen = try bbt2.deserialize(img[0..n]);
         try std.testing.expectEqual(table.generation, loaded_gen);
@@ -162,35 +161,35 @@ const unit_tests = struct {
 
         // Corrupting a byte must fail CRC validation.
         img[n - 1] ^= 0x01;
-        try std.testing.expectError(lx.Error.CorruptMetadata, bbt2.deserialize(img[0..n]));
+        try std.testing.expectError(wl.Error.CorruptMetadata, bbt2.deserialize(img[0..n]));
     }
 
     test "WearPolicy dynamic selection and static wear-leveling candidate selection" {
         var bbt_mem: [4]u8 = undefined;
-        var table = try lx.BadBlockTable.init(&bbt_mem, 8);
+        var table = try wl.BadBlockTable.init(&bbt_mem, 8);
         try table.markFactoryBad(0);
 
         const ecs = [_]u32{ 0, 2, 25, 24, 23, 25, 24, 2 };
-        const usages = [_]lx.BlockUsage{ .unusable, .in_use, .free, .free, .dirty, .in_use, .free, .free };
+        const usages = [_]wl.BlockUsage{ .unusable, .in_use, .free, .free, .dirty, .in_use, .free, .free };
 
         // Lowest-wear free must skip bad block 0 and in_use block 1 -> picks block 7 (ec=2).
-        const low_free = lx.wear.selectLowestWearFree(&table, &ecs, &usages, 0);
+        const low_free = wl.wear.selectLowestWearFree(&table, &ecs, &usages, 0);
         try std.testing.expectEqual(@as(?u32, 7), low_free);
 
         // Highest-wear free picks block 2 (ec=25).
-        const hi_free = lx.wear.selectHighestWearFree(&table, &ecs, &usages, 0);
+        const hi_free = wl.wear.selectHighestWearFree(&table, &ecs, &usages, 0);
         try std.testing.expectEqual(@as(?u32, 2), hi_free);
 
         // Lowest-wear dirty picks block 4.
-        const low_dirty = lx.wear.selectLowestWearDirty(&table, &ecs, &usages);
+        const low_dirty = wl.wear.selectLowestWearDirty(&table, &ecs, &usages);
         try std.testing.expectEqual(@as(?u32, 4), low_dirty);
 
         // Static wear-leveling: max(25) - min(2) = 23 > delta(16) -> picks cold in_use block 1!
-        const cold = lx.wear.selectStaticWearCandidate(&table, &ecs, &usages, 16, null);
+        const cold = wl.wear.selectStaticWearCandidate(&table, &ecs, &usages, 16, null);
         try std.testing.expectEqual(@as(?u32, 1), cold);
 
         // When delta is 30 (> 23), no static wear move needed.
-        try std.testing.expectEqual(@as(?u32, null), lx.wear.selectStaticWearCandidate(&table, &ecs, &usages, 30, null));
+        try std.testing.expectEqual(@as(?u32, null), wl.wear.selectStaticWearCandidate(&table, &ecs, &usages, 30, null));
     }
 };
 
@@ -200,7 +199,7 @@ test {
 
 const fault_tests = struct {
     const std = @import("std");
-    const lx = @import("root.zig");
+    const wl = @import("root.zig");
     const sim = @import("sim");
 
     const SectorSnapshot = struct {
@@ -211,23 +210,23 @@ const fault_tests = struct {
     fn mountNorCold(
         alloc: std.mem.Allocator,
         flash: *sim.NorSim,
-        cfg: lx.NorConfig,
+        cfg: wl.NorConfig,
     ) !struct {
-        cache: []lx.SectorCacheEntry,
+        cache: []wl.SectorCacheEntry,
         ecs: []u32,
-        meta: []lx.NorBlockMeta,
-        usages: []lx.BlockUsage,
+        meta: []wl.NorBlockMeta,
+        usages: []wl.BlockUsage,
         bbt: []u8,
         scratch: []u8,
-        store: lx.NorStore,
+        store: wl.NorStore,
     } {
-        const cache = try alloc.alloc(lx.SectorCacheEntry, 64);
+        const cache = try alloc.alloc(wl.SectorCacheEntry, 64);
         const ecs = try alloc.alloc(u32, cfg.total_blocks);
-        const meta = try alloc.alloc(lx.NorBlockMeta, cfg.total_blocks);
-        const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
-        const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+        const meta = try alloc.alloc(wl.NorBlockMeta, cfg.total_blocks);
+        const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
+        const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
         const scratch = try alloc.alloc(u8, cfg.sector_size);
-        var store = try lx.NorStore.init(flash.driver(), cfg, .{
+        var store = try wl.NorStore.init(flash.driver(), cfg, .{
             .sector_cache = cache,
             .erase_counts = ecs,
             .block_meta = meta,
@@ -257,7 +256,7 @@ const fault_tests = struct {
     }
 
     fn verifyNorAtomicState(
-        store: *lx.NorStore,
+        store: *wl.NorStore,
         before: []const SectorSnapshot,
         after: []const SectorSnapshot,
     ) !void {
@@ -280,7 +279,7 @@ const fault_tests = struct {
                 }
                 try std.testing.expect(matched);
             } else |err| {
-                try std.testing.expectEqual(lx.Error.SectorNotFound, err);
+                try std.testing.expectEqual(wl.Error.SectorNotFound, err);
                 try std.testing.expect(!before[i].present or !after[i].present);
             }
         }
@@ -288,7 +287,7 @@ const fault_tests = struct {
 
     test "NOR exhaustive every-op power-loss & torn-write sweep during GC and overwrite" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 5,
             .block_size = 4096,
             .sector_size = 512,
@@ -300,20 +299,20 @@ const fault_tests = struct {
         defer base_flash.deinit();
 
         // Format and pre-fill to near capacity so the next write triggers GC + erase!
-        const cache = try alloc.alloc(lx.SectorCacheEntry, 64);
+        const cache = try alloc.alloc(wl.SectorCacheEntry, 64);
         defer alloc.free(cache);
         const ecs = try alloc.alloc(u32, cfg.total_blocks);
         defer alloc.free(ecs);
-        const meta = try alloc.alloc(lx.NorBlockMeta, cfg.total_blocks);
+        const meta = try alloc.alloc(wl.NorBlockMeta, cfg.total_blocks);
         defer alloc.free(meta);
-        const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+        const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
         defer alloc.free(usages);
-        const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+        const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
         defer alloc.free(bbt_mem);
         const scratch = try alloc.alloc(u8, cfg.sector_size);
         defer alloc.free(scratch);
 
-        var store = try lx.NorStore.init(base_flash.driver(), cfg, .{
+        var store = try wl.NorStore.init(base_flash.driver(), cfg, .{
             .sector_cache = cache,
             .erase_counts = ecs,
             .block_meta = meta,
@@ -366,7 +365,7 @@ const fault_tests = struct {
                 const wres = m1.store.writeSector(5, &wbuf);
                 const hit_cut = test_flash.power_lost;
                 if (hit_cut) {
-                    try std.testing.expectError(lx.Error.PowerLoss, wres);
+                    try std.testing.expectError(wl.Error.PowerLoss, wres);
                 } else {
                     try wres;
                 }
@@ -393,7 +392,7 @@ const fault_tests = struct {
 
     test "NOR crash right after release tombstone commit never resurrects deleted sector" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NorConfig = .{
+        const cfg: wl.NorConfig = .{
             .total_blocks = 4,
             .block_size = 4096,
             .sector_size = 512,
@@ -404,13 +403,13 @@ const fault_tests = struct {
         defer base_flash.deinit();
 
         var m0 = blk: {
-            const cache = try alloc.alloc(lx.SectorCacheEntry, 32);
+            const cache = try alloc.alloc(wl.SectorCacheEntry, 32);
             const ecs = try alloc.alloc(u32, cfg.total_blocks);
-            const meta = try alloc.alloc(lx.NorBlockMeta, cfg.total_blocks);
-            const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
-            const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            const meta = try alloc.alloc(wl.NorBlockMeta, cfg.total_blocks);
+            const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
+            const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
             const scratch = try alloc.alloc(u8, cfg.sector_size);
-            var store = try lx.NorStore.init(base_flash.driver(), cfg, .{
+            var store = try wl.NorStore.init(base_flash.driver(), cfg, .{
                 .sector_cache = cache,
                 .erase_counts = ecs,
                 .block_meta = meta,
@@ -445,7 +444,7 @@ const fault_tests = struct {
             const rres = m1.store.releaseSector(8);
             const hit = flash.power_lost;
             if (hit) {
-                try std.testing.expectError(lx.Error.PowerLoss, rres);
+                try std.testing.expectError(wl.Error.PowerLoss, rres);
             } else {
                 try rres;
             }
@@ -471,25 +470,25 @@ const fault_tests = struct {
     fn mountNandCold(
         alloc: std.mem.Allocator,
         flash: *sim.NandSim,
-        cfg: lx.NandConfig,
+        cfg: wl.NandConfig,
     ) !struct {
         l2p: []u32,
         ecs: []u32,
-        usages: []lx.BlockUsage,
+        usages: []wl.BlockUsage,
         gens: []u32,
         bbt: []u8,
         pscratch: []u8,
         sscratch: []u8,
-        store: lx.NandStore,
+        store: wl.NandStore,
     } {
         const l2p = try alloc.alloc(u32, cfg.total_blocks);
         const ecs = try alloc.alloc(u32, cfg.total_blocks);
-        const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+        const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
         const gens = try alloc.alloc(u32, cfg.total_blocks);
-        const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+        const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
         const pscratch = try alloc.alloc(u8, cfg.page_size);
         const sscratch = try alloc.alloc(u8, cfg.spare_size);
-        var store = try lx.NandStore.init(flash.driver(), cfg, .{
+        var store = try wl.NandStore.init(flash.driver(), cfg, .{
             .l2p_map = l2p,
             .erase_counts = ecs,
             .block_usages = usages,
@@ -523,14 +522,14 @@ const fault_tests = struct {
 
     test "NAND exhaustive every-op power-loss & torn-page sweep during COW update" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NandConfig = .{
+        const cfg: wl.NandConfig = .{
             .total_blocks = 10,
             .pages_per_block = 4,
             .page_size = 512,
             .spare_size = 28,
             .bbt_blocks = 2,
             .spare_blocks = 2,
-            .ecc = lx.SoftwareEcc.hook(512),
+            .ecc = wl.SoftwareEcc.hook(512),
         };
 
         var base_flash = try sim.NandSim.init(alloc, cfg.total_blocks, cfg.pages_per_block, cfg.page_size, cfg.spare_size);
@@ -541,18 +540,18 @@ const fault_tests = struct {
         defer alloc.free(l2p);
         const ecs = try alloc.alloc(u32, cfg.total_blocks);
         defer alloc.free(ecs);
-        const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+        const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
         defer alloc.free(usages);
         const gens = try alloc.alloc(u32, cfg.total_blocks);
         defer alloc.free(gens);
-        const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+        const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
         defer alloc.free(bbt_mem);
         const pscratch = try alloc.alloc(u8, cfg.page_size);
         defer alloc.free(pscratch);
         const sscratch = try alloc.alloc(u8, cfg.spare_size);
         defer alloc.free(sscratch);
 
-        var store = try lx.NandStore.init(base_flash.driver(), cfg, .{
+        var store = try wl.NandStore.init(base_flash.driver(), cfg, .{
             .l2p_map = l2p,
             .erase_counts = ecs,
             .block_usages = usages,
@@ -596,7 +595,7 @@ const fault_tests = struct {
                 const wres = m1.store.writeSector(2, &wbuf);
                 const hit = flash.power_lost;
                 if (hit) {
-                    try std.testing.expectError(lx.Error.PowerLoss, wres);
+                    try std.testing.expectError(wl.Error.PowerLoss, wres);
                 } else {
                     try wres;
                 }
@@ -623,7 +622,7 @@ const fault_tests = struct {
                         }
                         try std.testing.expect(ok);
                     } else |err| {
-                        try std.testing.expectEqual(lx.Error.SectorNotFound, err);
+                        try std.testing.expectEqual(wl.Error.SectorNotFound, err);
                         try std.testing.expect(!before[lba].present or !after[lba].present);
                     }
                 }
@@ -648,7 +647,7 @@ const fault_tests = struct {
 
         // --- NOR 40-cycle repeated crash-reboot endurance ---
         {
-            const cfg: lx.NorConfig = .{
+            const cfg: wl.NorConfig = .{
                 .total_blocks = 6,
                 .block_size = 4096,
                 .sector_size = 512,
@@ -659,13 +658,13 @@ const fault_tests = struct {
             defer flash.deinit();
 
             const init_m = blk: {
-                const cache = try alloc.alloc(lx.SectorCacheEntry, 64);
+                const cache = try alloc.alloc(wl.SectorCacheEntry, 64);
                 const ecs = try alloc.alloc(u32, cfg.total_blocks);
-                const meta = try alloc.alloc(lx.NorBlockMeta, cfg.total_blocks);
-                const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
-                const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+                const meta = try alloc.alloc(wl.NorBlockMeta, cfg.total_blocks);
+                const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
+                const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
                 const scratch = try alloc.alloc(u8, cfg.sector_size);
-                var store = try lx.NorStore.init(flash.driver(), cfg, .{
+                var store = try wl.NorStore.init(flash.driver(), cfg, .{
                     .sector_cache = cache,
                     .erase_counts = ecs,
                     .block_meta = meta,
@@ -710,9 +709,9 @@ const fault_tests = struct {
 
                 flash.armPowerLoss(cut_at, mode);
                 if (do_release) {
-                    m.store.releaseSector(lba) catch |e| try std.testing.expectEqual(lx.Error.PowerLoss, e);
+                    m.store.releaseSector(lba) catch |e| try std.testing.expectEqual(wl.Error.PowerLoss, e);
                 } else {
-                    m.store.writeSector(lba, &wbuf) catch |e| try std.testing.expectEqual(lx.Error.PowerLoss, e);
+                    m.store.writeSector(lba, &wbuf) catch |e| try std.testing.expectEqual(wl.Error.PowerLoss, e);
                 }
                 m.store.close();
                 flash.clearPowerLoss();
@@ -735,14 +734,14 @@ const fault_tests = struct {
 
         // --- NAND 30-cycle repeated crash-reboot endurance ---
         {
-            const cfg: lx.NandConfig = .{
+            const cfg: wl.NandConfig = .{
                 .total_blocks = 10,
                 .pages_per_block = 4,
                 .page_size = 512,
                 .spare_size = 28,
                 .bbt_blocks = 2,
                 .spare_blocks = 2,
-                .ecc = lx.SoftwareEcc.hook(512),
+                .ecc = wl.SoftwareEcc.hook(512),
             };
             var flash = try sim.NandSim.init(alloc, cfg.total_blocks, cfg.pages_per_block, cfg.page_size, cfg.spare_size);
             defer flash.deinit();
@@ -750,12 +749,12 @@ const fault_tests = struct {
             const init_m = blk: {
                 const l2p = try alloc.alloc(u32, cfg.total_blocks);
                 const ecs = try alloc.alloc(u32, cfg.total_blocks);
-                const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+                const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
                 const gens = try alloc.alloc(u32, cfg.total_blocks);
-                const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+                const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
                 const ps = try alloc.alloc(u8, cfg.page_size);
                 const ss = try alloc.alloc(u8, cfg.spare_size);
-                var store = try lx.NandStore.init(flash.driver(), cfg, .{
+                var store = try wl.NandStore.init(flash.driver(), cfg, .{
                     .l2p_map = l2p,
                     .erase_counts = ecs,
                     .block_usages = usages,
@@ -796,7 +795,7 @@ const fault_tests = struct {
                 sim.fillPattern(&wbuf, lba, new_gen);
 
                 flash.armPowerLoss(cut_at, mode);
-                m.store.writeSector(lba, &wbuf) catch |e| try std.testing.expectEqual(lx.Error.PowerLoss, e);
+                m.store.writeSector(lba, &wbuf) catch |e| try std.testing.expectEqual(wl.Error.PowerLoss, e);
                 m.store.close();
                 flash.clearPowerLoss();
 
@@ -817,7 +816,7 @@ const fault_tests = struct {
                         }
                         try std.testing.expect(ok);
                     } else |err| {
-                        try std.testing.expectEqual(lx.Error.SectorNotFound, err);
+                        try std.testing.expectEqual(wl.Error.SectorNotFound, err);
                         try std.testing.expect(!known[i].present or !pending[i].present);
                     }
                 }
@@ -832,14 +831,14 @@ const fault_tests = struct {
 
     test "NAND dual-slot A/B BBT survives torn-erase power loss on active BBT rotation" {
         const alloc = std.testing.allocator;
-        const cfg: lx.NandConfig = .{
+        const cfg: wl.NandConfig = .{
             .total_blocks = 10,
             .pages_per_block = 4,
             .page_size = 512,
             .spare_size = 28,
             .bbt_blocks = 2,
             .spare_blocks = 3,
-            .ecc = lx.SoftwareEcc.hook(512),
+            .ecc = wl.SoftwareEcc.hook(512),
         };
         var flash = try sim.NandSim.init(alloc, cfg.total_blocks, cfg.pages_per_block, cfg.page_size, cfg.spare_size);
         defer flash.deinit();
@@ -848,12 +847,12 @@ const fault_tests = struct {
         var m0 = blk: {
             const l2p = try alloc.alloc(u32, cfg.total_blocks);
             const ecs = try alloc.alloc(u32, cfg.total_blocks);
-            const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+            const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
             const gens = try alloc.alloc(u32, cfg.total_blocks);
-            const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
             const ps = try alloc.alloc(u8, cfg.page_size);
             const ss = try alloc.alloc(u8, cfg.spare_size);
-            var store = try lx.NandStore.init(flash.driver(), cfg, .{
+            var store = try wl.NandStore.init(flash.driver(), cfg, .{
                 .l2p_map = l2p,
                 .erase_counts = ecs,
                 .block_usages = usages,
@@ -910,7 +909,7 @@ test {
 
 const power_cut_10k_tests = struct {
     const std = @import("std");
-    const lx = @import("root.zig");
+    const wl = @import("root.zig");
     const sim = @import("sim");
 
     const SectorSnap = struct {
@@ -919,28 +918,28 @@ const power_cut_10k_tests = struct {
     };
 
     const NorMount = struct {
-        cache: []lx.SectorCacheEntry,
+        cache: []wl.SectorCacheEntry,
         ecs: []u32,
-        meta: []lx.NorBlockMeta,
-        usages: []lx.BlockUsage,
+        meta: []wl.NorBlockMeta,
+        usages: []wl.BlockUsage,
         bbt: []u8,
         scratch: []u8,
-        store: lx.NorStore,
+        store: wl.NorStore,
 
-        fn initFormat(alloc: std.mem.Allocator, flash: *sim.NorSim, cfg: lx.NorConfig) !NorMount {
-            const cache = try alloc.alloc(lx.SectorCacheEntry, 64);
+        fn initFormat(alloc: std.mem.Allocator, flash: *sim.NorSim, cfg: wl.NorConfig) !NorMount {
+            const cache = try alloc.alloc(wl.SectorCacheEntry, 64);
             errdefer alloc.free(cache);
             const ecs = try alloc.alloc(u32, cfg.total_blocks);
             errdefer alloc.free(ecs);
-            const meta = try alloc.alloc(lx.NorBlockMeta, cfg.total_blocks);
+            const meta = try alloc.alloc(wl.NorBlockMeta, cfg.total_blocks);
             errdefer alloc.free(meta);
-            const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+            const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
             errdefer alloc.free(usages);
-            const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
             errdefer alloc.free(bbt_mem);
             const scratch = try alloc.alloc(u8, cfg.sector_size);
             errdefer alloc.free(scratch);
-            var store = try lx.NorStore.init(flash.driver(), cfg, .{
+            var store = try wl.NorStore.init(flash.driver(), cfg, .{
                 .sector_cache = cache,
                 .erase_counts = ecs,
                 .block_meta = meta,
@@ -960,20 +959,20 @@ const power_cut_10k_tests = struct {
             };
         }
 
-        fn open(alloc: std.mem.Allocator, flash: *sim.NorSim, cfg: lx.NorConfig) !NorMount {
-            const cache = try alloc.alloc(lx.SectorCacheEntry, 64);
+        fn open(alloc: std.mem.Allocator, flash: *sim.NorSim, cfg: wl.NorConfig) !NorMount {
+            const cache = try alloc.alloc(wl.SectorCacheEntry, 64);
             errdefer alloc.free(cache);
             const ecs = try alloc.alloc(u32, cfg.total_blocks);
             errdefer alloc.free(ecs);
-            const meta = try alloc.alloc(lx.NorBlockMeta, cfg.total_blocks);
+            const meta = try alloc.alloc(wl.NorBlockMeta, cfg.total_blocks);
             errdefer alloc.free(meta);
-            const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
+            const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
             errdefer alloc.free(usages);
-            const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
             errdefer alloc.free(bbt_mem);
             const scratch = try alloc.alloc(u8, cfg.sector_size);
             errdefer alloc.free(scratch);
-            var store = try lx.NorStore.init(flash.driver(), cfg, .{
+            var store = try wl.NorStore.init(flash.driver(), cfg, .{
                 .sector_cache = cache,
                 .erase_counts = ecs,
                 .block_meta = meta,
@@ -1007,21 +1006,21 @@ const power_cut_10k_tests = struct {
         l2p: []u32,
         ecs: []u32,
         gens: []u32,
-        usages: []lx.BlockUsage,
+        usages: []wl.BlockUsage,
         bbt: []u8,
         page_buf: []u8,
         spare_buf: []u8,
-        store: lx.NandStore,
+        store: wl.NandStore,
 
-        fn open(alloc: std.mem.Allocator, flash: *sim.NandSim, cfg: lx.NandConfig) !NandMount {
+        fn open(alloc: std.mem.Allocator, flash: *sim.NandSim, cfg: wl.NandConfig) !NandMount {
             const l2p = try alloc.alloc(u32, cfg.total_blocks);
             const ecs = try alloc.alloc(u32, cfg.total_blocks);
             const gens = try alloc.alloc(u32, cfg.total_blocks);
-            const usages = try alloc.alloc(lx.BlockUsage, cfg.total_blocks);
-            const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(cfg.total_blocks));
+            const usages = try alloc.alloc(wl.BlockUsage, cfg.total_blocks);
+            const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(cfg.total_blocks));
             const page_buf = try alloc.alloc(u8, cfg.page_size);
             const spare_buf = try alloc.alloc(u8, cfg.spare_size);
-            var store = try lx.NandStore.init(flash.driver(), cfg, .{
+            var store = try wl.NandStore.init(flash.driver(), cfg, .{
                 .l2p_map = l2p,
                 .erase_counts = ecs,
                 .block_gens = gens,
@@ -1055,7 +1054,7 @@ const power_cut_10k_tests = struct {
     };
 
     fn verifyNorAtomic(
-        store: *lx.NorStore,
+        store: *wl.NorStore,
         before: []const SectorSnap,
         after: []const SectorSnap,
     ) !void {
@@ -1076,14 +1075,14 @@ const power_cut_10k_tests = struct {
                 }
                 try std.testing.expect(ok);
             } else |err| {
-                try std.testing.expectEqual(lx.Error.SectorNotFound, err);
+                try std.testing.expectEqual(wl.Error.SectorNotFound, err);
                 try std.testing.expect(!before[i].present or !after[i].present);
             }
         }
     }
 
     fn verifyNandAtomic(
-        store: *lx.NandStore,
+        store: *wl.NandStore,
         before: []const SectorSnap,
         after: []const SectorSnap,
     ) !void {
@@ -1104,7 +1103,7 @@ const power_cut_10k_tests = struct {
                 }
                 try std.testing.expect(ok);
             } else |err| {
-                try std.testing.expectEqual(lx.Error.SectorNotFound, err);
+                try std.testing.expectEqual(wl.Error.SectorNotFound, err);
                 try std.testing.expect(!before[i].present or !after[i].present);
             }
         }
@@ -1117,7 +1116,7 @@ const power_cut_10k_tests = struct {
 
         // Phase 1: NOR deterministic cut-point sweep (>= 6,000 cut points)
         {
-            const nor_cfg: lx.NorConfig = .{
+            const nor_cfg: wl.NorConfig = .{
                 .total_blocks = 6,
                 .block_size = 4096,
                 .sector_size = 512,
@@ -1127,20 +1126,20 @@ const power_cut_10k_tests = struct {
             var base_flash = try sim.NorSim.init(alloc, nor_cfg.total_blocks, nor_cfg.block_size);
             defer base_flash.deinit();
 
-            const cache = try alloc.alloc(lx.SectorCacheEntry, 64);
+            const cache = try alloc.alloc(wl.SectorCacheEntry, 64);
             defer alloc.free(cache);
             const ecs = try alloc.alloc(u32, nor_cfg.total_blocks);
             defer alloc.free(ecs);
-            const meta = try alloc.alloc(lx.NorBlockMeta, nor_cfg.total_blocks);
+            const meta = try alloc.alloc(wl.NorBlockMeta, nor_cfg.total_blocks);
             defer alloc.free(meta);
-            const usages = try alloc.alloc(lx.BlockUsage, nor_cfg.total_blocks);
+            const usages = try alloc.alloc(wl.BlockUsage, nor_cfg.total_blocks);
             defer alloc.free(usages);
-            const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(nor_cfg.total_blocks));
+            const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(nor_cfg.total_blocks));
             defer alloc.free(bbt_mem);
             const scratch = try alloc.alloc(u8, nor_cfg.sector_size);
             defer alloc.free(scratch);
 
-            var primary = try lx.NorStore.init(base_flash.driver(), nor_cfg, .{
+            var primary = try wl.NorStore.init(base_flash.driver(), nor_cfg, .{
                 .sector_cache = cache,
                 .erase_counts = ecs,
                 .block_meta = meta,
@@ -1196,11 +1195,11 @@ const power_cut_10k_tests = struct {
                         var rec = try NorMount.open(alloc, &work_flash, nor_cfg);
                         if (do_release) {
                             _ = rec.store.releaseSector(lba) catch |err| {
-                                try std.testing.expectEqual(lx.Error.PowerLoss, err);
+                                try std.testing.expectEqual(wl.Error.PowerLoss, err);
                             };
                         } else {
                             _ = rec.store.writeSector(lba, &wbuf) catch |err| {
-                                try std.testing.expectEqual(lx.Error.PowerLoss, err);
+                                try std.testing.expectEqual(wl.Error.PowerLoss, err);
                             };
                         }
                         rec.deinit(alloc);
@@ -1232,7 +1231,7 @@ const power_cut_10k_tests = struct {
 
         // Phase 2: NAND deterministic cut-point sweep (>= 4,000 cut points)
         {
-            const nand_cfg: lx.NandConfig = .{
+            const nand_cfg: wl.NandConfig = .{
                 .total_blocks = 10,
                 .pages_per_block = 4,
                 .page_size = 512,
@@ -1257,16 +1256,16 @@ const power_cut_10k_tests = struct {
             defer alloc.free(ecs);
             const gens = try alloc.alloc(u32, nand_cfg.total_blocks);
             defer alloc.free(gens);
-            const usages = try alloc.alloc(lx.BlockUsage, nand_cfg.total_blocks);
+            const usages = try alloc.alloc(wl.BlockUsage, nand_cfg.total_blocks);
             defer alloc.free(usages);
-            const bbt_mem = try alloc.alloc(u8, lx.BadBlockTable.requiredBytes(nand_cfg.total_blocks));
+            const bbt_mem = try alloc.alloc(u8, wl.BadBlockTable.requiredBytes(nand_cfg.total_blocks));
             defer alloc.free(bbt_mem);
             const pbuf = try alloc.alloc(u8, nand_cfg.page_size);
             defer alloc.free(pbuf);
             const sbuf = try alloc.alloc(u8, nand_cfg.spare_size);
             defer alloc.free(sbuf);
 
-            var primary = try lx.NandStore.init(base_flash.driver(), nand_cfg, .{
+            var primary = try wl.NandStore.init(base_flash.driver(), nand_cfg, .{
                 .l2p_map = l2p,
                 .erase_counts = ecs,
                 .block_gens = gens,
@@ -1318,11 +1317,11 @@ const power_cut_10k_tests = struct {
                         var rec = try NandMount.open(alloc, &work_flash, nand_cfg);
                         if (do_release) {
                             _ = rec.store.releaseSector(lba) catch |err| {
-                                try std.testing.expectEqual(lx.Error.PowerLoss, err);
+                                try std.testing.expectEqual(wl.Error.PowerLoss, err);
                             };
                         } else {
                             _ = rec.store.writeSector(lba, &wbuf) catch |err| {
-                                try std.testing.expectEqual(lx.Error.PowerLoss, err);
+                                try std.testing.expectEqual(wl.Error.PowerLoss, err);
                             };
                         }
                         rec.deinit(alloc);
@@ -1378,7 +1377,7 @@ const power_cut_10k_tests = struct {
         }
     };
 
-    fn fsCommitTx(be: lx.BlockBackend, epoch: u32) !void {
+    fn fsCommitTx(be: wl.BlockBackend, epoch: u32) !void {
         // Copy-on-write data into inactive data slot (LBA 2 or 3), then ping-pong superblock (LBA 0 or 1).
         const data_lba: u64 = 2 + (epoch & 1);
         const sb_lba: u64 = epoch & 1;
@@ -1398,7 +1397,7 @@ const power_cut_10k_tests = struct {
         try be.writeBlocks(sb_lba, 1, &sb_buf);
     }
 
-    fn fsMountVerify(be: lx.BlockBackend, min_epoch: u32, max_epoch: u32) !void {
+    fn fsMountVerify(be: wl.BlockBackend, min_epoch: u32, max_epoch: u32) !void {
         var b0: [512]u8 = undefined;
         var b1: [512]u8 = undefined;
         try be.readBlocks(0, 1, &b0);
@@ -1427,7 +1426,7 @@ const power_cut_10k_tests = struct {
 
     test "crash-consistent FS superblock + COW data model over BlockBackend across 500+ power cuts" {
         const alloc = std.testing.allocator;
-        const nor_cfg: lx.NorConfig = .{
+        const nor_cfg: wl.NorConfig = .{
             .total_blocks = 6,
             .block_size = 4096,
             .sector_size = 512,
@@ -1437,7 +1436,7 @@ const power_cut_10k_tests = struct {
         defer base.deinit();
 
         var m0 = try NorMount.initFormat(alloc, &base, nor_cfg);
-        try fsCommitTx(lx.BlockBackend.fromNor(&m0.store), 1);
+        try fsCommitTx(wl.BlockBackend.fromNor(&m0.store), 1);
         m0.deinit(alloc);
 
         var work = try base.clone(alloc);
@@ -1453,7 +1452,7 @@ const power_cut_10k_tests = struct {
 
             base.op_count = 0;
             var master = try NorMount.open(alloc, &base, nor_cfg);
-            try fsCommitTx(lx.BlockBackend.fromNor(&master.store), epoch);
+            try fsCommitTx(wl.BlockBackend.fromNor(&master.store), epoch);
             master.deinit(alloc);
             const ops = base.op_count;
 
@@ -1464,15 +1463,15 @@ const power_cut_10k_tests = struct {
                     work.armPowerLoss(cut, mode);
 
                     var rec = try NorMount.open(alloc, &work, nor_cfg);
-                    _ = fsCommitTx(lx.BlockBackend.fromNor(&rec.store), epoch) catch |err| {
-                        try std.testing.expectEqual(lx.Error.PowerLoss, err);
+                    _ = fsCommitTx(wl.BlockBackend.fromNor(&rec.store), epoch) catch |err| {
+                        try std.testing.expectEqual(wl.Error.PowerLoss, err);
                     };
                     rec.deinit(alloc);
 
                     work.clearPowerLoss();
                     var cold = try NorMount.open(alloc, &work, nor_cfg);
                     defer cold.deinit(alloc);
-                    try fsMountVerify(lx.BlockBackend.fromNor(&cold.store), epoch - 1, epoch);
+                    try fsMountVerify(wl.BlockBackend.fromNor(&cold.store), epoch - 1, epoch);
                     fs_cuts += 1;
                 }
             }

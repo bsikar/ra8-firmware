@@ -109,7 +109,7 @@ pub fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, 
     @as(*volatile u32, &dbg_read_calls).* += 1;
     if ((lba + number_blocks) > abi.fat_total_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.ux_error;
+        return abi.usb_status_error;
     }
     for (0..number_blocks) |i| {
         const idx: u32 = @intCast(i);
@@ -117,17 +117,17 @@ pub fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, 
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 pub fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = abi.senseStatus(0x07, 0x27, 0x00);
-    return abi.ux_error;
+    return abi.usb_status_error;
 }
 
 pub fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = 0;
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn nibbleToHex(nibble: u32) u8 {

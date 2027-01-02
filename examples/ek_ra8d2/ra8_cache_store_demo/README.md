@@ -29,7 +29,7 @@ the property the persistence check needs: control RAM lost, on-media content
 survives. A real Octo-SPI part persists across an actual power cycle; the RAM
 model persists across the in-process remount.
 
-The app selects `levelx_standalone` in `app.zon` (`LX_STANDALONE_ENABLE`),
+The app selects `ra8_wear_level_standalone` in `app.zon`,
 building `ra8_wear_level` in standalone mode so no `fw_rtos` kernel is pulled in.
 
 The same core and the same RAM NOR driver are compiled into the host unit test,

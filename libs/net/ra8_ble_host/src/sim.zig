@@ -945,7 +945,7 @@ const loopback_tests = struct {
         }
     };
 
-    test "End-to-end c6_ble_nimble peripheral lifecycle over simulated HCI loopback" {
+    test "End-to-end c6_ble_host peripheral lifecycle over simulated HCI loopback" {
         const central_addr = t_types.BdAddr{ .bytes = .{ 0x8C, 0x04, 0x4D, 0x67, 0xCF, 0x2C } };
         const periph_addr = t_types.BdAddr{ .bytes = .{ 0xCE, 0x4E, 0x0C, 0xE6, 0xEB, 0xAC } };
 
@@ -960,7 +960,7 @@ const loopback_tests = struct {
         central.setEventCallback(EventTracker.cb, &ct);
         periph.setEventCallback(EventTracker.cb, &pt);
 
-        // Populate standard GAP/GATT/BAS services on peripheral (matching c6_ble_nimble).
+        // Populate standard GAP/GATT/BAS services on peripheral (matching c6_ble_host).
         try periph.db.initStandardServices("EK-RA8D2", 95);
         periph.gap_sm.auto_restart_adv = true;
 

@@ -1,5 +1,5 @@
 .{
     .name = "mod_helium_m85",
     .description = "CPU0 (Cortex-M85) fw_rtos Module Manager preserving Helium MVE state across switches",
-    .txm_module = "mod_helium_m85",
+    .rtos_module = "mod_helium_m85",
 }

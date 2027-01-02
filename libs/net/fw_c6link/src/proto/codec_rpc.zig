@@ -565,7 +565,7 @@ fn roundTrip(msg: *const schema.RpcMessage) !schema.RpcMessage {
     return try decodeRpc(encoded);
 }
 
-test "golden protobuf wire bytes match pinned esp_hosted_rpc.pb-c.c + protobuf-c byte-for-byte" {
+test "golden protobuf wire bytes match pinned ESP-Hosted RPC protobuf wire schema byte-for-byte" {
     var buf: [256]u8 = undefined;
 
     // 1) Req_WifiStart (msg_type=Req, msg_id=280, uid=1, empty oneof)

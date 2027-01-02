@@ -48,8 +48,8 @@ const specs = [_]SuiteSpec{
         }},
     },
     .{ .name = "test_ra8_usb_xfer_cov", .root_source = "usb/tests/ra8_usb_xfer_cov.zig" },
-    .{ .name = "test_ux_dcd_ra8_usb", .root_source = "usb/tests/ux_dcd_ra8_usb.zig" },
-    .{ .name = "test_ux_hcd_ra8_usb", .root_source = "usb/tests/ux_hcd_ra8_usb.zig" },
+    .{ .name = "test_ra8_usb_dcd", .root_source = "usb/tests/ra8_usb_dcd.zig" },
+    .{ .name = "test_ra8_usb_hcd", .root_source = "usb/tests/ra8_usb_hcd.zig" },
 };
 
 pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
@@ -93,15 +93,15 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             });
             ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
             if (std.mem.eql(u8, imp.name, "usb_role_flip")) {
-                const ux_dcd_mock_mod = b.createModule(.{
-                    .root_source_file = repo.path(b, "usb/tests/ux_dcd_ra8_usb_mock.zig"),
+                const usb_dcd_mock_mod = b.createModule(.{
+                    .root_source_file = repo.path(b, "usb/tests/ra8_usb_dcd_mock.zig"),
                     .target = ctx.target,
                     .optimize = ctx.host_optimize,
                 });
-                ux_dcd_mock_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-                ux_dcd_mock_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
-                zig_mod.addImport("ux_dcd_ra8_usb", ux_dcd_mock_mod);
-                test_mod.addImport("ux_dcd_ra8_usb", ux_dcd_mock_mod);
+                usb_dcd_mock_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+                usb_dcd_mock_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
+                zig_mod.addImport("ra8_usb_dcd", usb_dcd_mock_mod);
+                test_mod.addImport("ra8_usb_dcd", usb_dcd_mock_mod);
             }
             test_mod.addImport(imp.name, zig_mod);
         }

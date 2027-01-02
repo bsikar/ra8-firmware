@@ -6,17 +6,17 @@ const graph = @import("build_graph");
 const middleware = graph.middleware;
 
 test "a define with a value splits at the first equals sign" {
-    const d = middleware.splitDefine("-DTX_TIMER_TICKS_PER_SECOND=1000").?;
-    try std.testing.expectEqualStrings("TX_TIMER_TICKS_PER_SECOND", d.name);
+    const d = middleware.splitDefine("-DFW_RTOS_TICKS_PER_SECOND=1000").?;
+    try std.testing.expectEqualStrings("FW_RTOS_TICKS_PER_SECOND", d.name);
     try std.testing.expectEqualStrings("1000", d.value);
     const nested = middleware.splitDefine("-DA=B=C").?;
     try std.testing.expectEqualStrings("A", nested.name);
     try std.testing.expectEqualStrings("B=C", nested.value);
 }
 
-test "an empty value stays empty, the way TX_SINGLE_MODE_SECURE= is meant" {
-    const d = middleware.splitDefine("-DTX_SINGLE_MODE_SECURE=").?;
-    try std.testing.expectEqualStrings("TX_SINGLE_MODE_SECURE", d.name);
+test "an empty value stays empty, the way FW_RTOS_SINGLE_MODE_SECURE= is meant" {
+    const d = middleware.splitDefine("-DFW_RTOS_SINGLE_MODE_SECURE=").?;
+    try std.testing.expectEqualStrings("FW_RTOS_SINGLE_MODE_SECURE", d.name);
     try std.testing.expectEqualStrings("", d.value);
 }
 

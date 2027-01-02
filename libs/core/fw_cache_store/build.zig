@@ -13,19 +13,20 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
 
-    // Standalone tests inject `cache_fake.norOps()`; workspace builds bind the NOR wear-level backend module.
+    // Standalone tests inject `cache_fake.norOps()`; workspace builds bind `ra8_wear_level_nor`.
     const stub_wf = b.addWriteFiles();
     const stub_src = stub_wf.add("wl_nor_stub.zig",
-        \\pub fn fw_wl_nor_initialize() u32 { return 1; }
-        \\pub fn fw_wl_nor_format(_: ?*anyopaque, _: ?[*:0]u8, _: ?*const anyopaque, _: ?*anyopaque) u32 { return 1; }
-        \\pub fn fw_wl_nor_open(_: ?*anyopaque, _: ?[*:0]u8, _: ?*const anyopaque) u32 { return 1; }
-        \\pub fn fw_wl_nor_close(_: ?*anyopaque) u32 { return 1; }
-        \\pub fn fw_wl_nor_sector_read(_: ?*anyopaque, _: u32, _: ?*anyopaque) u32 { return 1; }
-        \\pub fn fw_wl_nor_sector_write(_: ?*anyopaque, _: u32, _: ?*anyopaque) u32 { return 1; }
-        \\pub fn fw_wl_nor_sector_release(_: ?*anyopaque, _: u32) u32 { return 1; }
+        \\const fw_core = @import("fw_core");
+        \\pub fn formatPartition(_: ?*anyopaque, _: ?*const anyopaque) fw_core.err.Err { return fw_core.err.hw_init_failed; }
+        \\pub fn openPartition(_: ?*anyopaque, _: ?*const anyopaque) fw_core.err.Err { return fw_core.err.hw_init_failed; }
+        \\pub fn closePartition(_: ?*anyopaque) fw_core.err.Err { return fw_core.err.hw_init_failed; }
+        \\pub fn readPartitionSector(_: ?*anyopaque, _: u32, _: ?[*]u8) fw_core.err.Err { return fw_core.err.hw_init_failed; }
+        \\pub fn writePartitionSector(_: ?*anyopaque, _: u32, _: ?[*]const u8) fw_core.err.Err { return fw_core.err.hw_init_failed; }
+        \\pub fn releasePartitionSector(_: ?*anyopaque, _: u32) fw_core.err.Err { return fw_core.err.hw_init_failed; }
         \\
     );
     const wl_nor_stub = b.createModule(.{
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = stub_src,
         .target = target,
         .optimize = optimize,

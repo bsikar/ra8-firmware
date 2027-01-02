@@ -28,8 +28,8 @@ pub const CrossApp = struct {
     rtos_heap: ?[]const u8 = null,
     cpu1_image: bool = false,
     cpu1: ?cpu1_image.Cpu1Image = null,
-    txm_module: ?[]const u8 = null,
-    txm_manager: bool = false,
+    rtos_module: ?[]const u8 = null,
+    rtos_mod_manager: bool = false,
     fwapp_module: ?[]const u8 = null,
     fwapp_modules: []const []const u8 = &.{},
     zig_main: ?[]const u8 = null,
@@ -248,7 +248,7 @@ pub const cross_apps = [_]CrossApp{
             .entry_source = "src/cpu1_main.zig",
             .linker_script = "linker_script_cpu1.ld",
             .rtos = true,
-            .txm_module = "mod_hello_m33",
+            .rtos_module = "mod_hello_m33",
         },
     },
     .{
@@ -260,7 +260,7 @@ pub const cross_apps = [_]CrossApp{
             .entry_source = "src/cpu1_main.zig",
             .linker_script = "linker_script_cpu1.ld",
             .rtos = true,
-            .txm_module = "mod_fault_m33",
+            .rtos_module = "mod_fault_m33",
         },
     },
     .{
@@ -272,7 +272,7 @@ pub const cross_apps = [_]CrossApp{
             .entry_source = "src/cpu1_main.zig",
             .linker_script = "linker_script_cpu1.ld",
             .rtos = true,
-            .txm_module = "mod_table_m33",
+            .rtos_module = "mod_table_m33",
         },
     },
     .{
@@ -296,7 +296,7 @@ pub const cross_apps = [_]CrossApp{
             .entry_source = "src/cpu1_main.zig",
             .linker_script = "linker_script_cpu1.ld",
             .rtos = true,
-            .txm_module = "mod_rpc_m33",
+            .rtos_module = "mod_rpc_m33",
             .rpc = true,
         },
     },
@@ -314,7 +314,7 @@ pub const cross_apps = [_]CrossApp{
             .entry_source = "src/cpu1_main.zig",
             .linker_script = "linker_script_cpu1.ld",
             .rtos = true,
-            .txm_module = "mod_hello_m33",
+            .rtos_module = "mod_hello_m33",
         },
     },
 
@@ -322,19 +322,19 @@ pub const cross_apps = [_]CrossApp{
         .name = "mod_manager_m85",
         .dir = "examples/rtos_modules/mod_manager_m85",
         .zig_main = "src/main.zig",
-        .txm_module = "mod_hello_m33",
+        .rtos_module = "mod_hello_m33",
     },
     .{
         .name = "mod_fault_m85",
         .dir = "examples/rtos_modules/mod_fault_m85",
         .zig_main = "src/main.zig",
-        .txm_module = "mod_fault_m33",
+        .rtos_module = "mod_fault_m33",
     },
     .{
         .name = "mod_helium_m85",
         .dir = "examples/rtos_modules/mod_helium_m85",
         .zig_main = "src/main.zig",
-        .txm_module = "mod_helium_m85",
+        .rtos_module = "mod_helium_m85",
     },
     .{
         .name = "mod_sd_hello_m85",
@@ -365,12 +365,12 @@ pub const cross_apps = [_]CrossApp{
         .dir = "examples/rtos_modules/mod_dual_mailbox",
         .cpu1_image = true,
         .zig_main = "src/main.zig",
-        .txm_module = "mod_dual_client_m33",
+        .rtos_module = "mod_dual_client_m33",
         .cpu1 = .{
             .entry_source = "src/cpu1_main.zig",
             .linker_script = "linker_script_cpu1.ld",
             .rtos = true,
-            .txm_module = "mod_dual_server_m33",
+            .rtos_module = "mod_dual_server_m33",
             .rpc = true,
         },
     },
@@ -531,7 +531,7 @@ pub const cross_apps = [_]CrossApp{
         .uses = &.{ "fw_rtos", "ra8_wear_level" },
         .rtos_heap = "SDRAM",
         .local = .{
-            .extra_sources = &.{"libs/drivers/ra8_wear_level/src/lx_fs_backend.zig"},
+            .extra_sources = &.{"libs/drivers/ra8_wear_level/src/wear_fs_backend.zig"},
         },
     },
     .{
@@ -561,7 +561,7 @@ pub const cross_apps = [_]CrossApp{
     .{
         .name = "c6_ble_hci",
         .dir = "examples/ek_ra8d2/c6_ble_hci",
-        .libs = &.{ "ra8_board_ek_ra8d2", "fw_c6link", "ra8_nimble_c6link" },
+        .libs = &.{ "ra8_board_ek_ra8d2", "fw_c6link", "ra8_ble_host" },
         .stack_bytes = 8192,
         .uses = &.{ "fw_rtos", "ra8_c6proto" },
         .rtos_heap = "SDRAM",
@@ -578,9 +578,9 @@ pub const cross_apps = [_]CrossApp{
         .zig_main = "src/main.zig",
     },
     .{
-        .name = "c6_ble_nimble",
-        .dir = "examples/ek_ra8d2/c6_ble_nimble",
-        .libs = &.{ "ra8_board_ek_ra8d2", "fw_c6link", "ra8_nimble_c6link" },
+        .name = "c6_ble_host",
+        .dir = "examples/ek_ra8d2/c6_ble_host",
+        .libs = &.{ "ra8_board_ek_ra8d2", "fw_c6link", "ra8_ble_host" },
         .stack_bytes = 8192,
         .uses = &.{ "fw_rtos", "ra8_c6proto", "ra8_ble_host" },
         .rtos_heap = "SDRAM",
@@ -604,7 +604,7 @@ pub const cross_apps = [_]CrossApp{
     .{
         .name = "compress_demo",
         .dir = "examples/ek_ra8d2/compress_demo",
-        .libs = &.{ "ra8_io", "fw_compress", "miniz", "fw_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
+        .libs = &.{ "ra8_io", "fw_compress", "fw_deflate", "fw_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
         .stack_bytes = 4096,
     },
 };

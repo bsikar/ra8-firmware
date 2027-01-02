@@ -46,7 +46,7 @@ pub const scs = struct {
     /// SYST_CSR: ENABLE | TICKINT | CLKSOURCE (processor clock).
     pub const syst_csr_run: u32 = 0x0000_0007;
 
-    /// System handler priorities matching RA8 ThreadX port conventions:
+    /// System handler priorities matching RA8 RTOS port conventions:
     /// SVC (slot 11 in SHPR2[31:24]) = 0xE0 (above PendSV, below SysTick),
     /// PendSV (slot 14 in SHPR3[23:16]) = 0xFF (lowest possible),
     /// SysTick (slot 15 in SHPR3[31:24]) = 0x40.

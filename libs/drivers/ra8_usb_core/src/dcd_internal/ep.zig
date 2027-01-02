@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USBX DCD endpoint create/destroy/stall helpers and function trampoline.
+//! ra8_usb_core DCD endpoint create/destroy/stall helpers and function trampoline.
 
 const state = @import("state.zig");
 const xfer = @import("xfer.zig");
 const fw_core = state.fw_core;
 const ra8_hal = state.ra8_hal;
-const ux = state.ux;
+const usb_types = state.usb_types;
 
 fn endpointArmOutPid(pipe: u8, ep_addr: u8) void {
     if ((ep_addr & state.ra8_usb_ep_addr_dir_in_bit) != 0) return;
@@ -26,14 +26,14 @@ fn endpointArmOutPid(pipe: u8, ep_addr: u8) void {
     }
 }
 
-fn endpointCreate(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
+fn endpointCreate(ep_opt: ?*usb_types.Endpoint) u32 {
     state.volInc(u32, &state.diag.ep_create_calls);
-    const ep = ep_opt orelse return ux.UX_ERROR;
+    const ep = ep_opt orelse return usb_types.status_error;
 
-    const ep_addr: u8 = ep.ux_slave_endpoint_descriptor.bEndpointAddress;
+    const ep_addr: u8 = ep.descriptor.bEndpointAddress;
     const pipe = state.epToPipe(ep_addr);
-    if (pipe == 0 or pipe >= state.ux_dcd_ra8_usb_max_pipes) {
-        return ux.UX_SUCCESS;
+    if (pipe == 0 or pipe >= state.ra8_usb_dcd_max_pipes) {
+        return usb_types.status_ok;
     }
 
     const dir: u8 = if ((ep_addr & state.ra8_usb_ep_addr_dir_in_bit) != 0)
@@ -41,14 +41,14 @@ fn endpointCreate(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
     else
         ra8_hal.usb.ep_dir_out;
 
-    const ep_type: u8 = switch (ep.ux_slave_endpoint_descriptor.bmAttributes & 0x03) {
+    const ep_type: u8 = switch (ep.descriptor.bmAttributes & 0x03) {
         0x02 => ra8_hal.usb.ep_type_bulk,
         0x03 => ra8_hal.usb.ep_type_intr,
         0x01 => ra8_hal.usb.ep_type_iso,
-        else => return ux.UX_ERROR,
+        else => return usb_types.status_error,
     };
 
-    const max_pkt: u16 = ep.ux_slave_endpoint_descriptor.wMaxPacketSize;
+    const max_pkt: u16 = ep.descriptor.wMaxPacketSize;
     if (ra8_hal.abi.ra8_usb_configure_endpoint(
         state.dcd.speed,
         pipe,
@@ -58,76 +58,76 @@ fn endpointCreate(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
         max_pkt,
     ) != fw_core.err.ok) {
         state.volInc(u32, &state.diag.ep_create_fail);
-        return ux.UX_ERROR;
+        return usb_types.status_error;
     }
 
     state.dcd.pipes[pipe].ep_addr = ep_addr;
     state.dcd.pipes[pipe].dir_in = if ((ep_addr & state.ra8_usb_ep_addr_dir_in_bit) != 0) 1 else 0;
     state.dcd.pipes[pipe].max_pkt = max_pkt;
     endpointArmOutPid(pipe, ep_addr);
-    return ux.UX_SUCCESS;
+    return usb_types.status_ok;
 }
 
-fn endpointStall(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
-    const ep = ep_opt orelse return ux.UX_ERROR;
-    const pipe = state.epToPipe(ep.ux_slave_endpoint_descriptor.bEndpointAddress);
-    if (pipe >= state.ux_dcd_ra8_usb_max_pipes) return ux.UX_ERROR;
-    return if (ra8_hal.abi.ra8_usb_stall_endpoint(state.dcd.speed, pipe) == fw_core.err.ok) ux.UX_SUCCESS else ux.UX_ERROR;
+fn endpointStall(ep_opt: ?*usb_types.Endpoint) u32 {
+    const ep = ep_opt orelse return usb_types.status_error;
+    const pipe = state.epToPipe(ep.descriptor.bEndpointAddress);
+    if (pipe >= state.ra8_usb_dcd_max_pipes) return usb_types.status_error;
+    return if (ra8_hal.abi.ra8_usb_stall_endpoint(state.dcd.speed, pipe) == fw_core.err.ok) usb_types.status_ok else usb_types.status_error;
 }
 
-fn endpointDestroy(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
-    const ep = ep_opt orelse return ux.UX_ERROR;
-    const pipe = state.epToPipe(ep.ux_slave_endpoint_descriptor.bEndpointAddress);
-    if (pipe < state.ux_dcd_ra8_usb_max_pipes) {
+fn endpointDestroy(ep_opt: ?*usb_types.Endpoint) u32 {
+    const ep = ep_opt orelse return usb_types.status_error;
+    const pipe = state.epToPipe(ep.descriptor.bEndpointAddress);
+    if (pipe < state.ra8_usb_dcd_max_pipes) {
         state.dcd.pipes[pipe].xfer = null;
     }
-    return ux.UX_SUCCESS;
+    return usb_types.status_ok;
 }
 
 fn countChangeState(target_state: usize) void {
-    if (target_state == ux.UX_DEVICE_ATTACHED) {
+    if (target_state == usb_types.device_state_attached) {
         state.volInc(u32, &state.diag.chg_state_attached);
     }
-    if (target_state == ux.UX_DEVICE_CONFIGURED) {
+    if (target_state == usb_types.device_state_configured) {
         state.volInc(u32, &state.diag.chg_state_configured);
     }
 }
 
-/// USBX device-side DCD function dispatcher trampoline.
-pub fn _ux_dcd_ra8_usb_function(
-    dcd: ?*ux.UxSlaveDcd,
+/// ra8_usb_core device-side DCD function dispatcher trampoline.
+pub fn _ra8_usb_dcd_function(
+    dcd: ?*usb_types.Dcd,
     function: u32,
     parameter: ?*anyopaque,
 ) u32 {
     _ = dcd;
-    if (state.dcd.state == state.ux_dcd_ra8_usb_state_uninit) {
-        return ux.UX_CONTROLLER_UNKNOWN;
+    if (state.dcd.state == state.dcd_state_uninit) {
+        return usb_types.controller_unknown;
     }
 
     switch (function) {
-        ux.UX_DCD_TRANSFER_REQUEST => return xfer.transferRequest(@ptrCast(@alignCast(parameter))),
-        ux.UX_DCD_TRANSFER_ABORT => return ux.UX_SUCCESS,
-        ux.UX_DCD_CREATE_ENDPOINT => return endpointCreate(@ptrCast(@alignCast(parameter))),
-        ux.UX_DCD_DESTROY_ENDPOINT => return endpointDestroy(@ptrCast(@alignCast(parameter))),
-        ux.UX_DCD_RESET_ENDPOINT => return ux.UX_SUCCESS,
-        ux.UX_DCD_STALL_ENDPOINT => return endpointStall(@ptrCast(@alignCast(parameter))),
-        ux.UX_DCD_SET_DEVICE_ADDRESS => return ux.UX_SUCCESS,
-        ux.UX_DCD_GET_FRAME_NUMBER => {
+        usb_types.dcd_cmd_transfer_request => return xfer.transferRequest(@ptrCast(@alignCast(parameter))),
+        usb_types.dcd_cmd_transfer_abort => return usb_types.status_ok,
+        usb_types.dcd_cmd_create_endpoint => return endpointCreate(@ptrCast(@alignCast(parameter))),
+        usb_types.dcd_cmd_destroy_endpoint => return endpointDestroy(@ptrCast(@alignCast(parameter))),
+        usb_types.dcd_cmd_reset_endpoint => return usb_types.status_ok,
+        usb_types.dcd_cmd_stall_endpoint => return endpointStall(@ptrCast(@alignCast(parameter))),
+        usb_types.dcd_cmd_set_device_address => return usb_types.status_ok,
+        usb_types.dcd_cmd_get_frame_number => {
             if (parameter) |ptr| {
                 @as(*usize, @ptrCast(@alignCast(ptr))).* = 0;
             }
-            return ux.UX_SUCCESS;
+            return usb_types.status_ok;
         },
-        ux.UX_DCD_CHANGE_STATE => {
+        usb_types.dcd_cmd_change_state => {
             const target_state: usize = @intFromPtr(parameter);
             countChangeState(target_state);
             state.dcd.state = if (target_state != 0)
-                state.ux_dcd_ra8_usb_state_active
+                state.dcd_state_active
             else
-                state.ux_dcd_ra8_usb_state_ready;
-            return ux.UX_SUCCESS;
+                state.dcd_state_ready;
+            return usb_types.status_ok;
         },
-        ux.UX_DCD_ENDPOINT_STATUS, ux.UX_DCD_ISR_PENDING => return ux.UX_SUCCESS,
-        else => return ux.UX_FUNCTION_NOT_SUPPORTED,
+        usb_types.dcd_cmd_endpoint_status, usb_types.dcd_cmd_isr_pending => return usb_types.status_ok,
+        else => return usb_types.status_not_supported,
     }
 }

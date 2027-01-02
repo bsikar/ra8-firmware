@@ -41,8 +41,8 @@ MEMORY
  * table holds this; the Secure boot loads it into MSP_NS. */
 g_ra8_ls_ns_stack_top = ORIGIN(NS_SRAM_RUN) + LENGTH(NS_SRAM_RUN);
 
-/* The NS vector-table base. ns_reset_handler points VTOR_NS here; the ThreadX
- * port also wants it plus a free-RAM sentinel. */
+/* The NS vector-table base. ns_reset_handler points VTOR_NS here; the fw_rtos
+ * runtime also wants it plus a free-RAM sentinel. */
 g_ra8_vector_table_start = ORIGIN(@RA8_NS_VECTOR_REGION@);
 
 SECTIONS
@@ -138,7 +138,7 @@ SECTIONS
         *(COMMON)
         g_ra8_ls_ns_bss_end = .;
         . = ALIGN(8);
-        g_ra8_threadx_unused_memory_start = .;
+        g_ra8_rtos_unused_memory_start = .;
     } > NS_SRAM_RUN
 
     /* NOLOAD external SDRAM buffers (framebuffers, tile arenas, scratch). */
@@ -160,7 +160,7 @@ SECTIONS
 
 ASSERT(g_ra8_ls_ns_load_end <= ORIGIN(@RA8_NS_ROM_NAME@) + LENGTH(@RA8_NS_ROM_NAME@),
        "FATAL: NS image overflows @RA8_NS_ROM_NAME@")
-ASSERT(g_ra8_threadx_unused_memory_start <= ORIGIN(NS_SRAM_RUN) + LENGTH(NS_SRAM_RUN),
+ASSERT(g_ra8_rtos_unused_memory_start <= ORIGIN(NS_SRAM_RUN) + LENGTH(NS_SRAM_RUN),
        "FATAL: NS image overflows NS_SRAM_RUN (SRAM2)")
 ASSERT(g_ra8_ls_esdram <= ORIGIN(SDRAM) + LENGTH(SDRAM),
        "FATAL: NS image overflows SDRAM")

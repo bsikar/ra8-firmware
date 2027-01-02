@@ -32,7 +32,7 @@ completes.
 4. **External SOUP and config headers:** Upstream C/C++ SOUP fetched via
    `build.zig.zon` (or temporarily under `apps/shared_libs/third_party/`) is
    tracked in `docs/sbom/ra8-firmware.cdx.json` and `docs/SOUP/`. Minimal
-   SOUP configuration headers (such as `tx_user.h`) are permitted only while
+   SOUP configuration headers are permitted only while
    the corresponding external C SOUP remains active and must be deleted when
    that SOUP is retired.
 

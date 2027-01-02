@@ -3,8 +3,8 @@
 //!
 //! Public entry point for `ra8_tcpip`: freestanding embedded
 //! IPv4/IPv6/ARP/NDP/SLAAC/ICMP/UDP/DHCP/DNS/TCP(NewReno+CUBIC+SACK+PAWS)/
-//! HTTP1.1/WebSocket/MQTT/mDNS/DNS-SD/SNTP stack plus unified Zig
-//! NetX-compatible runtime, `ra8_ipif`, and Ethernet/C6/netif drivers.
+//! HTTP1.1/WebSocket/MQTT/mDNS/DNS-SD/SNTP stack plus native Zig runtime,
+//! `ra8_ipif`, and Ethernet/C6/netif link drivers.
 
 const stack_root = @import("ra8_tcpip_stack");
 

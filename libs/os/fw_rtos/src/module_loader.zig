@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Relocatable TXM-equivalent static Zig module loader and SVC syscall
+//! Relocatable static Zig RMOD module loader and SVC syscall
 //! dispatcher for Cortex-M85 / Cortex-M33 (`RA8FW-1620`).
 //!
 //! Loads self-contained `RMOD` binary images into caller-owned static RAM
@@ -205,7 +205,7 @@ pub const SyscallResult = struct {
     value: u32 = 0,
 };
 
-/// Static TXM-equivalent module manager bound to a `Kernel(cfg)`.
+/// Static RMOD module manager bound to a `Kernel(cfg)`.
 pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
     comptime cfg.validate();
     const KernelType = sched_mod.Kernel(cfg);

@@ -3,7 +3,7 @@
 //!
 //! Wi-Fi join + DHCP demo over ESP32-C6 SPI using the fw_wifi facade.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const core_fw = @import("fw_core");
 const net_prov = @import("network_provision");
 const board = @import("ra8_board");
@@ -14,10 +14,6 @@ const nt = @import("net_types");
 const console = @import("wifi_hal_console.zig");
 const core = @import("wifi_hal_core.zig");
 const ip = @import("wifi_hal_ip.zig");
-
-const TxThread = extern struct {
-    words: [44]u32 = @splat(0),
-};
 
 const Ra8EspHostedPortCfg = extern struct {
     pclk_hz: u32 = 0,
@@ -72,10 +68,6 @@ const wifi_hal_arena_bytes: usize = 4096;
 const wifi_hal_scan_max: usize = 8;
 const wifi_hal_assoc_polls: u32 = 200;
 
-const TX_SUCCESS: u32 = 0;
-const TX_NO_TIME_SLICE: u32 = 0;
-const TX_AUTO_START: u32 = 1;
-
 fn provisionConsoleWrite(data: [*]const u8, len: usize) u16 {
     return board.console.write(data[0..len]);
 }
@@ -100,13 +92,12 @@ fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, 
 fn ra8_net_provision_clear(creds: *Ra8NetCredentials) void {
     net_prov.ra8_net_provision_clear(@ptrCast(creds));
 }
-const nx_ether_driver_c6_rx = nt.nx_ether_driver_c6_rx;
+const eth_driver_c6_rx = nt.eth_driver_c6_rx;
 
 var cpuclk_hz: u32 = 0;
 var pclka_hz_val: u32 = 0;
 var init_err_val: u16 = not_initialized;
-var worker = TxThread{};
-var worker_name = "wifi_hal_join".*;
+var worker: rtos_rt.Thread = .{};
 var worker_stack: [wifi_hal_worker_stack]u8 align(8) = @splat(0);
 var arena_val: [wifi_hal_arena_bytes]u8 align(8) = @splat(0);
 var link_val: [3392]u8 align(64) = @splat(0);
@@ -139,7 +130,7 @@ fn makeCfg(out: *core.Ra8WifiCfg) u16 {
         .link = &link_val,
         .arena = &arena_val,
         .arena_bytes = arena_val.len,
-        .rx_cb = &nx_ether_driver_c6_rx,
+        .rx_cb = &eth_driver_c6_rx,
     };
     const bound = ra8_esp_hosted_c6link_bind(&bcfg.transport);
     if (bound != ra8_ok) return bound;
@@ -198,7 +189,7 @@ fn heartbeat(passed: bool) void {
         console.wifi_hal_put_u32(beat);
         console.wifi_hal_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = tx_rt._tx_thread_sleep(wifi_hal_heartbeat_ms);
+        rtos_rt.sleepTicks(wifi_hal_heartbeat_ms);
     }
 }
 
@@ -263,7 +254,7 @@ fn wifiHalRun(credentials: *const Ra8NetCredentials) bool {
     return report(&res, joined);
 }
 
-fn workerEntry(thread_input: u32) void {
+fn workerEntry(thread_input: usize) void {
     _ = thread_input;
     console.wifi_hal_puts("wifi_hal: port_init=");
     console.wifi_hal_puts(core_fw.err.toStr(init_err_val));
@@ -292,7 +283,7 @@ fn workerEntry(thread_input: u32) void {
     heartbeat(ok);
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = pclka_hz_val,
@@ -301,16 +292,16 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     init_err_val = ra8_esp_hosted_port_init(&cfg);
-    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&worker)), &worker_name, @ptrCast(&workerEntry), 0, &worker_stack, worker_stack.len, wifi_hal_worker_prio, wifi_hal_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    worker.spawn(.{ .name = "wifi_hal", .entry = &workerEntry, .stack = &worker_stack, .priority = wifi_hal_worker_prio }) catch {
         console.wifi_hal_puts("wifi_hal: worker thread creation failed\r\n");
-    }
+    };
 }
 
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
     console.wifi_hal_print_banner(cpuclk_hz, pclka_hz_val);
-    console.wifi_hal_puts("wifi_hal: entering ThreadX; port init runs from tx_application_define\r\n");
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    console.wifi_hal_puts("wifi_hal: entering fw_rtos\r\n");
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
 }

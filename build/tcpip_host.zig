@@ -11,7 +11,7 @@ pub const step_description = "Run the ra8_ipif host harness over posix_runtime a
 
 pub const first_party_sources = [_][]const u8{
     "libs/net/ra8_tcpip/src/ra8_ipif.zig",
-    "libs/net/ra8_tcpip/tests/host/netx_ipif_harness.zig",
+    "libs/net/ra8_tcpip/tests/host/tcpip_ipif_harness.zig",
     "libs/os/fw_rtos/src/posix_runtime.zig",
 };
 

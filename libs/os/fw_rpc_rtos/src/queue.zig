@@ -1,12 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! One `fw_rtos` (`_tx_queue_*` ABI) queue as an `rpc.Queue`.
+//! One `fw_rtos` (`fw_rtos` queue ABI) queue as an `rpc.Queue`.
 //!
-//! Nothing here waits: every call into `fw_rtos` is made with `TX_NO_WAIT`, so
+//! Nothing here waits: every call into `fw_rtos` is made with `Wait.none`, so
 //! it is safe from a thread, from a timer and from an interrupt handler.
 //!
-//! The `_tx_queue_*` ABI has three answers this binding acts on. Success is success, a
+//! The `fw_rtos` queue ABI has three answers this binding acts on. Success is success, a
 //! full queue on send is `QueueFull`, and an empty queue on receive is "no
 //! message". Any other status is a failure of the queue itself. It is
 //! `QueueDown`, the status is kept for whoever investigates, and the binding
@@ -19,19 +19,19 @@
 
 const std = @import("std");
 const rpc = @import("fw_rpc");
-const tx = @import("api.zig");
+const qapi = @import("api.zig");
 const Queue = rpc.Queue;
 
-/// A queue binding over the `_tx_queue_*` entry points in `api`.
-pub fn TxQueue(comptime api: tx.Api) type {
+/// A queue binding over the `fw_rtos` queue entry points in `api`.
+pub fn RtosQueue(comptime api: qapi.Api) type {
     return struct {
         const Self = @This();
 
-        handle: tx.Handle,
+        handle: qapi.Handle,
         /// Bytes in every message: what the queue was created with.
         message_bytes: usize,
-        /// The `_tx_queue_*` status that took this queue down, if one has.
-        failure: ?tx.Uint = null,
+        /// The `fw_rtos` queue status that took this queue down, if one has.
+        failure: ?qapi.Uint = null,
 
         pub const InitError = error{
             /// Not a whole number of 32-bit words between one and sixteen.
@@ -41,15 +41,15 @@ pub fn TxQueue(comptime api: tx.Api) type {
         /// Bind a queue that already exists. `message_bytes` must be the
         /// size it was created with, in bytes: `fw_rtos` copies that much on
         /// every send and receive and has no way to be told otherwise.
-        pub fn init(handle: tx.Handle, message_bytes: usize) InitError!Self {
-            if (message_bytes % tx.Message.word_bytes != 0) return error.BadMessageSize;
-            const words = message_bytes / tx.Message.word_bytes;
-            if (words < tx.Message.min_words) return error.BadMessageSize;
-            if (words > tx.Message.max_words) return error.BadMessageSize;
+        pub fn init(handle: qapi.Handle, message_bytes: usize) InitError!Self {
+            if (message_bytes % qapi.Message.word_bytes != 0) return error.BadMessageSize;
+            const words = message_bytes / qapi.Message.word_bytes;
+            if (words < qapi.Message.min_words) return error.BadMessageSize;
+            if (words > qapi.Message.max_words) return error.BadMessageSize;
             return .{ .handle = handle, .message_bytes = message_bytes };
         }
 
-        /// The queue points at this `TxQueue`, so it must not move.
+        /// The queue points at this `RtosQueue`, so it must not move.
         pub fn queue(self: *Self) Queue {
             return .{ .ctx = self, .vtable = &vtable, .message_bytes = self.message_bytes };
         }
@@ -67,15 +67,15 @@ pub fn TxQueue(comptime api: tx.Api) type {
             .free = free,
         };
 
-        /// A message as the `_tx_queue_*` ABI requires it: whole words, word-aligned. The
+        /// A message as the `fw_rtos` queue ABI requires it: whole words, word-aligned. The
         /// transport's own buffers are bytes at any alignment.
-        const Words = [tx.Message.max_words]u32;
+        const Words = [qapi.Message.max_words]u32;
 
         fn from(ctx: *anyopaque) *Self {
             return @ptrCast(@alignCast(ctx));
         }
 
-        fn fail(self: *Self, status: tx.Uint) Queue.Error {
+        fn fail(self: *Self, status: qapi.Uint) Queue.Error {
             self.failure = status;
             return error.QueueDown;
         }
@@ -86,9 +86,9 @@ pub fn TxQueue(comptime api: tx.Api) type {
 
             var words: Words = @splat(0);
             @memcpy(std.mem.asBytes(&words)[0..self.message_bytes], message);
-            switch (api.send(self.handle, &words, tx.Wait.none)) {
-                tx.Status.success => {},
-                tx.Status.queue_full => return error.QueueFull,
+            switch (api.send(self.handle, &words, qapi.Wait.none)) {
+                qapi.Status.success => {},
+                qapi.Status.queue_full => return error.QueueFull,
                 else => |status| return self.fail(status),
             }
         }
@@ -98,16 +98,16 @@ pub fn TxQueue(comptime api: tx.Api) type {
             if (self.failure != null) return error.QueueDown;
 
             var words: Words = undefined;
-            switch (api.receive(self.handle, &words, tx.Wait.none)) {
-                tx.Status.success => {},
-                tx.Status.queue_empty => return false,
+            switch (api.receive(self.handle, &words, qapi.Wait.none)) {
+                qapi.Status.success => {},
+                qapi.Status.queue_empty => return false,
                 else => |status| return self.fail(status),
             }
             @memcpy(into, std.mem.asBytes(&words)[0..self.message_bytes]);
             return true;
         }
 
-        const Counts = struct { waiting: tx.Ulong, free: tx.Ulong };
+        const Counts = struct { waiting: qapi.Ulong, free: qapi.Ulong };
 
         /// Ask `fw_rtos` how full the queue is. Null, with the failure kept,
         /// if it will not say.
@@ -116,7 +116,7 @@ pub fn TxQueue(comptime api: tx.Api) type {
             var got: Counts = .{ .waiting = 0, .free = 0 };
             const queue_ptr = self.handle;
             const status = api.info_get(queue_ptr, null, &got.waiting, &got.free, null, null, null);
-            if (status == tx.Status.success) return got;
+            if (status == qapi.Status.success) return got;
             self.failure = status;
             return null;
         }
@@ -136,15 +136,15 @@ pub fn TxQueue(comptime api: tx.Api) type {
     };
 }
 
-test "a message size ThreadX cannot have is refused when the binding is built" {
+test "a message size fw_rtos cannot have is refused when the binding is built" {
     var storage: [16]u32 = undefined;
     var kernel = FakeQueue.init(&storage, 1);
     for ([_]usize{ 0, 1, 2, 3, 5, 6, 7, 62, 63, 65, 68, 128 }) |bytes| {
-        try testing.expectError(error.BadMessageSize, TestTxQueue.init(kernel.handle(), bytes));
+        try testing.expectError(error.BadMessageSize, TestRtosQueue.init(kernel.handle(), bytes));
     }
     var bytes: usize = 4;
     while (bytes <= 64) : (bytes += 4) {
-        const bound = try TestTxQueue.init(kernel.handle(), bytes);
+        const bound = try TestRtosQueue.init(kernel.handle(), bytes);
         try testing.expectEqual(bytes, bound.message_bytes);
     }
 }
@@ -155,7 +155,7 @@ test "the queue reports the message size it was bound with" {
     try testing.expectEqual(@as(usize, test_msg_bytes), bench.bound.queue().message_bytes);
 }
 
-test "a send puts the message on the ThreadX queue, byte for byte" {
+test "a send puts the message on the fw_rtos queue, byte for byte" {
     var bench: Bench = .{};
     try bench.init();
     try bench.bound.queue().send("abcdefgh");
@@ -177,7 +177,7 @@ test "a receive takes the oldest message, byte for byte" {
     try testing.expectEqualSlices(u8, "second!!", &got);
 }
 
-test "the counts are ThreadX's own" {
+test "the counts are fw_rtos's own" {
     var bench: Bench = .{};
     try bench.init();
     const queue = bench.bound.queue();
@@ -222,7 +222,7 @@ test "any other status on send takes the queue down and is not retried" {
     try testing.expectEqual(@as(usize, 1), bench.kernel.sends);
     try testing.expectEqual(@as(usize, 0), bench.kernel.count);
 
-    // ThreadX would take the next one. The binding does not ask.
+    // fw_rtos would take the next one. The binding does not ask.
     bench.kernel.force_send = null;
     var got: [test_msg_bytes]u8 = undefined;
     try testing.expectError(error.QueueDown, queue.send("abcdefgh"));
@@ -253,7 +253,7 @@ test "a deleted queue is down from whichever call finds it first" {
     try testing.expectEqual(FakeStatus.queue_error, bench.bound.failure.?);
 }
 
-test "a count ThreadX refuses to give is reported by the next send or receive" {
+test "a count fw_rtos refuses to give is reported by the next send or receive" {
     var bench: Bench = .{};
     try bench.init();
     const queue = bench.bound.queue();
@@ -284,9 +284,9 @@ test "clear forgets the failure once the queue has been dealt with" {
     try testing.expectEqual(@as(usize, 1), queue.waiting());
 }
 
-test "every call into ThreadX is made without waiting" {
-    // The fake answers a wait option other than TX_NO_WAIT with
-    // TX_WAIT_ERROR, which the binding would turn into QueueDown.
+test "every call into fw_rtos is made without waiting" {
+    // The fake answers a wait option other than Wait.none with
+    // wait error, which the binding would turn into QueueDown.
     var bench: Bench = .{};
     try bench.init();
     const queue = bench.bound.queue();
@@ -297,7 +297,7 @@ test "every call into ThreadX is made without waiting" {
     try testing.expectEqual(null, bench.bound.failure);
 }
 
-test "ThreadX is handed whole aligned test_words, whatever the caller's buffer" {
+test "fw_rtos is handed whole aligned test_words, whatever the caller's buffer" {
     var bench: Bench = .{};
     try bench.init();
     const queue = bench.bound.queue();
@@ -311,10 +311,10 @@ test "ThreadX is handed whole aligned test_words, whatever the caller's buffer" 
     try testing.expectEqual(null, bench.bound.failure);
 }
 
-test "the largest ThreadX message goes through whole" {
+test "the largest fw_rtos message goes through whole" {
     var storage: [2 * 16]u32 = undefined;
     var kernel = FakeQueue.init(&storage, 16);
-    var bound = try TestTxQueue.init(kernel.handle(), 64);
+    var bound = try TestRtosQueue.init(kernel.handle(), 64);
     var sent: [64]u8 = undefined;
     for (&sent, 0..) |*byte, i| byte.* = @intCast(i);
 
@@ -331,13 +331,13 @@ test "kernel binding handles large host pointer handles without intCast panic" {
         fn sendFn(ctx: *anyopaque, qid: u32, _: [*]const u8, _: u32) i32 {
             const self: *@This() = @ptrCast(@alignCast(ctx));
             self.last_qid = qid;
-            return tx.ReturnCode.failed;
+            return qapi.ReturnCode.failed;
         }
         fn recvFn(_: *anyopaque, _: u32, _: [*]u8, _: u32) i32 {
-            return tx.ReturnCode.failed;
+            return qapi.ReturnCode.failed;
         }
         fn infoFn(_: *anyopaque, _: u32, _: *u32, _: *u32) i32 {
-            return tx.ReturnCode.failed;
+            return qapi.ReturnCode.failed;
         }
     };
     var stub: Stub = .{};
@@ -359,37 +359,37 @@ test "kernel binding handles large host pointer handles without intCast panic" {
 }
 
 test "api.decodeReturnCode and statusFromReturnCode map all status cases" {
-    try tx.decodeReturnCode(tx.ReturnCode.ok);
-    try testing.expectError(error.QueueEmpty, tx.decodeReturnCode(tx.ReturnCode.queue_empty));
-    try testing.expectError(error.QueueFull, tx.decodeReturnCode(tx.ReturnCode.queue_full));
-    try testing.expectError(error.Failed, tx.decodeReturnCode(tx.ReturnCode.failed));
-    try testing.expectEqual(tx.Status.success, tx.statusFromReturnCode(tx.ReturnCode.ok));
-    try testing.expectEqual(tx.Status.queue_empty, tx.statusFromReturnCode(tx.ReturnCode.queue_empty));
-    try testing.expectEqual(tx.Status.queue_full, tx.statusFromReturnCode(tx.ReturnCode.queue_full));
-    try testing.expectEqual(tx.Status.failure, tx.statusFromReturnCode(tx.ReturnCode.failed));
+    try qapi.decodeReturnCode(qapi.ReturnCode.ok);
+    try testing.expectError(error.QueueEmpty, qapi.decodeReturnCode(qapi.ReturnCode.queue_empty));
+    try testing.expectError(error.QueueFull, qapi.decodeReturnCode(qapi.ReturnCode.queue_full));
+    try testing.expectError(error.Failed, qapi.decodeReturnCode(qapi.ReturnCode.failed));
+    try testing.expectEqual(qapi.Status.success, qapi.statusFromReturnCode(qapi.ReturnCode.ok));
+    try testing.expectEqual(qapi.Status.queue_empty, qapi.statusFromReturnCode(qapi.ReturnCode.queue_empty));
+    try testing.expectEqual(qapi.Status.queue_full, qapi.statusFromReturnCode(qapi.ReturnCode.queue_full));
+    try testing.expectEqual(qapi.Status.failure, qapi.statusFromReturnCode(qapi.ReturnCode.failed));
 }
 
 const testing = std.testing;
-const TestTxQueue = TxQueue(fake_api);
+const TestRtosQueue = RtosQueue(fake_api);
 const test_words = 2;
 const test_msg_bytes = test_words * 4;
 const test_depth = 4;
 const Bench = struct {
     storage: [test_depth * test_words]u32 = undefined,
     kernel: FakeQueue = undefined,
-    bound: TestTxQueue = undefined,
+    bound: TestRtosQueue = undefined,
 
     fn init(self: *Bench) !void {
         self.kernel = FakeQueue.init(&self.storage, test_words);
-        self.bound = try TestTxQueue.init(self.kernel.handle(), test_msg_bytes);
+        self.bound = try TestRtosQueue.init(self.kernel.handle(), test_msg_bytes);
     }
 };
 
 const FakeStatus = struct {
-    const deleted: tx.Uint = 0x01;
-    const ptr_error: tx.Uint = 0x03;
-    const wait_error: tx.Uint = 0x04;
-    const queue_error: tx.Uint = 0x09;
+    const deleted: qapi.Uint = 0x01;
+    const ptr_error: qapi.Uint = 0x03;
+    const wait_error: qapi.Uint = 0x04;
+    const queue_error: qapi.Uint = 0x09;
 };
 
 const fake_valid_id = 0x5155_4555;
@@ -400,9 +400,9 @@ const FakeQueue = struct {
     words: usize,
     head: usize = 0,
     count: usize = 0,
-    force_send: ?tx.Uint = null,
-    force_receive: ?tx.Uint = null,
-    force_info: ?tx.Uint = null,
+    force_send: ?qapi.Uint = null,
+    force_receive: ?qapi.Uint = null,
+    force_info: ?qapi.Uint = null,
     sends: usize = 0,
     receives: usize = 0,
     infos: usize = 0,
@@ -411,7 +411,7 @@ const FakeQueue = struct {
         return .{ .storage = storage, .words = word_count };
     }
 
-    fn handle(self: *FakeQueue) tx.Handle {
+    fn handle(self: *FakeQueue) qapi.Handle {
         return self;
     }
 
@@ -429,57 +429,57 @@ const FakeQueue = struct {
     }
 };
 
-const fake_api: tx.Api = .{ .send = fakeSend, .receive = fakeReceive, .info_get = fakeInfoGet };
+const fake_api: qapi.Api = .{ .send = fakeSend, .receive = fakeReceive, .info_get = fakeInfoGet };
 
-fn fakeFrom(queue: tx.Handle) *FakeQueue {
+fn fakeFrom(queue: qapi.Handle) *FakeQueue {
     return @ptrCast(@alignCast(queue));
 }
 
-fn fakeCheck(self: *FakeQueue, msg: *anyopaque, wait: tx.Ulong) tx.Uint {
+fn fakeCheck(self: *FakeQueue, msg: *anyopaque, wait: qapi.Ulong) qapi.Uint {
     if (self.id != fake_valid_id) return FakeStatus.queue_error;
     if (@intFromPtr(msg) % @alignOf(u32) != 0) return FakeStatus.ptr_error;
-    if (wait != tx.Wait.none) return FakeStatus.wait_error;
-    return tx.Status.success;
+    if (wait != qapi.Wait.none) return FakeStatus.wait_error;
+    return qapi.Status.success;
 }
 
-fn fakeSend(queue: tx.Handle, source: *anyopaque, wait: tx.Ulong) tx.Uint {
+fn fakeSend(queue: qapi.Handle, source: *anyopaque, wait: qapi.Ulong) qapi.Uint {
     const self = fakeFrom(queue);
     self.sends += 1;
     if (self.force_send) |status| return status;
     const checked = fakeCheck(self, source, wait);
-    if (checked != tx.Status.success) return checked;
-    if (self.count == self.depth()) return tx.Status.queue_full;
+    if (checked != qapi.Status.success) return checked;
+    if (self.count == self.depth()) return qapi.Status.queue_full;
 
     const src_words: [*]const u32 = @ptrCast(@alignCast(source));
     @memcpy(self.message(self.count), src_words[0..self.words]);
     self.count += 1;
-    return tx.Status.success;
+    return qapi.Status.success;
 }
 
-fn fakeReceive(queue: tx.Handle, destination: *anyopaque, wait: tx.Ulong) tx.Uint {
+fn fakeReceive(queue: qapi.Handle, destination: *anyopaque, wait: qapi.Ulong) qapi.Uint {
     const self = fakeFrom(queue);
     self.receives += 1;
     if (self.force_receive) |status| return status;
     const checked = fakeCheck(self, destination, wait);
-    if (checked != tx.Status.success) return checked;
-    if (self.count == 0) return tx.Status.queue_empty;
+    if (checked != qapi.Status.success) return checked;
+    if (self.count == 0) return qapi.Status.queue_empty;
 
     const dst_words: [*]u32 = @ptrCast(@alignCast(destination));
     @memcpy(dst_words[0..self.words], self.message(0));
     self.head = (self.head + 1) % self.depth();
     self.count -= 1;
-    return tx.Status.success;
+    return qapi.Status.success;
 }
 
 fn fakeInfoGet(
-    queue: tx.Handle,
+    queue: qapi.Handle,
     name: ?*?[*:0]u8,
-    enqueued: ?*tx.Ulong,
-    available_storage: ?*tx.Ulong,
+    enqueued: ?*qapi.Ulong,
+    available_storage: ?*qapi.Ulong,
     first_suspended: ?*?*anyopaque,
-    suspended_count: ?*tx.Ulong,
+    suspended_count: ?*qapi.Ulong,
     next_queue: ?*?*anyopaque,
-) tx.Uint {
+) qapi.Uint {
     const self = fakeFrom(queue);
     self.infos += 1;
     if (self.force_info) |status| return status;
@@ -488,5 +488,5 @@ fn fakeInfoGet(
     std.debug.assert(suspended_count == null and next_queue == null);
     enqueued.?.* = @intCast(self.count);
     available_storage.?.* = @intCast(self.depth() - self.count);
-    return tx.Status.success;
+    return qapi.Status.success;
 }
