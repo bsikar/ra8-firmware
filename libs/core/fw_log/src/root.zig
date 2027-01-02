@@ -8,12 +8,16 @@
 pub const ring_log = @import("ring_log.zig");
 pub const crashdump = @import("crashdump.zig");
 pub const power = @import("power.zig");
+pub const ra8_mram_store = @import("ra8_mram_store.zig");
 
 pub const RingLog = ring_log.RingLog;
 pub const DefaultRingLog = ring_log.DefaultRingLog;
 pub const CrashDump = crashdump.CrashDump;
 pub const PowerGovernor = power.Governor;
 pub const PowerState = power.PowerState;
+pub const MramStore = ra8_mram_store.MramStore;
+pub const XspiNorStore = ra8_mram_store.XspiNorStore;
+pub const Ra8LpmAdapter = ra8_mram_store.Ra8LpmAdapter;
 
 const std = @import("std");
 

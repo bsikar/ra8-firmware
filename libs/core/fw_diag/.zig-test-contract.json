@@ -6,7 +6,8 @@
     "src/commands.zig",
     "src/root.zig",
     "src/services.zig",
-    "src/shell.zig"
+    "src/shell.zig",
+    "src/ra8_uart_transport.zig"
   ],
   "minimum_tests": 10
 }

@@ -7,7 +7,8 @@
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
     "src/wdt_supervisor.zig",
-    "src/fw_wdt_supervisor.zig"
+    "src/fw_wdt_supervisor.zig",
+    "src/ra8_iwdt_adapter.zig"
   ],
   "standalone_source_args": {
     "src/wdt_supervisor.zig": [

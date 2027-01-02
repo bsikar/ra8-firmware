@@ -6,7 +6,8 @@
     "src/crashdump.zig",
     "src/power.zig",
     "src/ring_log.zig",
-    "src/root.zig"
+    "src/root.zig",
+    "src/ra8_mram_store.zig"
   ],
   "minimum_tests": 14
 }

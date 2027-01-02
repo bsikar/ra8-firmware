@@ -83,5 +83,30 @@ pub fn build(b: *std.Build) void {
         });
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = bundle_test_mod })).step);
     }
+    const cm85_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+    });
+    const cm85_core = b.dependency("fw_core", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("fw_core");
+    const cm85_upd = b.dependency("fw_update", .{ .target = cm85_target, .optimize = .ReleaseSmall });
+    const cm85_mod = b.createModule(.{
+        .root_source_file = b.path("src/fw_ota.zig"),
+        .target = cm85_target,
+        .optimize = .ReleaseSmall,
+        .imports = &.{
+            .{ .name = "fw_core", .module = cm85_core },
+            .{ .name = "err", .module = cm85_upd.module("err") },
+            .{ .name = "pipeline", .module = cm85_upd.module("pipeline") },
+            .{ .name = "session", .module = cm85_upd.module("session") },
+            .{ .name = "bundle", .module = cm85_upd.module("bundle") },
+        },
+    });
+    const check_freestanding = b.step("check-freestanding", "Verify freestanding Cortex-M85 compilation");
+    check_freestanding.dependOn(&b.addObject(.{
+        .name = "fw_ota_cm85_check",
+        .root_module = cm85_mod,
+    }).step);
     _ = fw_ota_mod;
 }
