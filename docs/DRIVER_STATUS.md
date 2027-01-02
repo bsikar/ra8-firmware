@@ -37,7 +37,7 @@ Where each column comes from:
 |---|---:|---:|---:|---:|
 | `ra8_abi` | 1 | 0 | 0 | 0 |
 | `ra8_acmphs` | 3 | 12 | 3 | 3 |
-| `ra8_adc` | 5 | 94 | 82 | 86 |
+| `ra8_adc` | 5 | 94 | 83 | 86 |
 | `ra8_adc12` | 2 | 5 | 0 | 1 |
 | `ra8_agt` | 3 | 11 | 2 | 3 |
 | `ra8_audio_npu` | 1 | 62 | 10 | 6 |
