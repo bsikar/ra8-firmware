@@ -176,6 +176,3 @@ pub const mfwd = struct {
         return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
     }
 };
-
-const rmac_phy_drv_mod = @import("../internal/rmac_phy_drv.zig");
-pub const rmacPhySpeedOk = rmac_phy_drv_mod.speedOk;

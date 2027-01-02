@@ -7,6 +7,7 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const io = @import("ra8_io");
 const fw_batt = @import("fw_batt");
 
@@ -67,8 +68,8 @@ const Fuelgauge = extern struct {
     opened: bool = false,
 };
 
-const ra8_fuelgauge_open = hal.direct.ra8_fuelgauge_open;
-const ra8_fuelgauge_read = hal.direct.ra8_fuelgauge_read;
+const ra8_fuelgauge_open = ext_ic.abi.ra8_fuelgauge_open;
+const ra8_fuelgauge_read = ext_ic.abi.ra8_fuelgauge_read;
 var bus_state: I2cBus = .{};
 var fg_state: Fuelgauge = .{};
 

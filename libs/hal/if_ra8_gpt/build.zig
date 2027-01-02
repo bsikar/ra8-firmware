@@ -59,6 +59,7 @@ pub fn build(b: *std.Build) void {
     timer_capture_mod.addImport("claim", claim);
     timer_capture_mod.addImport("ra8_hal", ra8_hal_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = timer_capture_mod })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = timer_abi })).step);
 
     const library = b.addLibrary(.{ .name = "if_ra8_gpt", .linkage = .static, .root_module = root_module });
     // Bundle compiler_rt on hosted builds so standalone host test binaries

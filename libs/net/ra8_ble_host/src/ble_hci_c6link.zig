@@ -68,17 +68,17 @@ const ble_opts = @import("ble_host_options");
 
 fn defaultRxPush(h4_pkt: ?[*]const u8, len: u16) u16 {
     if (comptime !ble_opts.link_hal_externs) return ok;
-    return @import("ra8_hal").abi.ra8_ble_rx_push(h4_pkt, len);
+    return @import("ra8_ext_ic").abi.ra8_ble_rx_push(h4_pkt, len);
 }
 
 fn defaultBindTransport(transport: *const BleTransport) u16 {
     if (comptime !ble_opts.link_hal_externs) return ok;
-    return @import("ra8_hal").abi.ra8_ble_bind_transport(@ptrCast(@alignCast(transport)));
+    return @import("ra8_ext_ic").abi.ra8_ble_bind_transport(@ptrCast(@alignCast(transport)));
 }
 
 fn defaultUnbindTransport() u16 {
     if (comptime !ble_opts.link_hal_externs) return ok;
-    return @import("ra8_hal").abi.ra8_ble_unbind_transport();
+    return @import("ra8_ext_ic").abi.ra8_ble_unbind_transport();
 }
 
 fn defaultLogErrorVal(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {

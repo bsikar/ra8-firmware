@@ -4,6 +4,7 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const soc = @import("ra8_regs");
 const mocks = @import("ra8_test_mocks");
 
@@ -161,7 +162,7 @@ fn covPrep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
     _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_sdcard_deinit();
+    _ = ext_ic.abi.ra8_sdcard_deinit();
 }
 
 test "sdcard cov cmd8 echo mismatch" {
@@ -169,11 +170,11 @@ test "sdcard cov cmd8 echo mismatch" {
     covHookArm(cov_test_inst, .cmd8_bad_echo);
     defer {
         covHookDisarm();
-        _ = hal.abi.ra8_sdcard_deinit();
+        _ = ext_ic.abi.ra8_sdcard_deinit();
     }
 
     const cfg: Ra8SdcardCfg = .{ .instance = cov_test_inst };
-    try std.testing.expectEqual(fw_core.err.hw_init_failed, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.hw_init_failed, ext_ic.abi.ra8_sdcard_init(&cfg));
 }
 
 test "sdcard cov acmd41 cmd55 fails" {
@@ -181,11 +182,11 @@ test "sdcard cov acmd41 cmd55 fails" {
     covHookArm(cov_test_inst, .fail_cmd55);
     defer {
         covHookDisarm();
-        _ = hal.abi.ra8_sdcard_deinit();
+        _ = ext_ic.abi.ra8_sdcard_deinit();
     }
 
     const cfg: Ra8SdcardCfg = .{ .instance = cov_test_inst };
-    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.hw_timeout, ext_ic.abi.ra8_sdcard_init(&cfg));
 }
 
 test "sdcard cov acmd41 fails" {
@@ -193,11 +194,11 @@ test "sdcard cov acmd41 fails" {
     covHookArm(cov_test_inst, .fail_acmd41);
     defer {
         covHookDisarm();
-        _ = hal.abi.ra8_sdcard_deinit();
+        _ = ext_ic.abi.ra8_sdcard_deinit();
     }
 
     const cfg: Ra8SdcardCfg = .{ .instance = cov_test_inst };
-    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.hw_timeout, ext_ic.abi.ra8_sdcard_init(&cfg));
 }
 
 test "sdcard cov acmd41 busy exhausted" {
@@ -205,11 +206,11 @@ test "sdcard cov acmd41 busy exhausted" {
     covHookArm(cov_test_inst, .acmd41_ocr_busy);
     defer {
         covHookDisarm();
-        _ = hal.abi.ra8_sdcard_deinit();
+        _ = ext_ic.abi.ra8_sdcard_deinit();
     }
 
     const cfg: Ra8SdcardCfg = .{ .instance = cov_test_inst };
-    try std.testing.expectEqual(fw_core.err.hw_init_failed, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.hw_init_failed, ext_ic.abi.ra8_sdcard_init(&cfg));
 }
 
 test "sdcard cov csd v1 sdsc card" {
@@ -217,23 +218,23 @@ test "sdcard cov csd v1 sdsc card" {
     covHookArm(cov_test_inst, .sdsc_v1);
     defer {
         covHookDisarm();
-        _ = hal.abi.ra8_sdcard_deinit();
+        _ = ext_ic.abi.ra8_sdcard_deinit();
     }
 
     const cfg: Ra8SdcardCfg = .{ .instance = cov_test_inst };
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_init(&cfg));
 
     var cap: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_get_capacity(&cap));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_get_capacity(&cap));
     try std.testing.expectEqual(cov_csd_v1_expected_blocks, cap);
 
     var card_type: Ra8SdcardCardType = ra8_sdcard_type_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_get_type(&card_type));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_get_type(&card_type));
     try std.testing.expectEqual(ra8_sdcard_type_sdsc, card_type);
 
     var buf: [t_block_len]u8 = @splat(0);
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_read_blocks(0, &buf, 1));
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_read_blocks(0, &buf, 1));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }
 
 test "sdcard cov csd v2 sdxc card" {
@@ -241,16 +242,16 @@ test "sdcard cov csd v2 sdxc card" {
     covHookArm(cov_test_inst, .sdxc_v2);
     defer {
         covHookDisarm();
-        _ = hal.abi.ra8_sdcard_deinit();
+        _ = ext_ic.abi.ra8_sdcard_deinit();
     }
 
     const cfg: Ra8SdcardCfg = .{ .instance = cov_test_inst };
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_init(&cfg));
 
     var card_type: Ra8SdcardCardType = ra8_sdcard_type_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_get_type(&card_type));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_get_type(&card_type));
     try std.testing.expectEqual(ra8_sdcard_type_sdxc, card_type);
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }
 
 test "sdcard cov deinit mstp timeout" {
@@ -260,16 +261,16 @@ test "sdcard cov deinit mstp timeout" {
         covHookDisarm();
         mocks.ra8_fake_mmio_reset();
         _ = hal.abi.ra8_mstp_init();
-        _ = hal.abi.ra8_sdcard_deinit();
+        _ = ext_ic.abi.ra8_sdcard_deinit();
     }
 
     const cfg: Ra8SdcardCfg = .{ .instance = cov_test_inst };
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_init(&cfg));
     try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.invalid_state, ext_ic.abi.ra8_sdcard_deinit());
 
     var cap: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.abi.ra8_sdcard_get_capacity(&cap));
+    try std.testing.expectEqual(fw_core.err.invalid_state, ext_ic.abi.ra8_sdcard_get_capacity(&cap));
 }
 
 test "sdcard cov csd unknown structure" {
@@ -277,12 +278,12 @@ test "sdcard cov csd unknown structure" {
     covHookArm(cov_test_inst, .csd_bad_struct);
     defer {
         covHookDisarm();
-        _ = hal.abi.ra8_sdcard_deinit();
+        _ = ext_ic.abi.ra8_sdcard_deinit();
     }
 
     const cfg: Ra8SdcardCfg = .{ .instance = cov_test_inst };
-    try std.testing.expectEqual(fw_core.err.hw_init_failed, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.hw_init_failed, ext_ic.abi.ra8_sdcard_init(&cfg));
 
     var cap: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.abi.ra8_sdcard_get_capacity(&cap));
+    try std.testing.expectEqual(fw_core.err.invalid_state, ext_ic.abi.ra8_sdcard_get_capacity(&cap));
 }

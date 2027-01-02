@@ -32,7 +32,7 @@ const RmacPhyCfg = extern struct {
     local_advertise: u16 = 0,
     gbit_advertise: u16 = 0,
 };
-const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 
 const t_reg_lp_ability: u8 = 5;
 const t_reg_gbit_status: u8 = 10;
@@ -87,7 +87,7 @@ fn internalBusWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) fw_err.Err {
 
 fn internalPrep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_rmac_phy_close();
+    _ = ext_ic.abi.ra8_rmac_phy_close();
     test_io = .{};
     test_io.reset_reads_remaining = 1;
 }
@@ -107,34 +107,34 @@ fn internalMakeCfg() RmacPhyCfg {
 
 test "open rejects NULL cfg / callbacks" {
     internalPrep();
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_rmac_phy_open(null));
+    try std.testing.expectEqual(fw_err.null_ptr, ext_ic.abi.ra8_rmac_phy_open(null));
     var cfg = internalMakeCfg();
     cfg.io.read = null;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.null_ptr, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     cfg.io.read = internalBusRead;
     cfg.io.write = null;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.null_ptr, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 }
 
 test "open rejects bad PHY addr / lsi" {
     internalPrep();
     var cfg = internalMakeCfg();
     cfg.phy_address = test_addr_high + 1;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     cfg = internalMakeCfg();
     cfg.lsi_type = @as(u8, 8);
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 }
 
 test "open / re-open / close + advertisement written" {
     internalPrep();
     const cfg = internalMakeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     try std.testing.expectEqual(@as(u16, 0x01E1), test_io.regs[4]);
     try std.testing.expectEqual(@as(u16, 0x0300), test_io.regs[9]);
-    try std.testing.expectEqual(fw_err.exists, hal.abi.ra8_rmac_phy_open(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_close());
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_rmac_phy_close());
+    try std.testing.expectEqual(fw_err.exists, ext_ic.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_close());
+    try std.testing.expectEqual(fw_err.invalid_state, ext_ic.abi.ra8_rmac_phy_close());
 }
 
 test "open returns hw_timeout if BMCR.RESET never clears" {
@@ -142,35 +142,35 @@ test "open returns hw_timeout if BMCR.RESET never clears" {
     test_io.reset_reads_remaining = t_reset_never_ends;
     var cfg = internalMakeCfg();
     cfg.reset_poll_max = 2;
-    try std.testing.expectEqual(fw_err.hw_timeout, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.hw_timeout, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 }
 
 test "mdio read/write validation" {
     internalPrep();
     const cfg = internalMakeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_rmac_phy_mdio_write(@intCast(test_reg_count), 0));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_mdio_write(11, 0xDEAD));
+    try std.testing.expectEqual(fw_err.invalid_arg, ext_ic.abi.ra8_rmac_phy_mdio_write(@intCast(test_reg_count), 0));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_mdio_write(11, 0xDEAD));
 
     var v: u16 = 0;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_rmac_phy_mdio_read(11, null));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_rmac_phy_mdio_read(@intCast(test_reg_count), &v));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_mdio_read(11, &v));
+    try std.testing.expectEqual(fw_err.null_ptr, ext_ic.abi.ra8_rmac_phy_mdio_read(11, null));
+    try std.testing.expectEqual(fw_err.invalid_arg, ext_ic.abi.ra8_rmac_phy_mdio_read(@intCast(test_reg_count), &v));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_mdio_read(11, &v));
     try std.testing.expectEqual(@as(u16, 0xDEAD), v);
 }
 
 test "link_status resolves 1000Base-T full-duplex from MSR" {
     internalPrep();
     const cfg = internalMakeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 
     test_io.regs[1] = 0x0004 | 0x0020; // link + AN done
     test_io.regs[t_reg_gbit_status] = t_gbit_1000_full; // 1000F
 
     var lk: RmacPhyLink = .{};
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_rmac_phy_link_status_get(null));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.null_ptr, ext_ic.abi.ra8_rmac_phy_link_status_get(null));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 1), lk.link_up);
     try std.testing.expectEqual(@as(u8, 6), lk.speed);
 }
@@ -179,40 +179,40 @@ test "link_status falls back to LPA when no gbit advertised" {
     internalPrep();
     var cfg = internalMakeCfg();
     cfg.gbit_advertise = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 
     test_io.regs[1] = 0x0004 | 0x0020;
     test_io.regs[t_reg_lp_ability] = t_lpa_100_half;
 
     var lk: RmacPhyLink = .{};
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 3), lk.speed);
 }
 
 test "lsi_get + auto_negotiate_start" {
     internalPrep();
     const cfg = internalMakeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 
     var lsi: u8 = @as(u8, 0);
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_rmac_phy_lsi_get(null));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_lsi_get(&lsi));
+    try std.testing.expectEqual(fw_err.null_ptr, ext_ic.abi.ra8_rmac_phy_lsi_get(null));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_lsi_get(&lsi));
     try std.testing.expectEqual(@as(u8, 1), lsi);
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_auto_negotiate_start());
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_auto_negotiate_start());
     try std.testing.expectEqual(@as(u16, 0x1200), test_io.regs[0]);
 }
 
 test "ops fail with not_initialized when closed" {
     internalPrep();
     var v: u16 = 0;
-    try std.testing.expectEqual(fw_err.not_initialized, hal.abi.ra8_rmac_phy_mdio_read(0, &v));
-    try std.testing.expectEqual(fw_err.not_initialized, hal.abi.ra8_rmac_phy_mdio_write(0, 0));
-    try std.testing.expectEqual(fw_err.not_initialized, hal.abi.ra8_rmac_phy_auto_negotiate_start());
+    try std.testing.expectEqual(fw_err.not_initialized, ext_ic.abi.ra8_rmac_phy_mdio_read(0, &v));
+    try std.testing.expectEqual(fw_err.not_initialized, ext_ic.abi.ra8_rmac_phy_mdio_write(0, 0));
+    try std.testing.expectEqual(fw_err.not_initialized, ext_ic.abi.ra8_rmac_phy_auto_negotiate_start());
     var lk: RmacPhyLink = .{};
-    try std.testing.expectEqual(fw_err.not_initialized, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.not_initialized, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     var lsi: u8 = @as(u8, 0);
-    try std.testing.expectEqual(fw_err.not_initialized, hal.abi.ra8_rmac_phy_lsi_get(&lsi));
+    try std.testing.expectEqual(fw_err.not_initialized, ext_ic.abi.ra8_rmac_phy_lsi_get(&lsi));
 }
 
 // MC/DC:
@@ -224,26 +224,26 @@ test "rmac_phy link_status MC/DC: link_up && auto_neg_done" {
     internalPrep();
     var cfg = internalMakeCfg();
     cfg.gbit_advertise = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 
     var lk: RmacPhyLink = .{};
 
     // Vector 1
     test_io.regs[1] = 0x0000;
     test_io.regs[t_reg_lp_ability] = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 0), lk.speed);
 
     // Vector 2
     test_io.regs[1] = 0x0004;
     test_io.regs[t_reg_lp_ability] = t_lpa_100_half;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 0), lk.speed);
 
     // Vector 3
     test_io.regs[1] = 0x0004 | 0x0020;
     test_io.regs[t_reg_lp_ability] = t_lpa_100_half;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 3), lk.speed);
 }
 
@@ -253,7 +253,7 @@ test "rmac_phy link_status MC/DC: link_up && auto_neg_done" {
 // - V2: err=ok, mask&val!=0 -> true
 // - V3: err=fail, mask&val!=0 -> false
 test "rmac_phy MC/DC: speed_ok AND" {
-    try std.testing.expect(!hal.eth.rmacPhySpeedOk(fw_err.ok, 0x0000, 0x0800));
-    try std.testing.expect(hal.eth.rmacPhySpeedOk(fw_err.ok, 0x0800, 0x0800));
-    try std.testing.expect(!hal.eth.rmacPhySpeedOk(fw_err.invalid_arg, 0x0800, 0x0800));
+    try std.testing.expect(!ext_ic.rmac_phy_drv.speedOk(fw_err.ok, 0x0000, 0x0800));
+    try std.testing.expect(ext_ic.rmac_phy_drv.speedOk(fw_err.ok, 0x0800, 0x0800));
+    try std.testing.expect(!ext_ic.rmac_phy_drv.speedOk(fw_err.invalid_arg, 0x0800, 0x0800));
 }

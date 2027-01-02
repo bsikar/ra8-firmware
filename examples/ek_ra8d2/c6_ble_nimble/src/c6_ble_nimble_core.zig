@@ -4,7 +4,7 @@
 //! Hardware-free Apache NimBLE GAP/GATT peripheral core over ble_hci_c6link.
 
 const c6link = @import("fw_c6link");
-const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const ble = @import("ra8_ble_host");
 const is_64 = @sizeOf(usize) == 8;
 
@@ -158,10 +158,10 @@ fn fw_c6link_await_ready(link: *anyopaque, max_transfers: u16, out_fw: *Ra8C6lin
     return c6link.abi.fw_c6link_await_ready(link, max_transfers, out_fw);
 }
 fn ra8_ble_open(cfg: *const Ra8BleConfig) u16 {
-    return hal.abi.ra8_ble_open(cfg);
+    return ext_ic.abi.ra8_ble_open(cfg);
 }
 fn ra8_ble_close() u16 {
-    return hal.abi.ra8_ble_close();
+    return ext_ic.abi.ra8_ble_close();
 }
 const ble_hci_c6link_init = ble.hci_c6link.ble_hci_c6link_init;
 const ble_hci_c6link_deinit = ble.hci_c6link.ble_hci_c6link_deinit;

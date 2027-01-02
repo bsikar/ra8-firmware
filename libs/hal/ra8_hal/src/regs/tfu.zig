@@ -5,6 +5,7 @@
 //! for RA4T1 (`RA8FW-2475`).
 
 pub const ra8_tfu_base_addr: usize = 0x4002_1000;
+pub const ra8_tfu_ns_base_addr: usize = 0x5002_1000;
 
 pub const off_trgsts: usize = 0x0008;
 pub const off_scdt0: usize = 0x0010;

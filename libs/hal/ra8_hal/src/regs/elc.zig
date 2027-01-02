@@ -4,6 +4,7 @@
 
 pub const Ra8ElcAddr = usize;
 pub const ra8_elc_base_addr: Ra8ElcAddr = 0x40201000;
+pub const ra8_elc_ns_base_addr: Ra8ElcAddr = 0x50201000;
 
 pub const Ra8ElcOff = u16;
 pub const ra8_elc_off_elcr: Ra8ElcOff = 0x000;

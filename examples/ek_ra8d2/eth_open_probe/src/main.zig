@@ -6,6 +6,7 @@
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 
 const ok: u16 = 0;
 const eop_uart_baud: u32 = 115_200;
@@ -58,7 +59,7 @@ const EtherPhyLink = extern struct {
 fn ra8_rmac_get_status(port: u8, out: ?*RmacStatus) u16 {
     return hal.abi.ra8_rmac_get_status(port, out);
 }
-const ra8_ether_phy_link_status_get = hal.direct.ra8_ether_phy_link_status_get;
+const ra8_ether_phy_link_status_get = ext_ic.abi.ra8_ether_phy_link_status_get;
 pub export var g_eop_rmac_err: u32 = 0;
 pub export var g_eop_phy_up: u32 = 0;
 

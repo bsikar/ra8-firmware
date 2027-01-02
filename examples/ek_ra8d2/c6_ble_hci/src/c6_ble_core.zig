@@ -4,7 +4,7 @@
 //! Hardware-free BLE HCI bring-up orchestration over ble_hci_c6link.
 
 const c6link = @import("fw_c6link");
-const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const ble = @import("ra8_ble_host");
 const ok: u16 = 0;
 const not_initialized: u16 = 271;
@@ -107,25 +107,25 @@ fn fw_c6link_close(link: *anyopaque) u16 {
     return c6link.abi.fw_c6link_close(link);
 }
 fn ra8_ble_open(cfg: *const Ra8BleConfig) u16 {
-    return hal.abi.ra8_ble_open(cfg);
+    return ext_ic.abi.ra8_ble_open(cfg);
 }
 fn ra8_ble_close() u16 {
-    return hal.abi.ra8_ble_close();
+    return ext_ic.abi.ra8_ble_close();
 }
 fn ra8_ble_attach_event_handler(cb: ?*const fn (?*anyopaque, u8, ?[*]const u8, u8) void, ctx: ?*anyopaque) u16 {
-    return hal.abi.ra8_ble_attach_event_handler(@ptrCast(cb), ctx);
+    return ext_ic.abi.ra8_ble_attach_event_handler(@ptrCast(cb), ctx);
 }
 fn ra8_ble_dispatch() u16 {
-    return hal.abi.ra8_ble_dispatch();
+    return ext_ic.abi.ra8_ble_dispatch();
 }
 fn ra8_ble_hci_send_command(opcode: u16, params: ?[*]const u8, params_len: u8) u16 {
-    return hal.abi.ra8_ble_hci_send_command(opcode, @ptrCast(params), params_len);
+    return ext_ic.abi.ra8_ble_hci_send_command(opcode, @ptrCast(params), params_len);
 }
 fn ra8_ble_set_advertising_data(data: [*]const u8, len: u8) u16 {
-    return hal.abi.ra8_ble_set_advertising_data(@ptrCast(data), len);
+    return ext_ic.abi.ra8_ble_set_advertising_data(@ptrCast(data), len);
 }
 fn ra8_ble_set_advertising_enable(enable: u8) u16 {
-    return hal.abi.ra8_ble_set_advertising_enable(enable);
+    return ext_ic.abi.ra8_ble_set_advertising_enable(enable);
 }
 const ble_hci_c6link_init = ble.hci_c6link.ble_hci_c6link_init;
 const ble_hci_c6link_deinit = ble.hci_c6link.ble_hci_c6link_deinit;

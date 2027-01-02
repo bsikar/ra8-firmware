@@ -9,6 +9,7 @@ const hooks = @import("hooks.zig");
 const clock = @import("clock_types.zig");
 const fw_core = @import("fw_core");
 const hal_abi = @import("ra8_hal").abi;
+const ext_abi = @import("ra8_ext_ic").abi;
 const fw_if_abi = @import("fw_if_api").abi;
 const if_cgc_abi = @import("if_ra8_cgc").abi;
 
@@ -196,7 +197,7 @@ pub fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) ErrCode {
 }
 pub fn ra8_touch_open(cfg: *const TouchCfg) ErrCode {
     if (hooks.get().touch_open) |cb| return cb(cfg);
-    return hal_abi.ra8_touch_open(cfg);
+    return ext_abi.ra8_touch_open(cfg);
 }
 
 pub fn resolveI2cBindI3c() ?*const IoI2cBindI3cCompat {

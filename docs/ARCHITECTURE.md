@@ -30,10 +30,10 @@ examples/<board>/<tier>/<app>/   board application or proving example
   linker_script.ld                 optional app-local memory-map override
   README.md, configs, assets       non-source artifacts stay at the unit root
 
-libs/hal/ra8_hal/                           RA8 HAL drivers, SoC register module (`ra8_regs`), external chip defs, and boot substrate
+libs/hal/ra8_hal/                           RA8 SoC HAL drivers, SoC register module (`ra8_regs`), and boot substrate
   libs/hal/ra8_hal/src/regs/*.zig
-  libs/hal/ra8_hal/src/ext/{fuelgauge_max17048,touch_gt911}.zig
   libs/hal/ra8_hal/src/boot/{vector_table,system_init,nmi_exception,secure_exception,trustzone_init}.zig
+libs/drivers/ra8_ext_ic/                    Off-chip IC drivers & external register maps (MAX17048, GT911, IT8951, OV5640, BLE HCI, SD card, external Ethernet PHYs)
 
 libs/core/fw_arch_armv8m/                       Armv8-M CPU architecture primitives (SCB, SysTick, exceptions)
 libs/core/ra8_posix/                         host-side POSIX stream and filesystem adapters

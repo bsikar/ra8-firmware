@@ -5,8 +5,8 @@
 //! RA8FW-569). Built as its own object in libra8_hal.a (RA8FW-542).
 
 const std = @import("std");
-const common = @import("../hal_common.zig");
-const geom = @import("../internal/epaper_geom.zig");
+const common = @import("common.zig");
+const geom = @import("internal/epaper_geom.zig");
 
 const tag = "EPAPER";
 

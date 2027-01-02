@@ -44,6 +44,7 @@ pub const ZigArchives = struct {
     sdmmc_mod: *std.Build.Module,
     ra8_hal_mod: *std.Build.Module,
     ra8_regs_mod: *std.Build.Module,
+    ra8_ext_ic_mod: *std.Build.Module,
     fw_xml_mod: *std.Build.Module,
     ra8_io_mod: *std.Build.Module,
     ra8_usb_pal_mod: *std.Build.Module,
@@ -59,6 +60,7 @@ pub const ZigArchives = struct {
         const dep_opts: workspace.Options = .{ .target = target, .optimize = optimize };
         const fw_core_dep = workspace.dependency(b, "fw_core", dep_opts);
         const ra8_hal_dep = workspace.dependency(b, "ra8_hal", dep_opts);
+        const ra8_ext_ic_dep = workspace.dependency(b, "ra8_ext_ic", dep_opts);
         const ra8_posix_dep = workspace.dependency(b, "ra8_posix", dep_opts);
         const ra8_posix_test_dep = workspace.dependency(b, "ra8_posix", .{
             .target = target,
@@ -108,6 +110,7 @@ pub const ZigArchives = struct {
             .sdmmc_mod = workspace.dependency(b, "ra8_sdmmc_spi", dep_opts).module("ra8_sdmmc_spi"),
             .ra8_hal_mod = ra8_hal_dep.module("ra8_hal"),
             .ra8_regs_mod = ra8_hal_dep.module("ra8_regs"),
+            .ra8_ext_ic_mod = ra8_ext_ic_dep.module("ra8_ext_ic"),
             .fw_xml_mod = workspace.dependency(b, "fw_xml", dep_opts).module("fw_xml"),
             .ra8_io_mod = workspace.dependency(b, "ra8_io", dep_opts).module("ra8_io"),
             .ra8_usb_pal_mod = workspace.dependency(b, "ra8_usb_pal", dep_opts).module("ra8_usb_pal"),
@@ -123,6 +126,7 @@ pub const ZigArchives = struct {
         mod.addImport("ra8_board_ek_ra8d2", self.ra8_board_ek_ra8d2_mod);
         mod.addImport("ra8_hal", self.ra8_hal_mod);
         mod.addImport("ra8_regs", self.ra8_regs_mod);
+        mod.addImport("ra8_ext_ic", self.ra8_ext_ic_mod);
         mod.addImport("ra8_io", self.ra8_io_mod);
         mod.addImport("ra8_usb_pal", self.ra8_usb_pal_mod);
         mod.addImport("fw_box", self.fw_box_mod);

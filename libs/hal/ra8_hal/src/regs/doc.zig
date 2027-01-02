@@ -4,6 +4,7 @@
 
 pub const Ra8DocAddr = usize;
 pub const ra8_doc_base_addr: Ra8DocAddr = 0x40311000;
+pub const ra8_doc_ns_base_addr: Ra8DocAddr = 0x50311000;
 
 pub const Ra8DocrOms = u8;
 pub const ra8_doc_mode_compare: Ra8DocrOms = 0;

@@ -4,6 +4,7 @@
 
 pub const Ra8MrmsAddr = usize;
 pub const ra8_mrms_base_addr: Ra8MrmsAddr = 0x4013C000;
+pub const ra8_mrms_ns_base_addr: Ra8MrmsAddr = 0x5013C000;
 
 pub const Ra8MrmsOffset = u16;
 pub const ra8_mrms_off_mrcpfb: Ra8MrmsOffset = 0x000;

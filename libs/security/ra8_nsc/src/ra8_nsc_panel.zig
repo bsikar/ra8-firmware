@@ -19,6 +19,7 @@ const ra8_touch_max_points: usize = 5;
 
 const board_abi = @import("ra8_board_ek_ra8d2").abi;
 const hal_abi = @import("ra8_hal").abi;
+const ext_abi = @import("ra8_ext_ic").abi;
 const board = struct {
     const ra8_board_backlight_init = board_abi.ra8_board_backlight_init;
     const ra8_board_backlight_set = board_abi.ra8_board_backlight_set;
@@ -36,7 +37,7 @@ const board = struct {
         return board_abi.ra8_board_touch_open(cfg);
     }
     fn ra8_touch_read(out_points: [*]abi.TouchPoint, max_count: u8, got_count: *u8) abi.Err {
-        return hal_abi.ra8_touch_read(out_points, max_count, got_count);
+        return ext_abi.ra8_touch_read(out_points, max_count, got_count);
     }
 };
 

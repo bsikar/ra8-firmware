@@ -1,0 +1,21 @@
+.{
+    .name = .ra8_ext_ic,
+    .version = "0.1.0",
+    .fingerprint = 0xab39f20f83111927,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .fw_core = .{ .path = "../../core/fw_core" },
+        .@"if" = .{ .path = "../../core/if" },
+        .ra8_hal = .{ .path = "../../hal/ra8_hal" },
+        .fw_camera = .{ .path = "../../drivers/fw_camera" },
+        .fw_ov5640 = .{ .path = "../../drivers/fw_ov5640" },
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "src",
+        "tests",
+    },
+}

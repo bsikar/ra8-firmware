@@ -10,6 +10,7 @@
         .ra8_net_pal = .{ .path = "../../net/ra8_net_pal" },
         .ra8_board_ek_ra8d2 = .{ .path = "../../boards/ra8_board_ek_ra8d2" },
         .ra8_hal = .{ .path = "../../hal/ra8_hal" },
+        .ra8_ext_ic = .{ .path = "../../drivers/ra8_ext_ic" },
         .fw_core = .{ .path = "../../core/fw_core" },
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },

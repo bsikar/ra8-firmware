@@ -25,6 +25,8 @@ pub const MmioBus = mmio.MmioBus;
 pub const Region = implementation.Region;
 /// Whole-MPU static configuration.
 pub const Config = implementation.Config;
+/// Target MCU / core profile selector for multi-MCU boot maps.
+pub const BootProfile = implementation.BootProfile;
 
 /// Subset of `ra8_err` this library returns.
 pub const MpuError = enum(u16) {
@@ -239,9 +241,10 @@ pub const Driver = struct {
         return .ok;
     }
 
-    pub fn applyBootMap(self: Driver) MpuError {
+    pub fn applyBootMapFor(self: Driver, profile: BootProfile) MpuError {
+        const regions = implementation.bootRegionsFor(profile);
         const implemented = self.dregionCount();
-        if (implemented < implementation.boot_region_count) return .invalid_arg;
+        if (implemented < regions.len) return .invalid_arg;
 
         self.barrier_dsb();
         self.writeReg(off_ctrl, 0);
@@ -250,11 +253,11 @@ pub const Driver = struct {
         self.writeReg(off_mair0, implementation.boot_mair0);
         self.writeReg(off_mair1, implementation.boot_mair1);
 
-        for (implementation.boot_region_count..implemented) |i| {
+        for (regions.len..implemented) |i| {
             self.clearRegion(@intCast(i));
         }
-        for (0..implementation.boot_region_count) |j| {
-            self.programRegion(@intCast(j), &implementation.boot_regions[j]);
+        for (regions, 0..) |*r, j| {
+            self.programRegion(@intCast(j), r);
         }
 
         self.barrier_dsb();
@@ -263,6 +266,10 @@ pub const Driver = struct {
         self.barrier_dsb();
         self.barrier_isb();
         return .ok;
+    }
+
+    pub fn applyBootMap(self: Driver) MpuError {
+        return self.applyBootMapFor(.ra8d2);
     }
 
     pub fn isEnabled(self: Driver) bool {
@@ -375,22 +382,28 @@ pub fn setRegion(region: u8, region_cfg: ?*const Region) u16 {
     return @backingInt(activeDriver().setRegion(region, region_cfg));
 }
 
-pub fn bootMap(out_count: ?*u8) ?[*]const Region {
+pub fn bootMapFor(profile: BootProfile, out_count: ?*u8) ?[*]const Region {
     const count = out_count orelse return null;
-    count.* = implementation.boot_region_count;
-    return &implementation.boot_regions;
+    const regions = implementation.bootRegionsFor(profile);
+    count.* = @intCast(regions.len);
+    return regions.ptr;
 }
 
-/// Install the canonical 5-region boot map and enable the MPU.
+pub fn bootMap(out_count: ?*u8) ?[*]const Region {
+    return bootMapFor(.ra8d2, out_count);
+}
+
+/// Install the canonical boot map for `profile` and enable the MPU.
 ///
 /// Freestanding builds perform literal volatile MMIO reads/writes with zero
 /// `.data` / `.bss` writes and no logging, so reset code can call it before
 /// `.data` initialization.
-pub fn applyBootMap() u16 {
+pub fn applyBootMapFor(profile: BootProfile) u16 {
     if (comptime builtin.os.tag == .freestanding) {
+        const regions = implementation.bootRegionsFor(profile);
         const mpu: *volatile Regs = @ptrFromInt(core_base_addr);
         const implemented = implementation.dregionOf(mpu.TYPE);
-        if (implemented < implementation.boot_region_count) {
+        if (implemented < regions.len) {
             return @backingInt(MpuError.invalid_arg);
         }
         dsb();
@@ -399,14 +412,14 @@ pub fn applyBootMap() u16 {
         isb();
         mpu.MAIR0 = implementation.boot_mair0;
         mpu.MAIR1 = implementation.boot_mair1;
-        for (implementation.boot_region_count..implemented) |i| {
+        for (regions.len..implemented) |i| {
             mpu.RNR = @intCast(i);
             mpu.RLAR = 0;
         }
-        for (0..implementation.boot_region_count) |j| {
+        for (regions, 0..) |*r, j| {
             mpu.RNR = @intCast(j);
-            mpu.RBAR = implementation.buildRbar(&implementation.boot_regions[j]);
-            mpu.RLAR = implementation.buildRlar(&implementation.boot_regions[j]);
+            mpu.RBAR = implementation.buildRbar(r);
+            mpu.RLAR = implementation.buildRlar(r);
         }
         dsb();
         mpu.CTRL = implementation.ctrl_enable | implementation.ctrl_privdefena;
@@ -415,7 +428,12 @@ pub fn applyBootMap() u16 {
         isb();
         return @backingInt(MpuError.ok);
     }
-    return @backingInt(activeDriver().applyBootMap());
+    return @backingInt(activeDriver().applyBootMapFor(profile));
+}
+
+/// Install the canonical 5-region RA8D2/RA8P1 boot map and enable the MPU.
+pub fn applyBootMap() u16 {
+    return applyBootMapFor(.ra8d2);
 }
 
 pub fn isEnabled() u8 {
@@ -494,4 +512,42 @@ test "applyBootMap installs 5 regions and checks DREGION capacity" {
     try std.testing.expect(bootMap(&count) != null);
     try std.testing.expectEqual(implementation.boot_region_count, count);
     try std.testing.expect(bootMap(null) == null);
+}
+
+test "bootMapFor and applyBootMapFor support RA8D2, RA8P1, RA8E1, RA4T1, and CPU1 M33" {
+    const mpu = testRegs();
+    var count: u8 = 0;
+
+    const e1_ptr = bootMapFor(.ra8e1, &count) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 4), count);
+    try std.testing.expectEqual(@as(usize, 0x2206_0000), e1_ptr[1].base);
+
+    const t1_ptr = bootMapFor(.ra4t1, &count) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 3), count);
+    try std.testing.expectEqual(@as(usize, 0x0000_0000), t1_ptr[0].base);
+    try std.testing.expectEqual(@as(u32, 0x0000_A000), t1_ptr[1].size);
+
+    const c1_ptr = bootMapFor(.cpu1_m33, &count) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 5), count);
+    try std.testing.expectEqual(@as(usize, 0x020C_0000), c1_ptr[1].base);
+
+    // RA4T1 needs only 3 regions; DREGION=3 succeeds while RA8E1 (4) fails.
+    mpu.* = .{};
+    mpu.TYPE = 3 << 8;
+    try std.testing.expectEqual(@backingInt(MpuError.invalid_arg), applyBootMapFor(.ra8e1));
+    try std.testing.expectEqual(@backingInt(MpuError.ok), applyBootMapFor(.ra4t1));
+    try std.testing.expectEqual(@as(u32, 2), mpu.RNR);
+    try std.testing.expectEqual(@as(u8, 1), isEnabled());
+
+    // RA8E1 succeeds with DREGION=4, CPU1 M33 succeeds with DREGION=8.
+    mpu.* = .{};
+    mpu.TYPE = 4 << 8;
+    try std.testing.expectEqual(@backingInt(MpuError.ok), applyBootMapFor(.ra8e1));
+    try std.testing.expectEqual(@as(u32, 3), mpu.RNR);
+
+    mpu.* = .{};
+    mpu.TYPE = 8 << 8;
+    try std.testing.expectEqual(@backingInt(MpuError.ok), applyBootMapFor(.cpu1_m33));
+    try std.testing.expectEqual(@as(u32, 4), mpu.RNR);
+    try std.testing.expectEqual(@backingInt(MpuError.ok), applyBootMapFor(.ra8p1));
 }

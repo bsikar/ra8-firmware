@@ -4,6 +4,7 @@
 
 pub const Ra8I2cAddr = usize;
 pub const ra8_i2c0_base_addr: Ra8I2cAddr = 0x4025E000;
+pub const ra8_i2c0_ns_base_addr: Ra8I2cAddr = 0x5025E000;
 pub const ra8_i2c_channel_stride: Ra8I2cAddr = 0x00000100;
 
 pub const Ra8I2cLimits = u16;

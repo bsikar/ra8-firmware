@@ -5,6 +5,7 @@
 //! RA4T1 (`RA8FW-2475`).
 
 pub const ra8_fcache_base_addr: usize = 0x4001_C100;
+pub const ra8_fcache_ns_base_addr: usize = 0x5001_C100;
 
 pub const off_fcachee: usize = 0x0000;
 pub const off_fcacheiv: usize = 0x0004;

@@ -8,6 +8,7 @@ const fw_core = @import("fw_core");
 const display_pal = @import("ra8_display_pal");
 const ra8_io = @import("ra8_io");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const regs = @import("ra8_regs");
 const mocks = @import("ra8_test_mocks");
 const fw_err = fw_core.err;
@@ -39,7 +40,7 @@ const eink_vcom_loopback: u16 = 0xFFFF;
 var test_fb: [test_fb_pixels]u16 align(fb_alignment_bytes) = @splat(0);
 var eink_bus: ra8_io.spi_bus.Bus = .{};
 
-var eink_panel_cfg = hal.epaper.Cfg{
+var eink_panel_cfg = ext_ic.epaper.Cfg{
     .bus = .{},
     .waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 4 },
     .reset_pin = 0,
@@ -48,7 +49,7 @@ var eink_panel_cfg = hal.epaper.Cfg{
     .panel_height = test_fb_height,
 };
 
-var eink_panel_cfg_bad = hal.epaper.Cfg{
+var eink_panel_cfg_bad = ext_ic.epaper.Cfg{
     .bus = .{},
     .waveform = .{ .init = 0, .du = 1, .gc16 = 2, .a2 = 4 },
     .reset_pin = 0,
@@ -369,7 +370,7 @@ test "e-ink: get_fb + clear + flush succeed" {
     try std.testing.expectEqual(@as(u16, 0x8410), test_fb[test_fb_pixels - 1]);
 
     try std.testing.expectEqual(@as(fw_err.Err, fw_err.validation_failed), display_pal.display_flush(d, display_pal.display_full_rect(d), display_pal.core.refresh_quality));
-    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.epaper.ra8_epaper_set_vcom(eink_vcom_loopback));
+    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), ext_ic.epaper.ra8_epaper_set_vcom(eink_vcom_loopback));
 
     try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), display_pal.display_flush(d, display_pal.display_full_rect(d), display_pal.core.refresh_quality));
     const part = display_pal.Rect{ .x = 0, .y = 0, .w = 8, .h = 8 };
@@ -393,7 +394,7 @@ test "e-ink: refresh policy sequence drives the fake backend" {
     var d: ?*display_pal.Handle = null;
     const cfg = makeEinkCfg();
     try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), display_pal.display_init(&cfg, &d));
-    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.epaper.ra8_epaper_set_vcom(eink_vcom_loopback));
+    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), ext_ic.epaper.ra8_epaper_set_vcom(eink_vcom_loopback));
 
     var p: display_pal.Policy = .{};
     try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), display_pal.display_policy_init(&p, display_pal.core.policy_fast_clean, 4));

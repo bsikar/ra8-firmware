@@ -33,17 +33,16 @@ pub fn build(b: *std.Build) void {
     // bit[28]=1 alias (`periph_ns_alias`, RA8FW-833). Units read it
     // as `@import("ra8_hal_options").periph_ns_alias` at comptime, so the
     // default archive is unchanged.
-    const ra8_ext_mod = b.addModule("ra8_ext", .{
-        .root_source_file = b.path("src/ext/root.zig"),
-    });
     const ra8_regs_mod = b.addModule("ra8_regs", .{
         .root_source_file = b.path("src/regs/root.zig"),
-        .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
     });
 
+    const McuVariant = enum { ra8d2, ra8p1, ra8e1, ra4t1 };
+    const mcu_variant = b.option(McuVariant, "mcu_variant", "Target Renesas RA MCU variant (ra8d2, ra8p1, ra8e1, ra4t1)") orelse .ra8d2;
     const ns_alias = b.option(bool, "periph_ns_alias", "Reach peripherals through the IDAU bit[28]=1 Non-secure alias") orelse false;
     // RA8FW-845: the ofs_words unit owns the .option_setting_* placement.
     const options = b.addOptions();
+    options.addOption(McuVariant, "mcu_variant", mcu_variant);
     options.addOption(bool, "periph_ns_alias", ns_alias);
     const off_target = b.option(bool, "off_target", "Use host stubs/shadows for guarded HAL paths") orelse (target.result.os.tag != .freestanding);
     const insecure_stub_crypto = b.option(bool, "insecure_stub_crypto", "Enable insecure dev/eval RSIP stubs; never for production") orelse false;
@@ -76,7 +75,7 @@ pub fn build(b: *std.Build) void {
     options.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
     options.addOption(bool, "has_core_arch", false);
     const options_module = options.createModule();
-    _ = b.addModule("ra8_hal", .{
+    const ra8_hal_mod = b.addModule("ra8_hal", .{
         .root_source_file = b.path("src/ra8_hal.zig"),
         .imports = &.{
             .{ .name = "ra8_hal_options", .module = options_module },
@@ -141,11 +140,9 @@ pub fn build(b: *std.Build) void {
         .{ .name = "npu_quant", .source = "src/internal/npu_quant.zig", .root = null },
         .{ .name = "glcdc_gamma", .source = "src/internal/glcdc_gamma.zig", .root = null },
         .{ .name = "elc", .source = "src/internal/elc.zig", .root = null },
-        .{ .name = "epaper_devinfo", .source = "src/internal/epaper_devinfo.zig", .root = null },
         .{ .name = "eth_coma", .source = "src/internal/eth_coma.zig", .root = null },
         .{ .name = "bscan", .source = "src/internal/bscan.zig", .root = null },
         .{ .name = "eth_mfwd", .source = "src/internal/eth_mfwd.zig", .root = null },
-        .{ .name = "fuelgauge", .source = "src/internal/fuelgauge.zig", .root = null },
         .{ .name = "sram_security", .source = "src/internal/sram_security.zig", .root = null },
         .{ .name = "bkup_security", .source = "src/internal/bkup_security.zig", .root = null },
         .{ .name = "lpm_graphics", .source = "src/internal/lpm_graphics.zig", .root = null },
@@ -160,11 +157,9 @@ pub fn build(b: *std.Build) void {
         .{ .name = "periph_alias", .source = "src/internal/periph_alias.zig", .root = null },
         .{ .name = "isr_globals", .source = "src/internal/isr_globals.zig", .root = null },
         .{ .name = "exit_stop", .source = "src/internal/exit_stop.zig", .root = null },
-        .{ .name = "ether_phy", .source = "src/internal/ether_phy.zig", .root = null },
         .{ .name = "mpc", .source = "src/internal/mpc.zig", .root = null },
         .{ .name = "doc", .source = "src/internal/doc.zig", .root = null },
         .{ .name = "cac", .source = "src/internal/cac.zig", .root = null },
-        .{ .name = "epaper_geom", .source = "src/internal/epaper_geom.zig", .root = null },
         .{ .name = "pwr", .source = "src/internal/pwr.zig", .root = null },
         .{ .name = "sau", .source = "src/internal/sau.zig", .root = null },
         .{ .name = "ethosu", .source = "src/internal/ethosu.zig", .root = null },
@@ -286,10 +281,8 @@ pub fn build(b: *std.Build) void {
         .{ .name = "usb_haud", .source = "src/internal/usb_haud.zig", .root = null },
         .{ .name = "flash_irq", .source = "src/internal/flash_irq.zig", .root = null },
         .{ .name = "usb_pmsc", .source = "src/internal/usb_pmsc.zig", .root = null },
-        .{ .name = "ble", .source = "src/internal/ble.zig", .root = null },
         .{ .name = "gpio_pins", .source = "src/internal/gpio_pins.zig", .root = null },
         .{ .name = "isr", .source = "src/internal/isr.zig", .root = null },
-        .{ .name = "rmac_phy_drv", .source = "src/internal/rmac_phy_drv.zig", .root = null },
         .{ .name = "mipi_csi_irq", .source = "src/internal/mipi_csi_irq.zig", .root = null },
         .{ .name = "mipi_dsi_cmd", .source = "src/internal/mipi_dsi_cmd.zig", .root = null },
         .{ .name = "mipi_csi_status", .source = "src/internal/mipi_csi_status.zig", .root = null },
@@ -312,8 +305,6 @@ pub fn build(b: *std.Build) void {
         .{ .name = "vreg", .source = "src/internal/vreg.zig", .root = null },
         .{ .name = "rsip_devsec", .source = "src/internal/rsip_devsec.zig", .root = null },
         .{ .name = "rsip_protected", .source = "src/internal/rsip_protected.zig", .root = null },
-        .{ .name = "touch", .source = "src/internal/touch.zig", .root = null },
-        .{ .name = "sdcard", .source = "src/internal/sdcard.zig", .root = null },
         .{ .name = "sdhi", .source = "src/internal/sdhi.zig", .root = null },
         .{ .name = "lpm", .source = "src/internal/lpm.zig", .root = null },
         .{ .name = "cnecc", .source = "src/internal/cnecc.zig", .root = null },
@@ -339,7 +330,6 @@ pub fn build(b: *std.Build) void {
         .{ .name = "glcdc", .source = "src/internal/glcdc.zig", .root = null },
         .{ .name = "mipi_phy", .source = "src/internal/mipi_phy.zig", .root = null },
         .{ .name = "mipi_phy_timing", .source = "src/internal/mipi_phy_timing.zig", .root = null },
-        .{ .name = "epaper", .source = "src/internal/epaper.zig", .root = null },
         .{ .name = "sci", .source = "src/internal/sci.zig", .root = null },
         .{ .name = "i3c_i2c", .source = "src/internal/i3c_i2c.zig", .root = null },
         .{ .name = "ssie", .source = "src/internal/ssie.zig", .root = null },
@@ -355,7 +345,6 @@ pub fn build(b: *std.Build) void {
         .{ .name = "audio_source_pdm", .source = "src/audio_source_pdm.zig", .root = null },
         .{ .name = "audio_source_pdm_policy", .source = "src/internal/audio_source_pdm.zig", .root = null },
         .{ .name = "camera_source_ceu", .source = "src/camera_source_ceu.zig", .root = null },
-        .{ .name = "camera_ov5640_open", .source = "src/camera_ov5640_open.zig", .root = null },
         .{ .name = "rmpu", .source = "src/internal/rmpu.zig", .root = null },
         .{ .name = "bus", .source = "src/internal/bus.zig", .root = null },
         .{ .name = "cache_m33", .source = "src/internal/cache_m33.zig", .root = null },
@@ -368,6 +357,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "etherc0", .source = "src/internal/etherc0.zig", .root = null },
         .{ .name = "tfu", .source = "src/internal/tfu.zig", .root = null },
         .{ .name = "fcache", .source = "src/internal/fcache.zig", .root = null },
+        .{ .name = "ra8_hal", .source = "src/ra8_hal.zig", .root = null },
     };
     for (units) |unit| {
         const unit_module = b.createModule(.{
@@ -407,35 +397,303 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/regs/root.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
     });
     const regs_tests = b.addTest(.{ .root_module = regs_test_mod });
     test_step.dependOn(&b.addRunArtifact(regs_tests).step);
 
-    // Freestanding Cortex-M85 verification for ra8_regs: ensures zero @cImport / libc deps.
-    const arm_target = b.resolveTargetQuery(.{
+    // Multi-MCU boot & driver contract tests (host, zero circular dep on ra8_mpu).
+    const boot_mocks = b.addWriteFiles();
+    const mock_mpu_src = boot_mocks.add("mock_ra8_mpu.zig",
+        \\pub const BootProfile = enum(u8) { ra8d2, ra8p1, ra8e1, ra4t1, cpu1_m33 };
+        \\pub fn applyBootMap() u16 { return 0; }
+        \\pub fn applyBootMapFor(_: BootProfile) u16 { return 0; }
+        \\
+    );
+    const mock_tz_src = boot_mocks.add("mock_trustzone_init.zig",
+        \\pub fn trustzoneInit() void {}
+        \\
+    );
+    const mock_arch_src = boot_mocks.add("mock_fw_arch_armv8m.zig",
+        \\pub const exception = struct {
+        \\    pub fn ra8_exception_report_nmi(_: *const anyopaque, _: u32) noreturn {
+        \\        unreachable;
+        \\    }
+        \\};
+        \\
+    );
+    const boot_opts_test = b.addOptions();
+    boot_opts_test.addOption(bool, "trust_zone", false);
+    boot_opts_test.addOption(bool, "cache_mpu", false);
+    boot_opts_test.addOption(bool, "mpu_via_hal", false);
+    boot_opts_test.addOption(bool, "cache_via_hal", false);
+    boot_opts_test.addOption(bool, "cgc_before_tz", false);
+    boot_opts_test.addOption(bool, "ns_xip", false);
+    boot_opts_test.addOption(bool, "is_ra8p1", mcu_variant == .ra8p1);
+    boot_opts_test.addOption(bool, "is_cpu1", false);
+    boot_opts_test.addOption(McuVariant, "mcu_variant", mcu_variant);
+    const boot_opts_test_mod = boot_opts_test.createModule();
+
+    const mock_mpu_mod = b.createModule(.{ .root_source_file = mock_mpu_src, .target = target, .optimize = optimize });
+    const mock_tz_mod = b.createModule(.{ .root_source_file = mock_tz_src, .target = target, .optimize = optimize });
+    const mock_arch_mod = b.createModule(.{ .root_source_file = mock_arch_src, .target = target, .optimize = optimize });
+
+    const vt_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/boot/vector_table.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const sys_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/boot/system_init.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "boot_options", .module = boot_opts_test_mod },
+            .{ .name = "ra8_mpu", .module = mock_mpu_mod },
+            .{ .name = "ra8_hal", .module = ra8_hal_mod },
+            .{ .name = "trustzone_init", .module = mock_tz_mod },
+        },
+    });
+    const nmi_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/boot/nmi_exception.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "fw_arch_armv8m", .module = mock_arch_mod },
+            .{ .name = "ra8_hal", .module = ra8_hal_mod },
+        },
+    });
+    const multi_mcu_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/multi_mcu_boot_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "ra8_hal_options", .module = options_module },
+            .{ .name = "ra8_regs", .module = ra8_regs_mod },
+            .{ .name = "ra8_hal", .module = ra8_hal_mod },
+            .{ .name = "vector_table", .module = vt_test_mod },
+            .{ .name = "system_init", .module = sys_test_mod },
+            .{ .name = "nmi_exception", .module = nmi_test_mod },
+        },
+    });
+    const multi_mcu_tests = b.addTest(.{ .root_module = multi_mcu_test_mod });
+    test_step.dependOn(&b.addRunArtifact(multi_mcu_tests).step);
+
+    // Freestanding Cortex-M85 and Cortex-M33 verification for ra8_regs, all ra8_hal facades,
+    // and all 6 MCU/core boot profiles.
+    const freestanding_step = b.step(
+        "freestanding-check",
+        "Verify thumb-freestanding-eabihf Cortex-M85 and Cortex-M33 compilation of ra8_regs, ra8_hal, and boot units",
+    );
+    const fs_targets = [_]struct {
+        name: []const u8,
+        cpu: *const std.Target.Cpu.Model,
+    }{
+        .{ .name = "m85", .cpu = &std.Target.arm.cpu.cortex_m85 },
+        .{ .name = "m33", .cpu = &std.Target.arm.cpu.cortex_m33 },
+    };
+    for (fs_targets) |ft| {
+        const arm_target = b.resolveTargetQuery(.{
+            .cpu_arch = .thumb,
+            .cpu_model = .{ .explicit = ft.cpu },
+            .os_tag = .freestanding,
+            .abi = .eabihf,
+        });
+        const fs_opts = b.addOptions();
+        fs_opts.addOption(McuVariant, "mcu_variant", mcu_variant);
+        fs_opts.addOption(bool, "periph_ns_alias", ns_alias);
+        fs_opts.addOption(bool, "off_target", false);
+        fs_opts.addOption(bool, "insecure_stub_crypto", false);
+        fs_opts.addOption(u32, "ofs1", ofs1_val);
+        fs_opts.addOption(u32, "ofs1_sec", ofs1_sec_val);
+        fs_opts.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
+        fs_opts.addOption(bool, "has_core_arch", false);
+        const fs_opts_mod = fs_opts.createModule();
+
+        const fs_fw_if = b.dependency("if", .{
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+        }).module("fw_if");
+        const fs_audio_abi = b.dependency("fw_audio", .{
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+        }).module("audio_abi_types");
+        const fs_camera_abi = b.dependency("fw_camera", .{
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+        }).module("camera_abi_types");
+        const fs_npu_vela = b.dependency("fw_npu", .{
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+        }).module("npu_vela");
+
+        const fs_hal_mod = b.createModule(.{
+            .root_source_file = b.path("src/ra8_hal.zig"),
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+            .unwind_tables = .none,
+            .imports = &.{
+                .{ .name = "ra8_hal_options", .module = fs_opts_mod },
+                .{ .name = "fw_if", .module = fs_fw_if },
+                .{ .name = "ra8_regs", .module = ra8_regs_mod },
+                .{ .name = "audio_abi_types", .module = fs_audio_abi },
+                .{ .name = "camera_abi_types", .module = fs_camera_abi },
+                .{ .name = "npu_vela", .module = fs_npu_vela },
+            },
+        });
+        const regs_arm_mod = b.createModule(.{
+            .root_source_file = b.path("tests/regs_freestanding_check.zig"),
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+            .unwind_tables = .none,
+        });
+        regs_arm_mod.addImport("ra8_regs", ra8_regs_mod);
+        regs_arm_mod.addImport("ra8_hal", fs_hal_mod);
+        const regs_arm_lib = b.addLibrary(.{
+            .name = b.fmt("ra8_regs_freestanding_check_{s}", .{ft.name}),
+            .linkage = .static,
+            .root_module = regs_arm_mod,
+        });
+        regs_arm_lib.bundle_compiler_rt = false;
+        freestanding_step.dependOn(&regs_arm_lib.step);
+    }
+
+    // Verify freestanding ReleaseSmall compilation of boot/* across all 6 MCU/core profiles:
+    // RA8D2 (M85 + CPU1 M33), RA8P1 (M85 + CPU1 M33), RA8E1 (M85), and RA4T1 (M33).
+    const m85_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
         .os_tag = .freestanding,
         .abi = .eabihf,
     });
-    const regs_arm_mod = b.createModule(.{
-        .root_source_file = b.path("tests/regs_freestanding_check.zig"),
-        .target = arm_target,
-        .optimize = .ReleaseSmall,
+    const m33_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m33 },
+        .os_tag = .freestanding,
+        .abi = .eabihf,
     });
-    regs_arm_mod.addImport("ra8_regs", ra8_regs_mod);
-    const regs_arm_lib = b.addLibrary(.{
-        .name = "ra8_regs_freestanding_check",
-        .linkage = .static,
-        .root_module = regs_arm_mod,
-    });
-    regs_arm_lib.bundle_compiler_rt = false;
-    const freestanding_step = b.step(
-        "freestanding-check",
-        "Verify thumb-freestanding-eabihf Cortex-M85 compilation of ra8_regs",
+    const BootProfileCheck = struct {
+        label: []const u8,
+        mcu: McuVariant,
+        cpu1: bool,
+        use_m33: bool,
+    };
+    const boot_profiles = [_]BootProfileCheck{
+        .{ .label = "ra8d2_m85", .mcu = .ra8d2, .cpu1 = false, .use_m33 = false },
+        .{ .label = "ra8d2_m33", .mcu = .ra8d2, .cpu1 = true, .use_m33 = true },
+        .{ .label = "ra8p1_m85", .mcu = .ra8p1, .cpu1 = false, .use_m33 = false },
+        .{ .label = "ra8p1_m33", .mcu = .ra8p1, .cpu1 = true, .use_m33 = true },
+        .{ .label = "ra8e1_m85", .mcu = .ra8e1, .cpu1 = false, .use_m33 = false },
+        .{ .label = "ra4t1_m33", .mcu = .ra4t1, .cpu1 = false, .use_m33 = true },
+    };
+    const boot_smoke_src = boot_mocks.add("boot_freestanding_smoke.zig",
+        \\const vt = @import("vector_table");
+        \\const sys = @import("system_init");
+        \\const nmi = @import("nmi_exception");
+        \\const hal = @import("ra8_hal");
+        \\const App = struct {
+        \\    pub fn main() noreturn {
+        \\        while (true) {}
+        \\    }
+        \\};
+        \\const dev_map = hal.regs.device_map.mapFor(sys.active_device);
+        \\const Startup = vt.BindStartupFor(dev_map, App, sys.systemInit, .{});
+        \\comptime {
+        \\    _ = nmi;
+        \\    Startup.exportVectors();
+        \\}
+        \\export fn _boot_smoke_keep() usize {
+        \\    return nmi.nmisr_addr +% hal.bus.base_addr +% hal.cpu_ocd.base_addr;
+        \\}
+        \\
     );
-    freestanding_step.dependOn(&regs_arm_lib.step);
+    for (boot_profiles) |prof| {
+        const prof_target = if (prof.use_m33) m33_target else m85_target;
+        const prof_hal_opts = b.addOptions();
+        prof_hal_opts.addOption(McuVariant, "mcu_variant", prof.mcu);
+        prof_hal_opts.addOption(bool, "periph_ns_alias", ns_alias);
+        prof_hal_opts.addOption(bool, "off_target", false);
+        prof_hal_opts.addOption(bool, "insecure_stub_crypto", false);
+        prof_hal_opts.addOption(u32, "ofs1", 0xFFFFFFFF);
+        prof_hal_opts.addOption(u32, "ofs1_sec", 0xFFFFFFFF);
+        prof_hal_opts.addOption(bool, "dlm_lockdown_opt_in", false);
+        prof_hal_opts.addOption(bool, "has_core_arch", false);
+        const prof_hal_opts_mod = prof_hal_opts.createModule();
+
+        const prof_fw_if = b.dependency("if", .{ .target = prof_target, .optimize = .ReleaseSmall }).module("fw_if");
+        const prof_audio = b.dependency("fw_audio", .{ .target = prof_target, .optimize = .ReleaseSmall }).module("audio_abi_types");
+        const prof_cam = b.dependency("fw_camera", .{ .target = prof_target, .optimize = .ReleaseSmall }).module("camera_abi_types");
+        const prof_npu = b.dependency("fw_npu", .{ .target = prof_target, .optimize = .ReleaseSmall }).module("npu_vela");
+        const prof_hal_mod = b.createModule(.{
+            .root_source_file = b.path("src/ra8_hal.zig"),
+            .target = prof_target,
+            .optimize = .ReleaseSmall,
+            .unwind_tables = .none,
+            .imports = &.{
+                .{ .name = "ra8_hal_options", .module = prof_hal_opts_mod },
+                .{ .name = "fw_if", .module = prof_fw_if },
+                .{ .name = "ra8_regs", .module = ra8_regs_mod },
+                .{ .name = "audio_abi_types", .module = prof_audio },
+                .{ .name = "camera_abi_types", .module = prof_cam },
+                .{ .name = "npu_vela", .module = prof_npu },
+            },
+        });
+        const prof_boot_opts = b.addOptions();
+        prof_boot_opts.addOption(bool, "trust_zone", false);
+        prof_boot_opts.addOption(bool, "cache_mpu", true);
+        prof_boot_opts.addOption(bool, "mpu_via_hal", true);
+        prof_boot_opts.addOption(bool, "cache_via_hal", false);
+        prof_boot_opts.addOption(bool, "cgc_before_tz", false);
+        prof_boot_opts.addOption(bool, "ns_xip", false);
+        prof_boot_opts.addOption(bool, "is_ra8p1", prof.mcu == .ra8p1);
+        prof_boot_opts.addOption(bool, "is_cpu1", prof.cpu1);
+        prof_boot_opts.addOption(McuVariant, "mcu_variant", prof.mcu);
+        const prof_boot_opts_mod = prof_boot_opts.createModule();
+
+        const prof_mpu_mod = b.createModule(.{ .root_source_file = mock_mpu_src, .target = prof_target, .optimize = .ReleaseSmall, .unwind_tables = .none });
+        const prof_tz_mod = b.createModule(.{ .root_source_file = mock_tz_src, .target = prof_target, .optimize = .ReleaseSmall, .unwind_tables = .none });
+        const prof_arch_mod = b.createModule(.{ .root_source_file = mock_arch_src, .target = prof_target, .optimize = .ReleaseSmall, .unwind_tables = .none });
+        const prof_vt_mod = b.createModule(.{ .root_source_file = b.path("src/boot/vector_table.zig"), .target = prof_target, .optimize = .ReleaseSmall, .unwind_tables = .none });
+        const prof_sys_mod = b.createModule(.{
+            .root_source_file = b.path("src/boot/system_init.zig"),
+            .target = prof_target,
+            .optimize = .ReleaseSmall,
+            .unwind_tables = .none,
+            .imports = &.{
+                .{ .name = "boot_options", .module = prof_boot_opts_mod },
+                .{ .name = "ra8_mpu", .module = prof_mpu_mod },
+                .{ .name = "ra8_hal", .module = prof_hal_mod },
+                .{ .name = "trustzone_init", .module = prof_tz_mod },
+            },
+        });
+        const prof_nmi_mod = b.createModule(.{
+            .root_source_file = b.path("src/boot/nmi_exception.zig"),
+            .target = prof_target,
+            .optimize = .ReleaseSmall,
+            .unwind_tables = .none,
+            .imports = &.{
+                .{ .name = "fw_arch_armv8m", .module = prof_arch_mod },
+                .{ .name = "ra8_hal", .module = prof_hal_mod },
+            },
+        });
+        const prof_smoke_mod = b.createModule(.{
+            .root_source_file = boot_smoke_src,
+            .target = prof_target,
+            .optimize = .ReleaseSmall,
+            .unwind_tables = .none,
+            .imports = &.{
+                .{ .name = "vector_table", .module = prof_vt_mod },
+                .{ .name = "system_init", .module = prof_sys_mod },
+                .{ .name = "nmi_exception", .module = prof_nmi_mod },
+                .{ .name = "ra8_hal", .module = prof_hal_mod },
+            },
+        });
+        const prof_obj = b.addObject(.{
+            .name = b.fmt("ra8_boot_check_{s}", .{prof.label}),
+            .root_module = prof_smoke_mod,
+        });
+        prof_obj.bundle_compiler_rt = false;
+        freestanding_step.dependOn(&prof_obj.step);
+    }
 }
 
 /// Compile the FPU probe for the default cortex_m85 target (single-precision

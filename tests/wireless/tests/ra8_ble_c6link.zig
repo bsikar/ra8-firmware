@@ -12,7 +12,7 @@ const mocks = @import("ra8_test_mocks");
 const c6_model = @import("ra8_c6_model");
 const c6link_model = @import("ra8_c6link_model");
 const fw_err = fw_core.err;
-const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 
 const scan_interval: u16 = 0x0040;
 const scan_window: u16 = 0x0020;
@@ -50,12 +50,12 @@ fn onHciAcl(ctx: ?*anyopaque, handle: u16, payload: ?[*]const u8, len: u16) void
 fn prepStack() !void {
     mocks.ra8_fake_mmap_reset();
     try std.testing.expectEqual(errCode(fw_err.ok), ble_host.hci_c6link.ble_hci_c6link_deinit());
-    _ = hal.abi.ra8_ble_close();
+    _ = ext_ic.abi.ra8_ble_close();
     c6link_model.bringup();
 
-    const cfg = hal.ble.Config{ .use_external_osc = 0, .deep_sleep_enable = 0 };
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_open(&cfg));
-    hal.ble.ra8_ble_test_reset_capture();
+    const cfg = ext_ic.ble.Config{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_open(&cfg));
+    ext_ic.ble.ra8_ble_test_reset_capture();
     try std.testing.expectEqual(errCode(fw_err.ok), ble_host.hci_c6link.ble_hci_c6link_init(c6link_model.link()));
     try std.testing.expect(ble_host.hci_c6link.ble_hci_c6link_is_bound());
 
@@ -67,8 +67,8 @@ fn prepStack() !void {
     test_acl_handle = 0;
     acl_len = 0;
     acl_first = 0;
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_attach_event_handler(onHciEvt, null));
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_attach_acl_handler(onHciAcl, null));
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_attach_event_handler(onHciEvt, null));
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_attach_acl_handler(onHciAcl, null));
 }
 
 // MC/DC: exercises error guards in `ble_hci_c6link_init` for null and closed link.
@@ -93,8 +93,8 @@ test "ble_hci_c6link init/deinit guards" {
 
     c6_model.ra8_c6_model().*.fail_req = 0;
     c6_model.ra8_c6_model().*.bt_already_inited = true;
-    const cfg = hal.ble.Config{ .use_external_osc = 0, .deep_sleep_enable = 0 };
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_open(&cfg));
+    const cfg = ext_ic.ble.Config{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_open(&cfg));
     try std.testing.expectEqual(errCode(fw_err.ok), ble_host.hci_c6link.ble_hci_c6link_init(c6link_model.link()));
     try std.testing.expect(ble_host.hci_c6link.ble_hci_c6link_is_bound());
     try std.testing.expect(c6_model.ra8_c6_model().*.bt_inited);
@@ -102,7 +102,7 @@ test "ble_hci_c6link init/deinit guards" {
     try std.testing.expectEqual(errCode(fw_err.ok), ble_host.hci_c6link.ble_hci_c6link_deinit());
     try std.testing.expect(!c6_model.ra8_c6_model().*.bt_inited);
     try std.testing.expect(!c6_model.ra8_c6_model().*.bt_enabled);
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_close());
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_close());
 }
 
 // MC/DC: exercises full TX path from `ra8_ble` commands and ACL packets into
@@ -111,7 +111,7 @@ test "ble_hci_c6link outbound command and ACL framing" {
     try prepStack();
 
     const bd_addr = [6]u8{ 0x11, 0x22, 0x33, 0x44, 0x55, 0xC6 };
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_set_random_address(&bd_addr));
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_set_random_address(&bd_addr));
     const model = c6_model.ra8_c6_model();
     try std.testing.expectEqual(@as(u8, 0x01), model.hci_tx_pkt_type);
     try std.testing.expectEqual(@as(u16, 9), model.hci_tx_len);
@@ -123,7 +123,7 @@ test "ble_hci_c6link outbound command and ACL framing" {
     const adv_payload = [3]u8{ 0x02, 0x01, 0x06 };
     try std.testing.expectEqual(
         errCode(fw_err.ok),
-        hal.abi.ra8_ble_set_advertising_data(&adv_payload, adv_payload.len),
+        ext_ic.abi.ra8_ble_set_advertising_data(&adv_payload, adv_payload.len),
     );
     try std.testing.expectEqual(@as(u8, 0x01), model.hci_tx_pkt_type);
     try std.testing.expectEqual(@as(u16, 35), model.hci_tx_len);
@@ -133,7 +133,7 @@ test "ble_hci_c6link outbound command and ACL framing" {
     try std.testing.expectEqual(@as(u8, 3), model.hci_tx[3]);
     try std.testing.expectEqual(@as(u8, 0x00), model.hci_tx[34]);
 
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_scan_start(1, scan_interval, scan_window));
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_scan_start(1, scan_interval, scan_window));
     try std.testing.expectEqual(@as(u8, 0x01), model.hci_tx_pkt_type);
     try std.testing.expectEqual(@as(u8, 0x0C), model.hci_tx[0]);
     try std.testing.expectEqual(@as(u8, 0x20), model.hci_tx[1]);
@@ -143,7 +143,7 @@ test "ble_hci_c6link outbound command and ACL framing" {
     const acl_data = [3]u8{ 0xDE, 0xAD, 0xBE };
     try std.testing.expectEqual(
         errCode(fw_err.ok),
-        hal.abi.ra8_ble_hci_send_acl_data(acl_handle, &acl_data, acl_data.len),
+        ext_ic.abi.ra8_ble_hci_send_acl_data(acl_handle, &acl_data, acl_data.len),
     );
     try std.testing.expectEqual(@as(u8, 0x02), model.hci_tx_pkt_type);
     try std.testing.expectEqual(@as(u16, 7), model.hci_tx_len);
@@ -154,7 +154,7 @@ test "ble_hci_c6link outbound command and ACL framing" {
 
     try std.testing.expectEqual(errCode(fw_err.ok), ble_host.hci_c6link.ble_hci_c6link_deinit());
     try std.testing.expect(!ble_host.hci_c6link.ble_hci_c6link_is_bound());
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_close());
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_close());
 }
 
 // MC/DC: exercises inbound H4 event and ACL delivery via `ra8_ble_dispatch`,
@@ -167,7 +167,7 @@ test "ble_hci_c6link inbound dispatch and transport faults" {
     c6_model.ra8_c6_model_emit_hci(&evt_cc, evt_cc.len);
     c6_model.ra8_c6_model_emit_hci(&acl_rx, acl_rx.len);
 
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_dispatch());
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_dispatch());
     try std.testing.expectEqual(@as(i32, 1), evt_count);
     try std.testing.expectEqual(@as(u8, 0x0E), test_evt_code);
     try std.testing.expectEqual(@as(u8, 4), evt_plen);
@@ -180,24 +180,24 @@ test "ble_hci_c6link inbound dispatch and transport faults" {
     // Idle handshake miss during dispatch poll returns ra8_ok cleanly.
     const model = c6_model.ra8_c6_model();
     model.handshake = false;
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_dispatch());
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_dispatch());
     // Outbound TX preserves handshake timeout error so callers know TX failed.
-    try std.testing.expectEqual(errCode(fw_err.hw_timeout), hal.abi.ra8_ble_set_advertising_enable(1));
+    try std.testing.expectEqual(errCode(fw_err.hw_timeout), ext_ic.abi.ra8_ble_set_advertising_enable(1));
 
     // Real SPI bus faults propagate on both poll and TX paths.
     model.handshake = true;
     model.fail_transfer = true;
-    try std.testing.expectEqual(errCode(fw_err.spi_error), hal.abi.ra8_ble_dispatch());
-    try std.testing.expectEqual(errCode(fw_err.spi_error), hal.abi.ra8_ble_set_advertising_enable(0));
+    try std.testing.expectEqual(errCode(fw_err.spi_error), ext_ic.abi.ra8_ble_dispatch());
+    try std.testing.expectEqual(errCode(fw_err.spi_error), ext_ic.abi.ra8_ble_set_advertising_enable(0));
 
     // After deinit, ra8_ble stays unbound and does not fall back to loopback.
     model.fail_transfer = false;
     try std.testing.expectEqual(errCode(fw_err.ok), ble_host.hci_c6link.ble_hci_c6link_deinit());
     try std.testing.expect(!ble_host.hci_c6link.ble_hci_c6link_is_bound());
-    try std.testing.expectEqual(errCode(fw_err.not_initialized), hal.abi.ra8_ble_set_advertising_enable(1));
-    try std.testing.expectEqual(errCode(fw_err.not_initialized), hal.abi.ra8_ble_dispatch());
+    try std.testing.expectEqual(errCode(fw_err.not_initialized), ext_ic.abi.ra8_ble_set_advertising_enable(1));
+    try std.testing.expectEqual(errCode(fw_err.not_initialized), ext_ic.abi.ra8_ble_dispatch());
     var loop_len: u16 = 0;
-    _ = hal.ble.ra8_ble_test_tx_capture(&loop_len);
+    _ = ext_ic.ble.ra8_ble_test_tx_capture(&loop_len);
     try std.testing.expectEqual(@as(u16, 0), loop_len);
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_close());
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_close());
 }

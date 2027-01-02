@@ -11,6 +11,7 @@ const Import = std.Build.Module.Import;
 
 pub const specs: []const ws.Spec = &.{
     .{ .name = "ra8_hal", .root = "libs/hal/ra8_hal", .build_fn = buildRa8Hal },
+    .{ .name = "ra8_ext_ic", .root = "libs/drivers/ra8_ext_ic", .build_fn = buildRa8ExtIc },
     .{ .name = "ra8_board_ek_ra8d2", .root = "libs/boards/ra8_board_ek_ra8d2", .build_fn = buildBoardEkRa8d2 },
     .{ .name = "ra8_board_ra8p1", .root = "libs/boards/ra8_board_ra8p1", .build_fn = buildBoardRa8p1 },
     .{ .name = "ra8_board_fpb_ra4t1", .root = "libs/boards/ra8_board_fpb_ra4t1", .build_fn = buildBoardFpbRa4t1 },
@@ -56,10 +57,8 @@ fn parseOfs(raw: []const u8, label: []const u8) u32 {
 
 fn buildRa8Hal(pb: *ws.PkgBuilder) void {
     const fw_if_mod = pb.depMod("if", "fw_if");
-    const ra8_ext_mod = pb.addModule("ra8_ext", .{ .root_source_file = pb.path("src/ext/root.zig") });
     const ra8_regs_mod = pb.addModule("ra8_regs", .{
         .root_source_file = pb.path("src/regs/root.zig"),
-        .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
     });
     const periph_ns = pb.opts.periph_ns_alias orelse false;
     const off_tgt = pb.opts.off_target orelse !pb.isFreestanding();
@@ -75,7 +74,6 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
     mod_opts.addOption(u32, "ofs1", ofs1_val);
     mod_opts.addOption(u32, "ofs1_sec", ofs1_sec_val);
     mod_opts.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
-    mod_opts.addOption(bool, "has_fw_ov5640", true);
     mod_opts.addOption(bool, "has_core_arch", true);
     const opts_mod = mod_opts.createModule();
 
@@ -83,7 +81,6 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
     const fw_arch_mod = pb.depMod("fw_arch_armv8m", "fw_arch_armv8m");
     const audio_abi_types_mod = pb.depMod("fw_audio", "audio_abi_types");
     const camera_abi_types_mod = pb.depMod("fw_camera", "camera_abi_types");
-    const fw_ov5640_mod = pb.depMod("fw_ov5640", "fw_ov5640");
     const npu_vela_mod = pb.depMod("fw_npu", "npu_vela");
     const mod_imps = &[_]Import{
         .{ .name = "ra8_hal_options", .module = opts_mod },
@@ -93,13 +90,36 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
         .{ .name = "ra8_regs", .module = ra8_regs_mod },
         .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
         .{ .name = "camera_abi_types", .module = camera_abi_types_mod },
-        .{ .name = "fw_ov5640", .module = fw_ov5640_mod },
         .{ .name = "npu_vela", .module = npu_vela_mod },
     };
     pb.exportModule("ra8_hal_options", opts_mod);
     _ = pb.addModule("ra8_hal", .{
         .root_source_file = pb.path("src/ra8_hal.zig"),
         .imports = mod_imps,
+    });
+    if (!pb.isFreestanding()) pb.addPkgCmdStep("freestanding-check", "freestanding-check");
+}
+
+fn buildRa8ExtIc(pb: *ws.PkgBuilder) void {
+    const off_tgt = pb.opts.off_target orelse !pb.isFreestanding();
+    const ext_opts = pb.b.addOptions();
+    ext_opts.addOption(bool, "off_target", off_tgt);
+    ext_opts.addOption(bool, "has_fw_ov5640", true);
+    ext_opts.addOption(bool, "has_core_arch", true);
+    const opts_mod = ext_opts.createModule();
+    _ = pb.addModule("ra8_ext_regs", .{
+        .root_source_file = pb.path("src/regs/root.zig"),
+    });
+    _ = pb.addModule("ra8_ext_ic", .{
+        .root_source_file = pb.path("src/root.zig"),
+        .imports = &.{
+            .{ .name = "ra8_ext_ic_options", .module = opts_mod },
+            .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+            .{ .name = "fw_if", .module = pb.depMod("if", "fw_if") },
+            .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+            .{ .name = "camera_abi_types", .module = pb.depMod("fw_camera", "camera_abi_types") },
+            .{ .name = "fw_ov5640", .module = pb.depMod("fw_ov5640", "fw_ov5640") },
+        },
     });
     if (!pb.isFreestanding()) pb.addPkgCmdStep("freestanding-check", "freestanding-check");
 }
@@ -113,6 +133,7 @@ fn buildBoardEkRa8d2(pb: *ws.PkgBuilder) void {
     const board_imps = &[_]Import{
         .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "ra8_ext_ic", .module = pb.depMod("ra8_ext_ic", "ra8_ext_ic") },
         .{ .name = "ra8_io", .module = pb.depMod("ra8_io", "ra8_io") },
         .{ .name = "fw_if_api", .module = pb.depMod("if", "fw_if_api") },
         .{ .name = "if_ra8_cgc", .module = pb.depMod("if_ra8_cgc", "if_ra8_cgc") },
@@ -152,6 +173,7 @@ fn buildRa8Io(pb: *ws.PkgBuilder) void {
         .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "fw_fs", .module = pb.depMod("fw_fs", "fw_fs") },
         .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "ra8_ext_ic", .module = pb.depMod("ra8_ext_ic", "ra8_ext_ic") },
         .{ .name = "fw_if", .module = pb.depMod("if", "fw_if") },
         .{ .name = "ra8_sdmmc_spi", .module = pb.depMod("ra8_sdmmc_spi", "ra8_sdmmc_spi") },
         .{ .name = "ra8_usb_pal", .module = pb.depMod("ra8_usb_pal", "ra8_usb_pal") },
@@ -342,6 +364,7 @@ fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
     const nsc_imps = &[_]Import{
         .{ .name = "fw_core", .module = fw_core_mod },
         .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "ra8_ext_ic", .module = pb.depMod("ra8_ext_ic", "ra8_ext_ic") },
         .{ .name = "ra8_io", .module = pb.depMod("ra8_io", "ra8_io") },
         .{ .name = "ra8_board_ek_ra8d2", .module = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2") },
         .{ .name = "ra8_net_pal", .module = pb.depMod("ra8_net_pal", "ra8_net_pal") },
@@ -429,6 +452,7 @@ fn buildRa8BleHost(pb: *ws.PkgBuilder) void {
         .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "fw_c6link", .module = pb.depMod("fw_c6link", "fw_c6link") },
         .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "ra8_ext_ic", .module = pb.depMod("ra8_ext_ic", "ra8_ext_ic") },
         .{ .name = "ra8_c6proto", .module = c6proto_dep.module("ra8_c6proto") },
         .{ .name = "tx_types", .module = c6proto_dep.module("tx_types") },
     };
@@ -539,6 +563,7 @@ fn buildRa8DisplayPal(pb: *ws.PkgBuilder) void {
     const imps = &[_]Import{
         .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "ra8_ext_ic", .module = pb.depMod("ra8_ext_ic", "ra8_ext_ic") },
         .{ .name = "ra8_board_ek_ra8d2", .module = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2") },
     };
     const opts = pb.b.addOptions();

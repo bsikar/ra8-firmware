@@ -341,6 +341,7 @@ const hal_opt_pkgs = [_][]const u8{
     "ra8_dfu",
     "ra8_dfu_device",
     "ra8_display_pal",
+    "ra8_ext_ic",
     "ra8_hal",
     "ra8_io",
     "ra8_mpu",

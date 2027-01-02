@@ -4,6 +4,7 @@
 
 pub const Ra8PdmAddr = usize;
 pub const ra8_pdm_base_addr: Ra8PdmAddr = 0x40256000;
+pub const ra8_pdm_ns_base_addr: Ra8PdmAddr = 0x50256000;
 
 pub const Ra8PdmFifo = u8;
 pub const ra8_pdm_fifo_depth: Ra8PdmFifo = 32;

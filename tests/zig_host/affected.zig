@@ -60,6 +60,7 @@ const full_prefixes = [_][]const u8{
     "build/",
     "libs/core/fw_core/",
     "libs/hal/ra8_hal/",
+    "libs/drivers/ra8_ext_ic/",
     "libs/core/if/",
 };
 

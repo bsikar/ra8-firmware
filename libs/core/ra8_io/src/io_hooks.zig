@@ -315,15 +315,15 @@ pub const SdhiHooks = struct {
     get_capacity: *const fn (*u32) u16 = defaultCap,
 
     fn defaultRead(lba: u32, buf: [*]u8, count: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sdcard_read_blocks(lba, buf, count);
+        if (comptime has_platform) return @import("ra8_ext_ic").abi.ra8_sdcard_read_blocks(lba, buf, count);
         return unboundHostFallback();
     }
     fn defaultWrite(lba: u32, buf: [*]const u8, count: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sdcard_write_blocks(lba, buf, count);
+        if (comptime has_platform) return @import("ra8_ext_ic").abi.ra8_sdcard_write_blocks(lba, buf, count);
         return unboundHostFallback();
     }
     fn defaultCap(out: *u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sdcard_get_capacity(out);
+        if (comptime has_platform) return @import("ra8_ext_ic").abi.ra8_sdcard_get_capacity(out);
         return unboundHostFallback();
     }
 };

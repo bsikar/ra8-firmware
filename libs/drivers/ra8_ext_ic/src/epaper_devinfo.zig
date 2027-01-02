@@ -5,7 +5,7 @@
 //! RA8FW-548). Built as its own object in libra8_hal.a (RA8FW-542) so an
 //! image links only the units it calls.
 
-const common = @import("hal_common.zig");
+const common = @import("common.zig");
 const devinfo = @import("internal/epaper_devinfo.zig");
 const val_ok = common.ok;
 const val_err_invalid_arg = common.err_invalid_arg;

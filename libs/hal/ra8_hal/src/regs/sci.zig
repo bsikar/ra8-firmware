@@ -4,15 +4,25 @@
 
 pub const Ra8SciBaseAddr = usize;
 pub const ra8_sci0_base_addr: Ra8SciBaseAddr = 0x40358000;
+pub const ra8_sci0_ns_base_addr: Ra8SciBaseAddr = 0x50358000;
 pub const ra8_sci1_base_addr: Ra8SciBaseAddr = 0x40358100;
+pub const ra8_sci1_ns_base_addr: Ra8SciBaseAddr = 0x50358100;
 pub const ra8_sci2_base_addr: Ra8SciBaseAddr = 0x40358200;
+pub const ra8_sci2_ns_base_addr: Ra8SciBaseAddr = 0x50358200;
 pub const ra8_sci3_base_addr: Ra8SciBaseAddr = 0x40358300;
+pub const ra8_sci3_ns_base_addr: Ra8SciBaseAddr = 0x50358300;
 pub const ra8_sci4_base_addr: Ra8SciBaseAddr = 0x40358400;
+pub const ra8_sci4_ns_base_addr: Ra8SciBaseAddr = 0x50358400;
 pub const ra8_sci5_base_addr: Ra8SciBaseAddr = 0x40358500;
+pub const ra8_sci5_ns_base_addr: Ra8SciBaseAddr = 0x50358500;
 pub const ra8_sci6_base_addr: Ra8SciBaseAddr = 0x40358600;
+pub const ra8_sci6_ns_base_addr: Ra8SciBaseAddr = 0x50358600;
 pub const ra8_sci7_base_addr: Ra8SciBaseAddr = 0x40358700;
+pub const ra8_sci7_ns_base_addr: Ra8SciBaseAddr = 0x50358700;
 pub const ra8_sci8_base_addr: Ra8SciBaseAddr = 0x40358800;
+pub const ra8_sci8_ns_base_addr: Ra8SciBaseAddr = 0x50358800;
 pub const ra8_sci9_base_addr: Ra8SciBaseAddr = 0x40358900;
+pub const ra8_sci9_ns_base_addr: Ra8SciBaseAddr = 0x50358900;
 
 pub const Ra8SciLimits = u16;
 pub const ra8_sci_channel_count: Ra8SciLimits = 10;

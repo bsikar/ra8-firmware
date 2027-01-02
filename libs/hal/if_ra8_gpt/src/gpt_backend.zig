@@ -162,9 +162,11 @@ pub const MmioGptBackend = struct {
     const off_gtst: usize = 0x34;
     const off_gtcnt: usize = 0x48;
     const off_gtccra: usize = 0x4C;
+    const off_gtccrb: usize = 0x50;
     const off_gtccrc: usize = 0x54;
     const off_gtpr: usize = 0x64;
     const off_gticasr: usize = 0x20;
+    const off_gticbsr: usize = 0x28;
 
     fn addr(self: *const MmioGptBackend, ch: u8, off: usize) usize {
         return self.base + @as(usize, ch) * self.stride + off;
@@ -179,7 +181,8 @@ pub const MmioGptBackend = struct {
             fn f(p: *anyopaque, ch: u8, cfg: *const hal.gpt.Cfg) u16 {
                 const s: *MmioGptBackend = @ptrCast(@alignCast(p));
                 s.bus.write32(s.addr(ch, off_gtpr), cfg.period);
-                s.bus.write32(s.addr(ch, off_gtcr), if (cfg.auto_start) 1 else 0);
+                const md: u32 = @as(u32, cfg.mode) << 16;
+                s.bus.write32(s.addr(ch, off_gtcr), md | (if (cfg.auto_start) @as(u32, 1) else 0));
                 return Err.ok;
             }
         }.f,
@@ -239,17 +242,19 @@ pub const MmioGptBackend = struct {
             }
         }.f,
         .capture_configure = struct {
-            fn f(p: *anyopaque, ch: u8, _: u8, source_mask: u32) u16 {
+            fn f(p: *anyopaque, ch: u8, ccr: u8, source_mask: u32) u16 {
                 const s: *MmioGptBackend = @ptrCast(@alignCast(p));
-                s.bus.write32(s.addr(ch, off_gticasr), source_mask);
+                const off: usize = if (ccr == 1) off_gticbsr else off_gticasr;
+                s.bus.write32(s.addr(ch, off), source_mask);
                 return Err.ok;
             }
         }.f,
         .capture_read = struct {
-            fn f(p: *anyopaque, ch: u8, _: u8, out_counts: ?*u32) u16 {
+            fn f(p: *anyopaque, ch: u8, ccr: u8, out_counts: ?*u32) u16 {
                 const out = out_counts orelse return Err.invalid_arg;
                 const s: *MmioGptBackend = @ptrCast(@alignCast(p));
-                out.* = s.bus.read32(s.addr(ch, off_gtccra));
+                const off: usize = if (ccr == 1) off_gtccrb else off_gtccra;
+                out.* = s.bus.read32(s.addr(ch, off));
                 return Err.ok;
             }
         }.f,

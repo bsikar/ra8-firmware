@@ -5,7 +5,19 @@
 //! oversampling (RA8FW-1530).
 
 const common = @import("../hal_common.zig");
+const dmac = @import("dmac.zig");
+const periph_dma = @import("../internal/periph_dma.zig");
 const adc = @import("../internal/adc.zig");
+
+const DmaHw = struct {
+    pub fn writePeriph32(_: DmaHw, addr: usize, val: u32) void {
+        common.AbsMmio.write32(.{}, addr, val);
+    }
+    pub fn configureAndStartDmac(_: DmaHw, plan: periph_dma.TransferPlan) u16 {
+        const cfg = periph_dma.toDmacConfig(plan);
+        return dmac.ra8_dmac_any_start_triggered(plan.dmac_channel, &cfg, plan.elc_event);
+    }
+};
 
 const tag = "ADC";
 
@@ -99,4 +111,48 @@ pub fn ra8_adc_set_compare_window(channel: u8, low: u16, high: u16) u16 {
 
 pub fn ra8_adc_set_oversampling(channel: u8, mode: u8) u16 {
     return adc.setOversampling(Hw{}, Ops{}, channel, mode);
+}
+
+pub fn planScanGroupDma(group: u8, dmac_channel: u8, dst_addr: usize, sample_count: u16) ?periph_dma.TransferPlan {
+    if (group >= adc.scan_groups) return null;
+    return periph_dma.buildPlan(.adc16h_scan, dmac_channel, dst_addr, sample_count) catch null;
+}
+
+/// Opt-in DMAC0/DMAC1-backed ADC16H scan group acquisition via `periph_dma`.
+/// Arms DMAC channel (`0..7` DMAC0, `8..15` DMAC1) for 16-bit transfers from
+/// ADC16H result registers (`0x4033_8300`) and starts scan group `group`.
+pub fn ra8_adc_start_group_dma(group: u8, dmac_channel: u8, dst: ?[*]u16, sample_count: u16) u16 {
+    const out = dst orelse {
+        common.logError(tag, "dst must not be nullptr");
+        return common.err_null_ptr;
+    };
+    const plan = planScanGroupDma(group, dmac_channel, @intFromPtr(out), sample_count) orelse {
+        return common.err_invalid_arg;
+    };
+    const dma_err = periph_dma.startTransfer(DmaHw{}, plan);
+    if (dma_err != common.ok) return dma_err;
+    const grp_err = adc.startGroup(Hw{}, group);
+    if (grp_err != common.ok) {
+        _ = dmac.ra8_dmac_any_stop(dmac_channel);
+    }
+    return grp_err;
+}
+
+pub fn ra8_adc_stop_group_dma(group: u8, dmac_channel: u8) u16 {
+    const grp_err = adc.stopGroup(Hw{}, group);
+    const dma_err = dmac.ra8_dmac_any_stop(dmac_channel);
+    return if (grp_err != common.ok) grp_err else dma_err;
+}
+
+test "adc DMA planner maps ADC16H scan groups onto DMAC0/1 halfword transfers" {
+    const std = @import("std");
+    const plan = planScanGroupDma(0, 15, 0x2200_3000, 8).?;
+    try std.testing.expectEqual(@as(usize, 0x4033_8300), plan.src_addr);
+    try std.testing.expectEqual(@as(usize, 0x2200_3000), plan.dst_addr);
+    try std.testing.expectEqual(periph_dma.TransferSize.halfword, plan.size);
+    try std.testing.expectEqual(@as(u16, 8), plan.count);
+    try std.testing.expectEqual(@as(u8, 15), plan.dmac_channel);
+
+    try std.testing.expectEqual(@as(?periph_dma.TransferPlan, null), planScanGroupDma(adc.scan_groups, 0, 0x2200_3000, 8));
+    try std.testing.expectEqual(@as(?periph_dma.TransferPlan, null), planScanGroupDma(0, 0, 0x2200_3001, 8));
 }

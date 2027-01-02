@@ -12,9 +12,10 @@ const Ra8SdcardCfg = extern struct { instance: u8 = 0, bus_width: u8 = 0 };
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const sdhi_demo = @import("sdhi_demo.zig");
 
-const ra8_sdcard_init = hal.abi.ra8_sdcard_init;
+const ra8_sdcard_init = ext_ic.abi.ra8_sdcard_init;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_log_init = core.log.init;
 const ra8_sdhi_get_status = hal.direct.ra8_sdhi_get_status;

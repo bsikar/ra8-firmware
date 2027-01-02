@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const common = @import("hal_common.zig");
+const common = @import("common.zig");
 const t = @import("internal/touch.zig");
 
 const tag = "TOUCH";
@@ -28,9 +28,7 @@ comptime {
 }
 
 inline fn ra8_icu_configure_irq_pin(_p0: u8, _p1: *const IcuCfg) u16 {
-    const target = @import("direct/icu.zig").ra8_icu_configure_irq_pin;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+    return @import("ra8_hal").direct.ra8_icu_configure_irq_pin(_p0, _p1);
 }
 
 const State = struct {

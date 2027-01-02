@@ -12,7 +12,7 @@ const mocks = @import("ra8_test_mocks");
 const c6_model = @import("ra8_c6_model");
 const fw_err = fw_core.err;
 const ble_nimble = @import("c6_ble_nimble_core");
-const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const npl_host = @import("nimble_npl_host.zig");
 
 comptime {
@@ -329,13 +329,13 @@ test "c6_ble_nimble guards and unbound post-reset contract" {
     try std.testing.expect(!ble_nimble.c6_ble_nimble_bind_link(&lcfg));
 
     // Unbound state after reset refuses ra8_ble operations cleanly.
-    const bcfg = hal.ble.Config{ .use_external_osc = 0, .deep_sleep_enable = 0 };
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_open(&bcfg));
-    try std.testing.expectEqual(errCode(fw_err.not_initialized), hal.abi.ra8_ble_dispatch());
+    const bcfg = ext_ic.ble.Config{ .use_external_osc = 0, .deep_sleep_enable = 0 };
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_open(&bcfg));
+    try std.testing.expectEqual(errCode(fw_err.not_initialized), ext_ic.abi.ra8_ble_dispatch());
     var cap_len: u16 = 99;
-    _ = hal.ble.ra8_ble_test_tx_capture(&cap_len);
+    _ = ext_ic.ble.ra8_ble_test_tx_capture(&cap_len);
     try std.testing.expectEqual(@as(u16, 0), cap_len);
-    try std.testing.expectEqual(errCode(fw_err.ok), hal.abi.ra8_ble_close());
+    try std.testing.expectEqual(errCode(fw_err.ok), ext_ic.abi.ra8_ble_close());
 }
 
 // MC/DC: exercises static NimBLE SRAM allocator alloc/grow/shrink/coalesce/oom bounds.

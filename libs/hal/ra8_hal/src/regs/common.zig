@@ -88,3 +88,17 @@ pub inline fn assertRa8d2Map(comptime dev: Ra8Device, comptime feature: []const 
         @compileError(feature ++ " is RA8D2/RA8P1-only and invalid on RA8E1/RA4T1");
     }
 }
+
+/// IDAU bit[28]=1 offset separating Secure (`0x40xx_xxxx`) and Non-secure
+/// (`0x50xx_xxxx`) peripheral register aliases.
+pub const ra8_periph_ns_alias_offset: usize = 0x1000_0000;
+
+/// Return the Non-secure IDAU alias (`+0x1000_0000`) of a Secure peripheral address.
+pub inline fn ra8_periph_ns_addr(secure_addr: usize) usize {
+    return secure_addr | ra8_periph_ns_alias_offset;
+}
+
+/// Select the Secure or Non-secure alias of a peripheral base address.
+pub inline fn ra8_periph_base(secure_addr: usize, ns: bool) usize {
+    return if (ns) ra8_periph_ns_addr(secure_addr) else secure_addr;
+}

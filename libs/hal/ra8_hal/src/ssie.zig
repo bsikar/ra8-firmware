@@ -5,7 +5,19 @@
 //!. Owns g_ssie_runtime shared with ssie_stream.
 
 const common = @import("hal_common.zig");
+const dmac = @import("direct/dmac.zig");
+const periph_dma = @import("internal/periph_dma.zig");
 const ssie = @import("internal/ssie.zig");
+
+const DmaHw = struct {
+    pub fn writePeriph32(_: DmaHw, addr: usize, val: u32) void {
+        common.AbsMmio.write32(.{}, addr, val);
+    }
+    pub fn configureAndStartDmac(_: DmaHw, plan: periph_dma.TransferPlan) u16 {
+        const cfg = periph_dma.toDmacConfig(plan);
+        return dmac.ra8_dmac_any_start_triggered(plan.dmac_channel, &cfg, plan.elc_event);
+    }
+};
 
 const tag = "SSIE";
 
@@ -108,4 +120,69 @@ pub fn ra8_ssie_enter_stop(channel: u8) u16 {
 pub fn ra8_ssie_exit_stop(channel: u8) u16 {
     if (channel >= ssie.channel_count) return ssie.invalid_arg;
     return common.ra8_mstp_enable(ssie.mstp_table[channel]);
+}
+
+pub fn planDma(channel: u8, is_tx: bool, dmac_channel: u8, buf_addr: usize, samples: u16) ?periph_dma.TransferPlan {
+    const ep: periph_dma.Peripheral = switch (channel) {
+        0 => if (is_tx) .ssie0_tx else .ssie0_rx,
+        1 => if (is_tx) .ssie1_tx else .ssie1_rx,
+        else => return null,
+    };
+    return periph_dma.buildPlan(ep, dmac_channel, buf_addr, samples) catch null;
+}
+
+/// Opt-in DMAC0/DMAC1-backed SSIE TX FIFO transfer via `periph_dma` (`SSIFTDR`).
+pub fn ra8_ssie_start_tx_dma(channel: u8, dmac_channel: u8, src: ?[*]const u32, samples: u16) u16 {
+    const buf = src orelse {
+        common.logError(tag, "src must not be nullptr");
+        return common.err_null_ptr;
+    };
+    const plan = planDma(channel, true, dmac_channel, @intFromPtr(buf), samples) orelse return ssie.invalid_arg;
+    const rc = periph_dma.startTransfer(DmaHw{}, plan);
+    if (rc == ssie.ok) {
+        ra8_ssie_runtime[channel].tx_dma_channel = dmac_channel;
+        ra8_ssie_runtime[channel].dma_attached = true;
+    }
+    return rc;
+}
+
+/// Opt-in DMAC0/DMAC1-backed SSIE RX FIFO transfer via `periph_dma` (`SSIFRDR`).
+pub fn ra8_ssie_start_rx_dma(channel: u8, dmac_channel: u8, dst: ?[*]u32, samples: u16) u16 {
+    const buf = dst orelse {
+        common.logError(tag, "dst must not be nullptr");
+        return common.err_null_ptr;
+    };
+    const plan = planDma(channel, false, dmac_channel, @intFromPtr(buf), samples) orelse return ssie.invalid_arg;
+    const rc = periph_dma.startTransfer(DmaHw{}, plan);
+    if (rc == ssie.ok) {
+        ra8_ssie_runtime[channel].rx_dma_channel = dmac_channel;
+        ra8_ssie_runtime[channel].dma_attached = true;
+    }
+    return rc;
+}
+
+pub fn ra8_ssie_stop_dma(dmac_channel: u8) u16 {
+    return dmac.ra8_dmac_any_stop(dmac_channel);
+}
+
+test "ssie DMA planner maps SSIE0/1 TX/RX FIFOs and ELC events onto DMAC0/1" {
+    const std = @import("std");
+    const tx0 = planDma(0, true, 3, 0x2200_4000, 128).?;
+    try std.testing.expectEqual(@as(usize, 0x4025_D018), tx0.dst_addr);
+    try std.testing.expectEqual(@as(u16, 0x0B3), tx0.elc_event);
+    try std.testing.expect(tx0.src_increment and !tx0.dst_increment);
+
+    const rx0 = planDma(0, false, 4, 0x2200_4400, 128).?;
+    try std.testing.expectEqual(@as(usize, 0x4025_D01C), rx0.src_addr);
+    try std.testing.expectEqual(@as(u16, 0x0B4), rx0.elc_event);
+
+    const tx1 = planDma(1, true, 9, 0x2200_4800, 64).?;
+    try std.testing.expectEqual(@as(usize, 0x4025_D118), tx1.dst_addr);
+    try std.testing.expectEqual(@as(u16, 0x0B9), tx1.elc_event);
+
+    const rx1 = planDma(1, false, 14, 0x2200_4C00, 64).?;
+    try std.testing.expectEqual(@as(usize, 0x4025_D11C), rx1.src_addr);
+    try std.testing.expectEqual(@as(u16, 0x0B9), rx1.elc_event);
+
+    try std.testing.expectEqual(@as(?periph_dma.TransferPlan, null), planDma(2, true, 0, 0x2200_4000, 64));
 }

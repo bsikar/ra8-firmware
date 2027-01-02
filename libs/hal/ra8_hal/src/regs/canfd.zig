@@ -4,7 +4,9 @@
 
 pub const Ra8CanfdAddr = usize;
 pub const ra8_canfd0_base_addr: Ra8CanfdAddr = 0x40380000;
+pub const ra8_canfd0_ns_base_addr: Ra8CanfdAddr = 0x50380000;
 pub const ra8_canfd1_base_addr: Ra8CanfdAddr = 0x40382000;
+pub const ra8_canfd1_ns_base_addr: Ra8CanfdAddr = 0x50382000;
 
 pub const Ra8CanfdLimits = u8;
 pub const ra8_canfd_instance_count: Ra8CanfdLimits = 2;

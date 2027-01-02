@@ -4,6 +4,7 @@
 
 pub const Ra8AdcBAddr = usize;
 pub const ra8_adc_b_base_addr: Ra8AdcBAddr = 0x40338000;
+pub const ra8_adc_b_ns_base_addr: Ra8AdcBAddr = 0x50338000;
 
 pub const Ra8AdcBLimits = u8;
 pub const ra8_adc_b_unit_count: Ra8AdcBLimits = 2;

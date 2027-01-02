@@ -1,6 +1,7 @@
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 
 const ra8_touch_irq_pin_unset: u8 = 32;
 
@@ -70,7 +71,7 @@ fn tdPollPoints(out_x: *u16, out_y: *u16) u8 {
     var i: u32 = 0;
     while (i < td_poll_max and seen == 0) : (i += 1) {
         var got: u8 = 0;
-        if (hal.abi.ra8_touch_read(&pts, td_max_points, &got) == core.err.ok and got >= 1) {
+        if (ext_ic.abi.ra8_touch_read(&pts, td_max_points, &got) == core.err.ok and got >= 1) {
             out_x.* = pts[0].x;
             out_y.* = pts[0].y;
             seen = got;

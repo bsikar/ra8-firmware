@@ -6,8 +6,11 @@
 
 pub const Ra8FaciAddr = usize;
 pub const ra8_faci_base_addr: Ra8FaciAddr = 0x407F_E000;
+pub const ra8_faci_ns_base_addr: Ra8FaciAddr = 0x507F_E000;
 pub const ra8_faci_cmd_addr: Ra8FaciAddr = 0x407E_0000;
+pub const ra8_faci_cmd_ns_addr: Ra8FaciAddr = 0x507E_0000;
 pub const ra8_faci_fcu_code_base_addr: Ra8FaciAddr = 0x4010_0000;
+pub const ra8_faci_fcu_code_ns_base_addr: Ra8FaciAddr = 0x5010_0000;
 
 pub const off_fastat: usize = 0x0010;
 pub const off_faeint: usize = 0x0014;

@@ -2,8 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Canonical Zig register package for all RA8 SoC peripherals.
 
-const ext = @import("ra8_ext");
-
 pub const common = @import("common.zig");
 pub const device_map = @import("device_map.zig");
 pub const adc12 = @import("adc12.zig");
@@ -18,6 +16,7 @@ pub const sci_classic = @import("sci_classic.zig");
 pub const tcm = @import("tcm.zig");
 pub const tfu = @import("tfu.zig");
 pub const acmphs = @import("acmphs.zig");
+pub const acmplp = @import("acmplp.zig");
 pub const adc_b = @import("adc_b.zig");
 pub const agt = @import("agt.zig");
 pub const bkup = @import("bkup.zig");
@@ -29,6 +28,7 @@ pub const cgc = @import("cgc.zig");
 pub const cnecc = @import("cnecc.zig");
 pub const crc = @import("crc.zig");
 pub const dac_b = @import("dac_b.zig");
+pub const dac12 = @import("dac12.zig");
 pub const dlm = @import("dlm.zig");
 pub const dmac = @import("dmac.zig");
 pub const doc = @import("doc.zig");
@@ -39,7 +39,6 @@ pub const elc = @import("elc.zig");
 pub const etha = @import("etha.zig");
 pub const ether = @import("ether.zig");
 pub const flash = @import("flash.zig");
-pub const fuelgauge_max17048 = ext.fuelgauge_max17048;
 pub const glcdc = @import("glcdc.zig");
 pub const gpt = @import("gpt.zig");
 pub const i2c = @import("i2c.zig");
@@ -62,7 +61,9 @@ pub const pdg = @import("pdg.zig");
 pub const pdm = @import("pdm.zig");
 pub const pfs = @import("pfs.zig");
 pub const poeg = @import("poeg.zig");
+pub const cpscu = @import("cpscu.zig");
 pub const port = @import("port.zig");
+pub const pscu = @import("pscu.zig");
 pub const reset = @import("reset.zig");
 pub const rmac = @import("rmac.zig");
 pub const rsip = @import("rsip.zig");
@@ -75,7 +76,6 @@ pub const spi = @import("spi.zig");
 pub const sram = @import("sram.zig");
 pub const ssie = @import("ssie.zig");
 pub const system = @import("system.zig");
-pub const touch_gt911 = ext.touch_gt911;
 pub const tsn = @import("tsn.zig");
 pub const ulpt = @import("ulpt.zig");
 pub const usb = @import("usb.zig");
@@ -111,9 +111,53 @@ test "channel bounds return null for out-of-range channels" {
 }
 
 test "NS IDAU alias constants preserve +0x1000_0000 offset" {
-    try std.testing.expectEqual(soc.mstp.ra8_mstp_base_addr + 0x1000_0000, soc.mstp.ra8_mstp_ns_base_addr);
-    try std.testing.expectEqual(soc.sdhi.ra8_sdhi0_base_addr + 0x1000_0000, soc.sdhi.ra8_sdhi0_ns_base_addr);
-    try std.testing.expectEqual(soc.usb.ra8_usb_fs0_base_addr + 0x1000_0000, soc.usb.ra8_usb_fs0_ns_base_addr);
+    const ns_off = soc.common.ra8_periph_ns_alias_offset;
+    try std.testing.expectEqual(@as(usize, 0x1000_0000), ns_off);
+    try std.testing.expectEqual(soc.acmphs.ra8_acmphs0_base_addr + ns_off, soc.acmphs.ra8_acmphs0_ns_base_addr);
+    try std.testing.expectEqual(soc.adc_b.ra8_adc_b_base_addr + ns_off, soc.adc_b.ra8_adc_b_ns_base_addr);
+    try std.testing.expectEqual(soc.agt.ra8_agt0_base_addr + ns_off, soc.agt.ra8_agt0_ns_base_addr);
+    try std.testing.expectEqual(soc.bkup.ra8_bkup_base_addr + ns_off, soc.bkup.ra8_bkup_ns_base_addr);
+    try std.testing.expectEqual(soc.bus.ra8_bus_base_addr + ns_off, soc.bus.ra8_bus_ns_base_addr);
+    try std.testing.expectEqual(soc.cac.ra8_cac_base_addr + ns_off, soc.cac.ra8_cac_ns_base_addr);
+    try std.testing.expectEqual(soc.canfd.ra8_canfd0_base_addr + ns_off, soc.canfd.ra8_canfd0_ns_base_addr);
+    try std.testing.expectEqual(soc.crc.ra8_crc_base_addr + ns_off, soc.crc.ra8_crc_ns_base_addr);
+    try std.testing.expectEqual(soc.dac_b.ra8_dac_b0_base_addr + ns_off, soc.dac_b.ra8_dac_b0_ns_base_addr);
+    try std.testing.expectEqual(soc.dmac.ra8_dmac0_base_addr + ns_off, soc.dmac.ra8_dmac0_ns_base_addr);
+    try std.testing.expectEqual(soc.doc.ra8_doc_base_addr + ns_off, soc.doc.ra8_doc_ns_base_addr);
+    try std.testing.expectEqual(soc.dtc.ra8_dtc_base_addr + ns_off, soc.dtc.ra8_dtc_ns_base_addr);
+    try std.testing.expectEqual(soc.elc.ra8_elc_base_addr + ns_off, soc.elc.ra8_elc_ns_base_addr);
+    try std.testing.expectEqual(soc.ether.ra8_etha0_base_addr + ns_off, soc.ether.ra8_etha0_ns_base_addr);
+    try std.testing.expectEqual(soc.glcdc.ra8_glcdc_base_addr + ns_off, soc.glcdc.ra8_glcdc_ns_base_addr);
+    try std.testing.expectEqual(soc.gpt.ra8_gpt0_base_addr + ns_off, soc.gpt.ra8_gpt0_ns_base_addr);
+    try std.testing.expectEqual(soc.i2c.ra8_i2c0_base_addr + ns_off, soc.i2c.ra8_i2c0_ns_base_addr);
+    try std.testing.expectEqual(soc.i3c.ra8_i3c0_base_addr + ns_off, soc.i3c.ra8_i3c0_ns_base_addr);
+    try std.testing.expectEqual(soc.icu.ra8_icu_base_addr + ns_off, soc.icu.ra8_icu_ns_base_addr);
+    try std.testing.expectEqual(soc.ipc.ra8_ipc_base_addr + ns_off, soc.ipc.ra8_ipc_ns_base_addr);
+    try std.testing.expectEqual(soc.iwdt.ra8_iwdt_base_addr + ns_off, soc.iwdt.ra8_iwdt_ns_base_addr);
+    try std.testing.expectEqual(soc.lpm.ra8_lpm_sysc_base_addr + ns_off, soc.lpm.ra8_lpm_sysc_ns_base_addr);
+    try std.testing.expectEqual(soc.lvd.ra8_lvd_sysc_base_addr + ns_off, soc.lvd.ra8_lvd_sysc_ns_base_addr);
+    try std.testing.expectEqual(soc.mstp.ra8_mstp_base_addr + ns_off, soc.mstp.ra8_mstp_ns_base_addr);
+    try std.testing.expectEqual(soc.npu.ra8_npu_base_addr + ns_off, soc.npu.ra8_npu_ns_base_addr);
+    try std.testing.expectEqual(soc.ospi.ra8_xspi0_base_addr + ns_off, soc.ospi.ra8_xspi0_ns_base_addr);
+    try std.testing.expectEqual(soc.pdm.ra8_pdm_base_addr + ns_off, soc.pdm.ra8_pdm_ns_base_addr);
+    try std.testing.expectEqual(soc.pfs.ra8_pfs_base_addr + ns_off, soc.pfs.ra8_pfs_ns_base_addr);
+    try std.testing.expectEqual(soc.poeg.ra8_poeg0_base_addr + ns_off, soc.poeg.ra8_poeg0_ns_base_addr);
+    try std.testing.expectEqual(soc.port.ra8_port0_base_addr + ns_off, soc.port.ra8_port0_ns_base_addr);
+    try std.testing.expectEqual(soc.reset.ra8_reset_sysc_base_addr + ns_off, soc.reset.ra8_reset_sysc_ns_base_addr);
+    try std.testing.expectEqual(soc.rtc.ra8_rtc_base_addr + ns_off, soc.rtc.ra8_rtc_ns_base_addr);
+    try std.testing.expectEqual(soc.sci.ra8_sci0_base_addr + ns_off, soc.sci.ra8_sci0_ns_base_addr);
+    try std.testing.expectEqual(soc.sdhi.ra8_sdhi0_base_addr + ns_off, soc.sdhi.ra8_sdhi0_ns_base_addr);
+    try std.testing.expectEqual(soc.sdramc.ra8_sdramc_base_addr + ns_off, soc.sdramc.ra8_sdramc_ns_base_addr);
+    try std.testing.expectEqual(soc.spi.ra8_spi0_base_addr + ns_off, soc.spi.ra8_spi0_ns_base_addr);
+    try std.testing.expectEqual(soc.ssie.ra8_ssie0_base_addr + ns_off, soc.ssie.ra8_ssie0_ns_base_addr);
+    try std.testing.expectEqual(soc.system.ra8_system_base_addr + ns_off, soc.system.ra8_system_ns_base_addr);
+    try std.testing.expectEqual(soc.tsn.ra8_tsn_ctrl_base_addr + ns_off, soc.tsn.ra8_tsn_ctrl_ns_base_addr);
+    try std.testing.expectEqual(soc.ulpt.ra8_ulpt0_base_addr + ns_off, soc.ulpt.ra8_ulpt0_ns_base_addr);
+    try std.testing.expectEqual(soc.usb.ra8_usb_fs0_base_addr + ns_off, soc.usb.ra8_usb_fs0_ns_base_addr);
+    try std.testing.expectEqual(soc.wdt.ra8_wdt0_base_addr + ns_off, soc.wdt.ra8_wdt0_ns_base_addr);
+    // PSCU & CPSCU canonical tests
+    std.testing.refAllDecls(soc.pscu);
+    std.testing.refAllDecls(soc.cpscu);
 }
 
 test "CRC union and GWCA descriptors preserve expected ABI sizes" {
@@ -173,7 +217,6 @@ test "ra8_regs extern structs and zero-arg MMIO pointers uphold ABI invariants" 
         soc.etha,
         soc.ether,
         soc.flash,
-        soc.fuelgauge_max17048,
         soc.glcdc,
         soc.gpt,
         soc.i2c,
@@ -196,7 +239,9 @@ test "ra8_regs extern structs and zero-arg MMIO pointers uphold ABI invariants" 
         soc.pdm,
         soc.pfs,
         soc.poeg,
+        soc.cpscu,
         soc.port,
+        soc.pscu,
         soc.reset,
         soc.rmac,
         soc.rsip.offsets,
@@ -210,7 +255,6 @@ test "ra8_regs extern structs and zero-arg MMIO pointers uphold ABI invariants" 
         soc.sram,
         soc.ssie,
         soc.system,
-        soc.touch_gt911,
         soc.tsn,
         soc.ulpt,
         soc.usb,

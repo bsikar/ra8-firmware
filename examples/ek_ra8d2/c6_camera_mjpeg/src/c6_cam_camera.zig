@@ -7,7 +7,7 @@
 
 const core = @import("fw_core");
 const board = @import("ra8_board");
-const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const ov5640 = @import("fw_ov5640");
 const camera = @import("fw_camera");
 const cam = @import("example_helpers").c6_cam_types;
@@ -223,7 +223,7 @@ fn bringUpSensor() u16 {
     }
     if (err == ok) {
         const cfg = sensorCeuConfig();
-        err = hal.abi.fw_camera_ov5640_open(&source, &source_state, &sensor, ra8_ov5640_mode_vga_jpeg, &cfg);
+        err = ext_ic.abi.fw_camera_ov5640_open(&source, &source_state, &sensor, ra8_ov5640_mode_vga_jpeg, &cfg);
         sensor_streaming = (err == ok);
     }
     return err;

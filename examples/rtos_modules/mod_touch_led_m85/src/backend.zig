@@ -7,7 +7,7 @@
 //! plus a 64x64 ARGB8888 region shadow buffer.
 
 const std = @import("std");
-const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const board = @import("ra8_board");
 const app_api = @import("app_resident").api;
 
@@ -156,7 +156,7 @@ fn backendClose(_: *anyopaque, _: *const kernel.Caller, _: u32) Status {
 fn backendTouch(_: *anyopaque, _: *const kernel.Caller, event: *abi.TouchEvent) Status {
     var pts: [1]TouchPoint = .{.{}};
     var got: u8 = 0;
-    if (hal.abi.ra8_touch_read(&pts, 1, &got) != ok) return .io_error;
+    if (ext_ic.abi.ra8_touch_read(&pts, 1, &got) != ok) return .io_error;
     if (got == 0) return .no_event;
     event.* = .{
         .kind = .press,

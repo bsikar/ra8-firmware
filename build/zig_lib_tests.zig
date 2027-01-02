@@ -80,6 +80,7 @@ pub const zig_only_test_deps = [_][]const u8{
     "fw_touch_cal",
     "ra8_devcfg",
     "ra8_display_pal",
+    "ra8_ext_ic",
     "ra8_sdfont",
     "ra8_sdmmc_spi",
     "ra8_usb_core",

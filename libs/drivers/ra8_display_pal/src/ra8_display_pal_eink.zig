@@ -17,7 +17,7 @@ const tag = "ra8_display_pal_eink";
 // C the backend leans on
 
 const log = @import("fw_core").log;
-const hal_abi = @import("ra8_hal").abi;
+const ext_abi = @import("ra8_ext_ic").abi;
 const ra8_log_emit_error = log.emitError;
 const ra8_log_emit_info = log.emitInfo;
 
@@ -39,17 +39,17 @@ comptime {
     std.debug.assert(@backingInt(PixelFormat.bpp4) == 2);
 }
 
-const ra8_epaper_init = hal_abi.ra8_epaper_init;
+const ra8_epaper_init = ext_abi.ra8_epaper_init;
 fn ra8_epaper_image_bytes(area: *const EpaperArea, pf: u8, out_bytes: *usize) u16 {
-    return hal_abi.ra8_epaper_image_bytes(area, pf, out_bytes);
+    return ext_abi.ra8_epaper_image_bytes(area, pf, out_bytes);
 }
 fn ra8_epaper_load_image(area: *const EpaperArea, buf: []const u8, pf: u8, endian: u8) u16 {
-    return hal_abi.ra8_epaper_load_image(area, buf.ptr, buf.len, pf, endian);
+    return ext_abi.ra8_epaper_load_image(area, buf.ptr, buf.len, pf, endian);
 }
 fn ra8_epaper_display_area(area: *const EpaperArea, waveform: u8) u16 {
-    return hal_abi.ra8_epaper_display_area(area, waveform);
+    return ext_abi.ra8_epaper_display_area(area, waveform);
 }
-const ra8_epaper_sleep = hal_abi.ra8_epaper_sleep;
+const ra8_epaper_sleep = ext_abi.ra8_epaper_sleep;
 
 /// little-endian e-paper format.
 const endian_little: u8 = 0;

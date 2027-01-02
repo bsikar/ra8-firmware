@@ -4,6 +4,7 @@
 
 pub const Ra8RtcAddr = usize;
 pub const ra8_rtc_base_addr: Ra8RtcAddr = 0x40202000;
+pub const ra8_rtc_ns_base_addr: Ra8RtcAddr = 0x50202000;
 
 pub const RRtcRegs = extern struct {
     R64CNT: u8,

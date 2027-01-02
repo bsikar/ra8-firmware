@@ -5,8 +5,7 @@
 
 const std = @import("std");
 const fw_core = @import("fw_core");
-const hal = @import("ra8_hal");
-const regs = @import("ra8_regs");
+const ext_ic = @import("ra8_ext_ic");
 const fw_err = fw_core.err;
 
 const TouchPoint = extern struct {
@@ -43,22 +42,22 @@ fn packLe16(v: u16, out: []u8) void {
 }
 
 fn buildPoint(buf: []u8, track: u8, x: u16, y: u16, size: u16) void {
-    buf[regs.touch_gt911.ra8_touch_gt911_point_off_track] = track;
-    packLe16(x, buf[regs.touch_gt911.ra8_touch_gt911_point_off_x_lsb..][0..2]);
-    packLe16(y, buf[regs.touch_gt911.ra8_touch_gt911_point_off_y_lsb..][0..2]);
-    packLe16(size, buf[regs.touch_gt911.ra8_touch_gt911_point_off_size_lsb..][0..2]);
-    buf[regs.touch_gt911.ra8_touch_gt911_point_off_reserved] = 0;
+    buf[ext_ic.regs.touch_gt911.ra8_touch_gt911_point_off_track] = track;
+    packLe16(x, buf[ext_ic.regs.touch_gt911.ra8_touch_gt911_point_off_x_lsb..][0..2]);
+    packLe16(y, buf[ext_ic.regs.touch_gt911.ra8_touch_gt911_point_off_y_lsb..][0..2]);
+    packLe16(size, buf[ext_ic.regs.touch_gt911.ra8_touch_gt911_point_off_size_lsb..][0..2]);
+    buf[ext_ic.regs.touch_gt911.ra8_touch_gt911_point_off_reserved] = 0;
 }
 
 test "ra8_touch_test_decode: single point" {
-    var raw: [regs.touch_gt911.ra8_touch_gt911_point_bytes]u8 = @splat(0);
+    var raw: [ext_ic.regs.touch_gt911.ra8_touch_gt911_point_bytes]u8 = @splat(0);
     buildPoint(&raw, test_track_zero, test_x_one, test_y_one, test_pressure_one);
 
     var pts: [t_point_cap]TouchPoint = undefined;
     var got: u8 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_touch_test_decode(&raw, 1, &pts, test_max_points_default, &got),
+        ext_ic.abi.ra8_touch_test_decode(&raw, 1, &pts, test_max_points_default, &got),
     );
     try std.testing.expectEqual(@as(u8, 1), got);
     try std.testing.expectEqual(test_track_zero, pts[0].track_id);
@@ -68,8 +67,8 @@ test "ra8_touch_test_decode: single point" {
 }
 
 test "ra8_touch_test_decode: three points" {
-    var raw: [regs.touch_gt911.ra8_touch_gt911_point_bytes * 3]u8 = @splat(0);
-    const stride = regs.touch_gt911.ra8_touch_gt911_point_bytes;
+    var raw: [ext_ic.regs.touch_gt911.ra8_touch_gt911_point_bytes * 3]u8 = @splat(0);
+    const stride = ext_ic.regs.touch_gt911.ra8_touch_gt911_point_bytes;
     buildPoint(raw[0 * stride ..][0..stride], test_track_zero, test_x_one, test_y_one, test_pressure_one);
     buildPoint(raw[1 * stride ..][0..stride], test_track_one, test_x_two, test_y_two, test_pressure_two);
     buildPoint(raw[2 * stride ..][0..stride], test_track_two, test_x_three, test_y_three, test_pressure_one);
@@ -78,7 +77,7 @@ test "ra8_touch_test_decode: three points" {
     var got: u8 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_touch_test_decode(&raw, 3, &pts, test_max_points_default, &got),
+        ext_ic.abi.ra8_touch_test_decode(&raw, 3, &pts, test_max_points_default, &got),
     );
     try std.testing.expectEqual(@as(u8, 3), got);
     try std.testing.expectEqual(test_x_one, pts[0].x);
@@ -88,7 +87,7 @@ test "ra8_touch_test_decode: three points" {
 }
 
 test "ra8_touch_test_decode: five points (max)" {
-    const stride = regs.touch_gt911.ra8_touch_gt911_point_bytes;
+    const stride = ext_ic.regs.touch_gt911.ra8_touch_gt911_point_bytes;
     var raw: [stride * t_point_cap]u8 = @splat(0);
     for (0..t_point_cap) |i| {
         const idx: u8 = @intCast(i);
@@ -105,7 +104,7 @@ test "ra8_touch_test_decode: five points (max)" {
     var got: u8 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_touch_test_decode(&raw, 5, &pts, test_max_points_default, &got),
+        ext_ic.abi.ra8_touch_test_decode(&raw, 5, &pts, test_max_points_default, &got),
     );
     try std.testing.expectEqual(@as(u8, 5), got);
     for (0..t_point_cap) |i| {
@@ -114,7 +113,7 @@ test "ra8_touch_test_decode: five points (max)" {
 }
 
 test "ra8_touch_test_decode: input > max_count clamps" {
-    const stride = regs.touch_gt911.ra8_touch_gt911_point_bytes;
+    const stride = ext_ic.regs.touch_gt911.ra8_touch_gt911_point_bytes;
     var raw: [stride * 3]u8 = @splat(0);
     for (0..3) |i| {
         const idx: u8 = @intCast(i);
@@ -129,12 +128,12 @@ test "ra8_touch_test_decode: input > max_count clamps" {
 
     var pts: [2]TouchPoint = undefined;
     var got: u8 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_touch_test_decode(&raw, 3, &pts, 2, &got));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_touch_test_decode(&raw, 3, &pts, 2, &got));
     try std.testing.expectEqual(@as(u8, 2), got);
 }
 
 test "ra8_touch_test_decode: input > hw max clamps to 5" {
-    const stride = regs.touch_gt911.ra8_touch_gt911_point_bytes;
+    const stride = ext_ic.regs.touch_gt911.ra8_touch_gt911_point_bytes;
     var raw: [stride * test_decode_hw_over]u8 = @splat(0);
     for (0..test_decode_hw_over) |i| {
         const idx: u8 = @intCast(i);
@@ -151,24 +150,24 @@ test "ra8_touch_test_decode: input > hw max clamps to 5" {
     var got: u8 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_touch_test_decode(&raw, test_decode_hw_over, &pts, test_decode_hw_over, &got),
+        ext_ic.abi.ra8_touch_test_decode(&raw, test_decode_hw_over, &pts, test_decode_hw_over, &got),
     );
-    try std.testing.expectEqual(regs.touch_gt911.ra8_touch_gt911_max_points, got);
+    try std.testing.expectEqual(ext_ic.regs.touch_gt911.ra8_touch_gt911_max_points, got);
 }
 
 test "ra8_touch_test_decode: max_count == 0 rejected" {
-    var raw: [regs.touch_gt911.ra8_touch_gt911_point_bytes]u8 = @splat(0);
+    var raw: [ext_ic.regs.touch_gt911.ra8_touch_gt911_point_bytes]u8 = @splat(0);
     var pts: [1]TouchPoint = undefined;
     var got: u8 = 3;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_touch_test_decode(&raw, 1, &pts, 0, &got));
+    try std.testing.expectEqual(fw_err.invalid_arg, ext_ic.abi.ra8_touch_test_decode(&raw, 1, &pts, 0, &got));
     try std.testing.expectEqual(@as(u8, 0), got);
 }
 
 test "ra8_touch_test_decode: NULL args rejected" {
-    var raw: [regs.touch_gt911.ra8_touch_gt911_point_bytes]u8 = @splat(0);
+    var raw: [ext_ic.regs.touch_gt911.ra8_touch_gt911_point_bytes]u8 = @splat(0);
     var pts: [1]TouchPoint = undefined;
     var got: u8 = 0;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_touch_test_decode(null, 1, &pts, 1, &got));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_touch_test_decode(&raw, 1, null, 1, &got));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_touch_test_decode(&raw, 1, &pts, 1, null));
+    try std.testing.expectEqual(fw_err.null_ptr, ext_ic.abi.ra8_touch_test_decode(null, 1, &pts, 1, &got));
+    try std.testing.expectEqual(fw_err.null_ptr, ext_ic.abi.ra8_touch_test_decode(&raw, 1, null, 1, &got));
+    try std.testing.expectEqual(fw_err.null_ptr, ext_ic.abi.ra8_touch_test_decode(&raw, 1, &pts, 1, null));
 }

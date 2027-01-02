@@ -114,6 +114,7 @@ pub const CoreHalBundle = struct {
             exe.root_module.addImport("fw_core", self.zig_archives.fw_core_mod);
             exe.root_module.addImport("ra8_board_ek_ra8d2", self.zig_archives.ra8_board_ek_ra8d2_mod);
             exe.root_module.addImport("ra8_hal", self.zig_archives.ra8_hal_mod);
+            exe.root_module.addImport("ra8_ext_ic", self.zig_archives.ra8_ext_ic_mod);
             exe.root_module.addImport("ra8_test_mocks", self.ra8_test_mocks_mod);
         }
         exe.root_module.linkSystemLibrary("m", .{});
@@ -132,6 +133,7 @@ pub const CoreHalBundle = struct {
             exe.root_module.addImport("fw_core", self.zig_archives.fw_core_mod);
             exe.root_module.addImport("ra8_board_ek_ra8d2", self.zig_archives.ra8_board_ek_ra8d2_mod);
             exe.root_module.addImport("ra8_hal", self.zig_archives.ra8_hal_mod);
+            exe.root_module.addImport("ra8_ext_ic", self.zig_archives.ra8_ext_ic_mod);
             exe.root_module.addImport("ra8_test_mocks", self.ra8_test_mocks_mod);
         }
         exe.root_module.linkSystemLibrary("m", .{});

@@ -4,13 +4,19 @@
 
 pub const Ra8DmacAddr = usize;
 pub const ra8_dmac0_base_addr: Ra8DmacAddr = 0x4000A000;
+pub const ra8_dmac0_ns_base_addr: Ra8DmacAddr = 0x5000A000;
 pub const ra8_dmac1_base_addr: Ra8DmacAddr = 0x4000A400; // CPU1 DMAC1 channels 8..15 (RA8FW-2471)
+pub const ra8_dmac1_ns_base_addr: Ra8DmacAddr = 0x5000A400;
 pub const ra8_dma_base_addr: Ra8DmacAddr = 0x4000A800;
+pub const ra8_dma_ns_base_addr: Ra8DmacAddr = 0x5000A800;
 pub const ra8_dma1_base_addr: Ra8DmacAddr = 0x4000A880; // CPU1 R_DMA1 shared control (RA8FW-2471)
+pub const ra8_dma1_ns_base_addr: Ra8DmacAddr = 0x5000A880;
 pub const ra8_dma1_delsr_base_addr: Ra8DmacAddr = 0x4000C2A0; // CPU1 DELSR8..15 in R_ICU
+pub const ra8_dma1_delsr_ns_base_addr: Ra8DmacAddr = 0x5000C2A0;
 /// DMAC Event Link Setting Registers (DELSR0..7) live in R_ICU at
 /// 0x4000_6000 + 0x6280 = 0x4000_C280 (HUM R01UH1065EJ Ch 14.2), not R_DMA + 0x80.
 pub const ra8_dma_delsr_base_addr: Ra8DmacAddr = 0x4000C280;
+pub const ra8_dma_delsr_ns_base_addr: Ra8DmacAddr = 0x5000C280;
 
 pub const Ra8DmacLimits = u8;
 pub const ra8_dmac_channel_count: Ra8DmacLimits = 8;

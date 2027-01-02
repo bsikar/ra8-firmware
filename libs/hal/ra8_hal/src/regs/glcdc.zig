@@ -4,10 +4,15 @@
 
 pub const Ra8DisplayAddr = usize;
 pub const ra8_glcdc_base_addr: Ra8DisplayAddr = 0x40342000;
+pub const ra8_glcdc_ns_base_addr: Ra8DisplayAddr = 0x50342000;
 pub const ra8_mipi_dsi_base_addr: Ra8DisplayAddr = 0x40346000;
+pub const ra8_mipi_dsi_ns_base_addr: Ra8DisplayAddr = 0x50346000;
 pub const ra8_mipi_phy_base_addr: Ra8DisplayAddr = 0x40346C00;
+pub const ra8_mipi_phy_ns_base_addr: Ra8DisplayAddr = 0x50346C00;
 pub const ra8_mipi_csi_base_addr: Ra8DisplayAddr = 0x40347000;
+pub const ra8_mipi_csi_ns_base_addr: Ra8DisplayAddr = 0x50347000;
 pub const ra8_ceu_base_addr: Ra8DisplayAddr = 0x40348000;
+pub const ra8_ceu_ns_base_addr: Ra8DisplayAddr = 0x50348000;
 
 pub const Ra8GlcdcBlockOff = u16;
 pub const ra8_glcdc_off_gr1_clut0: Ra8GlcdcBlockOff = 0x0000;

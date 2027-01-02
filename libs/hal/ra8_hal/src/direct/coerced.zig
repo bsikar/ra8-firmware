@@ -11,8 +11,6 @@ const canfd_frame = @import("canfd_frame.zig");
 const cgc = @import("cgc.zig");
 const dac_b = @import("dac_b.zig");
 const dmac = @import("dmac.zig");
-const ether_phy = @import("ether_phy.zig");
-const fuelgauge = @import("fuelgauge.zig");
 const glcdc = @import("glcdc.zig");
 const glcdc_gamma = @import("glcdc_gamma.zig");
 const glcdc_layer = @import("glcdc_layer.zig");
@@ -59,7 +57,6 @@ const wdt_subs = @import("wdt_subs.zig");
 const xspi_events = @import("xspi_events.zig");
 const drw_mve = @import("drw_mve.zig");
 const drw_mve_blit = @import("drw_mve_blit.zig");
-const epaper_geom = @import("epaper_geom.zig");
 const eth_gwca_recv = @import("eth_gwca_recv.zig");
 const eth_gwca_rx = @import("eth_gwca_rx.zig");
 const eth_gwca_send = @import("eth_gwca_send.zig");
@@ -225,15 +222,6 @@ pub inline fn ra8_canfd_transmit(channel: u8, f: anytype) u16 {
 pub inline fn ra8_canfd_receive(channel: u8, out: anytype) u16 {
     return canfd_frame.ra8_canfd_receive(channel, coerceArg(@typeInfo(@TypeOf(canfd_frame.ra8_canfd_receive)).@"fn".param_types[1].?, out));
 }
-pub inline fn ra8_fuelgauge_open(handle: anytype, cfg: anytype) u16 {
-    return fuelgauge.ra8_fuelgauge_open(coerceArg(@typeInfo(@TypeOf(fuelgauge.ra8_fuelgauge_open)).@"fn".param_types[0].?, handle), coerceArg(@typeInfo(@TypeOf(fuelgauge.ra8_fuelgauge_open)).@"fn".param_types[1].?, cfg));
-}
-pub inline fn ra8_fuelgauge_read(handle: anytype, out: anytype) u16 {
-    return fuelgauge.ra8_fuelgauge_read(coerceArg(@typeInfo(@TypeOf(fuelgauge.ra8_fuelgauge_read)).@"fn".param_types[0].?, handle), coerceArg(@typeInfo(@TypeOf(fuelgauge.ra8_fuelgauge_read)).@"fn".param_types[1].?, out));
-}
-pub inline fn ra8_fuelgauge_close(handle: anytype) u16 {
-    return fuelgauge.ra8_fuelgauge_close(coerceArg(@typeInfo(@TypeOf(fuelgauge.ra8_fuelgauge_close)).@"fn".param_types[0].?, handle));
-}
 pub inline fn ra8_glcdc_set_layer2(cfg: anytype) u16 {
     return glcdc_layer.ra8_glcdc_set_layer2(coerceArg(@typeInfo(@TypeOf(glcdc_layer.ra8_glcdc_set_layer2)).@"fn".param_types[0].?, cfg));
 }
@@ -317,12 +305,6 @@ pub inline fn ra8_dmac_attach_half_complete_handler(channel: u8, f: anytype, ctx
 }
 pub inline fn ra8_dmac_attach_callback(channel: u8, f: anytype, ctx: ?*anyopaque) u16 {
     return dmac.ra8_dmac_attach_callback(channel, coerceArg(@typeInfo(@TypeOf(dmac.ra8_dmac_attach_callback)).@"fn".param_types[1].?, f), ctx);
-}
-pub inline fn ra8_ether_phy_open(cfg: anytype) u16 {
-    return ether_phy.ra8_ether_phy_open(coerceArg(@typeInfo(@TypeOf(ether_phy.ra8_ether_phy_open)).@"fn".param_types[0].?, cfg));
-}
-pub inline fn ra8_ether_phy_link_status_get(out: anytype) u16 {
-    return ether_phy.ra8_ether_phy_link_status_get(coerceArg(@typeInfo(@TypeOf(ether_phy.ra8_ether_phy_link_status_get)).@"fn".param_types[0].?, out));
 }
 pub inline fn ra8_glcdc_init(cfg: anytype) u16 {
     return glcdc.ra8_glcdc_init(coerceArg(@typeInfo(@TypeOf(glcdc.ra8_glcdc_init)).@"fn".param_types[0].?, cfg));
@@ -431,24 +413,6 @@ pub inline fn ra8_drw_mve_convert_rect_to_rgb565(conv: anytype) u16 {
 }
 pub inline fn ra8_drw_mve_blit_band(blit: anytype) u16 {
     return drw_mve_blit.ra8_drw_mve_blit_band(coerceArg(@typeInfo(@TypeOf(drw_mve_blit.ra8_drw_mve_blit_band)).@"fn".param_types[0].?, blit));
-}
-pub inline fn ra8_epaper_image_bytes(area: anytype, pf: u8, out_bytes: ?*usize) u16 {
-    return epaper_geom.ra8_epaper_image_bytes(coerceArg(@typeInfo(@TypeOf(epaper_geom.ra8_epaper_image_bytes)).@"fn".param_types[0].?, area), pf, out_bytes);
-}
-pub inline fn ra8_epaper_area_is_aligned(area: anytype, pf: u8) bool {
-    return epaper_geom.ra8_epaper_area_is_aligned(coerceArg(@typeInfo(@TypeOf(epaper_geom.ra8_epaper_area_is_aligned)).@"fn".param_types[0].?, area), pf);
-}
-pub inline fn ra8_epaper_align_area(area: anytype, pf: u8, panel_width: u16) u16 {
-    return epaper_geom.ra8_epaper_align_area(coerceArg(@typeInfo(@TypeOf(epaper_geom.ra8_epaper_align_area)).@"fn".param_types[0].?, area), pf, panel_width);
-}
-pub inline fn ra8_epaper_waveform_cfg_for_lut(lut_version: anytype, out_cfg: anytype) u16 {
-    return epaper_geom.ra8_epaper_waveform_cfg_for_lut(coerceArg(@typeInfo(@TypeOf(epaper_geom.ra8_epaper_waveform_cfg_for_lut)).@"fn".param_types[0].?, lut_version), coerceArg(@typeInfo(@TypeOf(epaper_geom.ra8_epaper_waveform_cfg_for_lut)).@"fn".param_types[1].?, out_cfg));
-}
-pub inline fn ra8_epaper_validate_cfg(cfg: anytype) u16 {
-    return epaper_geom.ra8_epaper_validate_cfg(coerceArg(@typeInfo(@TypeOf(epaper_geom.ra8_epaper_validate_cfg)).@"fn".param_types[0].?, cfg));
-}
-pub inline fn ra8_epaper_geometry_agrees(info: anytype, cfg: anytype) bool {
-    return epaper_geom.ra8_epaper_geometry_agrees(coerceArg(@typeInfo(@TypeOf(epaper_geom.ra8_epaper_geometry_agrees)).@"fn".param_types[0].?, info), coerceArg(@typeInfo(@TypeOf(epaper_geom.ra8_epaper_geometry_agrees)).@"fn".param_types[1].?, cfg));
 }
 pub inline fn ra8_eth_gwca_default_recv(state: anytype, out_frame: ?[*]u8, out_capacity: u32, out_len: ?*u32) u16 {
     return eth_gwca_recv.ra8_eth_gwca_default_recv(coerceArg(@typeInfo(@TypeOf(eth_gwca_recv.ra8_eth_gwca_default_recv)).@"fn".param_types[0].?, state), out_frame, out_capacity, out_len);

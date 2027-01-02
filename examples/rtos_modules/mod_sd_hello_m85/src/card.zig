@@ -9,7 +9,7 @@
 const std = @import("std");
 const fs = @import("fw_fs");
 const board = @import("ra8_board");
-const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 
 /// The files the build installs under arm/ (RA8FW-479, RA8FW-837).
 pub const hello_name = "mod_hello_m33.fwapp";
@@ -57,13 +57,13 @@ pub const Fail = error{ pins, card, mount, open, size, read, header };
 fn readBlocks(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     _ = ctx;
     const first = std.math.cast(u32, lba) orelse return err_out_of_range;
-    return hal.abi.ra8_sdcard_read_blocks(first, buf, count);
+    return ext_ic.abi.ra8_sdcard_read_blocks(first, buf, count);
 }
 
 fn writeBlocks(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     _ = ctx;
     const first = std.math.cast(u32, lba) orelse return err_out_of_range;
-    return hal.abi.ra8_sdcard_write_blocks(first, buf, count);
+    return ext_ic.abi.ra8_sdcard_write_blocks(first, buf, count);
 }
 
 fn capacity(ctx: ?*anyopaque, out_blocks: ?*u64, out_size: ?*u32) callconv(.c) u16 {
@@ -71,7 +71,7 @@ fn capacity(ctx: ?*anyopaque, out_blocks: ?*u64, out_size: ?*u32) callconv(.c) u
     const blocks_out = out_blocks orelse return err_invalid_arg;
     const size_out = out_size orelse return err_invalid_arg;
     var blocks: u32 = 0;
-    const err = hal.abi.ra8_sdcard_get_capacity(&blocks);
+    const err = ext_ic.abi.ra8_sdcard_get_capacity(&blocks);
     if (err != ok) return err;
     blocks_out.* = blocks;
     size_out.* = block_bytes;
@@ -103,7 +103,7 @@ fn openCard() Fail!?*anyopaque {
     if (mounted) |mount| return mount;
     if (board.pins.sdhiInit() != ok) return error.pins;
     const cfg = SdCfg{ .instance = sdhi_instance, .bus_width = bus_width_4bit };
-    if (hal.abi.ra8_sdcard_init(&cfg) != ok) return error.card;
+    if (ext_ic.abi.ra8_sdcard_init(&cfg) != ok) return error.card;
     var mount: ?*anyopaque = null;
     if (fs.abi.ra8_fs_mount(@ptrCast(&backend), @ptrCast(&mount)) != ok) return error.mount;
     mounted = mount;

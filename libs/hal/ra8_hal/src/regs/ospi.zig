@@ -4,8 +4,11 @@
 
 pub const Ra8XspiAddr = usize;
 pub const ra8_xspi0_base_addr: Ra8XspiAddr = 0x40268000;
+pub const ra8_xspi0_ns_base_addr: Ra8XspiAddr = 0x50268000;
 pub const ra8_xspi1_base_addr: Ra8XspiAddr = 0x40268400;
+pub const ra8_xspi1_ns_base_addr: Ra8XspiAddr = 0x50268400;
 pub const ra8_dotf_base_addr: Ra8XspiAddr = 0x40268800;
+pub const ra8_dotf_ns_base_addr: Ra8XspiAddr = 0x50268800;
 pub const ra8_xspi_stride: Ra8XspiAddr = 0x400;
 
 pub const Ra8XspiLimits = u8;

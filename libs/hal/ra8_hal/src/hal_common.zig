@@ -10,10 +10,26 @@ const builtin = @import("builtin");
 const root = @This();
 
 pub const mmio = @import("internal/mmio_bus.zig");
+pub const periph_alias = @import("internal/periph_alias.zig");
+pub const periph_ns_alias: bool = @hasDecl(hal_options, "periph_ns_alias") and hal_options.periph_ns_alias;
+
 pub const MmioBus = mmio.MmioBus;
-pub const AbsMmio = mmio.AbsMmio;
-pub const FixedMmio = mmio.FixedMmio;
-pub const OffsetMmio = mmio.OffsetMmio;
+pub const AbsMmio = mmio.NsAbsMmio(periph_ns_alias);
+pub const SecureAbsMmio = mmio.AbsMmio;
+pub fn FixedMmio(comptime base: usize) type {
+    return mmio.NsFixedMmio(base, periph_ns_alias);
+}
+pub fn SecureFixedMmio(comptime base: usize) type {
+    return mmio.FixedMmio(base);
+}
+pub const OffsetMmio = mmio.NsOffsetMmio(periph_ns_alias);
+pub const SecureOffsetMmio = mmio.OffsetMmio;
+
+/// Resolve a peripheral MMIO address according to `ra8_hal_options.periph_ns_alias`,
+/// preserving Secure-only attribution registers and Cortex-M SCS unshifted.
+pub inline fn periphAddr(addr: usize) usize {
+    return periph_alias.resolve(addr, periph_ns_alias);
+}
 
 pub const ok: u16 = 0;
 pub const fail: u16 = 0x101;

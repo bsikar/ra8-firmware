@@ -4,6 +4,7 @@
 
 pub const Ra8NpuAddr = usize;
 pub const ra8_npu_base_addr: Ra8NpuAddr = 0x40140000;
+pub const ra8_npu_ns_base_addr: Ra8NpuAddr = 0x50140000;
 
 pub const Ra8NpuLayout = u32;
 pub const ra8_npu_window_bytes: Ra8NpuLayout = 0x1000;

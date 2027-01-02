@@ -5,6 +5,7 @@
 //! TrustZone security attribution register map (`RA8FW-2469`).
 
 pub const ra8_tcm_base_addr: usize = 0x4001_C800;
+pub const ra8_tcm_ns_base_addr: usize = 0x5001_C800;
 
 pub const off_tcmprcr: usize = 0x0000; // TCM register protection (key 0x78)
 pub const off_tcmwtcr: usize = 0x0004; // TCM wait-state control

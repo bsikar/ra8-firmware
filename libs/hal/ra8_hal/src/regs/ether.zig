@@ -4,14 +4,23 @@
 
 pub const Ra8EtherAddr = usize;
 pub const ra8_etha0_base_addr: Ra8EtherAddr = 0x403CA000;
+pub const ra8_etha0_ns_base_addr: Ra8EtherAddr = 0x503CA000;
 pub const ra8_etha1_base_addr: Ra8EtherAddr = 0x403CC000;
+pub const ra8_etha1_ns_base_addr: Ra8EtherAddr = 0x503CC000;
 pub const ra8_rmac0_base_addr: Ra8EtherAddr = 0x403CB000;
+pub const ra8_rmac0_ns_base_addr: Ra8EtherAddr = 0x503CB000;
 pub const ra8_rmac1_base_addr: Ra8EtherAddr = 0x403CD000;
+pub const ra8_rmac1_ns_base_addr: Ra8EtherAddr = 0x503CD000;
 pub const ra8_mfwd_base_addr: Ra8EtherAddr = 0x403C0000;
+pub const ra8_mfwd_ns_base_addr: Ra8EtherAddr = 0x503C0000;
 pub const ra8_coma_base_addr: Ra8EtherAddr = 0x403C9000;
+pub const ra8_coma_ns_base_addr: Ra8EtherAddr = 0x503C9000;
 pub const ra8_gptp_base_addr: Ra8EtherAddr = 0x403E0000;
+pub const ra8_gptp_ns_base_addr: Ra8EtherAddr = 0x503E0000;
 pub const ra8_eswm_base_addr: Ra8EtherAddr = 0x403C8000;
+pub const ra8_eswm_ns_base_addr: Ra8EtherAddr = 0x503C8000;
 pub const ra8_gwca0_base_addr: Ra8EtherAddr = 0x403CE000;
+pub const ra8_gwca0_ns_base_addr: Ra8EtherAddr = 0x503CE000;
 
 pub const Ra8ComaOffset = u16;
 pub const ra8_coma_off_ric: Ra8ComaOffset = 0x000;

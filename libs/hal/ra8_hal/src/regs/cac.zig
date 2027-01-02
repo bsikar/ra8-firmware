@@ -4,6 +4,7 @@
 
 pub const Ra8CacAddr = usize;
 pub const ra8_cac_base_addr: Ra8CacAddr = 0x40202400;
+pub const ra8_cac_ns_base_addr: Ra8CacAddr = 0x50202400;
 
 pub const RCacRegs = extern struct {
     CACR0: u8,

@@ -38,27 +38,27 @@ pub const HalOps = struct {
 
 fn defaultAttachEvent(fn_ptr: ?EventFn, ctx: ?*anyopaque) abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return @import("ra8_hal").abi.ra8_ble_attach_event_handler(@ptrCast(fn_ptr), ctx);
+    return @import("ra8_ext_ic").abi.ra8_ble_attach_event_handler(@ptrCast(fn_ptr), ctx);
 }
 
 fn defaultAttachAcl(fn_ptr: ?AclFn, ctx: ?*anyopaque) abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return @import("ra8_hal").abi.ra8_ble_attach_acl_handler(@ptrCast(fn_ptr), ctx);
+    return @import("ra8_ext_ic").abi.ra8_ble_attach_acl_handler(@ptrCast(fn_ptr), ctx);
 }
 
 fn defaultDispatch() abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return @import("ra8_hal").abi.ra8_ble_dispatch();
+    return @import("ra8_ext_ic").abi.ra8_ble_dispatch();
 }
 
 fn defaultSendCommand(opcode: u16, params: ?[*]const u8, params_len: u8) abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return @import("ra8_hal").abi.ra8_ble_hci_send_command(opcode, params, params_len);
+    return @import("ra8_ext_ic").abi.ra8_ble_hci_send_command(opcode, params, params_len);
 }
 
 fn defaultSendAcl(handle: u16, payload: ?[*]const u8, len: u16) abi.Ra8Err {
     if (comptime !ble_opts.link_hal_externs) return abi.ok;
-    return @import("ra8_hal").abi.ra8_ble_hci_send_acl_data(handle, payload, len);
+    return @import("ra8_ext_ic").abi.ra8_ble_hci_send_acl_data(handle, payload, len);
 }
 
 var hs_ops: HsOps = .{};

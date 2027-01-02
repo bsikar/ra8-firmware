@@ -12,6 +12,11 @@ pub const invalid_state: u16 = 0x104;
 pub const null_ptr: u16 = 0x504;
 
 pub const base_addr: usize = 0x4000_AC00;
+pub const dtc0_base_addr: usize = 0x4000_AC00;
+/// CPU1 DTC1 control register base (`RA8FW-2471`).
+pub const dtc1_base_addr: usize = 0x4000_AC80;
+pub const unit_count: u8 = 2;
+
 pub const off_cr: usize = 0x00; // DTCCR, u8
 const off_vbr: usize = 0x04; // DTCVBR, u32 (Non-secure alias)
 pub const off_st: usize = 0x0C; // DTCST, u8
@@ -23,6 +28,24 @@ const cr_rrs_enable: u8 = 0x18;
 const st_start: u8 = 0x01;
 /// MSTPA22, shared by DMAC0 and DTC0 (ra8_mstp keeps the ref count).
 pub const mstp_dmac0_dtc0: u16 = 22;
+/// MSTPA23, shared by DMAC1 and DTC1 (CPU1).
+pub const mstp_dmac1_dtc1: u16 = 23;
+
+pub fn baseAddrFor(unit: u8) ?usize {
+    return switch (unit) {
+        0 => dtc0_base_addr,
+        1 => dtc1_base_addr,
+        else => null,
+    };
+}
+
+pub fn mstpIdFor(unit: u8) ?u16 {
+    return switch (unit) {
+        0 => mstp_dmac0_dtc0,
+        1 => mstp_dmac1_dtc1,
+        else => null,
+    };
+}
 
 pub const ti_size: u32 = 16;
 pub const ti_align: usize = 16;
@@ -112,6 +135,7 @@ pub fn describe(ops: anytype, cfg_in: ?*const Cfg, ti_in: ?*Ti) u16 {
 }
 
 pub const State = struct {
+    unit: u8 = 0,
     handler: ?EventFn = null,
     ctx: ?*anyopaque = null,
     vector_base: ?*anyopaque = null,
@@ -120,7 +144,8 @@ pub const State = struct {
     /// drops secure writes to the Non-secure DTCVBR alias (HUM p 789).
     pub fn init(s: *State, regs: anytype, ops: anytype, base_in: ?*anyopaque) u16 {
         const base = base_in orelse return ops.nullPtr("vector_base must not be nullptr");
-        const e = ops.mstpEnable(mstp_dmac0_dtc0);
+        const mstp_id = mstpIdFor(s.unit) orelse return invalid_arg;
+        const e = ops.mstpEnable(mstp_id);
         if (e != ok) {
             ops.fail("dtc_init: mstp enable", e);
             return e;
@@ -135,12 +160,14 @@ pub const State = struct {
     }
 
     pub fn deinit(s: *State, regs: anytype, ops: anytype) u16 {
+        const unit = s.unit;
+        const mstp_id = mstpIdFor(unit) orelse return invalid_arg;
         regs.write8(off_st, 0);
         regs.write8(off_cr, 0);
         regs.write32(off_vbr, 0);
         regs.write32(off_vbr_sec, 0);
-        s.* = .{};
-        return ops.mstpDisable(mstp_dmac0_dtc0);
+        s.* = .{ .unit = unit };
+        return ops.mstpDisable(mstp_id);
     }
 
     /// Cleans the vector table so the engine sees entries written since init.
@@ -232,13 +259,23 @@ pub fn clearStatus(regs: anytype, mask: u16) u16 {
     return ok;
 }
 
-pub fn enterStop(regs: anytype, ops: anytype) u16 {
+pub fn enterStopUnit(regs: anytype, ops: anytype, unit: u8) u16 {
+    const mstp_id = mstpIdFor(unit) orelse return invalid_arg;
     regs.write8(off_st, 0);
-    return ops.mstpDisable(mstp_dmac0_dtc0);
+    return ops.mstpDisable(mstp_id);
+}
+
+pub fn exitStopUnit(ops: anytype, unit: u8) u16 {
+    const mstp_id = mstpIdFor(unit) orelse return invalid_arg;
+    return ops.mstpEnable(mstp_id);
+}
+
+pub fn enterStop(regs: anytype, ops: anytype) u16 {
+    return enterStopUnit(regs, ops, 0);
 }
 
 pub fn exitStop(ops: anytype) u16 {
-    return ops.mstpEnable(mstp_dmac0_dtc0);
+    return exitStopUnit(ops, 0);
 }
 
 const std = @import("std");
@@ -283,12 +320,18 @@ const Ops = struct {
     info: usize = 0,
     fail_err: u16 = 0,
 
+    last_enable_id: u16 = 0xFFFF,
+    last_disable_id: u16 = 0xFFFF,
+
     pub fn mstpEnable(self: *Ops, id: u16) u16 {
-        std.debug.assert(id == dtc.mstp_dmac0_dtc0);
+        std.debug.assert(id == dtc.mstp_dmac0_dtc0 or id == dtc.mstp_dmac1_dtc1);
+        self.last_enable_id = id;
         self.enabled += 1;
         return self.mstp_err;
     }
-    pub fn mstpDisable(self: *Ops, _: u16) u16 {
+    pub fn mstpDisable(self: *Ops, id: u16) u16 {
+        std.debug.assert(id == dtc.mstp_dmac0_dtc0 or id == dtc.mstp_dmac1_dtc1);
+        self.last_disable_id = id;
         self.disabled += 1;
         return 0x77;
     }
@@ -545,4 +588,48 @@ test "DTC enable, reconfigure, and bind fail closed when D-cache clean fails" {
     o.clean_fail_at = 1;
     try std.testing.expectEqual(dtc.null_ptr, s.bind(&o, 2, &c, &ti));
     try std.testing.expectEqual(@as(?u16, null), o.dtce);
+}
+
+test "CPU1 DTC1 resolves 0x4000_AC80 and MSTPA23 across init, bind, dispatch, stop, and deinit" {
+    try std.testing.expectEqual(@as(?usize, 0x4000_AC00), dtc.baseAddrFor(0));
+    try std.testing.expectEqual(@as(?usize, 0x4000_AC80), dtc.baseAddrFor(1));
+    try std.testing.expectEqual(@as(?usize, null), dtc.baseAddrFor(2));
+    try std.testing.expectEqual(@as(?u16, 22), dtc.mstpIdFor(0));
+    try std.testing.expectEqual(@as(?u16, 23), dtc.mstpIdFor(1));
+    try std.testing.expectEqual(@as(?u16, null), dtc.mstpIdFor(2));
+
+    var r = Regs{};
+    var o = Ops{};
+    var t = Table{};
+    var s = dtc.State{ .unit = 1 };
+    var ti: dtc.Ti = undefined;
+    const c = cfgOf(dtc.mode_normal, dtc.unit_word, 4, 0);
+
+    try std.testing.expectEqual(dtc.ok, s.init(&r, &o, &t));
+    try std.testing.expectEqual(dtc.mstp_dmac1_dtc1, o.last_enable_id);
+    try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&t))), r.r32(dtc.off_vbr));
+    try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&t))), r.r32(dtc.off_vbr_sec));
+
+    try std.testing.expectEqual(dtc.ok, s.bind(&o, 12, &c, &ti));
+    try std.testing.expectEqual(@as(?u16, 12), o.dtce);
+    try std.testing.expectEqual(dtc.ok, s.enable(&r, &o));
+    try std.testing.expectEqual(dtc.st_start, r.mem[dtc.off_st]);
+
+    var token: u8 = 0;
+    try std.testing.expectEqual(dtc.ok, s.attach(handler, &token));
+    r.write16(dtc.off_sts, 0x800C);
+    s.dispatch(&r);
+    try std.testing.expectEqual(@as(u16, 0x800C), seen_mask);
+    try std.testing.expectEqual(@as(?*anyopaque, &token), seen_ctx);
+
+    try std.testing.expectEqual(@as(u16, 0x77), dtc.enterStopUnit(&r, &o, 1));
+    try std.testing.expectEqual(dtc.mstp_dmac1_dtc1, o.last_disable_id);
+    try std.testing.expectEqual(dtc.ok, dtc.exitStopUnit(&o, 1));
+    try std.testing.expectEqual(dtc.mstp_dmac1_dtc1, o.last_enable_id);
+    try std.testing.expectEqual(dtc.invalid_arg, dtc.enterStopUnit(&r, &o, 2));
+    try std.testing.expectEqual(dtc.invalid_arg, dtc.exitStopUnit(&o, 2));
+
+    try std.testing.expectEqual(@as(u16, 0x77), s.deinit(&r, &o));
+    try std.testing.expectEqual(dtc.mstp_dmac1_dtc1, o.last_disable_id);
+    try std.testing.expectEqual(@as(u8, 1), s.unit);
 }

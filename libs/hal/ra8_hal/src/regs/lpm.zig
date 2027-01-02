@@ -4,7 +4,9 @@
 
 pub const Ra8LpmAddr = usize;
 pub const ra8_lpm_sysc_base_addr: Ra8LpmAddr = 0x4001E000;
+pub const ra8_lpm_sysc_ns_base_addr: Ra8LpmAddr = 0x5001E000;
 pub const ra8_lpm_icu_base_addr: Ra8LpmAddr = 0x4000C000;
+pub const ra8_lpm_icu_ns_base_addr: Ra8LpmAddr = 0x5000C000;
 
 pub const Ra8LpmOff = u16;
 pub const ra8_lpm_sbycr_off: Ra8LpmOff = 0x00C;

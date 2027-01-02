@@ -3,10 +3,32 @@
 //!
 //! Pure External Bus Controller (`BUS` / `BSC`) driver: CS0..CS7 configuration,
 //! bus priority arbitration, `BUSSAR`, and `BUSERRADD`/`BUSERRSTAT` diagnostics
-//! (`RA8FW-2470`).
+//! (`RA8FW-2470`, `RA8FW-2683`).
 
 const std = @import("std");
-const r = @import("ra8_regs").bus;
+const hal_options = @import("ra8_hal_options");
+const regs = @import("ra8_regs");
+const r = regs.bus;
+const device_map = regs.device_map;
+const periph_alias = @import("periph_alias.zig");
+const mmio_bus = @import("mmio_bus.zig");
+
+pub const active_device: device_map.Ra8Device = if (@hasDecl(hal_options, "mcu_variant"))
+    device_map.resolveDevice(hal_options.mcu_variant)
+else
+    .ra8d2;
+pub const periph_ns_alias: bool = hal_options.periph_ns_alias;
+
+pub fn baseAddrFor(dev: device_map.Ra8Device, ns: bool) usize {
+    return periph_alias.of(device_map.mapFor(dev).bus_base, ns);
+}
+
+pub const base_addr: usize = baseAddrFor(active_device, periph_ns_alias);
+pub const DefaultHw = mmio_bus.FixedMmio(base_addr);
+
+pub fn defaultHw() DefaultHw {
+    return .{};
+}
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
@@ -76,6 +98,26 @@ pub fn clearBusError(hw: anytype, master_idx: u8) u16 {
     return ok;
 }
 
+pub fn configureCsHw(cfg: CsConfig) u16 {
+    return configureCs(defaultHw(), cfg);
+}
+
+pub fn setSecurityAttributionHw(bussar: u32) void {
+    setSecurityAttribution(defaultHw(), bussar);
+}
+
+pub fn setArbitrationHw(master_idx: u8, priority_cfg: u16) u16 {
+    return setArbitration(defaultHw(), master_idx, priority_cfg);
+}
+
+pub fn readBusErrorHw(master_idx: u8, out: *BusError) u16 {
+    return readBusError(defaultHw(), master_idx, out);
+}
+
+pub fn clearBusErrorHw(master_idx: u8) u16 {
+    return clearBusError(defaultHw(), master_idx);
+}
+
 const MockHw = struct {
     mem8: [0x1000]u8 = @splat(0),
     mem16: [0x800]u16 = @splat(0),
@@ -123,4 +165,12 @@ test "bus/bsc CS0..CS7 config, arbitration, BUSSAR, and BUSERRADD/STAT" {
     try std.testing.expectEqual(ok, clearBusError(&hw, 2));
     try std.testing.expectEqual(ok, readBusError(&hw, 2, &be));
     try std.testing.expect(!be.occurred);
+}
+
+test "bus DefaultHw resolves device_map BUS base across all 4 MCUs and NS alias" {
+    inline for ([_]device_map.Ra8Device{ .ra8d2, .ra8p1, .ra8e1, .ra4t1 }) |dev| {
+        try std.testing.expectEqual(@as(usize, 0x4000_3000), baseAddrFor(dev, false));
+        try std.testing.expectEqual(@as(usize, 0x5000_3000), baseAddrFor(dev, true));
+    }
+    _ = defaultHw();
 }

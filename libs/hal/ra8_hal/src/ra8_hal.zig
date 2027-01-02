@@ -5,10 +5,21 @@
 
 const std = @import("std");
 const hal_common = @import("hal_common.zig");
+const err_api = @import("zig_api/error.zig");
 pub const Err = u16;
+pub const StatusCode = err_api.StatusCode;
+pub const codes = err_api.codes;
+pub const Error = err_api.Error;
+pub const toError = err_api.toError;
+pub const fromError = err_api.fromError;
+pub const check = err_api.check;
 
 pub const regs = @import("ra8_regs");
 pub const mmio = @import("internal/mmio_bus.zig");
+pub const periph_alias = @import("internal/periph_alias.zig");
+pub const tz_sar = @import("direct/tz_sar.zig");
+pub const pscu = tz_sar;
+pub const cpscu = tz_sar;
 
 pub const gpio = struct {
     const gp = @import("internal/gpio_pins.zig");
@@ -562,7 +573,6 @@ pub const eth = struct {
     pub const coma = eth_api.coma;
     pub const gptp = eth_api.gptp;
     pub const mfwd = eth_api.mfwd;
-    pub const rmacPhySpeedOk = eth_api.rmacPhySpeedOk;
     const impl = @import("internal/eth.zig");
     const rmac_impl = @import("internal/rmac.zig");
     const etha_impl = @import("internal/etha_life.zig");
@@ -612,30 +622,49 @@ pub const glcdc = struct {
 
 pub const pdm = struct {
     const impl = @import("internal/pdm.zig");
+    const unit = @import("pdm.zig");
     pub const Config = impl.Config;
+    pub const DataFn = impl.DataFn;
     pub const StreamFn = *const fn (ctx: ?*anyopaque, samples: [*]const i32, count: u32) void;
+    pub const init = unit.ra8_pdm_init;
+    pub const deinit = unit.ra8_pdm_deinit;
+    pub const configure = unit.ra8_pdm_configure;
+    pub const start = unit.ra8_pdm_start;
+    pub const readEnable = unit.ra8_pdm_read_enable;
+    pub const read = unit.ra8_pdm_read;
+    pub const streamEnable = unit.ra8_pdm_stream_enable;
+    pub const streamDisable = unit.ra8_pdm_stream_disable;
+    pub const stop = unit.ra8_pdm_stop;
 };
 
 pub const sau = struct {
     const impl = @import("internal/sau.zig");
+    const d_sau = @import("direct/sau.zig");
     pub const Region = impl.Region;
     pub const Cfg = impl.Cfg;
+    pub const configure = d_sau.ra8_sau_configure;
+    pub const setRegion = d_sau.ra8_sau_set_region;
+    pub const enable = d_sau.ra8_sau_enable;
+    pub const disable = d_sau.ra8_sau_disable;
+    pub const isEnabled = d_sau.ra8_sau_is_enabled;
+    pub const regionCount = d_sau.ra8_sau_region_count;
+    pub const bootMap = d_sau.ra8_sau_boot_map;
+    pub const applyBootMap = d_sau.ra8_sau_apply_boot_map;
 };
 
 pub const FakeMmioHooks = hal_common.FakeMmioHooks;
 pub const setFakeMmioHooks = hal_common.setFakeMmioHooks;
+pub const waitEval = hal_common.waitEval;
 
 pub const abi = @import("abi.zig");
 
 pub const bkup = @import("zig_api/bkup.zig");
-pub const ble = @import("zig_api/ble.zig");
 pub const bscan = @import("zig_api/bscan.zig");
 pub const cac = @import("zig_api/cac.zig");
 pub const cnecc = @import("zig_api/cnecc.zig");
 pub const dotf = @import("zig_api/dotf.zig");
 pub const drw = @import("zig_api/drw.zig");
 pub const dtc = @import("zig_api/dtc.zig");
-pub const epaper = @import("zig_api/epaper.zig");
 pub const eth_gwca = @import("zig_api/eth_gwca.zig");
 pub const etha = @import("zig_api/etha.zig");
 pub const flash = @import("zig_api/flash.zig");
@@ -647,6 +676,45 @@ pub const ipc = @import("zig_api/ipc.zig");
 pub const lpm = @import("zig_api/lpm.zig");
 pub const mipi = @import("zig_api/mipi.zig");
 pub const rsip = @import("zig_api/rsip.zig");
+
+pub const acmphs = @import("zig_api/acmphs.zig");
+pub const acmplp = regs.acmplp;
+pub const adc_b = adc;
+pub const agt = @import("zig_api/agt.zig");
+pub const canfd = @import("zig_api/canfd.zig");
+pub const ceu = @import("zig_api/ceu.zig");
+pub const cgc = @import("zig_api/cgc.zig");
+pub const crc = @import("zig_api/crc.zig");
+pub const dac_b = @import("zig_api/dac_b.zig");
+pub const dac12 = regs.dac12;
+pub const dlm = @import("zig_api/dlm.zig");
+pub const doc = @import("zig_api/doc.zig");
+pub const elc = @import("zig_api/elc.zig");
+pub const ether = @import("zig_api/ether.zig");
+pub const i3c_i2c = @import("zig_api/i3c_i2c.zig");
+pub const mipi_csi = @import("zig_api/mipi_csi.zig");
+pub const mipi_dsi = @import("zig_api/mipi_dsi.zig");
+pub const mipi_phy = @import("zig_api/mipi_phy.zig");
+pub const mpu = @import("zig_api/mpu.zig");
+pub const mrms = @import("zig_api/mrms.zig");
+pub const mstp = @import("zig_api/mstp.zig");
+pub const npu = @import("zig_api/npu.zig");
+pub const ospi = @import("zig_api/ospi.zig");
+pub const pdg = @import("zig_api/pdg.zig");
+pub const poeg = @import("zig_api/poeg.zig");
+pub const port = gpio;
+pub const reset = @import("zig_api/reset.zig");
+pub const rmac = @import("zig_api/rmac.zig");
+pub const rtc = @import("zig_api/rtc.zig");
+pub const sdramc = @import("zig_api/sdramc.zig");
+pub const sram = @import("zig_api/sram.zig");
+pub const system = @import("zig_api/system.zig");
+pub const pwr = system.pwr;
+pub const cache = system.cache;
+pub const prcr = system.prcr;
+pub const tsn = @import("zig_api/tsn.zig");
+pub const ulpt = @import("zig_api/ulpt.zig");
+pub const vreg = @import("zig_api/vreg.zig");
 
 pub const isr = struct {
     pub const init = abi.ra8_isr_init;
@@ -791,4 +859,71 @@ test "ra8_hal exposes typed convenience facades and default MMIO binders" {
     std.testing.refAllDecls(@import("direct/gpio_pins.zig"));
     std.testing.refAllDecls(@import("direct/gpio.zig"));
     std.testing.refAllDecls(@import("direct/gpt.zig"));
+}
+
+test "ra8_hal covers every on-chip ra8_regs domain and unifies Error" {
+    @setEvalBranchQuota(100_000);
+    const Self = @This();
+
+    inline for (@typeInfo(regs).@"struct".decl_names) |domain| {
+        const is_meta_or_ext =
+            std.mem.eql(u8, domain, "common") or
+            std.mem.eql(u8, domain, "device_map");
+        if (!is_meta_or_ext) {
+            try std.testing.expect(@hasDecl(Self, domain));
+        }
+    }
+
+    try toError(codes.ok);
+    try std.testing.expectError(error.NullPtr, toError(codes.null_ptr));
+    try std.testing.expectError(error.InvalidArg, toError(codes.invalid_arg));
+    try std.testing.expectEqual(codes.hw_timeout, fromError(error.HwTimeout));
+
+    std.testing.refAllDecls(err_api);
+    std.testing.refAllDecls(acmphs);
+    std.testing.refAllDecls(acmplp);
+    std.testing.refAllDecls(cpscu);
+    std.testing.refAllDecls(dac12);
+    std.testing.refAllDecls(pscu);
+    std.testing.refAllDecls(tz_sar);
+    std.testing.refAllDecls(agt);
+    std.testing.refAllDecls(bus);
+    std.testing.refAllDecls(canfd);
+    std.testing.refAllDecls(ceu);
+    std.testing.refAllDecls(cgc);
+    std.testing.refAllDecls(cpu_ocd);
+    std.testing.refAllDecls(crc);
+    std.testing.refAllDecls(dac_b);
+    std.testing.refAllDecls(dlm);
+    std.testing.refAllDecls(doc);
+    std.testing.refAllDecls(elc);
+    std.testing.refAllDecls(ether);
+    std.testing.refAllDecls(etherc0);
+    std.testing.refAllDecls(faci);
+    std.testing.refAllDecls(fcache);
+    std.testing.refAllDecls(i3c_i2c);
+    std.testing.refAllDecls(mipi_csi);
+    std.testing.refAllDecls(mipi_dsi);
+    std.testing.refAllDecls(mipi_phy);
+    std.testing.refAllDecls(mpu);
+    std.testing.refAllDecls(mrms);
+    std.testing.refAllDecls(mstp);
+    std.testing.refAllDecls(npu);
+    std.testing.refAllDecls(ospi);
+    std.testing.refAllDecls(pdg);
+    std.testing.refAllDecls(pdm);
+    std.testing.refAllDecls(poeg);
+    std.testing.refAllDecls(reset);
+    std.testing.refAllDecls(rmac);
+    std.testing.refAllDecls(rtc);
+    std.testing.refAllDecls(sau);
+    std.testing.refAllDecls(sci_classic);
+    std.testing.refAllDecls(adc12);
+    std.testing.refAllDecls(sdramc);
+    std.testing.refAllDecls(sram);
+    std.testing.refAllDecls(system);
+    std.testing.refAllDecls(tfu);
+    std.testing.refAllDecls(tsn);
+    std.testing.refAllDecls(ulpt);
+    std.testing.refAllDecls(vreg);
 }

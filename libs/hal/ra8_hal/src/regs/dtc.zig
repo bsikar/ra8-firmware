@@ -4,7 +4,9 @@
 
 pub const Ra8DtcAddr = usize;
 pub const ra8_dtc_base_addr: Ra8DtcAddr = 0x4000AC00;
+pub const ra8_dtc_ns_base_addr: Ra8DtcAddr = 0x5000AC00;
 pub const ra8_dtc1_base_addr: Ra8DtcAddr = 0x4000AC80; // CPU1 DTC1 (RA8FW-2471)
+pub const ra8_dtc1_ns_base_addr: Ra8DtcAddr = 0x5000AC80;
 pub const ra8_dtc_unit_count: u8 = 2;
 
 pub const Ra8DtcLayout = u8;
