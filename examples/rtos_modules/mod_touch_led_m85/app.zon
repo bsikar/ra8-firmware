@@ -1,0 +1,11 @@
+.{
+    .name = "mod_touch_led_m85",
+    .stack_bytes = 8192,
+    .description = "CPU0 (Cortex-M85) fw_rtos Module Manager touch-to-LED .fwapp demo",
+    .libs = .{ "ra8_board_ek_ra8d2", "ra8_io_bus" },
+    .zig_main_imports = .{
+        .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
+        .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
+    },
+    .fwapp_module = "mod_touch_led_m33",
+}

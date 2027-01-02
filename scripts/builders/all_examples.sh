@@ -4,7 +4,7 @@
 #
 # scripts/builders/all_examples.sh -- build every firmware configuration.
 #
-# Reads the canonical application/configuration matrix from ra8_apps.py,
+# Reads the canonical application/configuration matrix from ra8_dev.sh,
 # invokes `just apps::build <configuration>` from the repo root, captures
 # pass/fail per configuration, prints a summary, and fails on any error.
 #
@@ -38,7 +38,7 @@ case "${1:-}" in
       echo "usage: all_examples.sh [--selected <name>...|--selected0|--selftest]" >&2
       exit 2
     }
-    fw_app_batch_selftest "$REPO_ROOT/scripts/dev/ra8_apps.py"
+    fw_app_batch_selftest "$REPO_ROOT/scripts/dev/ra8_dev.sh"
     exit $?
     ;;
   --selected)
@@ -49,7 +49,7 @@ case "${1:-}" in
     selected_mode=1
     shift
     fw_app_batch_set_argv "$@"
-    fw_app_batch_resolve "$REPO_ROOT/scripts/dev/ra8_apps.py" || exit $?
+    fw_app_batch_resolve "$REPO_ROOT/scripts/dev/ra8_dev.sh" || exit $?
     fw_app_batch_require_census \
       "${#RA8_APP_BATCH_ITEMS[@]}" "${RA8_SELECTED_APP_FLOOR:-1}" || exit $?
     ;;
@@ -60,7 +60,7 @@ case "${1:-}" in
     }
     selected_mode=1
     fw_app_batch_read_nul || exit $?
-    fw_app_batch_resolve "$REPO_ROOT/scripts/dev/ra8_apps.py" || exit $?
+    fw_app_batch_resolve "$REPO_ROOT/scripts/dev/ra8_dev.sh" || exit $?
     fw_app_batch_require_census \
       "${#RA8_APP_BATCH_ITEMS[@]}" "${RA8_SELECTED_APP_FLOOR:-1}" || exit $?
     ;;

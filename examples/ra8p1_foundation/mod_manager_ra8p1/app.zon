@@ -1,0 +1,11 @@
+.{
+    .name = "mod_manager_ra8p1",
+    .board = "ra8p1",
+    .stack_bytes = 8192,
+    .description = "RA8P1 fw_rtos Module Manager loading signed mod_translate_m33 .fwapp from MRAM",
+    .zig_main_imports = .{
+        .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
+        .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
+    },
+    .fwapp_module = "mod_translate_m33",
+}

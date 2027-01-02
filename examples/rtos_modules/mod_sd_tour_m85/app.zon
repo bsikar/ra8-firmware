@@ -1,0 +1,10 @@
+.{
+    .name = "mod_sd_tour_m85",
+    .stack_bytes = 8192,
+    .description = "CPU0 (Cortex-M85) SD-loaded signed .fwapp fw_app_api_t syscall tour demo",
+    .libs = .{"fw_fs"},
+    .zig_main_imports = .{
+        .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
+        .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
+    },
+}

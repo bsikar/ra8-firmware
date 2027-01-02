@@ -1,0 +1,4 @@
+.{
+    .name = "rtos_fpu_context",
+    .description = "Cortex-M85 fw_rtos floating-point S0-S31 context preservation across PendSV switches",
+}

@@ -1,0 +1,9 @@
+.{
+    .name = "npu_vela_conv",
+    .board = "ra8p1",
+    .description = "RA8P1 Ethos-U55 Vela conv_int8 model execution vs TFLite Micro golden (R7KA8P1KFLCAC)",
+    .zig_main_imports = .{
+        .{ .name = "model", .path = "tools/vela/generated/ra8_npu_model_conv_int8_vela.zig" },
+        .{ .name = "golden", .path = "tools/vela/generated/conv_int8_vela_golden.zig" },
+    },
+}

@@ -1,0 +1,11 @@
+.{
+    .name = "mod_manager_cpu1",
+    .description = "CPU1 (Cortex-M33) fw_rtos Module Manager loading mod_hello_m33 from MRAM",
+    .cpu1_image = true,
+    .cpu1 = .{
+        .entry_source = "src/cpu1_main.zig",
+        .linker_script = "linker_script_cpu1.ld",
+        .rtos = true,
+        .txm_module = "mod_hello_m33",
+    },
+}

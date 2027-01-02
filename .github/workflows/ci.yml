@@ -341,7 +341,17 @@ jobs:
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
-      - run: ra8-ci build-examples-pr
+      - name: Build representative PR examples across all boards, dual-core, TrustZone, and RTOS modules
+        run: >-
+          /bin/bash -p scripts/builders/all_examples.sh --selected
+          ek_ra8d2::blink
+          ek_ra8d2::lcd_color_cycle
+          ek_ra8d2::cpu1_pingpong
+          ek_ra8d2::tz_nsc_cgc_usb
+          rtos_modules::mod_manager_m85
+          ra8p1_foundation::blink_ra8p1
+          fpb_ra8e1::blink_fpb_ra8e1
+          fpb_ra4t1::blink_fpb_ra4t1
 
   build-cross:
     needs: [plan]

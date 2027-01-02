@@ -1,0 +1,5 @@
+.{
+    .name = "mod_manager_m85",
+    .description = "CPU0 (Cortex-M85) fw_rtos Module Manager loading mod_hello_m33 from MRAM",
+    .txm_module = "mod_hello_m33",
+}
