@@ -53,20 +53,9 @@ const CdcCh9Action = enum(u8) {
     cdc_class = 9,
 };
 
-const Ra8UsbSetup = extern struct {
-    bm_request_type: u8 = 0,
-    b_request: u8 = 0,
-    w_value: u16 = 0,
-    w_index: u16 = 0,
-    w_length: u16 = 0,
-};
+const Ra8UsbSetup = hal.usb.Setup;
 
-const Ra8UsbCdcLineCoding = extern struct {
-    dte_rate: u32 = 0,
-    char_format: u8 = 0,
-    parity_type: u8 = 0,
-    data_bits: u8 = 0,
-};
+const Ra8UsbCdcLineCoding = hal.usb.CdcLineCoding;
 
 fn ra8_usb_cdc_send(data: [*]const u8, len: u16) u16 {
     return hal.usb.cdc.send(data[0..len]);
@@ -75,20 +64,20 @@ fn ra8_usb_cdc_recv(out_buf: [*]u8, inout_len: *u16) u16 {
     return hal.usb.cdc.recv(out_buf[0..inout_len.*], inout_len);
 }
 fn ra8_usb_cdc_handle_setup(setup: *const Ra8UsbSetup) u16 {
-    return hal.abi.ra8_usb_cdc_handle_setup(setup);
+    return hal.usb.cdcHandleSetup(setup);
 }
 fn ra8_usb_cdc_get_line_coding(out: *Ra8UsbCdcLineCoding) u16 {
-    return hal.abi.ra8_usb_cdc_get_line_coding(out);
+    return hal.usb.cdcGetLineCoding(out);
 }
 fn ra8_usb_set_address(speed: u8, address: u8) u16 {
-    return hal.abi.ra8_usb_set_address(speed, address);
+    return hal.usb.setAddress(speed, address);
 }
 const ra8_usb_get_status = hal.usb.device.getStatus;
 fn ra8_usb_read_setup_if_valid(speed: u8, out_setup: *Ra8UsbSetup) u16 {
-    return hal.abi.ra8_usb_read_setup_if_valid(speed, out_setup);
+    return hal.usb.readSetupIfValid(speed, out_setup);
 }
 fn ra8_usb_get_device_state(speed: u8, out_state: *u8) u16 {
-    return hal.abi.ra8_usb_get_device_state(speed, out_state);
+    return hal.usb.getDeviceState(speed, out_state);
 }
 
 const cdc_device_desc = [_]u8{
@@ -168,7 +157,7 @@ fn cdcCh9Descriptor(action: CdcCh9Action) ?[]const u8 {
 fn demoStageDescriptor(action: CdcCh9Action, setup: *const Ra8UsbSetup) u16 {
     const desc = cdcCh9Descriptor(action) orelse return not_supported;
     const want: u16 = @min(@as(u16, @intCast(desc.len)), setup.w_length);
-    return hal.abi.ra8_usb_dcp_in_data(ra8_usb_speed_fs, desc.ptr, want);
+    return hal.usb.dcpInData(ra8_usb_speed_fs, desc.ptr, want);
 }
 
 fn demoHandleCdcClassSetup(setup: *const Ra8UsbSetup) u16 {
@@ -182,7 +171,7 @@ fn demoHandleCdcClassSetup(setup: *const Ra8UsbSetup) u16 {
         wire[5] = coding.parity_type;
         wire[6] = coding.data_bits;
         const want: u16 = @min(7, setup.w_length);
-        const in_err = hal.abi.ra8_usb_dcp_in_data(ra8_usb_speed_fs, &wire, want);
+        const in_err = hal.usb.dcpInData(ra8_usb_speed_fs, &wire, want);
         if (in_err != ok) return in_err;
     }
     return ra8_usb_cdc_handle_setup(setup);
@@ -194,18 +183,18 @@ fn demoDispatchSetup(setup: *const Ra8UsbSetup) void {
         .get_device_desc, .get_config_desc, .get_string_langid, .get_string_mfg, .get_string_prod, .get_string_serial => demoStageDescriptor(action, setup),
         .set_address => blk: {
             const e = ra8_usb_set_address(ra8_usb_speed_fs, @truncate(setup.w_value));
-            break :blk if (e == ok) hal.abi.ra8_usb_control_response(ra8_usb_speed_fs, true) else e;
+            break :blk if (e == ok) hal.usb.controlResponse(ra8_usb_speed_fs, true) else e;
         },
         .set_configuration => blk: {
-            const e = hal.abi.ra8_usb_control_response(ra8_usb_speed_fs, true);
-            if (e == ok) _ = hal.abi.ra8_usb_rearm_out_pipe(ra8_usb_speed_fs, ra8_cdc_pipe_bulk_out);
+            const e = hal.usb.controlResponse(ra8_usb_speed_fs, true);
+            if (e == ok) _ = hal.usb.rearmOutPipe(ra8_usb_speed_fs, ra8_cdc_pipe_bulk_out);
             break :blk e;
         },
         .cdc_class => demoHandleCdcClassSetup(setup),
         .stall => not_supported,
     };
     if (err != ok) {
-        _ = hal.abi.ra8_usb_control_response(ra8_usb_speed_fs, false);
+        _ = hal.usb.controlResponse(ra8_usb_speed_fs, false);
     }
 }
 
@@ -214,10 +203,10 @@ fn demoHandleDvst() void {
     if (ra8_usb_get_device_state(ra8_usb_speed_fs, &state) != ok) return;
     if (state == ra8_usb_dev_state_default) {
         @as(*volatile bool, &configured).* = false;
-        _ = hal.abi.ra8_usb_device_busreset_rearm(ra8_usb_speed_fs);
+        _ = hal.usb.deviceBusresetRearm(ra8_usb_speed_fs);
     } else if (state == ra8_usb_dev_state_configured and !@as(*const volatile bool, &configured).*) {
         @as(*volatile bool, &configured).* = true;
-        _ = hal.abi.ra8_usb_rearm_out_pipe(ra8_usb_speed_fs, ra8_cdc_pipe_bulk_out);
+        _ = hal.usb.rearmOutPipe(ra8_usb_speed_fs, ra8_cdc_pipe_bulk_out);
         core.log.emitInfo("USBCDC", "usb_cdc_echo configured");
     }
 }
@@ -238,20 +227,20 @@ fn demoPollOnce() void {
     var sts: u16 = 0;
     if (ra8_usb_get_status(ra8_usb_speed_fs, &sts) != ok) return;
     if ((sts & demo_int_ctrt) != 0) {
-        _ = hal.abi.ra8_usb_clear_status(ra8_usb_speed_fs, demo_int_ctrt);
+        _ = hal.usb.clearStatus(ra8_usb_speed_fs, demo_int_ctrt);
         var setup = Ra8UsbSetup{};
         if (ra8_usb_read_setup_if_valid(ra8_usb_speed_fs, &setup) == ok) {
             demoDispatchSetup(&setup);
         } else {
-            _ = hal.abi.ra8_usb_control_response(ra8_usb_speed_fs, true);
+            _ = hal.usb.controlResponse(ra8_usb_speed_fs, true);
         }
     }
     if ((sts & demo_int_dvst) != 0) {
-        _ = hal.abi.ra8_usb_clear_status(ra8_usb_speed_fs, demo_int_dvst);
+        _ = hal.usb.clearStatus(ra8_usb_speed_fs, demo_int_dvst);
         demoHandleDvst();
     }
     if ((sts & demo_int_brdy) != 0) {
-        _ = hal.abi.ra8_usb_clear_status(ra8_usb_speed_fs, demo_int_brdy);
+        _ = hal.usb.clearStatus(ra8_usb_speed_fs, demo_int_brdy);
         demoEchoBulk();
     }
 }
@@ -266,7 +255,7 @@ pub fn main() void {
     const bringup_cfg = board.bringup.Cfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = board.bringup.Rates{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) demoPanicHalt();
+    if (hal.cgc.usbfsClockEnable() != ok) demoPanicHalt();
     if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
     core.log.init();
     core.log.emitInfo("USBCDC", "usb_cdc_echo boot, CGC PLL2 enable OK");

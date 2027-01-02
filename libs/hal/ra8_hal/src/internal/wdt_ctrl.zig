@@ -10,12 +10,12 @@ const timing = @import("wdt_timing.zig");
 
 /// Mirrors `ra8_wdt_cfg_t`: six `uint8_t` enums in declaration order.
 pub const Cfg = extern struct {
-    timeout: u8,
-    clock_div: u8,
-    window_start: u8,
-    window_end: u8,
-    on_expiry: u8,
-    stop_in_sleep: u8,
+    timeout: u8 = 0,
+    clock_div: u8 = 0,
+    window_start: u8 = 0,
+    window_end: u8 = 0,
+    on_expiry: u8 = 0,
+    stop_in_sleep: u8 = 0,
 };
 
 pub const rcr_rstirqs: u8 = 0x80;

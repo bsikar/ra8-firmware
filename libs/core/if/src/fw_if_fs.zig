@@ -2,8 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Zig archive root for `libs/core/if`. All production dispatch lives in
-//! `internal/*.zig` (exposed via `fw_if_api`). Temporary C-ABI `export fn`
-//! wrappers are isolated in `compat_exports.zig` (to be deleted in W5C).
+//! `internal/*.zig` (exposed via `fw_if_api`).
 
 const api = @import("fw_if_api");
 const impl = api.fs;
@@ -1096,16 +1095,15 @@ fn AbiFakeFor(comptime abi_mod: type) type {
                 return @ptrCast(@alignCast(ctx.?));
             }
 
-            fn note(self: *Fake, path: [*:0]const u8) void {
+            fn note(self: *Fake, path: []const u8) void {
                 self.calls += 1;
-                const span = std.mem.span(path);
-                const copy = @min(span.len, self.last_path.len - 1);
+                const copy = @min(path.len, self.last_path.len - 1);
                 self.last_path = @splat(0);
-                @memcpy(self.last_path[0..copy], span[0..copy]);
+                @memcpy(self.last_path[0..copy], path[0..copy]);
             }
         };
 
-        fn fakeStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *core.Stat) core.Err {
+        fn fakeStat(ctx: ?*anyopaque, path: []const u8, out: *core.Stat) core.Err {
             const self = Fake.of(ctx);
             self.note(path);
             out.* = self.stat_answer;
@@ -1114,7 +1112,7 @@ fn AbiFakeFor(comptime abi_mod: type) type {
 
         fn fakeListdir(
             ctx: ?*anyopaque,
-            path: [*:0]const u8,
+            path: []const u8,
             max_entries: u32,
             callback: core.ListFn,
             callback_ctx: ?*anyopaque,
@@ -1133,7 +1131,7 @@ fn AbiFakeFor(comptime abi_mod: type) type {
 
         fn fakeDirOpen(
             ctx: ?*anyopaque,
-            path: [*:0]const u8,
+            path: []const u8,
             state: ?*anyopaque,
             state_bytes: u32,
         ) core.Err {
@@ -1165,7 +1163,7 @@ fn AbiFakeFor(comptime abi_mod: type) type {
             return self.dir_close_result;
         }
 
-        fn fakeName(ctx: ?*anyopaque, path: [*:0]const u8) core.Err {
+        fn fakeName(ctx: ?*anyopaque, path: []const u8) core.Err {
             const self = Fake.of(ctx);
             self.note(path);
             return self.name_result;
@@ -1173,8 +1171,8 @@ fn AbiFakeFor(comptime abi_mod: type) type {
 
         fn fakeRename(
             ctx: ?*anyopaque,
-            old_path: [*:0]const u8,
-            new_path: [*:0]const u8,
+            old_path: []const u8,
+            new_path: []const u8,
             replace: bool,
         ) core.Err {
             _ = old_path;
@@ -1193,7 +1191,7 @@ fn AbiFakeFor(comptime abi_mod: type) type {
 
         fn fakeOpen(
             ctx: ?*anyopaque,
-            path: [*:0]const u8,
+            path: []const u8,
             mode: u8,
             state: ?*anyopaque,
             state_bytes: u32,
@@ -1280,7 +1278,7 @@ fn AbiFakeFor(comptime abi_mod: type) type {
             ctx: ?*anyopaque,
             state: ?*anyopaque,
             state_bytes: u32,
-            destination: [*:0]const u8,
+            destination: []const u8,
             policy: u8,
         ) core.Err {
             _ = state_bytes;

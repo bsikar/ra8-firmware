@@ -15,10 +15,10 @@ const iwdt_demo_window_high: u16 = 0x0C00;
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 
-const ra8_iwdt_init = hal.direct.ra8_iwdt_init;
-const ra8_iwdt_refresh_deferred = hal.direct.ra8_iwdt_refresh_deferred;
-const ra8_iwdt_clear_status = hal.direct.ra8_iwdt_clear_status;
-const ra8_iwdt_get_counter = hal.direct.ra8_iwdt_get_counter;
+const ra8_iwdt_init = hal.iwdt.init;
+const ra8_iwdt_refresh_deferred = hal.iwdt.refreshDeferred;
+const ra8_iwdt_clear_status = hal.iwdt.clearStatus;
+const ra8_iwdt_get_counter = hal.iwdt.getCounter;
 const msg_refresh = "iwdt: refresh in window\r\n";
 const msg_boot = "iwdt: poll counter\r\n";
 

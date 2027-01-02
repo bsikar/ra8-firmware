@@ -3,63 +3,32 @@
 //!
 //! Typed Zig facade over the `ra8_hal` low-power mode (LPM) ABI.
 
-const hal_abi = @import("../ra8_hal.zig").abi;
 const lpm_mod = @import("../internal/lpm.zig");
 
 pub const Config = lpm_mod.Config;
 pub const LdoCfg = lpm_mod.LdoCfg;
 pub const RamRetention = lpm_mod.RamRetention;
 
-const ra8_lpm_init = hal_abi.ra8_lpm_init;
-inline fn ra8_lpm_deinit() u16 {
-    return @import("../direct.zig").ra8_lpm_deinit();
-}
-const ra8_lpm_prcr_unlock = hal_abi.ra8_lpm_prcr_unlock;
-const ra8_lpm_prcr_relock = hal_abi.ra8_lpm_prcr_relock;
-inline fn ra8_lpm_set_wakeup_sources(wupen0: u32, wupen1: u32) u16 {
-    return @import("../direct.zig").ra8_lpm_set_wakeup_sources(wupen0, wupen1);
-}
-inline fn ra8_lpm_arm_wupen0_bits(bits: u32) u16 {
-    return @import("../direct.zig").ra8_lpm_arm_wupen0_bits(bits);
-}
-inline fn ra8_lpm_clear_wupen0_bits(bits: u32) u16 {
-    return @import("../direct.zig").ra8_lpm_clear_wupen0_bits(bits);
-}
-inline fn ra8_lpm_arm_wupen1_bits(bits: u32) u16 {
-    return @import("../direct.zig").ra8_lpm_arm_wupen1_bits(bits);
-}
-inline fn ra8_lpm_clear_wupen1_bits(bits: u32) u16 {
-    return @import("../direct.zig").ra8_lpm_clear_wupen1_bits(bits);
-}
-inline fn ra8_lpm_arm_dpsier(idx: u8, value: u8) u16 {
-    return @import("../direct.zig").ra8_lpm_arm_dpsier(idx, value);
-}
-inline fn ra8_lpm_clear_dpsifr(idx: u8) u16 {
-    return @import("../direct.zig").ra8_lpm_clear_dpsifr(idx);
-}
-inline fn ra8_lpm_set_dpsiegr(idx: u8, value: u8) u16 {
-    return @import("../direct.zig").ra8_lpm_set_dpsiegr(idx, value);
-}
-inline fn ra8_lpm_set_ram_retention(cfg: ?*const RamRetention) u16 {
-    return @import("../direct.zig").ra8_lpm_set_ram_retention(cfg);
-}
-inline fn ra8_lpm_set_ldo_standby(cfg: ?*const LdoCfg) u16 {
-    return @import("../direct.zig").ra8_lpm_set_ldo_standby(cfg);
-}
-const ra8_lpm_set_clock_stop = hal_abi.ra8_lpm_set_clock_stop;
-inline fn ra8_lpm_get_clock_stop(clock: u8, stop: ?*bool) u16 {
-    return @import("../direct.zig").ra8_lpm_get_clock_stop(clock, stop);
-}
-inline fn ra8_lpm_get_opccr(opccr: ?*u8) u16 {
-    return @import("../direct.zig").ra8_lpm_get_opccr(opccr);
-}
-inline fn ra8_lpm_wait_for_opccr(poll_limit: u32) u16 {
-    return @import("../direct.zig").ra8_lpm_wait_for_opccr(poll_limit);
-}
-const ra8_lpm_enter_sleep = hal_abi.ra8_lpm_enter_sleep;
-inline fn ra8_lpm_enter_deep_standby() u16 {
-    return @import("../direct.zig").ra8_lpm_enter_deep_standby();
-}
+const ra8_lpm_init = @import("../direct/lpm.zig").ra8_lpm_init;
+const ra8_lpm_deinit = @import("../direct/lpm.zig").ra8_lpm_deinit;
+const ra8_lpm_prcr_unlock = @import("../direct/lpm.zig").ra8_lpm_prcr_unlock;
+const ra8_lpm_prcr_relock = @import("../direct/lpm.zig").ra8_lpm_prcr_relock;
+const ra8_lpm_set_wakeup_sources = @import("../direct/lpm.zig").ra8_lpm_set_wakeup_sources;
+const ra8_lpm_arm_wupen0_bits = @import("../direct/lpm.zig").ra8_lpm_arm_wupen0_bits;
+const ra8_lpm_clear_wupen0_bits = @import("../direct/lpm.zig").ra8_lpm_clear_wupen0_bits;
+const ra8_lpm_arm_wupen1_bits = @import("../direct/lpm.zig").ra8_lpm_arm_wupen1_bits;
+const ra8_lpm_clear_wupen1_bits = @import("../direct/lpm.zig").ra8_lpm_clear_wupen1_bits;
+const ra8_lpm_arm_dpsier = @import("../direct/lpm.zig").ra8_lpm_arm_dpsier;
+const ra8_lpm_clear_dpsifr = @import("../direct/lpm.zig").ra8_lpm_clear_dpsifr;
+const ra8_lpm_set_dpsiegr = @import("../direct/lpm.zig").ra8_lpm_set_dpsiegr;
+const ra8_lpm_set_ram_retention = @import("../direct/lpm.zig").ra8_lpm_set_ram_retention;
+const ra8_lpm_set_ldo_standby = @import("../direct/lpm.zig").ra8_lpm_set_ldo_standby;
+const ra8_lpm_set_clock_stop = @import("../direct/lpm.zig").ra8_lpm_set_clock_stop;
+const ra8_lpm_get_clock_stop = @import("../direct/lpm.zig").ra8_lpm_get_clock_stop;
+const ra8_lpm_get_opccr = @import("../direct/lpm.zig").ra8_lpm_get_opccr;
+const ra8_lpm_wait_for_opccr = @import("../direct/lpm.zig").ra8_lpm_wait_for_opccr;
+const ra8_lpm_enter_sleep = @import("../direct/lpm.zig").ra8_lpm_enter_sleep;
+const ra8_lpm_enter_deep_standby = @import("../direct/lpm.zig").ra8_lpm_enter_deep_standby;
 
 pub fn init(cfg: *const Config) u16 {
     return ra8_lpm_init(cfg);
@@ -111,6 +80,26 @@ pub const enterSleep = ra8_lpm_enter_sleep;
 
 pub const enterDeepStandby = ra8_lpm_enter_deep_standby;
 
+pub const getDpsiState = @import("../direct/lpm.zig").ra8_lpm_get_dpsi_state;
+pub const getExitCause = @import("../direct/lpm.zig").ra8_lpm_get_exit_cause;
+pub const getStatus = @import("../direct/lpm.zig").ra8_lpm_get_status;
+pub const snoozeSetEndSources = @import("../direct/lpm.zig").ra8_lpm_snooze_set_end_sources;
+pub const snoozeSetRequestSources = @import("../direct/lpm.zig").ra8_lpm_snooze_set_request_sources;
+
+pub const graphicsPowerOn = @import("../direct/lpm_graphics.zig").ra8_lpm_graphics_power_on;
+
+pub const ulptMsToTicks = @import("../direct/lpm_ulpt.zig").ra8_lpm_ulpt_ms_to_ticks;
+pub const ulptStandbyMs = @import("../direct/lpm_ulpt.zig").ra8_lpm_ulpt_standby_ms;
+pub const ulptStandbyTicks = @import("../direct/lpm_ulpt.zig").ra8_lpm_ulpt_standby_ticks;
+pub const ulptWakeDisarm = @import("../direct/lpm_ulpt.zig").ra8_lpm_ulpt_wake_disarm;
+pub const ulptWakePrepare = @import("../direct/lpm_ulpt.zig").ra8_lpm_ulpt_wake_prepare;
+
+pub const initRaw = @import("../direct/lpm.zig").ra8_lpm_init;
+pub const setRamRetentionRaw = @import("../direct/lpm.zig").ra8_lpm_set_ram_retention;
+pub const setLdoStandbyRaw = @import("../direct/lpm.zig").ra8_lpm_set_ldo_standby;
+pub const getClockStopRaw = @import("../direct/lpm.zig").ra8_lpm_get_clock_stop;
+pub const getOpccrRaw = @import("../direct/lpm.zig").ra8_lpm_get_opccr;
+
 test "lpm facade exposes sleep and wakeup wrappers" {
     const std = @import("std");
     try std.testing.expect(@hasDecl(@This(), "init"));
@@ -118,3 +107,4 @@ test "lpm facade exposes sleep and wakeup wrappers" {
     try std.testing.expect(@hasDecl(@This(), "enterSleep"));
     try std.testing.expect(@hasDecl(@This(), "enterDeepStandby"));
 }
+pub const enterSleepMasked = @import("../direct/lpm.zig").enterSleepMasked;

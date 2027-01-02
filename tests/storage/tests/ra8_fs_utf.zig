@@ -32,13 +32,13 @@ const ut_chunk_lowbyte: u16 = 0x0041;
 const ut_poison: u32 = 7;
 const ut_mixed_units: u32 = 14;
 
-fn decodeOk(in: [*:0]const u8, want_units: u32, out: []u16) !void {
+fn decodeOk(in: []const u8, want_units: u32, out: []u16) !void {
     var n: u32 = 0;
     try std.testing.expectEqual(c.ok, fs_int.utf8ToUtf16(in, out.ptr, @intCast(out.len), &n));
     try std.testing.expectEqual(want_units, n);
 }
 
-fn decodeRejects(in: [*:0]const u8) !void {
+fn decodeRejects(in: []const u8) !void {
     var units: [ut_units]u16 = @splat(0);
     var n: u32 = ut_poison;
     try std.testing.expectEqual(c.invalid_arg, fs_int.utf8ToUtf16(in, &units, ut_units, &n));

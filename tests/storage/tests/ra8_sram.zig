@@ -40,11 +40,7 @@ const Ra8SramSecurityCfg = extern struct {
     boundary_offset: [soc.sram.ra8_sram_bank_count]u32 = @splat(0),
 };
 
-const Ra8SramConfig = extern struct {
-    banks: [soc.sram.ra8_sram_bank_count]Ra8SramBankCfg = @splat(.{}),
-    security: Ra8SramSecurityCfg = .{},
-    apply_security: bool = false,
-};
+const Ra8SramConfig = hal.sram.Config;
 
 const Ra8SramStatus = extern struct {
     raw_esr: u16 = 0,
@@ -72,7 +68,7 @@ const ra8_sram_test_sabar_off: u32 = 0x10000;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn makeDefaultCfg() Ra8SramConfig {
@@ -90,13 +86,13 @@ fn makeDefaultCfg() Ra8SramConfig {
 
 test "sram init null cfg" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_sram_init(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.sram.init(null));
 }
 
 test "sram init happy (all banks disabled)" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.sram.init(&cfg));
 
     const regs = soc.sram.ra8_sram_regs();
     for (0..soc.sram.ra8_sram_bank_count) |bank| {
@@ -115,7 +111,7 @@ test "sram init with ECC checking on bank 0" {
     cfg.banks[ra8_sram_test_bank_first].eccrgn = ra8_sram_region_512kb;
     cfg.banks[ra8_sram_test_bank_first].zero_init = true;
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.sram.init(&cfg));
 
     const regs = soc.sram.ra8_sram_regs();
     const cr = soc.sram.ra8_sram_cr_ptr(regs, ra8_sram_test_bank_first).*;
@@ -133,14 +129,14 @@ test "sram init invalid ecc_mode" {
     prep();
     var cfg = makeDefaultCfg();
     cfg.banks[ra8_sram_test_bank_first].ecc_mode = t_ecc_mode_bad;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.sram.init(&cfg));
 }
 
 test "sram init bank3 cannot exceed 128 KB region" {
     prep();
     var cfg = makeDefaultCfg();
     cfg.banks[ra8_sram_test_bank_last].eccrgn = ra8_sram_region_256kb;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.sram.init(&cfg));
 }
 
 test "sram init preserves the wait state cgc_init set" {
@@ -149,7 +145,7 @@ test "sram init preserves the wait state cgc_init set" {
     regs.*.SRAMWTSC = soc.sram.ra8_sram_wtsc_wten;
 
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.sram.init(&cfg));
     try std.testing.expectEqual(@as(u8, soc.sram.ra8_sram_wtsc_wten), regs.*.SRAMWTSC);
 }
 
@@ -164,7 +160,7 @@ test "sram init applies SRAMSAR / SRAMESAR / SRAMSABARn" {
     cfg.security.boundary_offset[ra8_sram_test_bank_one] = ra8_sram_test_sabar_off;
     cfg.security.boundary_offset[ra8_sram_test_bank_mid] = 0;
     cfg.security.boundary_offset[ra8_sram_test_bank_last] = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.sram.init(&cfg));
 
     const cpscu = soc.sram.ra8_sram_cpscu_regs();
     const expected_sar: u32 = soc.sram.ra8_sram_sar_bit_sa1 | soc.sram.ra8_sram_sar_bit_wtsa;
@@ -178,8 +174,8 @@ test "sram deinit clears SRAMCRn" {
     prep();
     var cfg = makeDefaultCfg();
     cfg.banks[ra8_sram_test_bank_first].ecc_mode = ra8_sram_ecc_no_check;
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sram_init(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sram_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, hal.sram.init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.sram.deinit());
 
     const regs = soc.sram.ra8_sram_regs();
     for (0..soc.sram.ra8_sram_bank_count) |bank| {
@@ -192,10 +188,10 @@ test "sram deinit clears SRAMCRn" {
 test "sram enter_stop / exit_stop ok" {
     prep();
     const cfg = makeDefaultCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sram_init(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sram_enter_stop(ra8_sram_test_bank_mid));
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sram_exit_stop(ra8_sram_test_bank_mid));
+    try std.testing.expectEqual(fw_core.err.ok, hal.sram.init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.sram.enterStop(ra8_sram_test_bank_mid));
+    try std.testing.expectEqual(fw_core.err.ok, hal.sram.exitStop(ra8_sram_test_bank_mid));
 
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_sram_enter_stop(ra8_sram_test_bank_bad));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_sram_exit_stop(ra8_sram_test_bank_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.sram.enterStop(ra8_sram_test_bank_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.sram.exitStop(ra8_sram_test_bank_bad));
 }

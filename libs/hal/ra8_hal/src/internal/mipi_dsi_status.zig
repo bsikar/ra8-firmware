@@ -62,32 +62,32 @@ pub const event_phy: u8 = 5;
 
 /// Mirrors `ra8_mipi_dsi_link_status_t` (5 B).
 pub const LinkStatus = extern struct {
-    sequence_ch0_running: bool,
-    sequence_ch1_running: bool,
-    video_running: bool,
-    hs_busy: bool,
-    lp_busy: bool,
+    sequence_ch0_running: bool = false,
+    sequence_ch1_running: bool = false,
+    video_running: bool = false,
+    hs_busy: bool = false,
+    lp_busy: bool = false,
 };
 
 /// Mirrors `ra8_mipi_dsi_ack_error_t` (4 B, vc at offset 2).
 pub const AckError = extern struct {
-    error_report: u16,
-    virtual_channel: u8,
+    error_report: u16 = 0,
+    virtual_channel: u8 = 0,
 };
 
 /// Mirrors `ra8_mipi_dsi_rx_result_t` (12 B).
 pub const RxResult = extern struct {
-    data: [2]u8,
-    cmd_id: u8,
-    virtual_channel: u8,
-    long_packet: bool,
-    rx_success: bool,
-    rx_fatal_error: bool,
-    rx_fail: bool,
-    rx_packet_data_fail: bool,
-    rx_correctable_error: bool,
-    rx_ack_and_error: bool,
-    info_overwritten: bool,
+    data: [2]u8 = @splat(0),
+    cmd_id: u8 = 0,
+    virtual_channel: u8 = 0,
+    long_packet: bool = false,
+    rx_success: bool = false,
+    rx_fatal_error: bool = false,
+    rx_fail: bool = false,
+    rx_packet_data_fail: bool = false,
+    rx_correctable_error: bool = false,
+    rx_ack_and_error: bool = false,
+    info_overwritten: bool = false,
 };
 
 fn bit(v: u32, comptime n: u5) bool {

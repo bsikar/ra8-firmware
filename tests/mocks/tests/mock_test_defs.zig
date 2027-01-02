@@ -27,22 +27,11 @@ pub const FwPsaLimits = u8;
 
 pub const FwTouchCalLimits = u8;
 
-pub const Ra8AcmphsCfg = extern struct {
-    ivpsel: u8 = 0,
-    ivrefsel: u8 = 0,
-    edge: Ra8AcmphsEdge = 0,
-    filter_en: bool = false,
-    invert_out: bool = false,
-};
+pub const Ra8AcmphsCfg = hal.acmphs.Cfg;
 
 pub const Ra8AcmphsEdge = u8;
 
-pub const Ra8AdcCfg = extern struct {
-    resolution: Ra8AdcResolution = 0,
-    trigger: Ra8AdcTrigger = 0,
-    right_aligned: bool = false,
-    scan_mode: bool = false,
-};
+pub const Ra8AdcCfg = hal.adc.Cfg;
 
 pub const Ra8AdcResolution = u8;
 
@@ -60,24 +49,11 @@ pub const Ra8BoardSwState = u8;
 
 pub const Ra8BoardUartSciChannel = u8;
 
-pub const Ra8CanfdFrame = extern struct {
-    id: u32 = 0,
-    dlc: u8 = 0,
-    is_extended: u8 = 0,
-    is_fd: u8 = 0,
-    is_brs: u8 = 0,
-    data: [ra8_canfd_data_bytes_max]u8 = @splat(0),
-};
+pub const Ra8CanfdFrame = hal.canfd.Frame;
 
 pub const Ra8ClockId = u8;
 
-pub const Ra8DacBCfg = extern struct {
-    vref: Ra8DacBVref = 0,
-    data_format: Ra8DacBDataFormat = 0,
-    internal_output_enabled: bool = false,
-    enable_channel0: bool = false,
-    enable_channel1: bool = false,
-};
+pub const Ra8DacBCfg = hal.dac_b.Cfg;
 
 pub const Ra8DacBDataFormat = u8;
 
@@ -99,37 +75,13 @@ pub const Ra8EthStats = hal.eth.Stats;
 
 pub const Ra8GlcdcBlendMode = u8;
 
-pub const Ra8GlcdcConfig = extern struct {
-    framebuffer_addr: u32 = 0,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    format: Ra8GlcdcPixelFmt = 0,
-    timing: Ra8GlcdcTiming = .{},
-};
+pub const Ra8GlcdcConfig = hal.glcdc.Config;
 
-pub const Ra8GlcdcLayer2Cfg = extern struct {
-    framebuffer_addr: u32 = 0,
-    line_stride_bytes: u32 = 0,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    pos_x: u16 = 0,
-    pos_y: u16 = 0,
-    format: Ra8GlcdcPixelFmt = 0,
-    alpha: u8 = 0,
-};
+pub const Ra8GlcdcLayer2Cfg = hal.glcdc.Layer2Cfg;
 
 pub const Ra8GlcdcPixelFmt = soc.glcdc.Ra8GlcdcPixelFmt;
 
-pub const Ra8GlcdcTiming = extern struct {
-    h_active: u16 = 0,
-    h_front: u16 = 0,
-    h_back: u16 = 0,
-    h_sync: u16 = 0,
-    v_active: u16 = 0,
-    v_front: u16 = 0,
-    v_back: u16 = 0,
-    v_sync: u16 = 0,
-};
+pub const Ra8GlcdcTiming = hal.glcdc.Timing;
 
 pub const Ra8GptCaptureSource = u32;
 
@@ -145,49 +97,27 @@ pub const Ra8GptPrescaler = u8;
 
 pub const Ra8I2cCfg = hal.i2c.Cfg;
 
-pub const Ra8I3cCfg = extern struct {
-    mode: Ra8I3cMode = 0,
-    bus_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+pub const Ra8I3cCfg = hal.i3c.Cfg;
 
 pub const Ra8I3cMode = u8;
 
-pub const Ra8I3cPeripheralCfg = extern struct {
-    peripheral_addr_7b: u8 = 0,
-    general_call: u8 = 0,
-};
+pub const Ra8I3cPeripheralCfg = hal.i3c.PeripheralCfg;
 
 pub const Ra8I3cPeripheralStatus = u8;
 
 pub const Ra8IcuFclksel = soc.icu.Ra8IcuFclksel;
 
-pub const Ra8IcuIrqCfg = extern struct {
-    sense: Ra8IcuIrqmd = 0,
-    filter_div: Ra8IcuFclksel = 0,
-    filter_en: bool = false,
-};
+pub const Ra8IcuIrqCfg = hal.icu.Cfg;
 
 pub const Ra8IcuIrqmd = soc.icu.Ra8IcuIrqmd;
 
-pub const Ra8IpcConfig = extern struct {
-    channel: u8 = 0,
-    reset_fifo: bool = false,
-    clear_status: bool = false,
-    event_mask: u32 = 0,
-};
+pub const Ra8IpcConfig = hal.ipc.Config;
 
 pub const Ra8IpcEvent = u32;
 
 pub const Ra8Level = u8;
 
-pub const Ra8LpmConfig = extern struct {
-    io_port_keep: bool = false,
-    opa_bus_keep: bool = false,
-    sscr_fast_return: bool = false,
-    dcdc_softstart: Ra8LpmDcssmode = 0,
-    sscr_low_power: Ra8LpmSscr1Ss2lp = 0,
-};
+pub const Ra8LpmConfig = hal.lpm.Config;
 
 pub const Ra8LpmDcssmode = soc.lpm.Ra8LpmDcssmode;
 
@@ -203,12 +133,7 @@ pub const Ra8MpuShare = u8;
 
 pub const Ra8Pin = u8;
 
-pub const Ra8PoegCfg = extern struct {
-    enable_pin: bool = false,
-    enable_ioc: bool = false,
-    enable_osc_stop: bool = false,
-    invert_input: bool = false,
-};
+pub const Ra8PoegCfg = hal.poeg.Cfg;
 
 pub const Ra8PoegEnableMask = u32;
 
@@ -222,25 +147,11 @@ pub const Ra8Psel = u8;
 
 pub const Ra8ResetCause = u8;
 
-pub const Ra8RsipSha256Ctx = extern struct {
-    state: [ra8_rsip_sha256_state_words]u32 = @splat(0),
-    block: [ra8_rsip_sha256_block]u8 = @splat(0),
-    total_bytes: u64 = 0,
-    used: u32 = 0,
-    initialized: u8 = 0,
-};
+pub const Ra8RsipSha256Ctx = hal.rsip.Sha256Ctx;
 
 pub const Ra8RsipShaBuf = u16;
 
-pub const Ra8RtcDatetime = extern struct {
-    year: u16 = 0,
-    month: u8 = 0,
-    day: u8 = 0,
-    weekday: u8 = 0,
-    hour: u8 = 0,
-    minute: u8 = 0,
-    second: u8 = 0,
-};
+pub const Ra8RtcDatetime = hal.rtc.Datetime;
 
 pub const Ra8RtcIrqMask = u8;
 
@@ -258,24 +169,7 @@ pub const Ra8SpiMode = u8;
 
 pub const Ra8SsieBclkDiv = u8;
 
-pub const Ra8SsieCfg = extern struct {
-    role: Ra8SsieRole = 0,
-    format: Ra8SsieFormat = 0,
-    data_word: Ra8SsieDataWord = 0,
-    system_word: Ra8SsieSystemWord = 0,
-    bclk_div: Ra8SsieBclkDiv = 0,
-    use_gpt_clk: bool = false,
-    long_frame: bool = false,
-    bckp_rising: bool = false,
-    lrckp_low: bool = false,
-    spdp_high: bool = false,
-    byte_swap: bool = false,
-    lr_continue: bool = false,
-    bck_idle_stop: bool = false,
-    enable_aucke: bool = false,
-    tx_threshold: u8 = 0,
-    rx_threshold: u8 = 0,
-};
+pub const Ra8SsieCfg = hal.ssie.Cfg;
 
 pub const Ra8SsieDataWord = u8;
 
@@ -289,48 +183,19 @@ pub const Ra8SsieSystemWord = u8;
 
 pub const Ra8TargetModelBus = usize;
 
-pub const Ra8UsbCdcLineCoding = extern struct {
-    dte_rate: u32 = 0,
-    char_format: u8 = 0,
-    parity_type: u8 = 0,
-    data_bits: u8 = 0,
-};
+pub const Ra8UsbCdcLineCoding = hal.usb.CdcLineCoding;
 
 pub const Ra8UsbCdcLineState = u16;
 
 pub const Ra8UsbCdcRequest = u8;
 
-pub const Ra8UsbHmscDevice = extern struct {
-    device_address: u8 = 0,
-    bulk_in_ep: u8 = 0,
-    bulk_out_ep: u8 = 0,
-    max_lun: u8 = 0,
-    interface_number: u8 = 0,
-    bulk_in_max_packet: u16 = 0,
-    bulk_out_max_packet: u16 = 0,
-    vendor_id: u16 = 0,
-    product_id: u16 = 0,
-};
+pub const Ra8UsbHmscDevice = hal.usb.HmscDevice;
 
-pub const Ra8UsbHmscInquiryResponse = extern struct {
-    peripheral_qualifier: u8 = 0,
-    peripheral_device_type: u8 = 0,
-    removable: u8 = 0,
-    version: u8 = 0,
-    vendor_id: [8]u8 = @splat(0),
-    product_id: [16]u8 = @splat(0),
-    product_revision: [4]u8 = @splat(0),
-};
+pub const Ra8UsbHmscInquiryResponse = hal.usb.HmscInquiryResponse;
 
 pub const Ra8UsbPalState = u8;
 
-pub const Ra8UsbSetup = extern struct {
-    bm_request_type: u8 = 0,
-    b_request: u8 = 0,
-    w_value: u16 = 0,
-    w_index: u16 = 0,
-    w_length: u16 = 0,
-};
+pub const Ra8UsbSetup = hal.usb.Setup;
 
 pub const Ra8UsbSpeed = u8;
 
@@ -556,18 +421,4 @@ pub const panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
 pub const Ra8UsbHhidProto = u8;
 pub const ra8_hhid_proto_boot: Ra8UsbHhidProto = 0;
 
-pub const Ra8UsbHhidDevice = extern struct {
-    device_address: u8 = 0,
-    intr_in_ep: u8 = 0,
-    intr_out_ep: u8 = 0,
-    interface_number: u8 = 0,
-    subclass: u8 = 0,
-    protocol: u8 = 0,
-    intr_in_max_packet: u16 = 0,
-    intr_out_max_packet: u16 = 0,
-    vendor_id: u16 = 0,
-    product_id: u16 = 0,
-    report_descriptor_len: u16 = 0,
-    hid_descriptor: ?[*]const u8 = null,
-    report_descriptor: ?[*]const u8 = null,
-};
+pub const Ra8UsbHhidDevice = hal.usb.HhidDevice;

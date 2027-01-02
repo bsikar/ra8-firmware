@@ -94,14 +94,8 @@ const blc_nibble_mask: u32 = 0xF;
 const blc_psa_heap_bytes: usize = 0x10000;
 const blc_dbg_unset: u32 = 0xFFFFFFFF;
 
-const Ra8FlashCfg = extern struct {
-    mrcfreq_mhz: u16,
-    mrefreq_mhz: u8,
-    prefetch_en: bool,
-    ecc_encoder_enable: bool,
-    ecc_decoder_enable: bool,
-};
-const Ra8WdtCfg = extern struct { timeout: u8, clock_div: u8, window_start: u8, window_end: u8, on_expiry: u8, stop_in_sleep: u8 };
+const Ra8FlashCfg = hal.flash.Cfg;
+const Ra8WdtCfg = hal.wdt.Cfg;
 const Ra8DfuBootPlan = extern struct {
     action: Ra8DfuAction = ra8_dfu_action_dfu,
     is_trial: bool = false,
@@ -252,7 +246,7 @@ fn blc_nibble_to_hex(nibble: u32) u8 {
 }
 
 fn blc_print(text: []const u8) Ra8Err {
-    return hal.abi.ra8_sci_write_polling(blc_sci_channel, text.ptr, @intCast(@min(text.len, blc_print_cap)));
+    return hal.sci.writePolling(blc_sci_channel, text.ptr, @intCast(@min(text.len, blc_print_cap)));
 }
 
 fn blc_print_hex(value: u32) Ra8Err {
@@ -262,7 +256,7 @@ fn blc_print_hex(value: u32) Ra8Err {
         const shift: u5 = @intCast((blc_hex_chars_u32 - 1 - i) * blc_nibble_bits);
         out[i] = blc_nibble_to_hex((value >> shift) & blc_nibble_mask);
     }
-    return hal.abi.ra8_sci_write_polling(blc_sci_channel, &out, blc_hex_chars_u32);
+    return hal.sci.writePolling(blc_sci_channel, &out, blc_hex_chars_u32);
 }
 
 fn blc_panic_halt() noreturn {
@@ -275,7 +269,7 @@ fn blc_route_usb_or_halt() void {
 
 fn blc_arm_trial_watchdog_or_halt() void {
     const wdt_cfg = Ra8WdtCfg{ .timeout = ra8_wdt_timeout_16384, .clock_div = ra8_wdt_clkdiv_8192, .window_start = ra8_wdt_window_start_100, .window_end = ra8_wdt_window_end_0, .on_expiry = ra8_wdt_on_expiry_reset, .stop_in_sleep = ra8_wdt_sleep_keep_count };
-    if (hal.abi.ra8_wdt_init(&wdt_cfg) != core.err.ok) blc_panic_halt();
+    if (hal.wdt.init(&wdt_cfg) != core.err.ok) blc_panic_halt();
 }
 
 fn blc_decide(out_plan: *Ra8DfuBootPlan, out_boot_seq: *u32) void {
@@ -389,18 +383,18 @@ fn blc_setup_or_halt() void {
     var pclka_hz: u32 = 0;
     const core_module = if_api.clock.Module{ .kind = fw_clock_module_core, .index = 0 };
     const console_uart_module = if_api.clock.Module{ .kind = fw_clock_module_uart, .index = ra8_board_clock_uart_console };
-    if (hal.abi.ra8_cgc_init() != core.err.ok) blc_panic_halt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != core.err.ok) blc_panic_halt();
+    if (hal.cgc.init() != core.err.ok) blc_panic_halt();
+    if (hal.cgc.usbfsClockEnable() != core.err.ok) blc_panic_halt();
     if (if_api.clock.rateFor(@ptrCast(board.clock.handle()), core_module, &cpuclk0_hz) != core.err.ok) blc_panic_halt();
     if (if_api.clock.rateFor(@ptrCast(board.clock.handle()), console_uart_module, &pclka_hz) != core.err.ok) blc_panic_halt();
     if (core.time.init(cpuclk0_hz) != core.err.ok) blc_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_uart_console_pin_txd, ra8_psel_sci_async, "blc.txd8") != core.err.ok) blc_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_uart_console_pin_rxd, ra8_psel_sci_async, "blc.rxd8") != core.err.ok) blc_panic_halt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_uart_console_pin_txd, ra8_psel_sci_async, "blc.txd8") != core.err.ok) blc_panic_halt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_uart_console_pin_rxd, ra8_psel_sci_async, "blc.rxd8") != core.err.ok) blc_panic_halt();
     const sci_cfg = hal.sci.Cfg{ .baud = blc_baud, .data_bits = ra8_sci_data_8, .parity = ra8_sci_parity_none, .stop_bits = ra8_sci_stop_1, .pclk_hz = pclka_hz };
-    if (hal.abi.ra8_sci_init(blc_sci_channel, &sci_cfg) != core.err.ok) blc_panic_halt();
+    if (hal.sci.init(blc_sci_channel, &sci_cfg) != core.err.ok) blc_panic_halt();
     if (board.leds.init(board.leds.led1) != core.err.ok) blc_panic_halt();
     const flash_cfg = Ra8FlashCfg{ .mrcfreq_mhz = blc_mrcfreq_mhz, .mrefreq_mhz = blc_mrefreq_mhz, .prefetch_en = true, .ecc_encoder_enable = true, .ecc_decoder_enable = true };
-    if (hal.abi.ra8_flash_init(&flash_cfg) != core.err.ok) blc_panic_halt();
+    if (hal.flash.init(&flash_cfg) != core.err.ok) blc_panic_halt();
     fw_tls_mem_init(&blc_psa_heap, blc_psa_heap.len);
     if (crypto.abi.fw_crypto_init() != core.err.ok) blc_panic_halt();
     if (decrypt.blc_decrypt_crypto_attach() != core.err.ok) blc_panic_halt();

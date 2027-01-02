@@ -239,7 +239,7 @@ fn prepareCamera() bool {
 }
 
 fn prepareMedia() bool {
-    if (hal.abi.ra8_sdramc_init() != fw_core.err.ok) {
+    if (hal.sdramc.init() != fw_core.err.ok) {
         console.puts("c6_cam: FAIL SDRAM init\r\n");
         return false;
     }

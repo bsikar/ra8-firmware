@@ -33,7 +33,7 @@ comptime {
 }
 
 const log = @import("fw_core").log;
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 fn ra8_log_emit_error(t: [:0]const u8, m: [:0]const u8) void {
     log.emitError(t.ptr, m.ptr);
 }
@@ -414,15 +414,15 @@ const PinInterface = extern struct {
 };
 
 fn ra8_sci_spi_init(channel: u8, cfg: ?*const core.SciSpiCfg) u16 {
-    return hal_abi.ra8_sci_spi_init(channel, @ptrCast(cfg));
+    return hal_abi.sci_spi.initRaw(channel, @ptrCast(cfg));
 }
-const ra8_sci_spi_set_clock = hal_abi.ra8_sci_spi_set_clock;
-const ra8_sci_spi_xfer = hal_abi.ra8_sci_spi_xfer;
+const ra8_sci_spi_set_clock = hal_abi.sci_spi.setClock;
+const ra8_sci_spi_xfer = hal_abi.sci_spi.xfer;
 
 fn ra8_pin_interface_default() *const PinInterface {
-    return @ptrCast(@alignCast(hal_abi.ra8_pin_interface_default()));
+    return @ptrCast(@alignCast(hal_abi.gpio.pinInterfaceDefault()));
 }
-const ra8_pfs_route_peripheral = hal_abi.ra8_pfs_route_peripheral;
+const ra8_pfs_route_peripheral = hal_abi.gpio.pfsRoutePeripheral;
 
 // Convenience SCI Simple-SPI transport factory (Pmod SD on EK-RA8D2)
 
@@ -1603,11 +1603,11 @@ const sd_fake = struct {
     pub fn installHooks() void {
         test_fw_core.log.on_error = mockLogEmitError;
         test_fw_core.log.on_error_val = mockLogEmitErrorVal;
-        test_ra8_hal.abi.on_pfs_route_peripheral = mockPfsRoutePeripheral;
-        test_ra8_hal.abi.on_pin_interface_default = mockPinInterfaceDefault;
-        test_ra8_hal.abi.on_sci_spi_init = mockSciSpiInit;
-        test_ra8_hal.abi.on_sci_spi_set_clock = mockSciSpiSetClock;
-        test_ra8_hal.abi.on_sci_spi_xfer = mockSciSpiXfer;
+        test_ra8_hal.on_pfs_route_peripheral = mockPfsRoutePeripheral;
+        test_ra8_hal.on_pin_interface_default = mockPinInterfaceDefault;
+        test_ra8_hal.on_sci_spi_init = mockSciSpiInit;
+        test_ra8_hal.on_sci_spi_set_clock = mockSciSpiSetClock;
+        test_ra8_hal.on_sci_spi_xfer = mockSciSpiXfer;
     }
 
     pub fn resetHal() void {

@@ -15,7 +15,7 @@ fn ep0Transfer(tr: *usb_types.Transfer) u32 {
     {
         if (tr.in_transfer_len > 0xFFFF) return usb_types.status_transfer_error;
         const len: u16 = @intCast(tr.in_transfer_len);
-        if (ra8_hal.abi.ra8_usb_dcp_in_data(
+        if (ra8_hal.usb.dcpInData(
             state.dcd.speed,
             tr.data_ptr,
             len,
@@ -25,7 +25,7 @@ fn ep0Transfer(tr: *usb_types.Transfer) u32 {
         tr.actual_len = len;
         return usb_types.status_ok;
     }
-    if (ra8_hal.abi.ra8_usb_control_response(state.dcd.speed, true) != fw_core.err.ok) {
+    if (ra8_hal.usb.controlResponse(state.dcd.speed, true) != fw_core.err.ok) {
         return usb_types.status_transfer_error;
     }
     return usb_types.status_ok;
@@ -81,7 +81,7 @@ fn submitConsumeOrphan(tr: *usb_types.Transfer, pipe: u8) u32 {
         _ = usb_types.semGive(&tr.semaphore);
         return usb_types.status_ok;
     }
-    if (ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, pipe) != fw_core.err.ok) {
+    if (ra8_hal.usb.rearmOutPipe(state.dcd.speed, pipe) != fw_core.err.ok) {
         state.dcd.pipes[pipe].xfer = null;
         return usb_types.status_transfer_error;
     }
@@ -122,7 +122,7 @@ fn submitInPipe(tr: *usb_types.Transfer, pipe: u8) u32 {
     const primask = fifoLock();
     state.dcd.pipes[pipe].dir_in = 1;
     state.dcd.pipes[pipe].xfer = tr;
-    if (ra8_hal.abi.ra8_usb_queue_in(
+    if (ra8_hal.usb.queueIn(
         state.dcd.speed,
         pipe,
         tr.data_ptr,
@@ -148,7 +148,7 @@ fn submitPipe(tr: *usb_types.Transfer, pipe: u8, ep_addr: u8) u32 {
     if (state.orphan_len != 0 and state.orphan_pipe == pipe) {
         return submitConsumeOrphan(tr, pipe);
     }
-    if (ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, pipe) != fw_core.err.ok) {
+    if (ra8_hal.usb.rearmOutPipe(state.dcd.speed, pipe) != fw_core.err.ok) {
         state.dcd.pipes[pipe].xfer = null;
         return usb_types.status_transfer_error;
     }

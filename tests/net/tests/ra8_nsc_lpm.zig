@@ -22,8 +22,8 @@ const t_nsc_lpm_sentinel_count: u32 = 0xCAFEBABE;
 fn prep() !void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_mstp_init());
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_isr_init());
+    try std.testing.expectEqual(fw_err.ok, hal.mstp.init());
+    try std.testing.expectEqual(fw_err.ok, hal.isr.init());
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_lpm_idle_disarm());
 }
 
@@ -36,7 +36,7 @@ test "ra8_nsc_lpm_standby_ms: rejects zero and overflow duration" {
     try std.testing.expectEqual(@as(u32, 0), ra8_regs.lpm.ra8_lpm_icu_reg32(ra8_regs.lpm.ra8_lpm_wupen1_off).*);
 
     var slot: u16 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_isr_lookup_slot(ra8_regs.elc.ra8_elc_event_ulpt0_ulpti, &slot));
+    try std.testing.expectEqual(fw_err.ok, hal.isr.lookupSlot(ra8_regs.elc.ra8_elc_event_ulpt0_ulpti, &slot));
     try std.testing.expectEqual(ra8_isr_slot_none, slot);
 }
 

@@ -63,11 +63,11 @@ fn resetWorld() void {
 
 test "fslx_demo: pre-kernel CGC + clock readback" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
     var cpuclk0_hz: u32 = 0;
     var pclka_hz: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_cpuclk0, &cpuclk0_hz));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_pclka, &pclka_hz));
+    try std.testing.expectEqual(err.ok, hal.cgc.getClockHz(defs.ra8_clock_id_cpuclk0, &cpuclk0_hz));
+    try std.testing.expectEqual(err.ok, hal.cgc.getClockHz(defs.ra8_clock_id_pclka, &pclka_hz));
     try std.testing.expectEqual(err.ok, fw_core.time.init(cpuclk0_hz));
 }
 
@@ -75,21 +75,21 @@ test "fslx_demo: pre-kernel CGC + clock readback" {
 test "fslx_demo: mount(NULL backend) rejected" {
     resetWorld();
     var handle: ?*fw_fs.Mount = null;
-    try std.testing.expectEqual(err.null_ptr, fw_fs.abi.ra8_fs_mount(null, &handle));
+    try std.testing.expectEqual(err.null_ptr, fw_fs.fat_mount.ra8_fs_mount(null, &handle));
 }
 
 // MC/DC: Compound decision `backend == NULL || out_handle == NULL` (out_handle == NULL vector).
 test "fslx_demo: mount(NULL out_handle) rejected" {
     resetWorld();
     const backend = makeMockBackend();
-    try std.testing.expectEqual(err.null_ptr, fw_fs.abi.ra8_fs_mount(&backend, null));
+    try std.testing.expectEqual(err.null_ptr, fw_fs.fat_mount.ra8_fs_mount(&backend, null));
 }
 
 test "fslx_demo: mount of unformatted device fails" {
     resetWorld();
     const backend = makeMockBackend();
     var handle: ?*fw_fs.Mount = null;
-    try std.testing.expect(fw_fs.abi.ra8_fs_mount(&backend, &handle) != err.ok);
+    try std.testing.expect(fw_fs.fat_mount.ra8_fs_mount(&backend, &handle) != err.ok);
 }
 
 // MC/DC: Decision `read_block == NULL || write_block == NULL || get_capacity == NULL` (get_capacity == NULL vector).
@@ -98,10 +98,10 @@ test "fslx_demo: mount rejects backend with NULL get_capacity" {
     var backend = makeMockBackend();
     backend.get_capacity = null;
     var handle: ?*fw_fs.Mount = null;
-    try std.testing.expect(fw_fs.abi.ra8_fs_mount(&backend, &handle) != err.ok);
+    try std.testing.expect(fw_fs.fat_mount.ra8_fs_mount(&backend, &handle) != err.ok);
 }
 
 test "fslx_demo: panic flush before SCI init returns cleanly" {
     resetWorld();
-    _ = hal.abi.ra8_sci_flush(test_fslx_sci_chan);
+    _ = hal.sci.flush(test_fslx_sci_chan);
 }

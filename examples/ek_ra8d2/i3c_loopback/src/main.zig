@@ -26,11 +26,7 @@ const i3c_dyn_addr: u8 = 0x08;
 const ccc_disec: u8 = 0x01;
 const ccc_setmwl: u8 = 0x09;
 
-const I3cCfg = extern struct {
-    mode: u8 = 0,
-    bus_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const I3cCfg = hal.i3c.Cfg;
 
 fn panicHalt() noreturn {
     while (true) asm volatile ("wfi");
@@ -44,10 +40,10 @@ fn clocksOrHalt() u32 {
 }
 
 fn pfsOrHalt() void {
-    if (hal.abi.ra8_pfs_route_peripheral(i3c_pin_scl, ra8_psel_iic, "i3c_loopback.scl0") != ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(i3c_pin_sda, ra8_psel_iic, "i3c_loopback.sda0") != ok) panicHalt();
-    if (hal.abi.ra8_mpc_set_open_drain(ra8_port_4, ra8_pin_0, true) != ok) panicHalt();
-    if (hal.abi.ra8_mpc_set_open_drain(ra8_port_4, ra8_pin_1, true) != ok) panicHalt();
+    if (hal.gpio.pfsRoutePeripheral(i3c_pin_scl, ra8_psel_iic, "i3c_loopback.scl0") != ok) panicHalt();
+    if (hal.gpio.pfsRoutePeripheral(i3c_pin_sda, ra8_psel_iic, "i3c_loopback.sda0") != ok) panicHalt();
+    if (hal.gpio.mpcSetOpenDrain(ra8_port_4, ra8_pin_0, true) != ok) panicHalt();
+    if (hal.gpio.mpcSetOpenDrain(ra8_port_4, ra8_pin_1, true) != ok) panicHalt();
 }
 
 fn setupOrHalt() void {
@@ -59,13 +55,13 @@ fn setupOrHalt() void {
         .bus_hz = i3c_sdr_hz,
         .pclka_hz = pclka_hz,
     };
-    if (hal.abi.ra8_i3c_init(i3c_channel, &cfg) != ok) panicHalt();
+    if (hal.i3c.init(i3c_channel, &cfg) != ok) panicHalt();
     if (board.leds.init(board.leds.led1) != ok) panicHalt();
     if (board.leds.init(board.leds.led2) != ok) panicHalt();
 }
 
 fn runNativeProtocolCycle() u16 {
-    var rc = hal.direct.i3c_ccc.ra8_i3c_reset_dynamic_addresses();
+    var rc = hal.i3c.resetDynamicAddresses();
     if (rc != ok) return rc;
 
     const disec_payload = [_]u8{0x0B};
@@ -81,7 +77,7 @@ fn runNativeProtocolCycle() u16 {
     rc = hal.i3c.assignDynamicAddresses(&daa_targets);
     if (rc != ok) return rc;
 
-    rc = hal.direct.i3c_ccc.ra8_i3c_set_dynamic_address(i3c_static_addr, i3c_dyn_addr);
+    rc = hal.i3c.setDynamicAddress(i3c_static_addr, i3c_dyn_addr);
     if (rc != ok) return rc;
 
     const mwl_payload = [_]u8{ 0x00, 0x40 };

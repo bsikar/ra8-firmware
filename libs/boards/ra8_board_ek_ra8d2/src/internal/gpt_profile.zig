@@ -77,10 +77,11 @@ fn chipTimer() *const gpt.TimerIface {
     return seam.fw_timer_ra8_iface();
 }
 
-fn timerCaps(ctx: ?*anyopaque, out: *gpt.TimerCaps) ErrCode {
+fn timerCaps(ctx: ?*anyopaque, out: ?*gpt.TimerCaps) ErrCode {
     _ = ctx;
-    const err = chipTimer().get_caps.?(null, out);
-    if (err == ok) out.channel_count = timer_count;
+    const dst = out orelse return invalid_arg;
+    const err = chipTimer().get_caps.?(null, dst);
+    if (err == ok) dst.channel_count = timer_count;
     return err;
 }
 
@@ -104,7 +105,7 @@ fn timerStop(ctx: ?*anyopaque, ch: TimerCh) ErrCode {
     return chipTimer().stop.?(null, timerChip(ch));
 }
 
-fn timerRead(ctx: ?*anyopaque, ch: TimerCh, out: *u32) ErrCode {
+fn timerRead(ctx: ?*anyopaque, ch: TimerCh, out: ?*u32) ErrCode {
     _ = ctx;
     return chipTimer().read.?(null, timerChip(ch), out);
 }
@@ -114,12 +115,12 @@ fn timerSetPeriod(ctx: ?*anyopaque, ch: TimerCh, period: u32) ErrCode {
     return chipTimer().set_period.?(null, timerChip(ch), period);
 }
 
-fn timerCapture(ctx: ?*anyopaque, ch: TimerCh, out: *u32) ErrCode {
+fn timerCapture(ctx: ?*anyopaque, ch: TimerCh, out: ?*u32) ErrCode {
     _ = ctx;
     return chipTimer().capture_read.?(null, timerChip(ch), out);
 }
 
-fn timerTakeWrap(ctx: ?*anyopaque, ch: TimerCh, out: *bool) ErrCode {
+fn timerTakeWrap(ctx: ?*anyopaque, ch: TimerCh, out: ?*bool) ErrCode {
     _ = ctx;
     return chipTimer().take_wrap.?(null, timerChip(ch), out);
 }
@@ -146,10 +147,11 @@ fn chipPwm() *const gpt.PwmIface {
     return seam.fw_pwm_ra8_iface();
 }
 
-fn pwmCaps(ctx: ?*anyopaque, out: *gpt.PwmCaps) ErrCode {
+fn pwmCaps(ctx: ?*anyopaque, out: ?*gpt.PwmCaps) ErrCode {
     _ = ctx;
-    const err = chipPwm().get_caps.?(null, out);
-    if (err == ok) out.channel_count = pwm_count;
+    const dst = out orelse return invalid_arg;
+    const err = chipPwm().get_caps.?(null, dst);
+    if (err == ok) dst.channel_count = pwm_count;
     return err;
 }
 
@@ -294,7 +296,7 @@ const TCaps = @typeInfo(@typeInfo(@typeInfo(@FieldType(Timer, "get_caps")).optio
 const PCaps = @typeInfo(@typeInfo(@typeInfo(@FieldType(Pwm, "get_caps")).optional.child).pointer.child).@"fn".param_types[1].?;
 
 fn tCaps(_: ?*anyopaque, out: TCaps) ErrCode {
-    out.* = .{ .channel_count = 10, .counter_bits = 32, .counter_max = 0xFFFF_FFFF };
+    out.?.* = .{ .channel_count = 10, .counter_bits = 32, .counter_max = 0xFFFF_FFFF };
     return 0;
 }
 fn tOpen(_: ?*anyopaque, ch: TimerCh, _: u8, _: u32) ErrCode {
@@ -309,11 +311,11 @@ fn tU32(_: ?*anyopaque, ch: TimerCh, _: u32) ErrCode {
     last_chip = ch.index;
     return 0;
 }
-fn tOut(_: ?*anyopaque, ch: TimerCh, _: *u32) ErrCode {
+fn tOut(_: ?*anyopaque, ch: TimerCh, _: ?*u32) ErrCode {
     last_chip = ch.index;
     return 0;
 }
-fn tWrap(_: ?*anyopaque, ch: TimerCh, _: *bool) ErrCode {
+fn tWrap(_: ?*anyopaque, ch: TimerCh, _: ?*bool) ErrCode {
     last_chip = ch.index;
     return 0;
 }
@@ -331,7 +333,7 @@ const fake_timer: Timer = .{
 };
 
 fn pCaps(_: ?*anyopaque, out: PCaps) ErrCode {
-    out.* = .{ .channel_count = 10, .counter_bits = 32, .period_max = 0xFFFF_FFFF };
+    out.?.* = .{ .channel_count = 10, .counter_bits = 32, .period_max = 0xFFFF_FFFF };
     return 0;
 }
 fn pOpen(_: ?*anyopaque, ch: PwmCh, _: u32, _: u8) ErrCode {

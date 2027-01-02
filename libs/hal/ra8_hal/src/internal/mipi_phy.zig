@@ -88,15 +88,15 @@ pub const lane_mask_default: u8 = (1 << 0) | (1 << 1) | (1 << 2);
 pub const EventFn = *const fn (ctx: ?*anyopaque, event: u8, sfr: u32) void;
 
 pub const Config = extern struct {
-    mode: u8,
-    pclka_mhz: u8,
-    line_rate_mbps: u16,
-    lane_count: u8,
-    clk_mode: u8,
-    eotp: u8,
-    pll: timing.Pll,
-    escdiv: u8,
-    p_timing: ?*const timing.Timing,
+    mode: u8 = 0,
+    pclka_mhz: u8 = 0,
+    line_rate_mbps: u16 = 0,
+    lane_count: u8 = 0,
+    clk_mode: u8 = 0,
+    eotp: u8 = 0,
+    pll: timing.Pll = .{},
+    escdiv: u8 = 0,
+    p_timing: ?*const timing.Timing = null,
 };
 
 pub const State = struct {

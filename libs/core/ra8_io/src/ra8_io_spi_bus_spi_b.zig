@@ -94,7 +94,7 @@ const unit_tests = struct {
     var last_pclk: u32 = 0;
     var result: u16 = 0;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
@@ -224,3 +224,5 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const bind = ra8_io_spi_bus_bind_spi_b;

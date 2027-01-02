@@ -80,13 +80,13 @@ test "dma_memcopy_demo: start programmes DMSAR/DMDAR/DMCRA" {
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_dmac_start(t_dma_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.dmac.dmac0.start(t_dma_channel, &cfg));
     const reg = soc.dmac.ra8_dmac(t_dma_channel);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(exp_src, reg.?.DMSAR);
     try std.testing.expectEqual(exp_dst, reg.?.DMDAR);
     try std.testing.expectEqual(@as(u32, t_dma_words), reg.?.DMCRA);
-    _ = hal.abi.ra8_dmac_stop(t_dma_channel);
+    _ = hal.dmac.dmac0.stop(t_dma_channel);
 }
 
 // ra8_dmac_start rejects an out-of-range channel.
@@ -100,5 +100,5 @@ test "dma_memcopy_demo: bad channel rejected" {
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expect(hal.direct.ra8_dmac_start(9, &cfg) != err.ok);
+    try std.testing.expect(hal.dmac.dmac0.start(9, &cfg) != err.ok);
 }

@@ -25,7 +25,7 @@ const ra8_mipi_csi_test_threshold: u8 = 7;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn makeCfg() ht.Ra8MipiCsiConfig {
@@ -61,7 +61,7 @@ test "mipi_csi init happy" {
     prep();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     const mct0: u32 = soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mct0).*;
     try std.testing.expectEqual(@as(u32, ht.ra8_mipi_csi_lanes_2), mct0 & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct0_vdln_mask));
@@ -80,12 +80,12 @@ test "mipi_csi init propagates MSTP timeout" {
     mocks.ra8_fake_mmio_reset();
     const cfg = makeCfg();
     try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
-    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.mipi_csi.init(&cfg));
 
     prep();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.deinit());
 }
 
 test "mipi_csi init propagates reset-status timeout" {
@@ -93,7 +93,7 @@ test "mipi_csi init propagates reset-status timeout" {
     const cfg = makeCfg();
     soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_rtst).* = soc.mipi_csi.ra8_mipi_csi_rtst_vsrsts_mask;
 
-    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.mipi_csi.init(&cfg));
     try std.testing.expectEqual(@as(u32, 0), soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mct0).*);
 }
 
@@ -106,7 +106,7 @@ test "mipi_csi init ecc + frame bits" {
     cfg.zlmd = true;
     cfg.edmd = true;
     cfg.rvmd = true;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     const mct0: u32 = soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mct0).*;
     try std.testing.expect((mct0 & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct0_eccv13_mask)) != 0);
@@ -124,7 +124,7 @@ test "mipi_csi init dt filter + short packet" {
     cfg.dt_high_mask = ra8_mipi_csi_test_dt_high_value;
     cfg.short_threshold = ra8_mipi_csi_test_threshold;
     cfg.short_store_enable = true;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     try std.testing.expectEqual(ra8_mipi_csi_test_dt_low_value, soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_dtel).*);
     try std.testing.expectEqual(ra8_mipi_csi_test_dt_high_value, soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_dteh).*);
@@ -144,7 +144,7 @@ test "mipi_csi init epct + emct" {
     cfg.epd_short_spacer = t_spacer_short;
     cfg.vlsien = soc.mipi_csi.ra8_mipi_csi_vlsien_x2;
     cfg.eotp_enable = true;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     const epct: u32 = soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_epct).*;
     try std.testing.expect((epct & @as(u32, soc.mipi_csi.ra8_mipi_csi_epct_epden_mask)) != 0);
@@ -172,7 +172,7 @@ test "mipi_csi init programs all irq masks" {
     }
     cfg.pm_irq_mask = soc.mipi_csi.ra8_mipi_csi_pmie_dsxe_mask;
     cfg.short_irq_mask = soc.mipi_csi.ra8_mipi_csi_gsie_gnee_mask;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     try std.testing.expectEqual(cfg.rx_irq_mask, soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_rxie).*);
     try std.testing.expectEqual(cfg.dl_irq_mask[0], soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_dlie0).*);
@@ -187,7 +187,7 @@ test "mipi_csi init programs all irq masks" {
 
 test "mipi_csi init null cfg" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_mipi_csi_init(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.mipi_csi.init(null));
 }
 
 test "mipi_csi init bad lanes" {
@@ -195,10 +195,10 @@ test "mipi_csi init bad lanes" {
 
     var cfg = makeCfg();
     cfg.lanes = @as(ht.Ra8MipiCsiLanes, 0);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.init(&cfg));
 
     cfg.lanes = @as(ht.Ra8MipiCsiLanes, 3);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.init(&cfg));
 }
 
 test "mipi_csi init misc bad args" {
@@ -206,36 +206,36 @@ test "mipi_csi init misc bad args" {
 
     var cfg = makeCfg();
     cfg.vlsien = @as(soc.mipi_csi.Ra8MipiCsiVlsien, 4);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.init(&cfg));
 
     cfg = makeCfg();
     cfg.epd_long_spacer = t_spacer_over;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.init(&cfg));
 
     cfg = makeCfg();
     cfg.epd_short_spacer = t_spacer_over;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.init(&cfg));
 
     cfg = makeCfg();
     cfg.short_threshold = 0x10;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.init(&cfg));
 }
 
 test "mipi_csi start + stop" {
     prep();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_start_receive());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.startReceive());
 
     try std.testing.expectEqual(
         @as(u32, soc.mipi_csi.ra8_mipi_csi_mct3_rxen_mask),
         soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mct3).* & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct3_rxen_mask),
     );
 
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.direct.ra8_mipi_csi_start_receive());
+    try std.testing.expectEqual(fw_core.err.invalid_state, hal.mipi_csi.startReceive());
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_stop_receive());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.stopReceive());
     try std.testing.expectEqual(@as(u32, 0), soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mct3).*);
     try std.testing.expectEqual(
         @as(u32, soc.mipi_csi.ra8_mipi_csi_rtct_vsrst_mask),
@@ -246,9 +246,9 @@ test "mipi_csi start + stop" {
 test "mipi_csi explicit reset" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_reset());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.reset());
     try std.testing.expectEqual(
         @as(u32, soc.mipi_csi.ra8_mipi_csi_rtct_vsrst_mask),
         soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_rtct).* & @as(u32, soc.mipi_csi.ra8_mipi_csi_rtct_vsrst_mask),
@@ -258,41 +258,41 @@ test "mipi_csi explicit reset" {
 test "mipi_csi reset times out while RTST stays busy" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
     soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_rtst).* = soc.mipi_csi.ra8_mipi_csi_rtst_vsrsts_mask;
 
-    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.direct.ra8_mipi_csi_reset());
+    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.mipi_csi.reset());
 }
 
 test "mipi_csi status get + clear" {
     prep();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_rxst).* = ra8_mipi_csi_test_ractdet_marker;
 
     var mask: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.getStatus(&mask));
     try std.testing.expectEqual(ra8_mipi_csi_test_ractdet_marker, mask);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_clear_status(soc.mipi_csi.ra8_mipi_csi_rxsc_ractdetc_mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.clearStatus(soc.mipi_csi.ra8_mipi_csi_rxsc_ractdetc_mask));
     try std.testing.expectEqual(
         @as(u32, soc.mipi_csi.ra8_mipi_csi_rxsc_ractdetc_mask),
         soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_rxsc).*,
     );
 
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_mipi_csi_get_status(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.mipi_csi.getStatus(null));
 }
 
 test "mipi_csi set rx irq enable" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_mipi_csi_set_rx_irq_enable(soc.mipi_csi.ra8_mipi_csi_rxie_ractdete_mask),
+        hal.mipi_csi.setRxIrqEnable(soc.mipi_csi.ra8_mipi_csi_rxie_ractdete_mask),
     );
     try std.testing.expectEqual(
         @as(u32, soc.mipi_csi.ra8_mipi_csi_rxie_ractdete_mask),
@@ -303,40 +303,40 @@ test "mipi_csi set rx irq enable" {
 test "mipi_csi get module irq status" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mist).* = soc.mipi_csi.ra8_mipi_csi_mist_rxs_mask;
     var out: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_get_module_irq_status(&out));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.getModuleIrqStatus(&out));
     try std.testing.expectEqual(@as(u32, soc.mipi_csi.ra8_mipi_csi_mist_rxs_mask), out);
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_mipi_csi_get_module_irq_status(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.mipi_csi.getModuleIrqStatus(null));
 }
 
 test "mipi_csi get module info" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mcg).* = ra8_mipi_csi_test_mcg_value;
 
     var info: ht.Ra8MipiCsiModuleInfo = .{};
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_get_module_info(&info));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.getModuleInfo(&info));
     try std.testing.expectEqual(@as(u8, 2), info.version);
     try std.testing.expectEqual(@as(u8, 0xA), info.lanes_max);
     try std.testing.expectEqual(@as(u16, 0x10), info.fifo_stages);
     try std.testing.expectEqual(ra8_mipi_csi_test_mcg_value, info.raw);
 
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_mipi_csi_get_module_info(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.mipi_csi.getModuleInfo(null));
 }
 
 test "mipi_csi set data type filter" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_mipi_csi_set_data_type_filter(ra8_mipi_csi_test_dt_low_value, ra8_mipi_csi_test_dt_high_value),
+        hal.mipi_csi.setDataTypeFilter(ra8_mipi_csi_test_dt_low_value, ra8_mipi_csi_test_dt_high_value),
     );
     try std.testing.expectEqual(ra8_mipi_csi_test_dt_low_value, soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_dtel).*);
     try std.testing.expectEqual(ra8_mipi_csi_test_dt_high_value, soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_dteh).*);
@@ -345,62 +345,62 @@ test "mipi_csi set data type filter" {
 test "mipi_csi set ecc mode" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_set_ecc_mode(true, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.setEccMode(true, true));
     var mct0: u32 = soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mct0).*;
     try std.testing.expect((mct0 & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct0_eccv13_mask)) != 0);
     try std.testing.expect((mct0 & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct0_lfsren_mask)) != 0);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_set_ecc_mode(false, false));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.setEccMode(false, false));
     mct0 = soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mct0).*;
     try std.testing.expect((mct0 & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct0_eccv13_mask)) == 0);
     try std.testing.expect((mct0 & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct0_lfsren_mask)) == 0);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_start_receive());
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.direct.ra8_mipi_csi_set_ecc_mode(true, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.startReceive());
+    try std.testing.expectEqual(fw_core.err.invalid_state, hal.mipi_csi.setEccMode(true, true));
 }
 
 test "mipi_csi set frame error mode" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_set_frame_error_mode(true, true, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.setFrameErrorMode(true, true, true));
     const mct0: u32 = soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mct0).*;
     try std.testing.expect((mct0 & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct0_zlmd_mask)) != 0);
     try std.testing.expect((mct0 & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct0_edmd_mask)) != 0);
     try std.testing.expect((mct0 & @as(u32, soc.mipi_csi.ra8_mipi_csi_mct0_rvmd_mask)) != 0);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_start_receive());
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.direct.ra8_mipi_csi_set_frame_error_mode(false, false, false));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.startReceive());
+    try std.testing.expectEqual(fw_core.err.invalid_state, hal.mipi_csi.setFrameErrorMode(false, false, false));
 }
 
 test "mipi_csi set epd" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_set_epd(true, true, 0x123, 0x456));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.setEpd(true, true, 0x123, 0x456));
     const epct: u32 = soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_epct).*;
     try std.testing.expect((epct & @as(u32, soc.mipi_csi.ra8_mipi_csi_epct_epden_mask)) != 0);
     try std.testing.expect((epct & @as(u32, soc.mipi_csi.ra8_mipi_csi_epct_epdop_mask)) != 0);
     try std.testing.expectEqual(@as(u32, 0x123), epct & @as(u32, soc.mipi_csi.ra8_mipi_csi_epct_slp_mask));
 
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_set_epd(true, true, 0x8000, 0));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_set_epd(true, true, 0, 0x8000));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.setEpd(true, true, 0x8000, 0));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.setEpd(true, true, 0, 0x8000));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_start_receive());
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.direct.ra8_mipi_csi_set_epd(false, false, 0, 0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.startReceive());
+    try std.testing.expectEqual(fw_core.err.invalid_state, hal.mipi_csi.setEpd(false, false, 0, 0));
     try std.testing.expectEqual(epct, soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_epct).*);
 }
 
 test "mipi_csi set lrte" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_set_lrte(soc.mipi_csi.ra8_mipi_csi_vlsien_x4, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.setLrte(soc.mipi_csi.ra8_mipi_csi_vlsien_x4, true));
     const emct: u32 = soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_emct).*;
     try std.testing.expect((emct & @as(u32, soc.mipi_csi.ra8_mipi_csi_emct_eotpen_mask)) != 0);
     try std.testing.expectEqual(
@@ -408,26 +408,26 @@ test "mipi_csi set lrte" {
         emct & @as(u32, soc.mipi_csi.ra8_mipi_csi_emct_vlsien_mask),
     );
 
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_set_lrte(@as(soc.mipi_csi.Ra8MipiCsiVlsien, 4), false));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.setLrte(@as(soc.mipi_csi.Ra8MipiCsiVlsien, 4), false));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_start_receive());
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.direct.ra8_mipi_csi_set_lrte(soc.mipi_csi.ra8_mipi_csi_vlsien_x1, false));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.startReceive());
+    try std.testing.expectEqual(fw_core.err.invalid_state, hal.mipi_csi.setLrte(soc.mipi_csi.ra8_mipi_csi_vlsien_x1, false));
 }
 
 test "mipi_csi power transition" {
     prep();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_enter_stop());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_exit_stop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.enterStop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.exitStop());
 }
 
 test "mipi_csi deinit" {
     prep();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
     soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_rxie).* = t_all_ones;
     soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_dlie0).* = t_all_ones;
     soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_pmie).* = t_all_ones;
@@ -437,7 +437,7 @@ test "mipi_csi deinit" {
         soc.mipi_csi.ra8_mipi_csi_reg32(off).* = t_all_ones;
     }
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.deinit());
 
     try std.testing.expectEqual(@as(u32, 0), soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_mct3).*);
     try std.testing.expectEqual(@as(u32, 0), soc.mipi_csi.ra8_mipi_csi_reg32(soc.mipi_csi.ra8_mipi_csi_off_rxie).*);
@@ -458,15 +458,15 @@ test "mipi_csi init MC/DC: lanes!=1 && lanes!=2" {
     var cfg = makeCfg();
 
     cfg.lanes = ht.ra8_mipi_csi_lanes_1;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
     prep();
 
     cfg = makeCfg();
     cfg.lanes = ht.ra8_mipi_csi_lanes_2;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mipi_csi.init(&cfg));
     prep();
 
     cfg = makeCfg();
     cfg.lanes = @as(ht.Ra8MipiCsiLanes, 3);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_mipi_csi_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.mipi_csi.init(&cfg));
 }

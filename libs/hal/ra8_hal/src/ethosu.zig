@@ -46,34 +46,27 @@ const ret_err: i32 = -1;
 
 inline fn ra8_npu_init() u16 {
     if (hooks.npu_init) |cb| return cb();
-    const target = @import("npu.zig").ra8_npu_init;
-    return common.coerceRet(u16, target());
+    return @import("npu.zig").ra8_npu_init();
 }
 inline fn ra8_npu_submit(_p0: *const shim.Job) u16 {
     if (hooks.npu_submit) |cb| return cb(_p0);
-    const target = @import("npu.zig").ra8_npu_submit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("npu.zig").ra8_npu_submit(_p0);
 }
 inline fn ra8_npu_run() u16 {
     if (hooks.npu_run) |cb| return cb();
-    const target = @import("npu.zig").ra8_npu_run;
-    return common.coerceRet(u16, target());
+    return @import("npu.zig").ra8_npu_run();
 }
 inline fn ra8_npu_wait() u16 {
     if (hooks.npu_wait) |cb| return cb();
-    const target = @import("npu.zig").ra8_npu_wait;
-    return common.coerceRet(u16, target());
+    return @import("npu.zig").ra8_npu_wait();
 }
 inline fn ra8_npu_irq_arm() u16 {
     if (hooks.npu_irq_arm) |cb| return cb();
-    const target = @import("npu.zig").ra8_npu_irq_arm;
-    return common.coerceRet(u16, target());
+    return @import("npu.zig").ra8_npu_irq_arm();
 }
 inline fn ra8_npu_wait_irq() u16 {
     if (hooks.npu_wait_irq) |cb| return cb();
-    const target = @import("npu.zig").ra8_npu_wait_irq;
-    return common.coerceRet(u16, target());
+    return @import("npu.zig").ra8_npu_wait_irq();
 }
 const is_freestanding_arm = builtin.os.tag == .freestanding and builtin.cpu.arch.isArm();
 

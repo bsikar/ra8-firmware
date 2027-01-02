@@ -381,7 +381,7 @@ fn wlun_device_worker(arg: usize) void {
         return;
     }
     ds.* = wlun_dev_step_dcd;
-    e = hal.abi.ra8_usb_device_attach(ra8_usb_speed_fs, true);
+    e = hal.usb.device.attach(ra8_usb_speed_fs, true);
     if (e != core.err.ok) {
         const ep: *volatile u32 = &s_dbg_dev_err;
         ep.* = e;
@@ -428,7 +428,7 @@ fn wlunRouteUsbOrHalt() void {
     if (board.usb.hsPowerSet(true) != core.err.ok) {
         wlunPanicHalt();
     }
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "wlun.hs_vbus") != core.err.ok) {
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "wlun.hs_vbus") != core.err.ok) {
         wlunPanicHalt();
     }
 }
@@ -442,10 +442,10 @@ fn wlunSetupOrHalt() void {
     if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) {
         wlunPanicHalt();
     }
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != core.err.ok) {
+    if (hal.cgc.usbfsClockEnable() != core.err.ok) {
         wlunPanicHalt();
     }
-    if (hal.abi.ra8_cgc_usbhs_pll_enable() != core.err.ok) {
+    if (hal.cgc.usbhsPllEnable() != core.err.ok) {
         wlunPanicHalt();
     }
     wlunRouteUsbOrHalt();

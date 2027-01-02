@@ -1,12 +1,10 @@
 //! RMOD relocatable modules for CPU1 (Cortex-M33) and CPU0 (Cortex-M85)
-//! (`RA8FW-1621`). All modules link against `rtos_module.ld` and pack via
-//! `module_pack`.
+//! (`RA8FW-1621`). All modules link against `rtos_module.ld` via `zig ld.lld`
+//! and pack via `module_pack`.
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
-const middleware = @import("middleware.zig");
 const module_object = @import("rtos_module_object.zig");
-const target = @import("rtos_module_target.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 
 pub const step_description = "Build the hello-world RMOD module for CPU1 (Cortex-M33) as arm/mod_hello_m33.elf";
@@ -95,17 +93,7 @@ pub const entry_symbol = module_object.entry_symbol;
 pub const preamble_id: u32 = 0x444F4D52; // "RMOD"
 pub const module_section = ".fw_module";
 
-pub const link_flags = [_][]const u8{
-    "-mcpu=cortex-m33",
-    "-mthumb",
-    "-mfloat-abi=hard",
-    "-mfpu=fpv5-sp-d16",
-    "-nostdlib",
-    "-nostartfiles",
-    "-Wl,-e," ++ entry_symbol,
-    "-Wl,-z,noexecstack",
-    "-Wl,--no-warn-rwx-segments",
-};
+pub const link_flags = module_object.link_flags;
 
 pub const Artifacts = struct {
     elf: std.Build.LazyPath,
@@ -116,12 +104,10 @@ pub const Artifacts = struct {
 pub fn add(
     b: *std.Build,
     step: *std.Build.Step,
-    base: middleware.Toolchain,
-    objcopy: []const u8,
-    link_zigcc: ?lld_toolchain.Config,
+    lld: lld_toolchain.Config,
     module: Module,
 ) Artifacts {
-    const built = image(b, base, objcopy, link_zigcc, module);
+    const built = image(b, lld, module);
     const outputs = [_]struct { ?std.Build.LazyPath, []const u8 }{
         .{ built.elf, "elf" }, .{ built.bin, "bin" }, .{ built.map, "map" },
     };
@@ -138,16 +124,12 @@ pub fn add(
 
 pub fn image(
     b: *std.Build,
-    base: middleware.Toolchain,
-    objcopy: []const u8,
-    link_zigcc: ?lld_toolchain.Config,
+    lld: lld_toolchain.Config,
     module: Module,
 ) Artifacts {
     const ctx: module_object.Context = .{
-        .gnu = .{ .gcc = base.gcc, .ar = base.ar, .objcopy = objcopy },
         .core = module.core,
-        .base = base,
-        .link_with_lld = link_zigcc != null,
+        .lld = lld,
     };
     const root = module_object.rootModule(b, ctx.core, module.entry_source);
     if (module.api) root.addImport("fw_app_api", workspace.dependency(b, "fw_app", .{}).module("app_api"));
@@ -159,15 +141,13 @@ pub fn image(
 
 pub fn pack(
     b: *std.Build,
-    link_zigcc: ?lld_toolchain.Config,
-    objcopy: []const u8,
+    lld: lld_toolchain.Config,
     module: Module,
     bin: std.Build.LazyPath,
 ) std.Build.LazyPath {
     return lld_toolchain.packBinaryObject(
         b,
-        link_zigcc,
-        objcopy,
+        lld,
         module_section,
         bin,
         b.fmt("{s}_module.o", .{module.name}),

@@ -58,7 +58,7 @@ pub const Config = struct {
 };
 
 /// Injectable HAL seam for host unit tests; defaults bind directly to
-/// `ra8_hal.abi` and `fw_core.time`.
+/// `ra8_hal.ospi` and `fw_core.time`.
 pub const HalHooks = struct {
     xspi_init: *const fn (u8, u32) u16 = defaultXspiInit,
     xspi_software_reset: *const fn (u8, u8) u16 = defaultXspiSoftwareReset,
@@ -70,22 +70,22 @@ pub const HalHooks = struct {
     read_pfs: *const fn (u8, u8) ?u32 = defaultReadPfs,
 
     fn defaultXspiInit(inst: u8, proto: u32) u16 {
-        return ra8_hal.abi.ra8_xspi_init(inst, proto);
+        return ra8_hal.ospi.init(inst, proto);
     }
     fn defaultXspiSoftwareReset(inst: u8, form: u8) u16 {
-        return ra8_hal.abi.ra8_xspi_software_reset(inst, form);
+        return ra8_hal.ospi.softwareReset(inst, form);
     }
     fn defaultXspiFlashReadId(inst: u8, out_id: *u32) u16 {
-        return ra8_hal.abi.ra8_xspi_flash_read_id(inst, out_id);
+        return ra8_hal.ospi.flashReadId(inst, out_id);
     }
     fn defaultXspiFlashRead(inst: u8, offset: u32, dst: [*]u8, len: u32) u16 {
-        return ra8_hal.abi.ra8_xspi_flash_read(inst, offset, dst, len);
+        return ra8_hal.ospi.flashRead(inst, offset, dst, len);
     }
     fn defaultXspiFlashProgram(inst: u8, offset: u32, src: [*]const u8, len: u32) u16 {
-        return ra8_hal.abi.ra8_xspi_flash_program(inst, offset, src, len);
+        return ra8_hal.ospi.flashProgram(inst, offset, src, len);
     }
     fn defaultXspiFlashEraseSector(inst: u8, offset: u32) u16 {
-        return ra8_hal.abi.ra8_xspi_flash_erase_sector(inst, offset);
+        return ra8_hal.ospi.flashEraseSector(inst, offset);
     }
     fn defaultDelayMs(ms: u32) void {
         fw_core.time.delayMs(ms);

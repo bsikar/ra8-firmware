@@ -35,10 +35,10 @@ pub const Dual = enum(u8) { off = 0, alternate = 1, dsi_priority = 2, csi_priori
 
 /// Mirror of ra8_mipi_phy_status_decoded_t.
 pub const Status = extern struct {
-    ldo_ready: bool,
-    pll_locked: bool,
-    phy_ready: bool,
-    raw: u32,
+    ldo_ready: bool = false,
+    pll_locked: bool = false,
+    phy_ready: bool = false,
+    raw: u32 = 0,
 };
 
 pub fn moscOk(mosc_mhz: u8) bool {

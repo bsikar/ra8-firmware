@@ -12,25 +12,10 @@ const blit_mod = @import("../internal/drw_mve_blit.zig");
 const tag = "DRW";
 
 const ra8_cache_dcache_clean_by_addr = @import("cache.zig").ra8_cache_dcache_clean_by_addr;
-inline fn ra8_drw_set_texture(_p0: ?*const drw.Texture) u16 {
-    const target = @import("../drw.zig").ra8_drw_set_texture;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_drw_blit_textured_subrect(_p0: ?*const drw.Rect, _p1: u16, _p2: u16) u16 {
-    const target = @import("../drw.zig").ra8_drw_blit_textured_subrect;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
-}
-inline fn ra8_drw_wait_idle(_p0: u32) u16 {
-    const target = @import("../drw.zig").ra8_drw_wait_idle;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_drw_clear_texture() u16 {
-    const target = @import("../drw.zig").ra8_drw_clear_texture;
-    return common.coerceRet(u16, target());
-}
+const ra8_drw_set_texture = @import("../drw.zig").ra8_drw_set_texture;
+const ra8_drw_blit_textured_subrect = @import("../drw.zig").ra8_drw_blit_textured_subrect;
+const ra8_drw_wait_idle = @import("../drw.zig").ra8_drw_wait_idle;
+const ra8_drw_clear_texture = @import("../drw.zig").ra8_drw_clear_texture;
 
 const C = struct {
     pub fn dcacheClean(_: C, addr: ?*const anyopaque, size: u32) u16 {

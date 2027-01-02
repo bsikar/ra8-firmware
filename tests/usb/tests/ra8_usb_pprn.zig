@@ -41,8 +41,8 @@ fn testSetupCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_pprn_close();
+    _ = hal.mstp.init();
+    _ = hal.usb.pprnClose();
     setup_cb_calls = 0;
     setup_cb_last_breq = 0;
     setup_cb_return_code = fw_err.ok;
@@ -50,10 +50,10 @@ fn prep() void {
 
 test "ra8_usb_pprn_init seeds default port-status (online | not-error)" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
 
     var status: u8 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_get_port_status(&status));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnGetPortStatus(&status));
     try std.testing.expect((status & (@as(u8, 1) << @intCast(defs.pprn_status_bit_select))) != 0);
     try std.testing.expect((status & (@as(u8, 1) << @intCast(defs.pprn_status_bit_not_error))) != 0);
     try std.testing.expect((status & (@as(u8, 1) << @intCast(defs.pprn_status_bit_paper_empty))) == 0);
@@ -61,7 +61,7 @@ test "ra8_usb_pprn_init seeds default port-status (online | not-error)" {
 
 test "ra8_usb_pprn_init rejects bogus speed" {
     prep();
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pprn_init(9));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pprnInit(9));
 }
 
 test "Printer class request codes match USB Printer 1.1 spec" {
@@ -78,41 +78,41 @@ test "PPRN API rejects calls before init" {
     var status: u8 = 0;
     var setup: hal.usb.Setup = .{};
 
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pprn_close());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pprnClose());
     try std.testing.expectEqual(
         fw_err.invalid_state,
-        hal.abi.ra8_usb_pprn_set_descriptors(
+        hal.usb.pprnSetDescriptors(
             &sample_desc,
             @intCast(sample_desc.len),
             &sample_dev_id,
             @intCast(sample_dev_id.len),
         ),
     );
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pprn_recv(&buf, 8, &got));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pprn_send(&buf, 4));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pprn_set_port_status(0));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pprn_get_port_status(&status));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pprn_attach_setup_handler(&testSetupCb, null));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pprnRecv(&buf, 8, &got));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pprnSend(&buf, 4));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pprnSetPortStatus(0));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pprnGetPortStatus(&status));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pprnAttachSetupHandler(&testSetupCb, null));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pprnHandleSetup(&setup));
 }
 
 test "ra8_usb_pprn_set_descriptors validates pairing" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pprn_set_descriptors(null, 1, null, 0));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pprn_set_descriptors(&sample_desc, 0, null, 0));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pprnSetDescriptors(null, 1, null, 0));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pprnSetDescriptors(&sample_desc, 0, null, 0));
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_pprn_set_descriptors(&sample_desc, @intCast(sample_desc.len), &sample_dev_id, 0),
+        hal.usb.pprnSetDescriptors(&sample_desc, @intCast(sample_desc.len), &sample_dev_id, 0),
     );
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_pprn_set_descriptors(&sample_desc, @intCast(sample_desc.len), null, 0),
+        hal.usb.pprnSetDescriptors(&sample_desc, @intCast(sample_desc.len), null, 0),
     );
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_pprn_set_descriptors(
+        hal.usb.pprnSetDescriptors(
             &sample_desc,
             @intCast(sample_desc.len),
             &sample_dev_id,
@@ -123,41 +123,41 @@ test "ra8_usb_pprn_set_descriptors validates pairing" {
 
 test "ra8_usb_pprn_send / recv validate args" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
 
     var buf: [16]u8 = @splat(0);
     var got: u16 = 0;
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pprn_recv(null, 8, &got));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pprn_recv(&buf, 8, null));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pprn_recv(&buf, 0, &got));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pprnRecv(null, 8, &got));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pprnRecv(&buf, 8, null));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pprnRecv(&buf, 0, &got));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pprn_send(null, 4));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pprn_send(&buf, 0));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pprnSend(null, 4));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pprnSend(&buf, 0));
 
     var big: [t_oversize_buf]u8 = @splat(0);
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pprn_send(&big, @intCast(big.len)));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pprnSend(&big, @intCast(big.len)));
 }
 
 test "ra8_usb_pprn_set_port_status round-trips through get_port_status" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
 
     const paper_empty: u8 = (@as(u8, 1) << @intCast(defs.pprn_status_bit_paper_empty)) |
         (@as(u8, 1) << @intCast(defs.pprn_status_bit_select));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_set_port_status(paper_empty));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnSetPortStatus(paper_empty));
 
     var out: u8 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_get_port_status(&out));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnGetPortStatus(&out));
     try std.testing.expectEqual(paper_empty, out);
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pprn_get_port_status(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pprnGetPortStatus(null));
 }
 
 test "ra8_usb_pprn_handle_setup dispatches GET_DEVICE_ID / SOFT_RESET to callback" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_attach_setup_handler(&testSetupCb, null));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnAttachSetupHandler(&testSetupCb, null));
 
     var setup: hal.usb.Setup = .{};
     setup.bm_request_type = t_bmreq_class_in;
@@ -165,25 +165,25 @@ test "ra8_usb_pprn_handle_setup dispatches GET_DEVICE_ID / SOFT_RESET to callbac
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = t_wlen_device_id;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnHandleSetup(&setup));
     try std.testing.expectEqual(@as(i32, 1), setup_cb_calls);
     try std.testing.expectEqual(@as(u8, @intCast(defs.pprn_req_get_device_id)), setup_cb_last_breq);
 
     setup.b_request = @intCast(defs.pprn_req_get_port_status);
     setup.w_length = 1;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnHandleSetup(&setup));
     try std.testing.expectEqual(@as(i32, 2), setup_cb_calls);
 
     setup.bm_request_type = t_bmreq_class_out;
     setup.b_request = @intCast(defs.pprn_req_soft_reset);
     setup.w_length = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnHandleSetup(&setup));
     try std.testing.expectEqual(@as(i32, 3), setup_cb_calls);
 }
 
 test "ra8_usb_pprn_handle_setup rejects non-class / unknown / NULL" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
 
     var setup: hal.usb.Setup = .{};
     setup.bm_request_type = t_bmreq_std_in;
@@ -191,41 +191,41 @@ test "ra8_usb_pprn_handle_setup rejects non-class / unknown / NULL" {
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = 0;
-    try std.testing.expectEqual(fw_err.not_supported, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.not_supported, hal.usb.pprnHandleSetup(&setup));
 
     setup.bm_request_type = t_bmreq_class_in;
     setup.b_request = t_breq_unknown;
-    try std.testing.expectEqual(fw_err.not_supported, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.not_supported, hal.usb.pprnHandleSetup(&setup));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pprn_handle_setup(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pprnHandleSetup(null));
 }
 
 test "pprn MC/DC: init / send envelope / handle_setup decisions" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_hs));
     prep();
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pprn_init(9));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pprnInit(9));
 
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
 
     var buf: [16]u8 = @splat(0);
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pprn_send(null, 0));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pprn_send(null, 4));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_send(&buf, 4));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pprn_send(&buf, 1024));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pprnSend(null, 0));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pprnSend(null, 4));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnSend(&buf, 4));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pprnSend(&buf, 1024));
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_attach_setup_handler(&testSetupCb, null));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnAttachSetupHandler(&testSetupCb, null));
     var setup: hal.usb.Setup = .{};
     setup.bm_request_type = t_bmreq_class_in;
     setup.b_request = @intCast(defs.pprn_req_get_device_id);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnHandleSetup(&setup));
     setup.bm_request_type = t_bmreq_class_out;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnHandleSetup(&setup));
     setup.bm_request_type = t_bmreq_std_in;
-    try std.testing.expectEqual(fw_err.not_supported, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.not_supported, hal.usb.pprnHandleSetup(&setup));
 
     setup.bm_request_type = t_bmreq_class_in;
     const requests = [_]u8{
@@ -235,8 +235,8 @@ test "pprn MC/DC: init / send envelope / handle_setup decisions" {
     };
     for (requests) |req| {
         setup.b_request = req;
-        try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+        try std.testing.expectEqual(fw_err.ok, hal.usb.pprnHandleSetup(&setup));
     }
     setup.b_request = t_breq_unknown;
-    try std.testing.expectEqual(fw_err.not_supported, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.not_supported, hal.usb.pprnHandleSetup(&setup));
 }

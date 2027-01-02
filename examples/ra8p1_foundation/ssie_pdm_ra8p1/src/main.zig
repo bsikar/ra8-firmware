@@ -37,8 +37,8 @@ pub fn main() void {
 
     const ssie_ok = (board.audio.init(48_000, 16, 2) == core.err.ok) and
         (board.audio.playSampleBlock(&sine_block) == core.err.ok) and
-        (hal.abi.ra8_ssie_stop(board.pins.Audio.ssie_channel) == core.err.ok) and
-        (hal.abi.ra8_ssie_deinit(board.pins.Audio.ssie_channel) == core.err.ok);
+        (hal.ssie.stop(board.pins.Audio.ssie_channel) == core.err.ok) and
+        (hal.ssie.deinit(board.pins.Audio.ssie_channel) == core.err.ok);
 
     const pdm_cfg = hal.pdm.Config{
         .sinc_order = 2,
@@ -47,9 +47,9 @@ pub fn main() void {
         .rx_threshold = 4,
     };
     const pdm_ok = (board.audio.pdmRoute() == core.err.ok) and
-        (hal.abi.ra8_pdm_init() == core.err.ok) and
-        (hal.abi.ra8_pdm_configure(board.pins.Audio.pdm_channel, &pdm_cfg) == core.err.ok) and
-        (hal.abi.ra8_pdm_deinit() == core.err.ok);
+        (hal.pdm.init() == core.err.ok) and
+        (hal.pdm.configure(board.pins.Audio.pdm_channel, &pdm_cfg) == core.err.ok) and
+        (hal.pdm.deinit() == core.err.ok);
 
     if (ssie_ok and pdm_ok) {
         @as(*volatile u32, &g_ssie_pdm_ra8p1_pass).* = 1;

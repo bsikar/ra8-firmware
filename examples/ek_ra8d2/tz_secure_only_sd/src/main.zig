@@ -62,13 +62,7 @@ const Transport = extern struct {
     xfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) u32 = null,
     ctx: ?*anyopaque = null,
 };
-const FsBackend = extern struct {
-    read_block: ?*const anyopaque = null,
-    write_block: ?*const anyopaque = null,
-    get_capacity: ?*const anyopaque = null,
-    erase_blocks: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const FsBackend = fs.Backend;
 
 const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) u32 {
@@ -76,11 +70,11 @@ inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32)
 }
 const ra8_board_pmod2_spi_bus_init = board.pins.pmod2SpiInit;
 const ra8_board_pmod2_spi_cs_set = board.pins.pmod2SpiCsSet;
-const ra8_sci_spi_set_clock = hal.abi.ra8_sci_spi_set_clock;
-const ra8_sci_spi_xfer = hal.abi.ra8_sci_spi_xfer;
+const ra8_sci_spi_set_clock = hal.sci_spi.setClock;
+const ra8_sci_spi_xfer = hal.sci_spi.xfer;
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
 const ra8_sdmmc_spi_bind_fs_backend = sdmmc.abi.ra8_sdmmc_spi_bind_fs_backend;
-const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
+const ra8_fs_write_file = fs.writeFile;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 
 var payload_val: [sd_demo_payload_bytes]u8 = undefined;
@@ -134,24 +128,24 @@ fn fillPayload(buf: *[sd_demo_payload_bytes]u8) void {
     }
 }
 
-fn writePayload(mount: ?*anyopaque, payload: []const u8) u32 {
-    var existing: ?*anyopaque = null;
-    if (fs.abi.ra8_fs_open(mount, "TEST.TXT".ptr, ra8_fs_mode_read, @ptrCast(@alignCast(&existing))) == ok) {
-        return fs.abi.ra8_fs_close(if (existing) |p| @ptrCast(@alignCast(p)) else null);
+fn writePayload(mount: *fs.Mount, payload: []const u8) u32 {
+    var existing: ?*fs.File = null;
+    if (fs.open(mount, "TEST.TXT", .read, &existing) == ok) {
+        return fs.close(existing.?);
     }
-    return ra8_fs_write_file(mount, "TEST.TXT", payload.ptr, @intCast(payload.len));
+    return fs.writeFile(mount, "TEST.TXT", payload);
 }
 
-fn readPayload(mount: ?*anyopaque, buf: []u8, out_len: *u32) u32 {
-    var f: ?*anyopaque = null;
-    var err = fs.abi.ra8_fs_open(mount, "TEST.TXT".ptr, ra8_fs_mode_read, @ptrCast(@alignCast(&f)));
+fn readPayload(mount: *fs.Mount, buf: []u8, out_len: *u32) u32 {
+    var f: ?*fs.File = null;
+    var err = fs.open(mount, "TEST.TXT", .read, &f);
     if (err != ok) return err;
-    err = fs.abi.ra8_fs_read(if (f) |p| @ptrCast(@alignCast(p)) else null, buf.ptr, @intCast(buf.len), out_len);
+    err = fs.read(f.?, buf, out_len);
     if (err != ok) {
-        _ = fs.abi.ra8_fs_close(if (f) |p| @ptrCast(@alignCast(p)) else null);
+        _ = fs.close(f.?);
         return err;
     }
-    return fs.abi.ra8_fs_close(if (f) |p| @ptrCast(@alignCast(p)) else null);
+    return fs.close(f.?);
 }
 
 pub fn main() void {
@@ -171,7 +165,7 @@ pub fn main() void {
         .mode = ra8_spi_mode_0,
         .lsb_first = false,
     };
-    if (hal.abi.ra8_sci_spi_init(sd_demo_spi_channel, @ptrCast(@alignCast(&spi_cfg))) != ok) panicHalt();
+    if (hal.sci_spi.initRaw(sd_demo_spi_channel, @ptrCast(@alignCast(&spi_cfg))) != ok) panicHalt();
     ra8_isr_globals_enable();
 
     print(msg_boot);
@@ -192,25 +186,32 @@ pub fn main() void {
     printU32(cap_blocks / sd_demo_blocks_per_mib);
     print(msg_mb_suf);
 
-    var backend: FsBackend = .{};
-    if (ra8_sdmmc_spi_bind_fs_backend(&backend) != ok) {
+    var sd_be: sdmmc.FsBackend = .{};
+    if (ra8_sdmmc_spi_bind_fs_backend(&sd_be) != ok) {
         print(msg_mount_fail);
         panicHalt();
     }
-    var mount: ?*anyopaque = null;
-    if (fs.abi.ra8_fs_mount(@ptrCast(@alignCast(&backend)), @ptrCast(@alignCast(&mount))) != ok) {
+    var backend: FsBackend = .{
+        .read_block = @ptrCast(sd_be.read_block),
+        .write_block = @ptrCast(sd_be.write_block),
+        .get_capacity = @ptrCast(sd_be.get_capacity),
+        .erase_blocks = @ptrCast(sd_be.erase_blocks),
+        .ctx = sd_be.ctx,
+    };
+    var mount: ?*fs.Mount = null;
+    if (fs.mount(&backend, &mount) != ok) {
         print(msg_mount_fail);
         panicHalt();
     }
     print(msg_mount_ok);
 
     fillPayload(&payload_val);
-    if (writePayload(mount, &payload_val) != ok) {
+    if (writePayload(mount.?, &payload_val) != ok) {
         print(msg_write_fail);
         panicHalt();
     }
     var got: u32 = 0;
-    if (readPayload(mount, &readback, &got) != ok) {
+    if (readPayload(mount.?, &readback, &got) != ok) {
         print(msg_read_fail);
         panicHalt();
     }

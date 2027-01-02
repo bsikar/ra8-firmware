@@ -49,7 +49,7 @@ pub fn protectedCap(cell_count: u32, protected_pct: u8) u32 {
 /// accounting. Laid out exactly as the C state spells it
 /// (`pb_head`, `pb_tail`, `pt_head`, `pt_tail`, `protected_count`,
 /// `protected_cap`), so grouping it costs nothing on the wire.
-pub const Sets = extern struct {
+pub const Sets = struct {
     /// Probationary segment. Under LRU this is the single recency list.
     pb: Segment = .{},
     /// Protected segment. Empty under LRU.

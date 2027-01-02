@@ -27,7 +27,7 @@ const lwm_name3_1: usize = 30;
 const lwm_u8_lead2: u8 = 0xC3;
 const lwm_u8_cont_e9: u8 = 0xA9;
 
-fn kindOf(leaf: [*:0]const u8) c.Ra8FsNameKind {
+fn kindOf(leaf: []const u8) c.Ra8FsNameKind {
     var units: [c.lfn_write_max]u16 = @splat(0);
     var nunits: u32 = 0;
     var name83: [c.max_8_3_name]u8 = @splat(0);
@@ -35,7 +35,7 @@ fn kindOf(leaf: [*:0]const u8) c.Ra8FsNameKind {
     return fs_int.nameClassify(leaf, &units, &nunits, &name83, &ntres);
 }
 
-fn ntresOf(leaf: [*:0]const u8) u8 {
+fn ntresOf(leaf: []const u8) u8 {
     var units: [c.lfn_write_max]u16 = @splat(0);
     var nunits: u32 = 0;
     var name83: [c.max_8_3_name]u8 = @splat(0);
@@ -44,7 +44,7 @@ fn ntresOf(leaf: [*:0]const u8) u8 {
     return ntres;
 }
 
-fn expectAlias(leaf: [*:0]const u8, tail: u32, want: []const u8) !void {
+fn expectAlias(leaf: []const u8, tail: u32, want: []const u8) !void {
     var got: [c.max_8_3_name]u8 = @splat(0);
     var units: [c.lfn_write_max]u16 = @splat(0);
     var nunits: u32 = 0;
@@ -61,10 +61,10 @@ test "lfn classify MC/DC: length bounds (n==0 || n>max)" {
 
     @memset(buf[0 .. c.lfn_write_max + 1], 'x');
     buf[c.lfn_write_max + 1] = 0;
-    try std.testing.expectEqual(c.name_kind_invalid, kindOf(buf[0 .. c.lfn_write_max + 1 :0].ptr));
+    try std.testing.expectEqual(c.name_kind_invalid, kindOf(buf[0 .. c.lfn_write_max + 1]));
 
     buf[c.lfn_write_max] = 0;
-    try std.testing.expectEqual(c.name_kind_long, kindOf(buf[0..c.lfn_write_max :0].ptr));
+    try std.testing.expectEqual(c.name_kind_long, kindOf(buf[0..c.lfn_write_max]));
 
     var w: usize = 0;
     for (0..c.lfn_write_max) |_| {
@@ -73,20 +73,20 @@ test "lfn classify MC/DC: length bounds (n==0 || n>max)" {
         w += 2;
     }
     buf[w] = 0;
-    try std.testing.expectEqual(c.name_kind_long, kindOf(buf[0..w :0].ptr));
+    try std.testing.expectEqual(c.name_kind_long, kindOf(buf[0..w]));
 
     buf[w] = lwm_u8_lead2;
     buf[w + 1] = lwm_u8_cont_e9;
     w += 2;
     buf[w] = 0;
-    try std.testing.expectEqual(c.name_kind_invalid, kindOf(buf[0..w :0].ptr));
+    try std.testing.expectEqual(c.name_kind_invalid, kindOf(buf[0..w]));
 }
 
 test "lfn classify MC/DC: illegal characters" {
     try std.testing.expectEqual(c.name_kind_long, kindOf("Ordinary Name.txt"));
     try std.testing.expectEqual(c.name_kind_long, kindOf("caf\xc3\xa9.txt"));
 
-    const bad = [_][*:0]const u8{
+    const bad = [_][]const u8{
         "who?.txt",
         "star*.txt",
         "pipe|.txt",
@@ -212,7 +212,7 @@ test "lfn slot MC/DC: writer output survives the reader" {
     for (names) |name| {
         var units: [c.lfn_write_max]u16 = @splat(0);
         var nlen: u32 = 0;
-        try std.testing.expectEqual(c.ok, fs_int.utf8ToUtf16(name.ptr, &units, c.lfn_write_max, &nlen));
+        try std.testing.expectEqual(c.ok, fs_int.utf8ToUtf16(name, &units, c.lfn_write_max, &nlen));
         const groups: u32 = (nlen + lwm_per_group - 1) / lwm_per_group;
         var st: c.LfnState = .{};
         fs_int.lfnReset(&st);

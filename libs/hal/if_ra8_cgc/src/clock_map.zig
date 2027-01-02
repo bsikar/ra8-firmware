@@ -26,7 +26,7 @@ pub const Err = struct {
 pub const Module = @import("fw_if_api").clock.Module;
 
 /// ABI type `Row`.
-pub const Row = extern struct {
+pub const Row = struct {
     domain: u8 = 0,
     gate: u16 = 0,
     has_domain: bool = false,
@@ -42,10 +42,6 @@ const no_gate: u16 = map.Mstp.sram0;
 comptime {
     std.debug.assert(@sizeOf(ErrCode) == @sizeOf(u16));
     std.debug.assert(@sizeOf(bool) == 1);
-    std.debug.assert(@offsetOf(Row, "domain") == 0);
-    std.debug.assert(@offsetOf(Row, "gate") == 2);
-    std.debug.assert(@offsetOf(Row, "has_domain") == 4);
-    std.debug.assert(@offsetOf(Row, "has_gate") == 5);
 }
 
 /// Fill a C row from the table's answer, or leave it blank and say why.

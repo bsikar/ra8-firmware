@@ -18,14 +18,9 @@ const log_prefix = "adc: raw=";
 const mv_sep = " mv=";
 const pass_msg = "adc: read PASS\r\n";
 
-const AdcCfg = extern struct {
-    resolution: u8,
-    trigger: u8,
-    right_aligned: bool,
-    scan_mode: bool,
-};
+const AdcCfg = hal.adc.AdcCfg;
 
-const ra8_adc_init_configured = hal.direct.ra8_adc_init_configured;
+const ra8_adc_init_configured = hal.adc.initConfigured;
 fn u16ToDec(buf: []u8, val: u16) usize {
     if (val == 0) {
         buf[0] = '0';
@@ -78,7 +73,7 @@ pub fn main() void {
 
     while (true) {
         var raw: u16 = 0;
-        if (hal.abi.ra8_adc_read_channel(adc_b_demo_channel, &raw) != core.err.ok) break;
+        if (hal.adc.readChannel(adc_b_demo_channel, &raw) != core.err.ok) break;
         const mv: u16 = @intCast((@as(u32, raw) * adc_b_demo_vref_mv) / adc_b_demo_full_scale);
 
         var line: [adc_b_demo_line_max]u8 = undefined;

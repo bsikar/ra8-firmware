@@ -32,24 +32,24 @@ const ra8_fs_mode_write: u8 = fw_fs.mode_write;
 const FsFile = fw_fs.File;
 
 pub const Hooks = struct {
-    vfs_open: *const fn (?[*:0]const u8, u8, ?*?*FsFile) Ra8Err = defaultVfsOpen,
+    vfs_open: *const fn (?[]const u8, u8, ?*?*FsFile) Ra8Err = defaultVfsOpen,
     fs_close: *const fn (?*FsFile) Ra8Err = defaultFsClose,
     fs_read: *const fn (?*FsFile, ?[*]u8, u32, ?*u32) Ra8Err = defaultFsRead,
     fs_write: *const fn (?*FsFile, ?[*]const u8, u32) Ra8Err = defaultFsWrite,
     compress_fn: *const fn (?[*]const u8, u32, ?[*]u8, u32, ?*anyopaque, u32, ?*u32) Ra8Err = defaultCompress,
     decompress_fn: *const fn (?[*]const u8, u32, ?[*]u8, u32, ?*u32) Ra8Err = defaultDecompress,
 
-    fn defaultVfsOpen(path: ?[*:0]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
+    fn defaultVfsOpen(path: ?[]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
         return vfs_mod.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
     }
     fn defaultFsClose(file: ?*FsFile) Ra8Err {
-        return fw_fs.abi.ra8_fs_close(file);
+        return fw_fs.file.ra8_fs_close(file);
     }
     fn defaultFsRead(file: ?*FsFile, buf: ?[*]u8, max_len: u32, got_len: ?*u32) Ra8Err {
-        return fw_fs.abi.ra8_fs_read(file, buf, max_len, got_len);
+        return fw_fs.fat_fileio.ra8_fs_read(file, buf, max_len, got_len);
     }
     fn defaultFsWrite(file: ?*FsFile, buf: ?[*]const u8, len: u32) Ra8Err {
-        return fw_fs.abi.ra8_fs_write(file, buf, len);
+        return fw_fs.fat_fileio.ra8_fs_write(file, buf, len);
     }
     fn defaultCompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: u32, scratch: ?*anyopaque, scratch_len: u32, out_len: ?*u32) Ra8Err {
         const src_ptr = src orelse return ra8_err_null_ptr;
@@ -81,7 +81,7 @@ pub fn resetHooks() void {
     hooks = .{};
 }
 
-inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
+inline fn ra8_io_vfs_open(path: ?[]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
     return hooks.vfs_open(path, mode, out_file);
 }
 inline fn ra8_fs_close(file: ?*FsFile) Ra8Err {
@@ -103,7 +103,7 @@ inline fn ra8_decompress(src: ?[*]const u8, src_len: u32, out: ?[*]u8, out_cap: 
 /// ra8_vfs_compress: `[[nodiscard]] Ra8Err ra8_vfs_compress_write(...)`.
 /// Validate, compress into the caller blob, stream the blob to the file.
 pub fn ra8_vfs_compress_write(
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     src: ?[*]const u8,
     src_len: u32,
     scratch: ?*anyopaque,
@@ -137,7 +137,7 @@ pub fn ra8_vfs_compress_write(
 /// ra8_vfs_compress: `[[nodiscard]] Ra8Err ra8_vfs_compress_read(...)`.
 /// Pull the whole blob off the file, inflate it into the caller output.
 pub fn ra8_vfs_compress_read(
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     blob_buf: ?[*]u8,
     blob_cap: u32,
     out: ?[*]u8,
@@ -160,7 +160,7 @@ pub fn ra8_vfs_compress_read(
 /// Open `path` for write, stream the whole blob, close. The write and close
 /// error codes are captured separately so the file is always closed even when
 /// the write fails; the write error takes precedence over the close error.
-fn store_blob(path: [*:0]const u8, blob: [*]const u8, blob_len: u32) Ra8Err {
+fn store_blob(path: []const u8, blob: [*]const u8, blob_len: u32) Ra8Err {
     var f: ?*FsFile = null;
     const oerr = ra8_io_vfs_open(path, ra8_fs_mode_write, &f);
     if (oerr != ra8_ok) {
@@ -179,7 +179,7 @@ fn store_blob(path: [*:0]const u8, blob: [*]const u8, blob_len: u32) Ra8Err {
 /// close-always discipline. Because ra8_fs_read caps the copy at blob_cap, a
 /// blob that fills the buffer exactly cannot be told from a truncated larger
 /// file, so a full-buffer read is rejected as invalid_size.
-fn load_blob(path: [*:0]const u8, blob_buf: [*]u8, blob_cap: u32, out_blob_len: *u32) Ra8Err {
+fn load_blob(path: []const u8, blob_buf: [*]u8, blob_cap: u32, out_blob_len: *u32) Ra8Err {
     var f: ?*FsFile = null;
     const oerr = ra8_io_vfs_open(path, ra8_fs_mode_read, &f);
     if (oerr != ra8_ok) {
@@ -209,7 +209,7 @@ test {
 const unit_tests = struct {
     const vfs = @import("ra8_vfs_compress.zig");
     const stubs = @import("vfs_stubs");
-    fn stubOpen(path: ?[*:0]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
+    fn stubOpen(path: ?[]const u8, mode: u8, out_file: ?*?*FsFile) Ra8Err {
         return stubs.vfsOpen(path, mode, @ptrCast(out_file));
     }
     fn stubClose(file: ?*FsFile) Ra8Err {

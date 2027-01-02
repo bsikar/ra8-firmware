@@ -13,36 +13,12 @@ const ok = common.ok;
 const invalid_state = common.err_invalid_state;
 const hw_init_failed: u16 = 0x201;
 
-inline fn ra8_usb_host_init(_p0: u8) u16 {
-    const target = @import("usb_irq.zig").ra8_usb_host_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_usb_host_deinit(_p0: u8) u16 {
-    const target = @import("usb_irq.zig").ra8_usb_host_deinit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_usb_host_set_uact(_p0: u8, _p1: bool) u16 {
-    const target = @import("usb_irq.zig").ra8_usb_host_set_uact;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_usb_host_bus_reset(_p0: u8, _p1: bool) u16 {
-    const target = @import("usb_irq.zig").ra8_usb_host_bus_reset;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_usb_host_setup_request(_p0: u8, _p1: *const h.Setup) u16 {
-    const target = @import("usb_irq.zig").ra8_usb_host_setup_request;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_usb_set_address(_p0: u8, _p1: u8) u16 {
-    const target = @import("usb_device.zig").ra8_usb_set_address;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_usb_host_init = @import("usb_irq.zig").ra8_usb_host_init;
+const ra8_usb_host_deinit = @import("usb_irq.zig").ra8_usb_host_deinit;
+const ra8_usb_host_set_uact = @import("usb_irq.zig").ra8_usb_host_set_uact;
+const ra8_usb_host_bus_reset = @import("usb_irq.zig").ra8_usb_host_bus_reset;
+const ra8_usb_host_setup_request = @import("usb_irq.zig").ra8_usb_host_setup_request;
+const ra8_usb_set_address = @import("usb_device.zig").ra8_usb_set_address;
 
 const Host = struct {
     pub fn busReset(_: Host, speed: u8, assert_reset: bool) u16 {

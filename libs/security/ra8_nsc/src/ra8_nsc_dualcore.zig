@@ -53,23 +53,22 @@ const ra8_lpm_clock_hoco: u8 = 1;
 const ra8_sleep_mode_sleep: u8 = 0;
 
 const hal = @import("ra8_hal");
-const hal_abi = hal.abi;
 const on_arm_target = freestanding and builtin.cpu.arch.isArm();
-const ra8_hw_dsb = hal_abi.ra8_hw_dsb;
-const ra8_sram_set_boundary = hal_abi.ra8_sram_set_boundary;
-const ra8_cpu1_release = hal_abi.ra8_cpu1_release;
+const ra8_hw_dsb = hal.hw.dsb;
+const ra8_sram_set_boundary = hal.sram.setBoundary;
+const ra8_cpu1_release = hal.dual_core.release;
 fn ra8_ipc_init(cfg: *const abi.IpcConfig) abi.Err {
-    return hal_abi.ra8_ipc_init(cfg);
+    return hal.ipc.initRaw(@ptrCast(cfg));
 }
-const ra8_ipc_install_isr = hal_abi.ra8_ipc_install_isr;
-const ra8_ipc_send_event = hal_abi.ra8_ipc_send_event;
-const ra8_lpm_prcr_unlock = hal_abi.ra8_lpm_prcr_unlock;
-const ra8_lpm_prcr_relock = hal_abi.ra8_lpm_prcr_relock;
+const ra8_ipc_install_isr = hal.ipc.installIsr;
+const ra8_ipc_send_event = hal.ipc.sendEvent;
+const ra8_lpm_prcr_unlock = hal.lpm.prcrUnlock;
+const ra8_lpm_prcr_relock = hal.lpm.prcrRelock;
 fn ra8_lpm_init(cfg: *const abi.LpmConfig) abi.Err {
-    return hal_abi.ra8_lpm_init(cfg);
+    return hal.lpm.initRaw(@ptrCast(cfg));
 }
-const ra8_lpm_set_clock_stop = hal_abi.ra8_lpm_set_clock_stop;
-const ra8_lpm_enter_sleep_masked = hal.direct.lpm.enterSleepMasked;
+const ra8_lpm_set_clock_stop = hal.lpm.setClockStop;
+const ra8_lpm_enter_sleep_masked = hal.lpm.enterSleepMasked;
 
 var s_ipc0_wake_flag: u32 = 0;
 var s_lpm_ready: bool = false;
@@ -175,7 +174,7 @@ fn armIpc() abi.Err {
     if (err != abi.ok) return err;
     err = ra8_ipc_init(&tx_cfg);
     if (err != abi.ok) return err;
-    err = hal_abi.ra8_ipc_attach_event_handler(dc_ipc_ch_cpu1_to_0, ra8_ipc_irq_event_0, @ptrCast(&ipc0WakeCb), null);
+    err = hal.ipc.attachEventHandler(dc_ipc_ch_cpu1_to_0, ra8_ipc_irq_event_0, @ptrCast(&ipc0WakeCb), null);
     if (err != abi.ok) return err;
     return ra8_ipc_install_isr(ra8_ipc_unit_ipc0, ra8_isr_prio_default);
 }

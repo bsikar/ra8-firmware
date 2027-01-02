@@ -78,7 +78,7 @@ fn bringUp(out_fs: *c.FwFs, out_state: *c.FwFsRa8VfsState) !void {
 
 fn tearDown() !void {
     try std.testing.expectEqual(c.ok, c.ra8_io_vfs_unmount("flash"));
-    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(state_mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(state_mount.?));
     state_mount = null;
     try nor_partition.close();
 }

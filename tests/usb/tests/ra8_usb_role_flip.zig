@@ -16,11 +16,11 @@ const mock_dcd = @import("ra8_usb_dcd");
 
 fn prep() void {
     _ = usb_pal.abi.ra8_usb_pal_deinit();
-    _ = hal.abi.ra8_usb_host_deinit(hal.usb.speed_fs);
-    _ = hal.abi.ra8_usb_host_deinit(hal.usb.speed_hs);
+    _ = hal.usb.hostDeinit(hal.usb.speed_fs);
+    _ = hal.usb.hostDeinit(hal.usb.speed_hs);
     mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     mock_dcd.reset();
 }
 

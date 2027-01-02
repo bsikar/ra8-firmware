@@ -33,29 +33,29 @@ fn makeCfg() defs.Ra8DacBCfg {
 test "dac_b_demo: configure + write mid-scale" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_dac_b_init_configured(&cfg));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_dac_b_set_output_enable(test_dac_b_channel, true));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_dac_b_write(test_dac_b_channel, test_dac_b_mid));
+    try std.testing.expectEqual(err.ok, hal.dac_b.initConfigured(&cfg));
+    try std.testing.expectEqual(err.ok, hal.dac_b.setOutputEnable(test_dac_b_channel, true));
+    try std.testing.expectEqual(err.ok, hal.dac_b.write(test_dac_b_channel, test_dac_b_mid));
 }
 
 // NULL cfg rejected by `ra8_dac_b_init_configured`.
 test "dac_b_demo: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(hal.direct.ra8_dac_b_init_configured(null) != err.ok);
+    try std.testing.expect(hal.dac_b.initConfigured(null) != err.ok);
 }
 
 // Out-of-12-bit-range value clamped by `ra8_dac_b_write`.
 test "dac_b_demo: out-of-range value clamps" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_dac_b_init_configured(&cfg));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_dac_b_write(test_dac_b_channel, test_dac_b_over));
+    try std.testing.expectEqual(err.ok, hal.dac_b.initConfigured(&cfg));
+    try std.testing.expectEqual(err.ok, hal.dac_b.write(test_dac_b_channel, test_dac_b_over));
 }
 
 // Bad channel rejected by `ra8_dac_b_write`.
 test "dac_b_demo: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_dac_b_init_configured(&cfg));
-    try std.testing.expect(hal.abi.ra8_dac_b_write(test_dac_b_channel_bad, test_dac_b_mid) != err.ok);
+    try std.testing.expectEqual(err.ok, hal.dac_b.initConfigured(&cfg));
+    try std.testing.expect(hal.dac_b.write(test_dac_b_channel_bad, test_dac_b_mid) != err.ok);
 }

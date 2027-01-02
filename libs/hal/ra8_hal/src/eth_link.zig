@@ -17,21 +17,9 @@ inline fn ra8_eth_mac_speed_resynced_ptr() *bool {
     return @ptrCast(@alignCast(&@import("eth_core.zig").ra8_eth_mac_speed_resynced));
 }
 
-inline fn ra8_rmac_mdio_c22_read(_p0: u8, _p1: u8, _p2: u8, _p3: *u16) u16 {
-    const target = @import("rmac.zig").ra8_rmac_mdio_c22_read;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
-}
-inline fn ra8_rmac_set_link(_p0: u8, _p1: u8, _p2: u8, _p3: u8) u16 {
-    const target = @import("rmac.zig").ra8_rmac_set_link;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
-}
-inline fn ra8_etha_set_mode(_p0: u8, _p1: u8) u16 {
-    const target = @import("etha_life.zig").ra8_etha_set_mode;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_rmac_mdio_c22_read = @import("rmac.zig").ra8_rmac_mdio_c22_read;
+const ra8_rmac_set_link = @import("rmac.zig").ra8_rmac_set_link;
+const ra8_etha_set_mode = @import("etha_life.zig").ra8_etha_set_mode;
 const ra8_delay_ms = common.delayMs;
 
 var ra8_eth_phy_bmsr_after_wait: u16 = 0;

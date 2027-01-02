@@ -10,7 +10,7 @@ const fs = @import("fw_fs");
 
 const ok: u16 = 0;
 const ra8_fs_mode_read: u8 = 0;
-const ra8_fs_type_fat12: u8 = 12;
+const ra8_fs_type_fat12 = fs.fs_type_fat12;
 
 const demo_baud: u32 = 115200;
 const demo_thread_stack: usize = 8192;
@@ -20,27 +20,19 @@ const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, en
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const FsBackend = fs.Backend;
 const FsFormatOpts = fs.FormatOpts;
-const FsLock = extern struct {
-    acquire: ?*const fn (?*anyopaque) void = null,
-    release: ?*const fn (?*anyopaque) void = null,
-    ctx: ?*anyopaque,
-};
-
-comptime {
-    if (@sizeOf(FsLock) != 12) @compileError("FsLock size mismatch");
-}
+const FsLock = fs.Lock;
 
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
-const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
+const ra8_fs_unmount = fs.unmount;
+const ra8_fs_write_file = fs.writeFile;
 
 const test_msg = "Hello from wear-leveled FAT!";
 const file_path: [:0]const u8 = "/wear_level_test.txt";
 
 var nor_partition: wl_nor.NorPartition = .{};
 var fs_backend: FsBackend = .{};
-var fs_mount: ?*anyopaque = null;
+var fs_mount: ?*fs.Mount = null;
 var fs_mutex: rtos_rt.RtMutex = .{};
 var demo_thread: rtos_rt.Thread = .{};
 var demo_stack: [demo_thread_stack]u8 align(8) = undefined;
@@ -89,18 +81,18 @@ fn fsFormatOrPanic() void {
         panicHalt();
     }
     const opts = FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "FSWL" };
-    if (fs.abi.ra8_fs_format(&fs_backend, &opts) != ok) {
+    if (fs.format(&fs_backend, &opts) != ok) {
         demoPrint("[fslx] ra8_fs_format failed\r\n");
         panicHalt();
     }
-    if (fs.abi.ra8_fs_mount(&fs_backend, @ptrCast(@alignCast(&fs_mount))) != ok) {
+    if (fs.mount(&fs_backend, &fs_mount) != ok) {
         demoPrint("[fslx] ra8_fs_mount failed\r\n");
         panicHalt();
     }
 }
 
 fn writeTestFile() void {
-    if (ra8_fs_write_file(fs_mount, file_path, test_msg.ptr, test_msg.len) != ok) {
+    if (ra8_fs_write_file(fs_mount.?, file_path, test_msg) != ok) {
         demoPrint("[fslx] ra8_fs_write_file failed\r\n");
         return;
     }
@@ -110,8 +102,8 @@ fn writeTestFile() void {
 }
 
 fn readTestFile() void {
-    var file: ?*anyopaque = null;
-    if (fs.abi.ra8_fs_open(fs_mount, file_path.ptr, ra8_fs_mode_read, @ptrCast(@alignCast(&file))) != ok) {
+    var file: ?*fs.File = null;
+    if (fs.open(fs_mount.?, file_path, .read, &file) != ok) {
         demoPrint("[fslx] ra8_fs_open(read) failed\r\n");
         return;
     }
@@ -119,13 +111,13 @@ fn readTestFile() void {
     var buf: [demo_file_chunk]u8 = undefined;
     while (true) {
         var got: u32 = 0;
-        if (fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, &buf, demo_file_chunk, &got) != ok) break;
+        if (fs.read(file.?, buf[0..demo_file_chunk], &got) != ok) break;
         if (got == 0) break;
         const n: usize = @min(@as(usize, got), buf.len);
         _ = board.abi.ra8_board_uart_console_write(&buf, n);
     }
     demoPrint("\r\n");
-    _ = fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
+    _ = fs.close(file.?);
 }
 
 fn threadEntry(thread_input: usize) void {
@@ -137,7 +129,7 @@ fn threadEntry(thread_input: usize) void {
     fsFormatOrPanic();
     writeTestFile();
     readTestFile();
-    _ = ra8_fs_unmount(fs_mount);
+    if (fs_mount) |m| _ = ra8_fs_unmount(m);
     nor_partition.close() catch {};
     demoPrint("[fslx] done\r\n");
 }
@@ -146,7 +138,7 @@ fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     fs_mutex.init(false) catch {};
     const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &fs_mutex };
-    if (fs.abi.ra8_fs_set_lock(@ptrCast(&lock)) != ok) demoPrint("[fslx] ra8_fs_set_lock failed\r\n");
+    if (fs.setLock(&lock) != ok) demoPrint("[fslx] ra8_fs_set_lock failed\r\n");
     demo_thread.spawn(.{ .name = "fslx_demo", .entry = &threadEntry, .stack = &demo_stack, .priority = 8 }) catch {};
 }
 

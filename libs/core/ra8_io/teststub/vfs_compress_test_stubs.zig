@@ -27,7 +27,7 @@ pub fn reset() void {
     open_write_calls = 0;
 }
 
-pub fn vfsOpen(path: ?[*:0]const u8, mode: u8, out_file: ?*?*anyopaque) Ra8Err {
+pub fn vfsOpen(path: ?[]const u8, mode: u8, out_file: ?*?*anyopaque) Ra8Err {
     const p = path orelse return ra8_err_null_ptr;
     const out = out_file orelse return ra8_err_null_ptr;
     if (p[0] == 'a' and p[1] == 'b' and p[2] == 's') {

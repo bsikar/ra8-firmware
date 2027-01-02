@@ -24,7 +24,7 @@ const point_bytes: usize = 8;
 pub const irq_pin_count: u8 = 32;
 
 /// ra8_touch_point_t.
-pub const Point = extern struct { x: u16, y: u16, track_id: u8, pressure: u8 };
+pub const Point = extern struct { x: u16 = 0, y: u16 = 0, track_id: u8 = 0, pressure: u8 = 0 };
 
 comptime {
     std.debug.assert(@sizeOf(Point) == 6);

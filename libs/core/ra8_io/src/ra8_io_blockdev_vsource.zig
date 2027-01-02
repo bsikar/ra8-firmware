@@ -26,15 +26,10 @@ pub const block_bytes: usize = 512;
 
 /// Mirror of ra8_io_blockdev_vsource_ctx_t: the bound device plus the
 /// one-sector bounce buffer.
-pub const Ctx = extern struct {
+pub const Ctx = struct {
     bd: ?*const Device,
     scratch: [block_bytes]u8,
 };
-
-comptime {
-    if (@offsetOf(Ctx, "scratch") != @sizeOf(usize)) @compileError("vsource ctx layout drifted");
-    if (@sizeOf(Ctx) != @sizeOf(usize) + block_bytes) @compileError("vsource ctx layout drifted");
-}
 
 /// Mutable walk state shared by the head/middle/tail read segments: the
 /// absolute device byte offset of the next unread byte, the next unwritten
@@ -143,7 +138,7 @@ const unit_tests = struct {
 
     var errors_logged: u32 = 0;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
     const ra8_io_blockdev_ram_init = io.blockdev_ram.ra8_io_blockdev_ram_init;
@@ -253,3 +248,6 @@ const unit_tests = struct {
         io.hooks.log.emit_error = ut_ra8_log_emit_error;
     }
 };
+
+pub const init = ra8_io_blockdev_vsource_init;
+pub const read = ra8_io_blockdev_vsource_read;

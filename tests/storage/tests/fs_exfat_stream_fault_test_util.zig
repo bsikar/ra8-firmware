@@ -137,7 +137,7 @@ pub fn forC(comptime C: type) type {
 
         var make_buf: [flt_payload]u8 = @splat(0);
 
-        pub fn fltMakeFile(h: ?*C.Ra8FsMount, name: [*:0]const u8, len: u32) void {
+        pub fn fltMakeFile(h: ?*C.Ra8FsMount, name: []const u8, len: u32) void {
             var i: u32 = 0;
             while (i < len) : (i += 1) {
                 make_buf[i] = @truncate(i & flt_byte_mask);

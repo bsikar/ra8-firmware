@@ -25,7 +25,7 @@ fn stubIwdtCb(ctx: ?*anyopaque, mask: u16) void {
 
 test "ra8_iwdt_init returns ok" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_iwdt_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.iwdt.init());
 }
 
 test "r_iwdt_regs_t offsets match FSP R_IWDT_Type" {
@@ -42,14 +42,14 @@ test "ra8_iwdt_refresh_deferred writes 0x00,0xFF to IWDTRR" {
 
     const reg = soc.iwdt.ra8_iwdt();
     reg.*.IWDTRR = iwdt_refresh_second;
-    hal.direct.ra8_iwdt_refresh_deferred();
+    hal.iwdt.refreshDeferred();
     try std.testing.expectEqual(@as(u8, soc.iwdt.ra8_iwdt_refresh_b), reg.*.IWDTRR);
 }
 
 test "ra8_iwdt_refresh_deferred multiple calls" {
     mocks.ra8_fake_mmap_reset();
     for (0..iwdt_refresh_rounds) |_| {
-        hal.direct.ra8_iwdt_refresh_deferred();
+        hal.iwdt.refreshDeferred();
     }
     try std.testing.expectEqual(@as(u8, soc.iwdt.ra8_iwdt_refresh_b), soc.iwdt.ra8_iwdt().*.IWDTRR);
 }
@@ -59,12 +59,12 @@ test "iwdt get_status" {
     soc.iwdt.ra8_iwdt().*.IWDTSR = @as(u16, ht.ra8_iwdt_status_underflow) | @as(u16, ht.ra8_iwdt_status_refresh);
 
     var mask: u16 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_iwdt_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.iwdt.getStatus(&mask));
     try std.testing.expectEqual(
         @as(u16, ht.ra8_iwdt_status_underflow) | @as(u16, ht.ra8_iwdt_status_refresh),
         mask,
     );
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_iwdt_get_status(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.iwdt.getStatus(null));
 }
 
 test "iwdt get_status masks out CNTVAL[13:0]" {
@@ -72,7 +72,7 @@ test "iwdt get_status masks out CNTVAL[13:0]" {
     soc.iwdt.ra8_iwdt().*.IWDTSR = iwdt_status_counter | @as(u16, ht.ra8_iwdt_status_underflow);
 
     var mask: u16 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_iwdt_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.iwdt.getStatus(&mask));
     try std.testing.expectEqual(@as(u16, ht.ra8_iwdt_status_underflow), mask);
 }
 
@@ -81,15 +81,15 @@ test "iwdt get_counter mirrors FSP R_IWDT_CounterGet" {
     soc.iwdt.ra8_iwdt().*.IWDTSR = iwdt_status_counter | @as(u16, ht.ra8_iwdt_status_underflow);
 
     var cnt: u16 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_iwdt_get_counter(&cnt));
+    try std.testing.expectEqual(fw_core.err.ok, hal.iwdt.getCounter(&cnt));
     try std.testing.expectEqual(@as(u16, 0x1234), cnt);
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_iwdt_get_counter(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.iwdt.getCounter(null));
 }
 
 test "iwdt clear_status" {
     mocks.ra8_fake_mmap_reset();
     soc.iwdt.ra8_iwdt().*.IWDTSR = @as(u16, ht.ra8_iwdt_status_underflow);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_iwdt_clear_status());
+    try std.testing.expectEqual(fw_core.err.ok, hal.iwdt.clearStatus());
     try std.testing.expectEqual(@as(u16, 0), soc.iwdt.ra8_iwdt().*.IWDTSR);
 }
 
@@ -98,14 +98,14 @@ test "iwdt attach + dispatch" {
     iwdt_cb_count = 0;
     iwdt_cb_last_mask = 0;
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_iwdt_attach_handler(stubIwdtCb, @ptrFromInt(0x55)));
+    try std.testing.expectEqual(fw_core.err.ok, hal.iwdt.attachHandler(stubIwdtCb, @ptrFromInt(0x55)));
     soc.iwdt.ra8_iwdt().*.IWDTSR = @as(u16, ht.ra8_iwdt_status_underflow);
-    hal.direct.ra8_iwdt_dispatch();
+    hal.iwdt.dispatch();
     try std.testing.expectEqual(@as(u32, 1), iwdt_cb_count);
     try std.testing.expectEqual(@as(u16, ht.ra8_iwdt_status_underflow), iwdt_cb_last_mask);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_iwdt_attach_handler(null, null));
+    try std.testing.expectEqual(fw_core.err.ok, hal.iwdt.attachHandler(null, null));
     soc.iwdt.ra8_iwdt().*.IWDTSR = @as(u16, ht.ra8_iwdt_status_refresh);
-    hal.direct.ra8_iwdt_dispatch();
+    hal.iwdt.dispatch();
     try std.testing.expectEqual(@as(u32, 1), iwdt_cb_count);
 }

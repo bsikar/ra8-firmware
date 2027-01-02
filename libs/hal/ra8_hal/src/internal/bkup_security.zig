@@ -30,10 +30,10 @@ pub const saba_max: u16 = 0xFFE0;
 
 /// `ra8_bkup_security_config_t`.
 pub const Config = extern struct {
-    bbfsar: u32,
-    saba: u16,
-    pabas: u16,
-    pabans: u16,
+    bbfsar: u32 = 0,
+    saba: u16 = 0,
+    pabas: u16 = 0,
+    pabans: u16 = 0,
 };
 
 comptime {

@@ -51,3 +51,5 @@ pub const phy = struct {
     pub const autoNegWait = phy_unit.ra8_rmac_phy_auto_neg_wait;
     pub const linkStatus = phy_unit.ra8_rmac_phy_link_status;
 };
+
+pub const PhyLink = @import("../internal/rmac_phy.zig").Link;

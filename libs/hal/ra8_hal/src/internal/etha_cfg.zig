@@ -35,7 +35,7 @@ pub const mask_vem: u32 = 0x7;
 pub const mask_rx_tag: u32 = 0x1FF;
 
 /// `ra8_etha_vlan_tag_t`.
-pub const VlanTag = extern struct { vid: u16, pcp: u8, dei: u8 };
+pub const VlanTag = extern struct { vid: u16 = 0, pcp: u8 = 0, dei: u8 = 0 };
 
 pub fn tcOk(tc: u8) bool {
     return tc < tc_count;

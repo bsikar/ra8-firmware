@@ -56,7 +56,7 @@ fn testCacheableRw() bool {
     for (0..cache_mpu_buf_bytes) |i| {
         cache_mpu_buf[i] = @truncate((@as(u32, @intCast(i)) *% cache_mpu_pat_mul) +% cache_mpu_pat_add);
     }
-    if (hal.abi.ra8_cache_dcache_clean_invalidate_by_addr(&cache_mpu_buf, cache_mpu_buf_bytes) != core.err.ok) {
+    if (hal.system.cache.dcacheCleanInvalidateByAddr(&cache_mpu_buf, cache_mpu_buf_bytes) != core.err.ok) {
         return false;
     }
     for (0..cache_mpu_buf_bytes) |i| {

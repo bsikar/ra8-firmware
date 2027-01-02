@@ -113,11 +113,11 @@ fn buildVolumeWithLfn() !void {
     @memset(sfn[dir_off_file_size .. dir_off_file_size + 4], 0);
 }
 
-fn captureCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn captureCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     const cap: *ListdirCapture = @ptrCast(@alignCast(ctx.?));
-    const span = std.mem.sliceTo(name.?, 0);
+    const span = name;
     const n = @min(span.len, cap.last.len - 1);
     @memset(&cap.last, 0);
     @memcpy(cap.last[0..n], span[0..n]);

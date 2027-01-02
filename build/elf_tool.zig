@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Self-contained Zig ELF32 host utility replacing GNU `arm-none-eabi-objcopy`
-//! and `arm-none-eabi-size` when `-Dtoolchain=zigcc` is selected (RA8FW-1510).
+//! and `arm-none-eabi-size` for pure Zig + LLD builds (RA8FW-1510).
 //!
 //! Subcommands:
 //!   elf_tool bin [--remove-section=<pat>] <in.elf> <out.bin>

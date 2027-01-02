@@ -19,7 +19,7 @@ const ra8_elc_test_seg_bad: u8 = 4;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn testElcr() *volatile u8 {

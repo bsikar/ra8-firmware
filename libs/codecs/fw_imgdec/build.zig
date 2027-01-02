@@ -31,21 +31,6 @@ pub fn build(b: *std.Build) void {
     });
     imgdec_mod.addImport("fw_mem", mem_mod);
 
-    const library_module = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    library_module.addImport("fw_mem", mem_mod);
-    const library = b.addLibrary(.{
-        .name = "fw_imgdec",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    library.bundle_compiler_rt = target.result.os.tag != .freestanding;
-    b.installArtifact(library);
-
     const test_step = b.step("test", "Run Zig fw_imgdec tests");
 
     const unit_sources = [_][]const u8{
@@ -82,14 +67,12 @@ pub fn build(b: *std.Build) void {
         .optimize = .ReleaseSmall,
     });
     arm_lib_mod.addImport("fw_mem", arm_mem_mod);
-    const arm_lib = b.addLibrary(.{
+    const arm_obj = b.addObject(.{
         .name = "fw_imgdec_m85",
-        .linkage = .static,
         .root_module = arm_lib_mod,
     });
-    arm_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
-    freestanding_step.dependOn(&arm_lib.step);
+    freestanding_step.dependOn(&arm_obj.step);
 
     const fixtures_mod = b.createModule(.{
         .root_source_file = b.path("tests/codec/fixtures.zig"),

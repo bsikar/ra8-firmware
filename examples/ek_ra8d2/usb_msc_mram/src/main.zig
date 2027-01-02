@@ -326,7 +326,7 @@ fn demoUsbOpen() u16 {
 fn demoWorker(arg: usize) void {
     _ = arg;
     if (demoUsbOpen() != ok) return;
-    if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_fs, true) != ok) return;
+    if (hal.usb.device.attach(ra8_usb_speed_fs, true) != ok) return;
     while (true) {
         rtos_rt.sleepTicks(demo_idle_ticks);
     }
@@ -347,7 +347,7 @@ pub fn main() void {
     const bringup_cfg = board.bringup.Cfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = board.bringup.Rates{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) demoPanicHalt();
+    if (hal.cgc.usbfsClockEnable() != ok) demoPanicHalt();
     if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
     hal.isr.enableGlobals();
     rtos_rt.setAppDefine(&appDefine);

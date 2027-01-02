@@ -66,16 +66,4 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = clock_map })).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = map_abi })).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = ops_abi })).step);
-
-    const library = b.addLibrary(.{
-        .name = "if_ra8_cgc",
-        .linkage = .static,
-        .root_module = root_module,
-    });
-    // Bundle compiler_rt on hosted builds so standalone host test binaries
-    // have Zig runtime helpers without shadowing newlib on Cortex-M.
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(library);
 }

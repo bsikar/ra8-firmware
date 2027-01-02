@@ -143,57 +143,57 @@ pub const clut_max: u32 = 256;
 pub const color_alpha_mask: u32 = 0x00FF_FFFF;
 
 pub const Config = extern struct {
-    framebuffer_addr: usize,
-    pitch_px: u16,
-    format: u8,
-    enable_caches: bool,
-    enable_buffered_writes: bool,
+    framebuffer_addr: usize = 0,
+    pitch_px: u16 = 0,
+    format: u8 = 0,
+    enable_caches: bool = false,
+    enable_buffered_writes: bool = false,
 };
 
 pub const Rect = extern struct {
-    x: i16,
-    y: i16,
-    width_px: u16,
-    height_px: u16,
-    color_argb8888: u32,
+    x: i16 = 0,
+    y: i16 = 0,
+    width_px: u16 = 0,
+    height_px: u16 = 0,
+    color_argb8888: u32 = 0,
 };
 
 pub const Blend = extern struct {
-    use_alpha_channel: bool,
-    src_factor: bool,
-    dst_factor: bool,
-    src_invert: bool,
-    dst_invert: bool,
-    src_factor_alpha: bool,
-    dst_factor_alpha: bool,
-    src_invert_alpha: bool,
-    dst_invert_alpha: bool,
-    use_color2_dst: bool,
-    global_alpha: u8,
+    use_alpha_channel: bool = false,
+    src_factor: bool = false,
+    dst_factor: bool = false,
+    src_invert: bool = false,
+    dst_invert: bool = false,
+    src_factor_alpha: bool = false,
+    dst_factor_alpha: bool = false,
+    src_invert_alpha: bool = false,
+    dst_invert_alpha: bool = false,
+    use_color2_dst: bool = false,
+    global_alpha: u8 = 0,
 };
 
 pub const Texture = extern struct {
-    base_addr: usize,
-    pitch_px: u16,
-    u_mask: u16,
-    v_mask: u32,
-    format: u8,
-    clamp_x: bool,
-    clamp_y: bool,
-    filter_x: bool,
-    filter_y: bool,
-    enable_clut: bool,
-    clut_565: bool,
-    enable_color_key: bool,
-    color_key_rgb: u32,
-    enable_rle: bool,
-    rle_pixel_width: u8,
-    clut_offset: u8,
+    base_addr: usize = 0,
+    pitch_px: u16 = 0,
+    u_mask: u16 = 0,
+    v_mask: u32 = 0,
+    format: u8 = 0,
+    clamp_x: bool = false,
+    clamp_y: bool = false,
+    filter_x: bool = false,
+    filter_y: bool = false,
+    enable_clut: bool = false,
+    clut_565: bool = false,
+    enable_color_key: bool = false,
+    color_key_rgb: u32 = 0,
+    enable_rle: bool = false,
+    rle_pixel_width: u8 = 0,
+    clut_offset: u8 = 0,
 };
 
 pub const Gradient = extern struct {
-    color1_argb8888: u32,
-    color2_argb8888: u32,
+    color1_argb8888: u32 = 0,
+    color2_argb8888: u32 = 0,
 };
 
 pub const EventFn = *const fn (?*anyopaque, u32) void;

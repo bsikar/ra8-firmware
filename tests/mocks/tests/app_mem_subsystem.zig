@@ -102,29 +102,23 @@ fn crc32Byte(crc_in: u32, b: u8) u32 {
     return crc;
 }
 
-fn backingRead(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) fw_err.Err {
+fn backingRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) fw_err.Err {
     _ = ctx;
-    if (buf == null) {
-        return fw_err.null_ptr;
-    }
     var i: u32 = 0;
     while (i < len) : (i += 1) {
-        buf.?[i] = genByte(offset + i);
+        buf[i] = genByte(offset + i);
     }
     return fw_err.ok;
 }
 
-fn failingBackingRead(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) fw_err.Err {
+fn failingBackingRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) fw_err.Err {
     _ = ctx;
-    if (buf == null) {
-        return fw_err.null_ptr;
-    }
     if (offset >= vmem_frame_bytes) {
         return fw_err.hw_error;
     }
     var i: u32 = 0;
     while (i < len) : (i += 1) {
-        buf.?[i] = genByte(offset + i);
+        buf[i] = genByte(offset + i);
     }
     return fw_err.ok;
 }
@@ -148,12 +142,10 @@ fn tileDecode(
 fn tileTouch(tc: *fw_mem.Tiles, tx: u16) fw_err.Err {
     var k: fw_mem.tile_cache.Key = .{};
     k.tile_x = tx;
-    var t: fw_mem.tile_cache.Tile = .{};
-    const err = fw_mem.abi.fw_tile_cache_get(tc, &k, &t);
-    if (err != fw_err.ok) {
-        return err;
-    }
-    return fw_mem.abi.fw_tile_cache_put(tc, t.pixels);
+    return switch (tc.get(&k)) {
+        .tile => |t| tc.put(t.pixels orelse return fw_err.null_ptr).code(),
+        .failed => |e| e.code(),
+    };
 }
 
 fn memVerdict(slab_ok: bool, arena_ok: bool, tile_ok: bool, vmem_ok: bool) bool {
@@ -171,30 +163,30 @@ test "mem_subsystem: slab alloc/free/reset" {
     var slab: fw_mem.Slab = .{};
     try std.testing.expectEqual(
         fw_err.ok,
-        fw_mem.abi.ra8_slab_init(&slab, &State.pool[0], State.pool.len, slab_cell_bytes),
+        slab.init(&State.pool, State.pool.len, slab_cell_bytes).code(),
     );
 
     var cells: [slab_cells]?*anyopaque = @splat(null);
     for (&cells) |*cell| {
-        try std.testing.expectEqual(fw_err.ok, fw_mem.abi.ra8_slab_alloc(&slab, cell));
+        try std.testing.expectEqual(fw_err.ok, slab.alloc(cell).code());
     }
     var extra: ?*anyopaque = null;
-    try std.testing.expectEqual(fw_err.no_mem, fw_mem.abi.ra8_slab_alloc(&slab, &extra));
+    try std.testing.expectEqual(fw_err.no_mem, slab.alloc(&extra).code());
 
     for (cells[0..slab_freed]) |cell| {
-        try std.testing.expectEqual(fw_err.ok, fw_mem.abi.ra8_slab_free(&slab, cell));
+        try std.testing.expectEqual(fw_err.ok, slab.free(cell.?).code());
     }
     var freev: u32 = 0;
     var total: u32 = 0;
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.ra8_slab_stats(&slab, &freev, &total));
+    try std.testing.expectEqual(fw_err.ok, slab.stats(&freev, &total).code());
     try std.testing.expectEqual(slab_freed, freev);
     try std.testing.expectEqual(slab_cells, total);
 
     try std.testing.expectEqual(
         fw_err.ok,
-        fw_mem.abi.ra8_slab_init(&slab, &State.pool[0], State.pool.len, slab_cell_bytes),
+        slab.init(&State.pool, State.pool.len, slab_cell_bytes).code(),
     );
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.ra8_slab_stats(&slab, &freev, &total));
+    try std.testing.expectEqual(fw_err.ok, slab.stats(&freev, &total).code());
     try std.testing.expectEqual(slab_cells, freev);
 }
 
@@ -205,35 +197,35 @@ test "mem_subsystem: arena carve/oversub/reset" {
     var arena: fw_mem.arena.Arena = .{};
     try std.testing.expectEqual(
         fw_err.ok,
-        fw_mem.abi.fw_arena_init(&arena, &State.pool[0], State.pool.len),
+        arena.init(&State.pool, State.pool.len).code(),
     );
 
     var b0: ?*anyopaque = null;
     var b1: ?*anyopaque = null;
     try std.testing.expectEqual(
         fw_err.ok,
-        fw_mem.abi.fw_arena_carve(&arena, arena_carve0, arena_align0, &b0),
+        arena.carve(arena_carve0, arena_align0, &b0).code(),
     );
     try std.testing.expect(b0 != null);
     try std.testing.expectEqual(@as(usize, 0), @intFromPtr(b0.?) % arena_align0);
     try std.testing.expectEqual(
         fw_err.ok,
-        fw_mem.abi.fw_arena_carve(&arena, arena_carve1, arena_align1, &b1),
+        arena.carve(arena_carve1, arena_align1, &b1).code(),
     );
     try std.testing.expectEqual(@as(usize, 0), @intFromPtr(b1.?) % arena_align1);
 
     var big: ?*anyopaque = null;
     try std.testing.expectEqual(
         fw_err.no_mem,
-        fw_mem.abi.fw_arena_carve(&arena, arena_big, arena_align0, &big),
+        arena.carve(arena_big, arena_align0, &big).code(),
     );
 
     try std.testing.expectEqual(
         fw_err.ok,
-        fw_mem.abi.fw_arena_init(&arena, &State.pool[0], State.pool.len),
+        arena.init(&State.pool, State.pool.len).code(),
     );
     var rem: u32 = 0;
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.fw_arena_remaining(&arena, &rem));
+    rem = arena.remaining();
     try std.testing.expectEqual(arena_pool_bytes, rem);
 }
 
@@ -258,7 +250,7 @@ test "mem_subsystem: tile-cache overfill eviction" {
     cfg.bucket_count = tile_buckets;
     cfg.decode = tileDecode;
     cfg.decode_ctx = null;
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.fw_tile_cache_init(&tc, &cfg));
+    try std.testing.expectEqual(fw_err.ok, tc.init(&cfg).code());
 
     var i: u32 = 0;
     while (i < tile_distinct) : (i += 1) {
@@ -320,11 +312,11 @@ fn vmemStreamOpenBacking(
         var objs: [vmem_objs]fw_mem.vsource.Obj = @splat(.{});
     };
 
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.ra8_vsource_init(vs, &State.objs, vmem_objs));
+    try std.testing.expectEqual(fw_err.ok, fw_mem.vsource.init(vs, State.objs[0..vmem_objs]).code());
     var obj_id: u32 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        fw_mem.abi.ra8_vsource_add_paged(vs, backingRead, null, 0, vmem_obj_bytes, &obj_id),
+        fw_mem.vsource.addPaged(vs, backingRead, null, 0, vmem_obj_bytes, &obj_id).code(),
     );
 
     var vcfg: fw_mem.vmem.Cfg = .{};
@@ -337,9 +329,9 @@ fn vmemStreamOpenBacking(
     vcfg.bucket_count = vmem_buckets;
     vcfg.loader = fw_mem.vsourceLoader;
     vcfg.loader_ctx = vs;
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.fw_vmem_init(vm, &vcfg));
+    try std.testing.expectEqual(fw_err.ok, fw_mem.Pages.init(vm, &vcfg).code());
 
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.fw_vmem_stream_init(st, vm, obj_id, vmem_obj_bytes));
+    try std.testing.expectEqual(fw_err.ok, fw_mem.vmem_stream.init(st, vm, obj_id, vmem_obj_bytes).code());
 }
 
 test "mem_subsystem: vmem_stream windows over 1 MiB backing" {
@@ -397,7 +389,7 @@ test "mem_subsystem: vmem_stream_init rejects a zero frame size" {
 
     try std.testing.expectEqual(
         fw_err.invalid_size,
-        fw_mem.abi.fw_vmem_stream_init(&st, &vm, probe_obj_id, probe_obj_bytes),
+        fw_mem.vmem_stream.init(&st, &vm, probe_obj_id, probe_obj_bytes).code(),
     );
     try std.testing.expect(st.vm == null);
     try std.testing.expectEqual(@as(u32, 0), st.frame_bytes);
@@ -417,10 +409,10 @@ test "mem_subsystem: vmem_stream_read stops at the first unloadable frame" {
     var vs: fw_mem.vsource.Registry = .{};
     var vm: fw_mem.vmem.State = .{};
     var obj_id: u32 = 0;
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.ra8_vsource_init(&vs, &State.objs2, vmem_objs));
+    try std.testing.expectEqual(fw_err.ok, fw_mem.vsource.init(&vs, State.objs2[0..vmem_objs]).code());
     try std.testing.expectEqual(
         fw_err.ok,
-        fw_mem.abi.ra8_vsource_add_paged(&vs, failingBackingRead, null, 0, fail_obj_bytes, &obj_id),
+        fw_mem.vsource.addPaged(&vs, failingBackingRead, null, 0, fail_obj_bytes, &obj_id).code(),
     );
 
     var vcfg: fw_mem.vmem.Cfg = .{};
@@ -433,13 +425,13 @@ test "mem_subsystem: vmem_stream_read stops at the first unloadable frame" {
     vcfg.bucket_count = vmem_buckets;
     vcfg.loader = fw_mem.vsourceLoader;
     vcfg.loader_ctx = &vs;
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.fw_vmem_init(&vm, &vcfg));
+    try std.testing.expectEqual(fw_err.ok, fw_mem.Pages.init(&vm, &vcfg).code());
 
     var st: fw_mem.vmem_stream.Stream = .{};
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.fw_vmem_stream_init(&st, &vm, obj_id, fail_obj_bytes));
+    try std.testing.expectEqual(fw_err.ok, fw_mem.vmem_stream.init(&st, &vm, obj_id, fail_obj_bytes).code());
 
     var got: u32 = 0;
-    const gerr = fw_mem.abi.fw_vmem_stream_read(&st, 0, &State.out[0], fail_read_bytes, &got);
+    const gerr = vmemStreamReadChecked(&st, 0, &State.out[0], fail_read_bytes, &got);
     try std.testing.expect(gerr != fw_err.ok);
     try std.testing.expectEqual(vmem_frame_bytes, got);
     var bytes_ok = true;
@@ -464,11 +456,11 @@ fn vmemStreamOpenFaulting(
         var cobjs: [vmem_objs]fw_mem.vsource.Obj = @splat(.{});
     };
 
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.ra8_vsource_init(vs, &State.cobjs, vmem_objs));
+    try std.testing.expectEqual(fw_err.ok, fw_mem.vsource.init(vs, State.cobjs[0..vmem_objs]).code());
     var obj_id: u32 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        fw_mem.abi.ra8_vsource_add_paged(vs, failingBackingRead, null, 0, fail_obj_bytes, &obj_id),
+        fw_mem.vsource.addPaged(vs, failingBackingRead, null, 0, fail_obj_bytes, &obj_id).code(),
     );
 
     var vcfg: fw_mem.vmem.Cfg = .{};
@@ -481,9 +473,9 @@ fn vmemStreamOpenFaulting(
     vcfg.bucket_count = vmem_buckets;
     vcfg.loader = fw_mem.vsourceLoader;
     vcfg.loader_ctx = vs;
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.fw_vmem_init(vm, &vcfg));
+    try std.testing.expectEqual(fw_err.ok, fw_mem.Pages.init(vm, &vcfg).code());
 
-    try std.testing.expectEqual(fw_err.ok, fw_mem.abi.fw_vmem_stream_init(st, vm, obj_id, fail_obj_bytes));
+    try std.testing.expectEqual(fw_err.ok, fw_mem.vmem_stream.init(st, vm, obj_id, fail_obj_bytes).code());
 }
 
 test "mem_subsystem: read_checked reports a failed frame, not a short EOF" {
@@ -511,7 +503,7 @@ test "mem_subsystem: read_checked reports a failed frame, not a short EOF" {
     try std.testing.expect(bytes_ok);
 
     var cookie_read: u32 = 0;
-    const cookie_err = fw_mem.abi.fw_vmem_stream_read(&st, 0, &State.cout[0], fail_read_bytes, &cookie_read);
+    const cookie_err = vmemStreamReadChecked(&st, 0, &State.cout[0], fail_read_bytes, &cookie_read);
     try std.testing.expect(cookie_err != fw_err.ok);
     try std.testing.expectEqual(vmem_frame_bytes, cookie_read);
 

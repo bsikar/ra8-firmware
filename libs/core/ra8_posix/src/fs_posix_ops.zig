@@ -20,8 +20,8 @@ fn componentCopy(start: [*]const u8, length: u16, out: [*]u8) t.Ra8Err {
 }
 
 fn intermediateCheck(
-    parent_fd: c_int,
-    component: [*:0]const u8,
+    parent_fd: i32,
+    component: []const u8,
     out_alias: *t.PosixRootAlias,
 ) t.Ra8Err {
     out_alias.* = t.posix_root_alias_none;
@@ -38,7 +38,7 @@ fn intermediateCheck(
     return t.ra8_ok;
 }
 
-pub fn componentOpen(parent_fd: c_int, component: [*:0]const u8, out_fd: *c_int) t.Ra8Err {
+pub fn componentOpen(parent_fd: i32, component: []const u8, out_fd: *i32) t.Ra8Err {
     out_fd.* = -1;
     var alias: t.PosixRootAlias = t.posix_root_alias_none;
     const status = intermediateCheck(parent_fd, component, &alias);
@@ -48,27 +48,29 @@ pub fn componentOpen(parent_fd: c_int, component: [*:0]const u8, out_fd: *c_int)
             return common.rootAliasOpen(parent_fd, alias, out_fd);
         }
     }
-    const opened = std.posix.system.openat(parent_fd, component, common.dir_open_flags);
+    var comp_buf: [512]u8 = undefined;
+    const comp_z = sys.toZ(&comp_buf, component) orelse return t.ra8_err_invalid_size;
+    const opened = std.posix.system.openat(parent_fd, comp_z.ptr, common.dir_open_flags);
     if (opened < 0) return common.mapErrno(std.posix.system._errno().*);
     out_fd.* = opened;
     return t.ra8_ok;
 }
 
-fn nextComponent(cursor: [*:0]const u8, out_name: [*]u8, out_length: *u16) t.Ra8Err {
+fn nextComponent(cursor: []const u8, out_name: [*]u8, out_length: *u16) t.Ra8Err {
     var length: u16 = 0;
-    while (cursor[length] != 0) {
+    while (length < cursor.len) {
         if (cursor[length] == '/') break;
         length += 1;
         if (length >= t.posix_component_cap) return t.ra8_err_invalid_size;
     }
-    const copied = componentCopy(cursor, length, out_name);
+    const copied = componentCopy(cursor.ptr, length, out_name);
     if (copied != t.ra8_ok) return copied;
     out_length.* = length;
     return t.ra8_ok;
 }
 
-fn parentOpenStep(current: *c_int, name: [*:0]const u8) t.Ra8Err {
-    var next: c_int = -1;
+fn parentOpenStep(current: *i32, name: []const u8) t.Ra8Err {
+    var next: i32 = -1;
     const opened = componentOpen(current.*, name, &next);
     if (opened != t.ra8_ok) return common.closeFdPreserve(current, opened);
     const closed = common.closeFd(current);
@@ -82,28 +84,28 @@ fn parentOpenStep(current: *c_int, name: [*:0]const u8) t.Ra8Err {
 
 pub fn parentOpen(
     state: *t.FsPosixState,
-    path: [*:0]const u8,
-    out_parent_fd: *c_int,
+    path: []const u8,
+    out_parent_fd: *i32,
     out_leaf: *[t.posix_component_cap]u8,
 ) t.Ra8Err {
-    if (path[0] != '/') return t.ra8_err_invalid_arg;
+    if (path.len == 0 or path[0] != '/') return t.ra8_err_invalid_arg;
     var current = std.posix.system.dup(state.root_fd);
     if (current < 0) return common.mapErrno(std.posix.system._errno().*);
-    var cursor: [*:0]const u8 = @ptrCast(path + 1);
+    var cursor: []const u8 = path[1..];
     var component: u16 = 0;
     while (component < t.fw_fs_path_cap) : (component += 1) {
         var name: [t.posix_component_cap]u8 = undefined;
         var length: u16 = 0;
         const scanned = nextComponent(cursor, &name, &length);
         if (scanned != t.ra8_ok) return common.closeFdPreserve(&current, scanned);
-        if (cursor[length] == 0) {
+        if (length == cursor.len) {
             @memcpy(out_leaf[0 .. length + 1], name[0 .. length + 1]);
             out_parent_fd.* = current;
             return t.ra8_ok;
         }
-        const stepped = parentOpenStep(&current, @ptrCast(&name));
+        const stepped = parentOpenStep(&current, name[0..length]);
         if (stepped != t.ra8_ok) return stepped;
-        cursor = @ptrCast(cursor + length + 1);
+        cursor = cursor[length + 1 ..];
     }
     return common.closeFdPreserve(&current, t.ra8_err_invalid_size);
 }
@@ -117,18 +119,18 @@ fn nodeType(mode: u32) t.FsNodeType {
 
 fn nativeStat(
     state: *t.FsPosixState,
-    path: [*:0]const u8,
+    path: []const u8,
     out: *sys.StatMeta,
     out_exists: *bool,
 ) t.Ra8Err {
-    if (path[0] != '/') return t.ra8_err_invalid_arg;
-    if (path[1] == 0) {
+    if (path.len == 0 or path[0] != '/') return t.ra8_err_invalid_arg;
+    if (path.len == 1) {
         const err_no = sys.statFd(state.root_fd, out);
         if (err_no != 0) return common.mapErrno(err_no);
         out_exists.* = true;
         return t.ra8_ok;
     }
-    var parent_fd: c_int = -1;
+    var parent_fd: i32 = -1;
     var leaf: [t.posix_component_cap]u8 = undefined;
     const parent = parentOpen(state, path, &parent_fd, &leaf);
     if (parent != t.ra8_ok) {
@@ -138,7 +140,7 @@ fn nativeStat(
         }
         return parent;
     }
-    const err_no = sys.statAtNoFollow(parent_fd, @ptrCast(&leaf), out);
+    const err_no = sys.statAtNoFollow(parent_fd, std.mem.sliceTo(&leaf, 0), out);
     const closed = common.closeFd(&parent_fd);
     if (err_no != 0) {
         if (err_no == @backingInt(std.posix.E.NOENT)) {
@@ -152,7 +154,7 @@ fn nativeStat(
     return t.ra8_ok;
 }
 
-fn opStat(ctx: ?*anyopaque, path: ?[*:0]const u8, out_opt: ?*t.FsStat) t.Ra8Err {
+fn opStat(ctx: ?*anyopaque, path: ?[]const u8, out_opt: ?*t.FsStat) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
     const out = out_opt orelse return t.ra8_err_null_ptr;
@@ -163,7 +165,7 @@ fn opStat(ctx: ?*anyopaque, path: ?[*:0]const u8, out_opt: ?*t.FsStat) t.Ra8Err 
     if (res != t.ra8_ok) return res;
     out.exists = exists;
     out.size_bytes = if (exists) native.size else 0;
-    out.type = if (exists) nodeType(native.mode) else t.fw_fs_node_none;
+    out.node_type = if (exists) nodeType(native.mode) else t.fw_fs_node_none;
     if (exists) {
         if (comptime builtin.os.tag.isDarwin()) {
             out.created = common.timestamp(native.btime_sec, native.btime_nsec);
@@ -171,22 +173,22 @@ fn opStat(ctx: ?*anyopaque, path: ?[*:0]const u8, out_opt: ?*t.FsStat) t.Ra8Err 
         out.modified = common.timestamp(native.mtime_sec, native.mtime_nsec);
         out.accessed = common.timestamp(native.atime_sec, native.atime_nsec);
     }
-    if (out.type == t.fw_fs_node_directory) out.size_bytes = 0;
+    if (out.node_type == t.fw_fs_node_directory) out.size_bytes = 0;
     return t.ra8_ok;
 }
 
-fn directoryOpen(state: *t.FsPosixState, path: [*:0]const u8, out_fd: *c_int) t.Ra8Err {
-    if (path[0] != '/') return t.ra8_err_invalid_arg;
-    if (path[1] == 0) {
+fn directoryOpen(state: *t.FsPosixState, path: []const u8, out_fd: *i32) t.Ra8Err {
+    if (path.len == 0 or path[0] != '/') return t.ra8_err_invalid_arg;
+    if (path.len == 1) {
         out_fd.* = std.posix.system.dup(state.root_fd);
         return if (out_fd.* < 0) common.mapErrno(std.posix.system._errno().*) else t.ra8_ok;
     }
-    var parent_fd: c_int = -1;
+    var parent_fd: i32 = -1;
     var leaf: [t.posix_component_cap]u8 = undefined;
     const parent = parentOpen(state, path, &parent_fd, &leaf);
     if (parent != t.ra8_ok) return parent;
-    var opened: c_int = -1;
-    const open_status = componentOpen(parent_fd, @ptrCast(&leaf), &opened);
+    var opened: i32 = -1;
+    const open_status = componentOpen(parent_fd, std.mem.sliceTo(&leaf, 0), &opened);
     const closed = common.closeFd(&parent_fd);
     if (open_status != t.ra8_ok) return open_status;
     if (closed != t.ra8_ok) {
@@ -197,7 +199,7 @@ fn directoryOpen(state: *t.FsPosixState, path: [*:0]const u8, out_fd: *c_int) t.
     return t.ra8_ok;
 }
 
-fn opDirOpen(ctx: ?*anyopaque, path: ?[*:0]const u8, dir_state: ?*anyopaque, state_bytes: u32) t.Ra8Err {
+fn opDirOpen(ctx: ?*anyopaque, path: ?[]const u8, dir_state: ?*anyopaque, state_bytes: u32) t.Ra8Err {
     if (state_bytes < @sizeOf(t.PosixDirectoryState)) return t.ra8_err_no_mem;
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
@@ -228,14 +230,15 @@ fn opDirNext(
             return err;
         }
         const rec_name = record.name orelse return t.ra8_err_invalid_state;
-        const name_span = std.mem.span(rec_name);
+        const name_span = rec_name;
         if (std.mem.eql(u8, name_span, ".") or std.mem.eql(u8, name_span, "..")) continue;
         var meta: sys.StatMeta = .{};
         const err_no = sys.statAtNoFollow(directory.fd, rec_name, &meta);
         if (err_no != 0) return common.mapErrno(err_no);
-        const copy_n: usize = @as(usize, record.name_bytes) + 1;
-        if (copy_n > out.name.len) return t.ra8_err_invalid_size;
+        const copy_n: usize = record.name_bytes;
+        if (copy_n + 1 > out.name.len or copy_n > rec_name.len) return t.ra8_err_invalid_size;
         @memcpy(out.name[0..copy_n], rec_name[0..copy_n]);
+        out.name[copy_n] = 0;
         out.name_bytes = record.name_bytes;
         out.size_bytes = if (common.isDir(meta.mode)) 0 else meta.size;
         out.node_type = nodeType(meta.mode);
@@ -254,7 +257,7 @@ fn opDirClose(ctx: ?*anyopaque, dir_state: ?*anyopaque) t.Ra8Err {
 
 fn opListdir(
     ctx: ?*anyopaque,
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     max_entries: u32,
     callback: t.FsListFn,
     callback_ctx: ?*anyopaque,
@@ -280,7 +283,7 @@ fn opListdir(
         }
         if (count_ptr.* >= max_entries) break;
         const entry: t.FsDirent = .{
-            .name = @ptrCast(&value.name),
+            .name = value.name[0..value.name_bytes],
             .size_bytes = value.size_bytes,
             .name_bytes = value.name_bytes,
             .node_type = value.node_type,
@@ -294,11 +297,11 @@ fn opListdir(
     return if (result == t.ra8_ok) closed else result;
 }
 
-fn opMkdir(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
+fn opMkdir(ctx: ?*anyopaque, path: ?[]const u8) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
-    var parent_fd: c_int = -1;
+    var parent_fd: i32 = -1;
     var leaf: [t.posix_component_cap]u8 = undefined;
     const parent = parentOpen(state, p, &parent_fd, &leaf);
     if (parent != t.ra8_ok) return parent;
@@ -309,7 +312,7 @@ fn opMkdir(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
     return closed;
 }
 
-fn opUnlink(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
+fn opUnlink(ctx: ?*anyopaque, path: ?[]const u8) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
@@ -321,7 +324,7 @@ fn opUnlink(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
     if (common.isLnk(meta.mode)) return t.ra8_err_access_denied;
     if (!common.isReg(meta.mode)) return t.ra8_err_invalid_arg;
 
-    var parent_fd: c_int = -1;
+    var parent_fd: i32 = -1;
     var leaf: [t.posix_component_cap]u8 = undefined;
     const parent = parentOpen(state, p, &parent_fd, &leaf);
     if (parent != t.ra8_ok) return parent;
@@ -332,7 +335,7 @@ fn opUnlink(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
     return closed;
 }
 
-fn opRmdir(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
+fn opRmdir(ctx: ?*anyopaque, path: ?[]const u8) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const p = path orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
@@ -344,7 +347,7 @@ fn opRmdir(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
     if (common.isLnk(meta.mode)) return t.ra8_err_access_denied;
     if (!common.isDir(meta.mode)) return t.ra8_err_invalid_arg;
 
-    var parent_fd: c_int = -1;
+    var parent_fd: i32 = -1;
     var leaf: [t.posix_component_cap]u8 = undefined;
     const parent = parentOpen(state, p, &parent_fd, &leaf);
     if (parent != t.ra8_ok) return parent;
@@ -355,32 +358,13 @@ fn opRmdir(ctx: ?*anyopaque, path: ?[*:0]const u8) t.Ra8Err {
     return closed;
 }
 
-fn renameNoreplace(old_fd: c_int, old_leaf: [*:0]const u8, new_fd: c_int, new_leaf: [*:0]const u8) t.Ra8Err {
-    if (comptime builtin.os.tag == .linux) {
-        if (sys.syscall(
-            @as(c_long, @backingInt(std.posix.SYS.renameat2)),
-            old_fd,
-            old_leaf,
-            new_fd,
-            new_leaf,
-            sys.rename_noreplace_flag,
-        ) == 0) {
-            return t.ra8_ok;
-        }
-        const e = std.posix.system._errno().*;
-        return if (e == @backingInt(std.posix.E.NOSYS)) t.ra8_err_not_supported else common.mapErrno(e);
-    } else if (comptime builtin.os.tag.isDarwin()) {
-        if (std.posix.system.renameatx_np(old_fd, old_leaf, new_fd, new_leaf, .{ .EXCL = true }) == 0) {
-            return t.ra8_ok;
-        }
-        const e = std.posix.system._errno().*;
-        return if (e == @backingInt(std.posix.E.NOSYS)) t.ra8_err_not_supported else common.mapErrno(e);
-    } else {
-        return t.ra8_err_not_supported;
-    }
+fn renameNoreplace(old_fd: i32, old_leaf: []const u8, new_fd: i32, new_leaf: []const u8) t.Ra8Err {
+    const e = sys.renameAtNoreplace(old_fd, old_leaf, new_fd, new_leaf);
+    if (e == 0) return t.ra8_ok;
+    return if (e == @backingInt(std.posix.E.NOSYS)) t.ra8_err_not_supported else common.mapErrno(e);
 }
 
-fn renameOpened(old_fd: c_int, old_leaf: [*:0]const u8, new_fd: c_int, new_leaf: [*:0]const u8, replace: bool) t.Ra8Err {
+fn renameOpened(old_fd: i32, old_leaf: []const u8, new_fd: i32, new_leaf: []const u8, replace: bool) t.Ra8Err {
     var old_parent: sys.StatMeta = .{};
     const old_err = sys.statFd(old_fd, &old_parent);
     if (old_err != 0) return common.mapErrno(old_err);
@@ -389,11 +373,15 @@ fn renameOpened(old_fd: c_int, old_leaf: [*:0]const u8, new_fd: c_int, new_leaf:
     if (new_err != 0) return common.mapErrno(new_err);
     if (old_parent.dev != new_parent.dev) return t.ra8_err_invalid_arg;
     if (!replace) return renameNoreplace(old_fd, old_leaf, new_fd, new_leaf);
-    if (std.posix.system.renameat(old_fd, old_leaf, new_fd, new_leaf) != 0) return common.mapErrno(std.posix.system._errno().*);
+    var obuf: [512]u8 = undefined;
+    var nbuf: [512]u8 = undefined;
+    const oz = sys.toZ(&obuf, old_leaf) orelse return t.ra8_err_invalid_size;
+    const nz = sys.toZ(&nbuf, new_leaf) orelse return t.ra8_err_invalid_size;
+    if (std.posix.system.renameat(old_fd, oz.ptr, new_fd, nz.ptr) != 0) return common.mapErrno(std.posix.system._errno().*);
     return t.ra8_ok;
 }
 
-fn renameValidateEndpoints(state: *t.FsPosixState, old_path: [*:0]const u8, new_path: [*:0]const u8) t.Ra8Err {
+fn renameValidateEndpoints(state: *t.FsPosixState, old_path: []const u8, new_path: []const u8) t.Ra8Err {
     var source: sys.StatMeta = .{};
     var source_exists: bool = false;
     const stated = nativeStat(state, old_path, &source, &source_exists);
@@ -408,20 +396,20 @@ fn renameValidateEndpoints(state: *t.FsPosixState, old_path: [*:0]const u8, new_
     return t.ra8_ok;
 }
 
-fn opRename(ctx: ?*anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8, replace: bool) t.Ra8Err {
+fn opRename(ctx: ?*anyopaque, old_path: ?[]const u8, new_path: ?[]const u8, replace: bool) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const old_p = old_path orelse return t.ra8_err_null_ptr;
     const new_p = new_path orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
     const validated = renameValidateEndpoints(state, old_p, new_p);
     if (validated != t.ra8_ok) return validated;
-    var old_fd: c_int = -1;
-    var new_fd: c_int = -1;
+    var old_fd: i32 = -1;
+    var new_fd: i32 = -1;
     var old_leaf: [t.posix_component_cap]u8 = undefined;
     var new_leaf: [t.posix_component_cap]u8 = undefined;
     var result = parentOpen(state, old_p, &old_fd, &old_leaf);
     if (result == t.ra8_ok) result = parentOpen(state, new_p, &new_fd, &new_leaf);
-    if (result == t.ra8_ok) result = renameOpened(old_fd, @ptrCast(&old_leaf), new_fd, @ptrCast(&new_leaf), replace);
+    if (result == t.ra8_ok) result = renameOpened(old_fd, std.mem.sliceTo(&old_leaf, 0), new_fd, std.mem.sliceTo(&new_leaf, 0), replace);
     if (old_fd >= 0) {
         const closed = common.closeFd(&old_fd);
         if (result == t.ra8_ok) result = closed;
@@ -437,11 +425,12 @@ fn opSpace(ctx: ?*anyopaque, out_opt: ?*t.FsSpace) t.Ra8Err {
     const raw_ctx = ctx orelse return t.ra8_err_null_ptr;
     const out = out_opt orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
-    var space: sys.Statvfs = .{};
-    if (sys.fstatvfs(state.root_fd, &space) != 0) return common.mapErrno(std.posix.system._errno().*);
-    out.total_bytes = @as(u64, space.f_blocks) *| @as(u64, space.f_frsize);
-    out.free_bytes = @as(u64, space.f_bavail) *| @as(u64, space.f_frsize);
-    out.used_bytes = out.total_bytes -| (@as(u64, space.f_bfree) *| @as(u64, space.f_frsize));
+    var space: sys.SpaceMeta = .{};
+    const se = sys.statvfsFd(state.root_fd, &space);
+    if (se != 0) return common.mapErrno(se);
+    out.total_bytes = space.total_bytes;
+    out.free_bytes = space.free_bytes;
+    out.used_bytes = space.used_bytes;
     return t.ra8_ok;
 }
 
@@ -453,7 +442,7 @@ fn stageOpen(state: *t.FsPosixState, txn: *t.PosixTransactionState) t.Ra8Err {
         if (named != t.ra8_ok) return named;
         const opened = stream.streamOpen(
             state,
-            @ptrCast(&txn.stage),
+            std.mem.sliceTo(&txn.stage, 0),
             t.fw_fs_open_create_new,
             &txn.file_state,
             @sizeOf(t.PosixFileState),
@@ -472,7 +461,7 @@ fn opTxnBegin(
     ctx: ?*anyopaque,
     txn_state: ?*anyopaque,
     state_bytes: u32,
-    destination: ?[*:0]const u8,
+    destination: ?[]const u8,
     policy: t.FsTransactionPolicy,
 ) t.Ra8Err {
     if (state_bytes < @sizeOf(t.PosixTransactionState)) return t.ra8_err_no_mem;
@@ -486,8 +475,8 @@ fn opTxnBegin(
     var dest_stat: t.FsStat = .{};
     const stated = opStat(state, dest, &dest_stat);
     if (stated != t.ra8_ok) return stated;
-    if (dest_stat.type == t.fw_fs_node_symlink) return t.ra8_err_access_denied;
-    if (dest_stat.type == t.fw_fs_node_directory) return t.ra8_err_invalid_arg;
+    if (dest_stat.node_type == t.fw_fs_node_symlink) return t.ra8_err_access_denied;
+    if (dest_stat.node_type == t.fw_fs_node_directory) return t.ra8_err_invalid_arg;
     if (policy == t.fw_fs_txn_create_new and dest_stat.exists) return t.ra8_err_exists;
 
     const txn: *t.PosixTransactionState = @ptrCast(@alignCast(raw_txn));
@@ -539,7 +528,7 @@ fn opTxnValidate(
     if (closed != t.ra8_ok) return closed;
     const opened = stream.streamOpen(
         ctx,
-        @ptrCast(&txn.stage),
+        std.mem.sliceTo(&txn.stage, 0),
         t.fw_fs_open_read,
         &txn.file_state,
         @sizeOf(t.PosixFileState),
@@ -557,8 +546,8 @@ fn opTxnValidate(
     return if (checked != t.ra8_ok) checked else shut;
 }
 
-fn parentSync(state: *t.FsPosixState, path: [*:0]const u8) t.Ra8Err {
-    var parent_fd: c_int = -1;
+fn parentSync(state: *t.FsPosixState, path: []const u8) t.Ra8Err {
+    var parent_fd: i32 = -1;
     var leaf: [t.posix_component_cap]u8 = undefined;
     const parent = parentOpen(state, path, &parent_fd, &leaf);
     if (parent != t.ra8_ok) return parent;
@@ -576,11 +565,11 @@ fn opTxnCommit(ctx: ?*anyopaque, txn_state: ?*anyopaque, out_published: ?*bool) 
     const txn: *t.PosixTransactionState = @ptrCast(@alignCast(raw_txn));
     if (txn.writer_open) return t.ra8_err_invalid_state;
     const replace = txn.policy == t.fw_fs_txn_replace_atomic;
-    const renamed = opRename(state, @ptrCast(&txn.stage), @ptrCast(&txn.destination), replace);
+    const renamed = opRename(state, std.mem.sliceTo(&txn.stage, 0), std.mem.sliceTo(&txn.destination, 0), replace);
     if (renamed != t.ra8_ok) return renamed;
     txn.stage_exists = false;
     published.* = true;
-    return parentSync(state, @ptrCast(&txn.destination));
+    return parentSync(state, std.mem.sliceTo(&txn.destination, 0));
 }
 
 fn opTxnAbort(ctx: ?*anyopaque, txn_state: ?*anyopaque) t.Ra8Err {
@@ -592,20 +581,20 @@ fn opTxnAbort(ctx: ?*anyopaque, txn_state: ?*anyopaque) t.Ra8Err {
         txn.writer_open = false;
     }
     if (txn.stage_exists) {
-        const removed = opUnlink(ctx, @ptrCast(&txn.stage));
+        const removed = opUnlink(ctx, std.mem.sliceTo(&txn.stage, 0));
         if (first == t.ra8_ok) first = removed;
         if (removed == t.ra8_ok) txn.stage_exists = false;
     }
     return first;
 }
 
-fn statShim(ctx: ?*anyopaque, path: [*:0]const u8, out: *t.FsStat) t.Ra8Err {
+fn statShim(ctx: ?*anyopaque, path: []const u8, out: *t.FsStat) t.Ra8Err {
     return opStat(ctx, path, out);
 }
 
 fn listdirShim(
     ctx: ?*anyopaque,
-    path: [*:0]const u8,
+    path: []const u8,
     max_entries: u32,
     callback: t.FsListFn,
     callback_ctx: ?*anyopaque,
@@ -615,7 +604,7 @@ fn listdirShim(
     return opListdir(ctx, path, max_entries, callback, callback_ctx, out_count, out_complete);
 }
 
-fn dirOpenShim(ctx: ?*anyopaque, path: [*:0]const u8, dir_state: ?*anyopaque, state_bytes: u32) t.Ra8Err {
+fn dirOpenShim(ctx: ?*anyopaque, path: []const u8, dir_state: ?*anyopaque, state_bytes: u32) t.Ra8Err {
     return opDirOpen(ctx, path, dir_state, state_bytes);
 }
 
@@ -623,19 +612,19 @@ fn dirNextShim(ctx: ?*anyopaque, dir_state: ?*anyopaque, out: *t.FsDirentValue, 
     return opDirNext(ctx, dir_state, out, out_entry);
 }
 
-fn mkdirShim(ctx: ?*anyopaque, path: [*:0]const u8) t.Ra8Err {
+fn mkdirShim(ctx: ?*anyopaque, path: []const u8) t.Ra8Err {
     return opMkdir(ctx, path);
 }
 
-fn unlinkShim(ctx: ?*anyopaque, path: [*:0]const u8) t.Ra8Err {
+fn unlinkShim(ctx: ?*anyopaque, path: []const u8) t.Ra8Err {
     return opUnlink(ctx, path);
 }
 
-fn rmdirShim(ctx: ?*anyopaque, path: [*:0]const u8) t.Ra8Err {
+fn rmdirShim(ctx: ?*anyopaque, path: []const u8) t.Ra8Err {
     return opRmdir(ctx, path);
 }
 
-fn renameShim(ctx: ?*anyopaque, old_path: [*:0]const u8, new_path: [*:0]const u8, replace: bool) t.Ra8Err {
+fn renameShim(ctx: ?*anyopaque, old_path: []const u8, new_path: []const u8, replace: bool) t.Ra8Err {
     return opRename(ctx, old_path, new_path, replace);
 }
 
@@ -647,7 +636,7 @@ fn txnBeginShim(
     ctx: ?*anyopaque,
     txn_state: ?*anyopaque,
     state_bytes: u32,
-    destination: [*:0]const u8,
+    destination: []const u8,
     policy: t.FsTransactionPolicy,
 ) t.Ra8Err {
     return opTxnBegin(ctx, txn_state, state_bytes, destination, policy);

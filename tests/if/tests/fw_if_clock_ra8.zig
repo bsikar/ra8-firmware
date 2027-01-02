@@ -61,7 +61,7 @@ test "every row this adapter claims resolves at index 0" {
     for (resolvable) |kind| {
         const module: fw_clock.Module = .{ .kind = kind, .index = 0 };
         var row: if_ra8_cgc.Row = .{};
-        try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(module, &row));
+        try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.resolve(module, &row));
         try std.testing.expect(row.has_domain or row.has_gate);
     }
 }
@@ -70,7 +70,7 @@ test "kinds with no row report not_found, not a zeroed row" {
     for (absent) |kind| {
         const module: fw_clock.Module = .{ .kind = kind, .index = 0 };
         var row: if_ra8_cgc.Row = .{};
-        try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.abi.fw_clock_ra8_resolve(module, &row));
+        try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.resolve(module, &row));
         try std.testing.expect(!row.has_domain);
         try std.testing.expect(!row.has_gate);
     }
@@ -88,7 +88,7 @@ test "uart 0..9 walk SCI0 down to SCI9" {
             .index = @intCast(i),
         };
         var row: if_ra8_cgc.Row = .{};
-        try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(module, &row));
+        try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.resolve(module, &row));
         try std.testing.expectEqual(expected_gate, row.gate);
         try std.testing.expectEqual(ra8_clock_id_pclka, row.domain);
     }
@@ -102,15 +102,15 @@ test "i2c, spi, can, sdhost and dac runs match the MSTP table" {
     const dac1: fw_clock.Module = .{ .kind = fw_clock_module_dac, .index = 1 };
     var row: if_ra8_cgc.Row = .{};
 
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(i2c2, &row));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.resolve(i2c2, &row));
     try std.testing.expectEqual(soc.mstp.ra8_mstp_iic2, row.gate);
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(spi1, &row));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.resolve(spi1, &row));
     try std.testing.expectEqual(soc.mstp.ra8_mstp_spi1, row.gate);
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(can1, &row));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.resolve(can1, &row));
     try std.testing.expectEqual(soc.mstp.ra8_mstp_canfd1, row.gate);
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(sd1, &row));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.resolve(sd1, &row));
     try std.testing.expectEqual(soc.mstp.ra8_mstp_sdhi1, row.gate);
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(dac1, &row));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.resolve(dac1, &row));
     try std.testing.expectEqual(soc.mstp.ra8_mstp_dac12_1, row.gate);
 }
 
@@ -120,9 +120,9 @@ test "one past the last instance of a run is not_found" {
     const core1: fw_clock.Module = .{ .kind = fw_clock_module_core, .index = 1 };
     var row: if_ra8_cgc.Row = .{};
 
-    try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.abi.fw_clock_ra8_resolve(uart10, &row));
-    try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.abi.fw_clock_ra8_resolve(i2c3, &row));
-    try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.abi.fw_clock_ra8_resolve(core1, &row));
+    try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.resolve(uart10, &row));
+    try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.resolve(i2c3, &row));
+    try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.resolve(core1, &row));
 }
 
 test "resolve rejects an out-of-range kind and a NULL row" {
@@ -133,21 +133,21 @@ test "resolve rejects an out-of-range kind and a NULL row" {
     };
     var row: if_ra8_cgc.Row = .{};
 
-    try std.testing.expectEqual(err_mod.invalid_arg, if_ra8_cgc.abi.fw_clock_ra8_resolve(good, null));
-    try std.testing.expectEqual(err_mod.invalid_arg, if_ra8_cgc.abi.fw_clock_ra8_resolve(bad, &row));
+    try std.testing.expectEqual(err_mod.invalid_arg, if_ra8_cgc.resolve(good, null));
+    try std.testing.expectEqual(err_mod.invalid_arg, if_ra8_cgc.resolve(bad, &row));
 }
 
 test "the bind helper produces a bound handle" {
     var clk: fw_clock.Clock = .{};
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_bind(&clk));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.bind(&clk));
     try std.testing.expect(clk.bound);
-    try std.testing.expectEqual(if_ra8_cgc.abi.fw_clock_ra8_iface(), clk.iface);
-    try std.testing.expectEqual(err_mod.invalid_arg, if_ra8_cgc.abi.fw_clock_ra8_bind(null));
+    try std.testing.expectEqual(if_ra8_cgc.iface(), clk.iface);
+    try std.testing.expectEqual(err_mod.invalid_arg, if_ra8_cgc.bind(null));
 }
 
 test "a grounded row reads a nonzero rate through the facade" {
     var clk: fw_clock.Clock = .{};
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_bind(&clk));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.bind(&clk));
 
     const uart0: fw_clock.Module = .{ .kind = fw_clock_module_uart, .index = 0 };
     const core0: fw_clock.Module = .{ .kind = fw_clock_module_core, .index = 0 };
@@ -162,7 +162,7 @@ test "a grounded row reads a nonzero rate through the facade" {
 
 test "a gate-only row refuses a rate rather than inventing one" {
     var clk: fw_clock.Clock = .{};
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_bind(&clk));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.bind(&clk));
 
     const display0: fw_clock.Module = .{ .kind = fw_clock_module_display, .index = 0 };
     var hz: u32 = 0;
@@ -173,7 +173,7 @@ test "a gate-only row refuses a rate rather than inventing one" {
 
 test "a row with no module-stop bit refuses to gate" {
     var clk: fw_clock.Clock = .{};
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_bind(&clk));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.bind(&clk));
 
     const core0: fw_clock.Module = .{ .kind = fw_clock_module_core, .index = 0 };
     const memory0: fw_clock.Module = .{ .kind = fw_clock_module_memory, .index = 0 };
@@ -186,7 +186,7 @@ test "a row with no module-stop bit refuses to gate" {
 
 test "has_module separates resolvable rows from absent ones" {
     var clk: fw_clock.Clock = .{};
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_bind(&clk));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.bind(&clk));
 
     const uart9: fw_clock.Module = .{ .kind = fw_clock_module_uart, .index = 9 };
     const usb0: fw_clock.Module = .{ .kind = fw_clock_module_usb, .index = 0 };
@@ -201,7 +201,7 @@ test "has_module separates resolvable rows from absent ones" {
 
 test "require compares a floor against the rate actually read" {
     var clk: fw_clock.Clock = .{};
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_bind(&clk));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.bind(&clk));
 
     const uart0: fw_clock.Module = .{ .kind = fw_clock_module_uart, .index = 0 };
     var hz: u32 = 0;
@@ -221,9 +221,9 @@ test "dma 0..1 map to DMAC0/DTC0 (MSTPA22) and DMAC1/DTC1 (MSTPA23)" {
     const dma2: fw_clock.Module = .{ .kind = fw_clock_module_dma, .index = 2 };
     var row: if_ra8_cgc.Row = .{};
 
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(dma0, &row));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.resolve(dma0, &row));
     try std.testing.expectEqual(soc.mstp.ra8_mstp_dmac0_dtc0, row.gate);
-    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.abi.fw_clock_ra8_resolve(dma1, &row));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_cgc.resolve(dma1, &row));
     try std.testing.expectEqual(soc.mstp.ra8_mstp_dmac1_dtc1, row.gate);
-    try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.abi.fw_clock_ra8_resolve(dma2, &row));
+    try std.testing.expectEqual(err_mod.not_found, if_ra8_cgc.resolve(dma2, &row));
 }

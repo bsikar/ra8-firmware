@@ -27,19 +27,19 @@ pub const Speed = struct {
 };
 
 /// The bus speed.
-pub const Config = extern struct {
+pub const Config = struct {
     speed: u8 = 0,
 };
 
 /// The narrow ops struct a chip-and-board binding fills.
-pub const Iface = extern struct {
+pub const Iface = struct {
     configure: ?*const fn (?*anyopaque, u8, Config) Err,
     write: ?*const fn (?*anyopaque, u8, u8, ?[*]const u8, usize) Err,
     read: ?*const fn (?*anyopaque, u8, u8, ?[*]u8, usize) Err,
 };
 
 /// The caller-owned binding handle.
-pub const I2c = extern struct {
+pub const I2c = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     bound: bool = false,

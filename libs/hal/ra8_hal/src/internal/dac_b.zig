@@ -33,11 +33,11 @@ pub const invalid_arg: u16 = 0x103;
 
 /// `ra8_dac_b_cfg_t`.
 pub const Cfg = extern struct {
-    vref: u8,
-    data_format: u8,
-    internal_output_enabled: bool,
-    enable_channel0: bool,
-    enable_channel1: bool,
+    vref: u8 = 0,
+    data_format: u8 = 0,
+    internal_output_enabled: bool = false,
+    enable_channel0: bool = false,
+    enable_channel1: bool = false,
 };
 
 pub fn clamp(value: u16) u16 {

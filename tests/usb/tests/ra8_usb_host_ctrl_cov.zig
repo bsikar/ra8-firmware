@@ -58,11 +58,11 @@ test "control_xfer rejects NULL setup and a bogus speed" {
 
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, null, &buf, thc_buf_in, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, null, &buf, thc_buf_in, &rx),
     );
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_host_control_xfer(@intCast(thc_speed_bogus), &setup, &buf, thc_buf_in, &rx),
+        hal.usb.hostControlXfer(@intCast(thc_speed_bogus), &setup, &buf, thc_buf_in, &rx),
     );
 }
 
@@ -79,16 +79,16 @@ test "control_xfer surfaces the SETUP SIGN error and timeout legs" {
     try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.INTSTS1));
     try std.testing.expectEqual(
         fw_err.hw_error,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &setup, &buf, thc_buf_in, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &setup, &buf, thc_buf_in, &rx),
     );
-    try std.testing.expectEqual(thc_stage_begin, hal.abi.ra8_usb_host_ctrl_stage());
+    try std.testing.expectEqual(thc_stage_begin, hal.usb.hostCtrlStage());
 
     prep();
     soc.usb.ra8_usb_fs().*.INTSTS1 = 0;
     try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_wait(&soc.usb.ra8_usb_fs().*.INTSTS1));
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &setup, &buf, thc_buf_in, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &setup, &buf, thc_buf_in, &rx),
     );
 }
 
@@ -104,14 +104,14 @@ test "control_xfer aborts busy when DCPCTR.SUREQ is already set (FS + HS)" {
     soc.usb.ra8_usb_fs().*.DCPCTR = thc_sureq_bit;
     try std.testing.expectEqual(
         fw_err.busy,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &setup, &buf, thc_buf_in, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &setup, &buf, thc_buf_in, &rx),
     );
 
     prep();
     soc.usb.ra8_usb_hs().*.DCPCTR = thc_sureq_bit;
     try std.testing.expectEqual(
         fw_err.busy,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_hs, &setup, &buf, thc_buf_in, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_hs, &setup, &buf, thc_buf_in, &rx),
     );
 }
 
@@ -126,10 +126,10 @@ fn thcVectorWriteData(data: [*]u8) !void {
     var rx: u16 = t_rx_poison;
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &wr, data, thc_wlen_out, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &wr, data, thc_wlen_out, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
-    try std.testing.expectEqual(thc_stage_status, hal.abi.ra8_usb_host_ctrl_stage());
+    try std.testing.expectEqual(thc_stage_status, hal.usb.hostCtrlStage());
 }
 
 fn thcVectorRead() !void {
@@ -145,9 +145,9 @@ fn thcVectorRead() !void {
     var rx: u16 = 0;
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &rd, &inbuf, thc_buf_in, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &rd, &inbuf, thc_buf_in, &rx),
     );
-    try std.testing.expectEqual(thc_stage_data_in, hal.abi.ra8_usb_host_ctrl_stage());
+    try std.testing.expectEqual(thc_stage_data_in, hal.usb.hostCtrlStage());
 }
 
 test "control_xfer DATA-phase direction MC/DC (write / no-data / read / null)" {
@@ -164,9 +164,9 @@ test "control_xfer DATA-phase direction MC/DC (write / no-data / read / null)" {
     nd.w_length = 0;
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &nd, &data, 0, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &nd, &data, 0, &rx),
     );
-    try std.testing.expectEqual(thc_stage_status, hal.abi.ra8_usb_host_ctrl_stage());
+    try std.testing.expectEqual(thc_stage_status, hal.usb.hostCtrlStage());
 
     try thcVectorRead();
 
@@ -178,9 +178,9 @@ test "control_xfer DATA-phase direction MC/DC (write / no-data / read / null)" {
     wn.w_length = thc_wlen_out;
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &wn, null, 0, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &wn, null, 0, &rx),
     );
-    try std.testing.expectEqual(thc_stage_status, hal.abi.ra8_usb_host_ctrl_stage());
+    try std.testing.expectEqual(thc_stage_status, hal.usb.hostCtrlStage());
 }
 
 test "control_xfer DATA-OUT falls back to step==1 when DCPMAXP.MXPS is 0" {
@@ -197,7 +197,7 @@ test "control_xfer DATA-OUT falls back to step==1 when DCPMAXP.MXPS is 0" {
     var rx: u16 = 0;
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &wr, &data, thc_wlen_step1, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &wr, &data, thc_wlen_step1, &rx),
     );
 }
 
@@ -216,10 +216,10 @@ test "control_xfer control-READ completes through the OUT-ZLP status stage" {
     rx = t_rx_poison;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &rd, &buf, thc_buf_in, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &rd, &buf, thc_buf_in, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
-    try std.testing.expectEqual(thc_stage_done, hal.abi.ra8_usb_host_ctrl_stage());
+    try std.testing.expectEqual(thc_stage_done, hal.usb.hostCtrlStage());
 
     prep();
     soc.usb.ra8_usb_fs().*.INTSTS1 = thc_sack_bit;
@@ -232,10 +232,10 @@ test "control_xfer control-READ completes through the OUT-ZLP status stage" {
     rx = t_rx_poison;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &rd0, &buf, 0, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &rd0, &buf, 0, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
-    try std.testing.expectEqual(thc_stage_done, hal.abi.ra8_usb_host_ctrl_stage());
+    try std.testing.expectEqual(thc_stage_done, hal.usb.hostCtrlStage());
 }
 
 test "control_xfer DATA-IN drain surfaces the FRDY timeout leg" {
@@ -254,9 +254,9 @@ test "control_xfer DATA-IN drain surfaces the FRDY timeout leg" {
     rd.w_length = thc_buf_in;
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_usb_host_control_xfer(hal.usb.speed_fs, &rd, &buf, thc_buf_in, &rx),
+        hal.usb.hostControlXfer(hal.usb.speed_fs, &rd, &buf, thc_buf_in, &rx),
     );
-    try std.testing.expectEqual(thc_stage_data_pkt, hal.abi.ra8_usb_host_ctrl_stage());
+    try std.testing.expectEqual(thc_stage_data_pkt, hal.usb.hostCtrlStage());
     try std.testing.expectEqual(
         @as(u16, @intCast(soc.usb.ra8_pid_nak)),
         soc.usb.ra8_usb_fs().*.DCPCTR & @as(u16, @intCast(soc.usb.ra8_pid_mask)),
@@ -265,10 +265,10 @@ test "control_xfer DATA-IN drain surfaces the FRDY timeout leg" {
 
 test "dcp_out_arm rejects a bad speed and arms the DCP on FS + HS" {
     prep();
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_dcp_out_arm(@intCast(thc_speed_bogus)));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.dcpOutArm(@intCast(thc_speed_bogus)));
 
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_dcp_out_arm(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.dcpOutArm(hal.usb.speed_fs));
     try std.testing.expect((soc.usb.ra8_usb_fs().*.BRDYENB & thc_dcp_bit) != 0);
     try std.testing.expectEqual(
         @as(u16, @intCast(soc.usb.ra8_pid_buf)),
@@ -276,7 +276,7 @@ test "dcp_out_arm rejects a bad speed and arms the DCP on FS + HS" {
     );
 
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_dcp_out_arm(hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.dcpOutArm(hal.usb.speed_hs));
     try std.testing.expect((soc.usb.ra8_usb_hs().*.BRDYENB & thc_dcp_bit) != 0);
 }
 
@@ -287,19 +287,19 @@ test "dcp_out_read: arg-guard MC/DC + no-data / ZLP / DTLN drain legs" {
     prep();
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_dcp_out_read(@intCast(thc_speed_bogus), &buf, thc_cap, &rx),
+        hal.usb.dcpOutRead(@intCast(thc_speed_bogus), &buf, thc_cap, &rx),
     );
 
     prep();
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_dcp_out_read(hal.usb.speed_fs, null, thc_cap, &rx),
+        hal.usb.dcpOutRead(hal.usb.speed_fs, null, thc_cap, &rx),
     );
 
     prep();
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_dcp_out_read(hal.usb.speed_fs, &buf, thc_cap, null),
+        hal.usb.dcpOutRead(hal.usb.speed_fs, &buf, thc_cap, null),
     );
 
     prep();
@@ -307,7 +307,7 @@ test "dcp_out_read: arg-guard MC/DC + no-data / ZLP / DTLN drain legs" {
     rx = t_rx_poison;
     try std.testing.expectEqual(
         fw_err.no_data,
-        hal.abi.ra8_usb_dcp_out_read(hal.usb.speed_fs, &buf, thc_cap, &rx),
+        hal.usb.dcpOutRead(hal.usb.speed_fs, &buf, thc_cap, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
 
@@ -317,7 +317,7 @@ test "dcp_out_read: arg-guard MC/DC + no-data / ZLP / DTLN drain legs" {
     rx = t_rx_poison;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_dcp_out_read(hal.usb.speed_fs, &buf, thc_cap, &rx),
+        hal.usb.dcpOutRead(hal.usb.speed_fs, &buf, thc_cap, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
 
@@ -328,7 +328,7 @@ test "dcp_out_read: arg-guard MC/DC + no-data / ZLP / DTLN drain legs" {
     rx = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_dcp_out_read(hal.usb.speed_fs, &buf, thc_cap, &rx),
+        hal.usb.dcpOutRead(hal.usb.speed_fs, &buf, thc_cap, &rx),
     );
     try std.testing.expectEqual(thc_dtln, rx);
     try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.BRDYSTS & thc_dcp_bit);
@@ -344,7 +344,7 @@ test "dcp_out_read surfaces the FRDY timeout leg" {
 
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_usb_dcp_out_read(hal.usb.speed_fs, &buf, thc_cap, &rx),
+        hal.usb.dcpOutRead(hal.usb.speed_fs, &buf, thc_cap, &rx),
     );
     try std.testing.expectEqual(@as(u16, 0), rx);
     try std.testing.expectEqual(

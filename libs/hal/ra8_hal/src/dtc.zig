@@ -21,14 +21,10 @@ pub const baseAddrFor = dtc.baseAddrFor;
 pub const mstpIdFor = dtc.mstpIdFor;
 
 const ra8_cache_dcache_clean_by_addr = @import("direct/cache.zig").ra8_cache_dcache_clean_by_addr;
-inline fn ra8_isr_set_dtc(_p0: u16, _p1: bool) u16 {
-    const target = @import("isr.zig").ra8_isr_set_dtc;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_isr_set_dtc = @import("isr.zig").ra8_isr_set_dtc;
 
 /// `ra8_dtc_ti_t`: the TI block at its 16-byte alignment.
-const TiSlot = extern struct { ti: dtc.Ti align(dtc.ti_align) };
+pub const TiSlot = extern struct { ti: dtc.Ti align(dtc.ti_align) = .{} };
 
 comptime {
     // The static_asserts from ra8_dtc (HUM Figure 18.4, Ch 18.3.1, 18.2.2).

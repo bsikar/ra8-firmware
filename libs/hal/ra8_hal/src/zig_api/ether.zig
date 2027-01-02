@@ -32,3 +32,5 @@ pub const write = core_unit.ra8_eth_write;
 pub const read = core_unit.ra8_eth_read;
 pub const getStats = core_unit.ra8_eth_get_stats;
 pub const linkStatus = link_unit.ra8_eth_link_status;
+pub const exitStop = @import("../direct/exit_stop.zig").ra8_eth_exit_stop;
+pub const testInjectRx = core_unit.testInjectRx;

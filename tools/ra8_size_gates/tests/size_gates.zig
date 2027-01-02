@@ -6,11 +6,11 @@ const g = @import("gates_lib");
 
 test "stack_usage parses .su lines, flags dynamic, critical > 256 B, and first-party > 2048 B" {
     const alloc = std.testing.allocator;
-    const ok = g.stack_usage.parseSuLine(alloc, "apps/foo/a.c:10:1:ok_fn\t128\tstatic", "app").?;
-    const crit = g.stack_usage.parseSuLine(alloc, "libs/hal/ra8_hal/src/ra8_isr.c:5:1:isr_fn\t512\tstatic", "app").?;
+    const ok = g.stack_usage.parseSuLine(alloc, "apps/foo/a.zig:10:1:ok_fn\t128\tstatic", "app").?;
+    const crit = g.stack_usage.parseSuLine(alloc, "libs/hal/ra8_hal/src/ra8_isr.zig:5:1:isr_fn\t512\tstatic", "app").?;
     const soup = g.stack_usage.parseSuLine(alloc, "/zig-pkg/third_party_crypto/sha256.zig:1:1:sha\t4096\tstatic", "app").?;
     const fp_big = g.stack_usage.parseSuLine(alloc, "libs/security/fw_tls/src/sha256.zig:9:1:big_fn\t3072\tstatic", "app").?;
-    const dyn = g.stack_usage.parseSuLine(alloc, "apps/foo/vla.c:3:1:vla_fn\t64\tdynamic,bounded", "app").?;
+    const dyn = g.stack_usage.parseSuLine(alloc, "apps/foo/vla.zig:3:1:vla_fn\t64\tdynamic,bounded", "app").?;
     defer for ([_]g.stack_usage.StackEntry{ ok, crit, soup, fp_big, dyn }) |e| {
         alloc.free(e.app);
         alloc.free(e.tu);
@@ -36,13 +36,13 @@ test "stack_usage decodes synthetic ELF32 .stack_sizes section" {
     const alloc = std.testing.allocator;
     // Build minimal ELF32 with shstrtab, .strtab, .symtab, .text, .stack_sizes
     const shstr = "\x00.shstrtab\x00.strtab\x00.symtab\x00.text\x00.stack_sizes\x00";
-    const strtab = "\x00apps/foo/x.c\x00my_fn\x00";
+    const strtab = "\x00apps/foo/x.zig\x00my_fn\x00";
     var symtab: [48]u8 = @splat(0);
-    // sym 1: STT_FILE ("apps/foo/x.c") at str offset 1
+    // sym 1: STT_FILE ("apps/foo/x.zig") at str offset 1
     std.mem.writeInt(u32, symtab[16..20], 1, .little);
     symtab[28] = 4; // STT_FILE
-    // sym 2: STT_FUNC ("my_fn") at str offset 14, sec 4 (.text), val 1 (Thumb)
-    std.mem.writeInt(u32, symtab[32..36], 14, .little);
+    // sym 2: STT_FUNC ("my_fn") at str offset 16, sec 4 (.text), val 1 (Thumb)
+    std.mem.writeInt(u32, symtab[32..36], 16, .little);
     std.mem.writeInt(u32, symtab[36..40], 1, .little);
     symtab[44] = 0x12; // GLOBAL | FUNC
     std.mem.writeInt(u16, symtab[46..48], 4, .little);
@@ -102,7 +102,7 @@ test "stack_usage decodes synthetic ELF32 .stack_sizes section" {
         alloc.free(entries);
     }
     try std.testing.expectEqual(@as(usize, 1), entries.len);
-    try std.testing.expectEqualStrings("apps/foo/x.c", entries[0].tu);
+    try std.testing.expectEqualStrings("apps/foo/x.zig", entries[0].tu);
     try std.testing.expectEqualStrings("my_fn", entries[0].func);
     try std.testing.expectEqual(@as(u32, 4096), entries[0].bytes);
 }

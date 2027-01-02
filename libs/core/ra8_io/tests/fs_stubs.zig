@@ -19,7 +19,7 @@ pub fn Make(comptime FsDir: type, comptime FsDirent: type, comptime not_supporte
             return 0;
         }
 
-        fn stubDirOpen(_: ?*anyopaque, _: [*:0]const u8, raw_dir: *anyopaque) u16 {
+        fn stubDirOpen(_: ?*anyopaque, _: []const u8, raw_dir: *anyopaque) u16 {
             const dir: *FsDir = @ptrCast(@alignCast(raw_dir));
             dir.is_open = true;
             return 0;

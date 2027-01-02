@@ -291,7 +291,7 @@ pub fn forC(comptime C: type) type {
             }
         }
 
-        pub fn chkSetup(blocks: u32, t: C.Ra8FsType, name: ?[*:0]const u8, len: u32) *C.Ra8FsMount {
+        pub fn chkSetup(blocks: u32, t: C.Ra8FsType, name: ?[]const u8, len: u32) *C.Ra8FsMount {
             fmt.allocGarbageCard(blocks);
             var opts: C.Ra8FsFormatOpts = .{};
             opts.type = t;

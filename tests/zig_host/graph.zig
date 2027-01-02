@@ -16,7 +16,6 @@
 //!   host-select-affected  Print the JSON affected-test plan for -Dchanged=...
 //!   host-list             Print the selected host unit test names
 //!   host-mocks-support    Build and install the Zig mock/support archives and fake_mmap objects
-//!   host-check-core-hal   Build ra8_fake_mmap.o and all Zig archives
 //!
 //! Options: -Dsuite=<name> -Dfilter=<substring> -Dshard=<k>/<n> -Dchanged=<paths>
 //! -Dzig-optimize=<mode> -Dhost-optimize=<mode>
@@ -123,15 +122,6 @@ pub fn add(
 
     const bundle = core_hal.CoreHalBundle.init(b, target, zig_optimize);
     const repo_root = repo.rootPath(b);
-
-    const check_core_step = b.step(
-        "host-check-core-hal",
-        "Build ra8_fake_mmap.o and all Zig archives",
-    );
-    check_core_step.dependOn(&bundle.fake_mmap_obj.step);
-    for (bundle.zig_archives.standard) |lib| {
-        check_core_step.dependOn(&lib.step);
-    }
 
     const build_only_step = b.step("host-build-only", "Compile selected host unit tests without running them");
     const test_step = host_tests_step;

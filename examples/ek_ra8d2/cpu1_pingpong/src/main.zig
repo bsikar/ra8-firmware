@@ -48,7 +48,7 @@ pub fn main() void {
     asm volatile ("dsb" ::: .{ .memory = true });
 
     @as(*volatile u32, @ptrCast(&g_cpu1_pingpong_step)).* = 1;
-    const err = hal.abi.ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
+    const err = hal.dual_core.release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
     @as(*volatile u32, @ptrCast(&g_cpu1_pingpong_release_err)).* = err;
     @as(*volatile u32, @ptrCast(&g_cpu1_pingpong_step)).* = 2;
     if (err != core.err.ok) {

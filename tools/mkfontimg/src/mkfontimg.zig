@@ -49,7 +49,7 @@ fn mountImage(io: std.Io, image_out: []const u8, h: *host.Host, mount: *?*fw_fs.
         host.abort(h);
         return false;
     }
-    if (fw_fs.abi.ra8_fs_mount(&h.backend, mount) != err.ok or h.disk.io_failed) {
+    if (fw_fs.mount(&h.backend, mount) != err.ok or h.disk.io_failed) {
         host.abort(h);
         return false;
     }
@@ -57,7 +57,7 @@ fn mountImage(io: std.Io, image_out: []const u8, h: *host.Host, mount: *?*fw_fs.
 }
 
 fn finishImage(h: *host.Host, mount: *fw_fs.Mount) bool {
-    if (fw_fs.abi.ra8_fs_unmount(mount) != err.ok or h.disk.io_failed) {
+    if (fw_fs.unmount(mount) != err.ok or h.disk.io_failed) {
         host.abort(h);
         return false;
     }
@@ -86,7 +86,7 @@ fn runFont(io: std.Io, font_in: []const u8, image_out: []const u8, card_name: [:
     }
     var font_bytes: u64 = 0;
     if (!host.copy(&h, mount.?, font_in, card_name, font_min_bytes, font_cap, &font_bytes)) {
-        _ = fw_fs.abi.ra8_fs_unmount(mount.?);
+        _ = fw_fs.unmount(mount.?);
         host.abort(&h);
         host.diag(io, "mkfontimg: font changed, is invalid, or could not be copied exactly: ");
         host.diag(io, font_in);

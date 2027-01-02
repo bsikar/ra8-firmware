@@ -61,22 +61,22 @@ fn setupOrHalt() void {
 }
 
 fn runOnce() u16 {
-    var rc = hal.abi.ra8_cgc_eswclk_init();
+    var rc = hal.cgc.eswclkInit();
     writeStr(msg_eswclk);
     writeU32Line(rc);
     if (rc != ok) return rc;
 
-    rc = hal.abi.ra8_mstp_enable(ra8_mstp_eswm);
+    rc = hal.mstp.enable(ra8_mstp_eswm);
     writeStr(msg_mstp);
     writeU32Line(rc);
     if (rc != ok) return rc;
 
-    rc = hal.abi.ra8_eth_coma_bringup();
+    rc = hal.eth.coma.ra8_eth_coma_bringup();
     writeStr(msg_coma);
     writeU32Line(rc);
     if (rc != ok) return rc;
 
-    rc = hal.abi.ra8_eth_rgmii_select(ra8_eth_mii_port_1);
+    rc = hal.ether.rgmiiSelect(ra8_eth_mii_port_1);
     writeStr(msg_rgmii);
     writeU32Line(rc);
     return rc;

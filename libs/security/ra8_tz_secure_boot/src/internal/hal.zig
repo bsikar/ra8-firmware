@@ -22,15 +22,15 @@ pub const SauCfg = extern struct {
 
 // Both return `ra8_err`, which is `enum : u16`; reading the result as
 // a u32 would take the undefined upper half of the return register on x86-64.
-const ra8_hal = @import("ra8_hal").abi;
+const ra8_hal = @import("ra8_hal");
 inline fn ra8_sau_configure(cfg: *const SauCfg) u16 {
-    return ra8_hal.ra8_sau_configure(@ptrCast(cfg));
+    return ra8_hal.sau.configure(@ptrCast(cfg));
 }
 inline fn ra8_sau_region_count() u8 {
-    return ra8_hal.ra8_sau_region_count();
+    return ra8_hal.sau.regionCount();
 }
 inline fn ra8_sram_set_boundary(bank: u8, offset: u32) u16 {
-    return ra8_hal.ra8_sram_set_boundary(bank, offset);
+    return ra8_hal.sram.setBoundary(bank, offset);
 }
 
 /// What the fake driver saw and what it should answer.

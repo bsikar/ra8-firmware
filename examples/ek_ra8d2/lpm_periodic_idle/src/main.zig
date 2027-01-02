@@ -19,13 +19,7 @@ const lpi_period_count: u32 = 8;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
-const Ra8LpmConfig = extern struct {
-    io_port_keep: bool,
-    opa_bus_keep: bool,
-    sscr_fast_return: bool,
-    dcdc_softstart: u8,
-    sscr_low_power: u8,
-};
+const Ra8LpmConfig = hal.lpm.Config;
 const IsrFn = *const fn (?*anyopaque) void;
 
 const lpi_boot_msg = "lpm_periodic_idle: boot\r\n";
@@ -57,16 +51,16 @@ fn setupOrHalt() void {
         .dcdc_softstart = ra8_lpm_dcssmode_128us,
         .sscr_low_power = ra8_lpm_ss2lp_default,
     };
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) panicHalt();
-    const lpm_err = hal.abi.ra8_lpm_init(&lpm_cfg);
-    if (hal.abi.ra8_lpm_prcr_relock() != ok) panicHalt();
+    if (hal.lpm.prcrUnlock() != ok) panicHalt();
+    const lpm_err = hal.lpm.initRaw(&lpm_cfg);
+    if (hal.lpm.prcrRelock() != ok) panicHalt();
     if (lpm_err != ok) panicHalt();
 }
 
 fn armWake() Ra8Err {
     const err = hal.isr.init();
     if (err != ok) return err;
-    return hal.abi.ra8_lpm_ulpt_wake_prepare(ulptIsr, null, ra8_isr_prio_default);
+    return hal.lpm.ulptWakePrepare(ulptIsr, null, ra8_isr_prio_default);
 }
 
 fn doWork() Ra8Err {
@@ -88,10 +82,10 @@ pub fn main() void {
     var period: u32 = 0;
     while (period < lpi_period_count) : (period += 1) {
         if (doWork() != ok) panicHalt();
-        if (hal.abi.ra8_lpm_ulpt_standby_ticks(lpi_period_ticks) != ok) panicHalt();
+        if (hal.lpm.ulptStandbyTicks(lpi_period_ticks) != ok) panicHalt();
     }
 
-    _ = hal.abi.ra8_lpm_ulpt_wake_disarm();
+    _ = hal.lpm.ulptWakeDisarm();
     if (board.console.write(lpi_pass_msg) != ok) panicHalt();
     _ = board.console.flush();
     panicHalt();

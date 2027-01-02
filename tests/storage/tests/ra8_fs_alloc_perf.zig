@@ -119,7 +119,7 @@ fn trueFreeCount(h: *const c.Ra8FsMount) u32 {
     return free_clusters;
 }
 
-fn writeClusters(h: ?*c.Ra8FsMount, path: ?[*:0]const u8, clusters: u32) !void {
+fn writeClusters(h: ?*c.Ra8FsMount, path: ?[]const u8, clusters: u32) !void {
     const len: u32 = clusters * ap_clus_bytes;
     const data = try std.testing.allocator.alloc(u8, len);
     @memset(data, 0);

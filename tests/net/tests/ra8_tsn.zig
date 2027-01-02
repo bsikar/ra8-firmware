@@ -11,11 +11,7 @@ const mocks = @import("ra8_test_mocks");
 const fw_err = fw_core.err;
 const tsn_regs = ra8_regs.tsn;
 
-const TsnConfig = extern struct {
-    high_ref_degc: i16 = 0,
-    low_ref_degc: i16 = 0,
-    stab_us: u16 = 0,
-};
+const TsnConfig = hal.tsn.Config;
 
 const t_high_ref_valid: i16 = 80;
 const t_high_ref_over: i16 = 200;
@@ -44,10 +40,10 @@ fn makeCfg() TsnConfig {
 
 test "tsn init happy" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
 
     const reg: *volatile tsn_regs.RTsnCtrlRegs = @ptrCast(tsn_regs.ra8_tsn());
     // Both TSEN (bit 7) and TSOE (bit 4) must be set after init (HUM Ch 55.2.1 p 3498).
@@ -56,147 +52,147 @@ test "tsn init happy" {
     try std.testing.expect((reg.TSCR & tsn_regs.ra8_tscr_mask_tsen) != 0);
     try std.testing.expect((reg.TSCR & tsn_regs.ra8_tscr_mask_tsoe) != 0);
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_deinit());
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.deinit());
     try std.testing.expectEqual(@as(u8, 0), reg.TSCR);
 }
 
 test "tsn init null cfg" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_tsn_init(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.tsn.init(null));
 }
 
 test "tsn init bad stab" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     var cfg = makeCfg();
     cfg.stab_us = ra8_tsn_test_stab_below;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.tsn.init(&cfg));
 }
 
 test "tsn init bad high ref" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     var cfg = makeCfg();
     cfg.high_ref_degc = @intCast(t_high_ref_valid);
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.tsn.init(&cfg));
 }
 
 test "tsn read_raw masks to 12 bits" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
 
     var code: u16 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_read_raw(ra8_tsn_test_raw_above_12b, &code));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.readRaw(ra8_tsn_test_raw_above_12b, &code));
     // 0xF000 -> masked to 0x000 (top 4 bits dropped).
     try std.testing.expectEqual(@as(u16, 0x000), code);
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_read_raw(0x0FFF, &code));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.readRaw(0x0FFF, &code));
     try std.testing.expectEqual(@as(u16, 0x0FFF), code);
 }
 
 test "tsn read_raw null out" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_tsn_read_raw(0x100, null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.tsn.readRaw(0x100, null));
 }
 
 test "tsn read_raw before init" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_tsn_deinit();
+    _ = hal.mstp.init();
+    _ = hal.tsn.deinit();
 
     var code: u16 = 0;
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_tsn_read_raw(0x100, &code));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.tsn.readRaw(0x100, &code));
 }
 
 test "tsn convert at high ref returns 125000 mC" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     injectCalWords(ra8_tsn_test_cal_hi_125, ra8_tsn_test_cal_lo_n40);
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
 
     var milli: i32 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_convert_to_milli_c(ra8_tsn_test_raw_at_125, &milli));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.convertToMilliC(ra8_tsn_test_raw_at_125, &milli));
     try std.testing.expectEqual(@as(i32, 125000), milli);
 }
 
 test "tsn convert at low ref returns -40000 mC" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     injectCalWords(ra8_tsn_test_cal_hi_125, ra8_tsn_test_cal_lo_n40);
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
 
     var milli: i32 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_convert_to_milli_c(ra8_tsn_test_raw_at_n40, &milli));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.convertToMilliC(ra8_tsn_test_raw_at_n40, &milli));
     try std.testing.expectEqual(@as(i32, -40000), milli);
 }
 
 test "tsn convert refuses unprogrammed calibration" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     injectCalWords(0, 0);
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
 
     var milli: i32 = 0;
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_tsn_convert_to_milli_c(0x100, &milli));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.tsn.convertToMilliC(0x100, &milli));
 }
 
 test "tsn convert null out" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     injectCalWords(ra8_tsn_test_cal_hi_125, ra8_tsn_test_cal_lo_n40);
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_tsn_convert_to_milli_c(0x100, null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.tsn.convertToMilliC(0x100, null));
 }
 
 test "tsn get + clear status" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
 
     var mask: u8 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_get_status(&mask));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.getStatus(&mask));
     try std.testing.expectEqual(tsn_regs.ra8_tscr_mask_all, mask);
 
     // RA8FW-2464: clear_status must NOT zero TSCR (would turn off TSEN/TSOE).
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_clear_status());
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_get_status(&mask));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.clearStatus());
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.getStatus(&mask));
     try std.testing.expectEqual(tsn_regs.ra8_tscr_mask_all, mask);
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_tsn_get_status(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.tsn.getStatus(null));
 }
 
 test "tsn power transition" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_enter_stop());
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_exit_stop());
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_deinit());
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.enterStop());
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.exitStop());
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.deinit());
 }
 
 // MC/DC:
@@ -208,27 +204,27 @@ test "tsn power transition" {
 // V1: high=T,low=T -> dec F; V2: high=F,low=T -> dec T; V3: high=T,low=F -> dec T.
 test "tsn MC/DC: validate_cfg high/low ref decisions" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     var cfg = makeCfg();
     cfg.high_ref_degc = @as(i16, 125);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_deinit());
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.deinit());
 
     cfg.high_ref_degc = @as(i16, 105);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_deinit());
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.deinit());
 
     cfg.high_ref_degc = @intCast(t_high_ref_over);
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.tsn.init(&cfg));
 
     cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_tsn_deinit());
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.tsn.deinit());
 
     cfg.high_ref_degc = @intCast(t_high_ref_over);
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.tsn.init(&cfg));
 
     cfg = makeCfg();
     cfg.low_ref_degc = 0;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_tsn_init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.tsn.init(&cfg));
 }

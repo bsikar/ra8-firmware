@@ -21,10 +21,10 @@ pub const err_invalid_size: u16 = io_err.invalid_size;
 pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// ::ra8_io_stream_ram_state_t: buffer, capacity, bytes captured.
-pub const State = extern struct {
-    buf: ?[*]u8,
-    cap: u32,
-    len: u32,
+pub const State = struct {
+    buf: ?[*]u8 = null,
+    cap: u32 = 0,
+    len: u32 = 0,
 };
 
 const stream_if = @import("ra8_io_types.zig").stream;
@@ -87,7 +87,7 @@ const unit_tests = struct {
     var bound_iface: ?*const ram.Iface = null;
     var bound_ctx: ?*anyopaque = null;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
@@ -164,10 +164,10 @@ const unit_tests = struct {
         var n: u32 = 0;
         try std.testing.expectEqual(ram.ok, write("ab", &n));
         try std.testing.expectEqual(ram.ok, write("cd", null));
-        var used: u32 = 0;
-        try std.testing.expectEqual(ram.ok, ut_ra8_io_stream_ram_used(&st, &used));
+        var used_bytes: u32 = 0;
+        try std.testing.expectEqual(ram.ok, ut_ra8_io_stream_ram_used(&st, &used_bytes));
         try std.testing.expectEqual(@as(u32, 2), n);
-        try std.testing.expectEqual(@as(u32, 4), used);
+        try std.testing.expectEqual(@as(u32, 4), used_bytes);
         try std.testing.expectEqualSlices(u8, "abcd", buf[0..4]);
     }
 
@@ -200,8 +200,8 @@ const unit_tests = struct {
         installTestHooks();
         reset();
         const st = ram.State{ .buf = null, .cap = 0, .len = 0 };
-        var used: u32 = 0;
-        try std.testing.expectEqual(ram.err_null_ptr, ut_ra8_io_stream_ram_used(null, &used));
+        var used_bytes: u32 = 0;
+        try std.testing.expectEqual(ram.err_null_ptr, ut_ra8_io_stream_ram_used(null, &used_bytes));
         try std.testing.expectEqual(ram.err_null_ptr, ut_ra8_io_stream_ram_used(&st, null));
         try std.testing.expectEqual(@as(u32, 2), errors_logged);
     }
@@ -211,3 +211,6 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const init = ra8_io_stream_ram_init;
+pub const used = ra8_io_stream_ram_used;

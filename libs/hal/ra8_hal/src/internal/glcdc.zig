@@ -92,22 +92,22 @@ pub const off_sys_stat: usize = 0x144C;
 const off_panel_clk: usize = 0x1450;
 
 pub const Timing = extern struct {
-    h_active: u16,
-    h_front: u16,
-    h_back: u16,
-    h_sync: u16,
-    v_active: u16,
-    v_front: u16,
-    v_back: u16,
-    v_sync: u16,
+    h_active: u16 = 0,
+    h_front: u16 = 0,
+    h_back: u16 = 0,
+    h_sync: u16 = 0,
+    v_active: u16 = 0,
+    v_front: u16 = 0,
+    v_back: u16 = 0,
+    v_sync: u16 = 0,
 };
 
 pub const Config = extern struct {
-    framebuffer_addr: u32,
-    width_px: u16,
-    height_px: u16,
-    format: u8,
-    timing: Timing,
+    framebuffer_addr: u32 = 0,
+    width_px: u16 = 0,
+    height_px: u16 = 0,
+    format: u8 = 0,
+    timing: Timing = .{},
 };
 
 comptime {

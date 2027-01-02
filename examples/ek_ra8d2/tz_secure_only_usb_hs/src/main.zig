@@ -24,7 +24,7 @@ fn demoPanicHalt() noreturn {
 }
 
 fn demoPinsInit() u16 {
-    const err = hal.abi.ra8_pfs_route_peripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "usb_cdc_hs.vbus");
+    const err = hal.gpio.pfsRoutePeripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "usb_cdc_hs.vbus");
     if (err != ok) return err;
     return board.usb.hsPowerSet(false);
 }
@@ -33,7 +33,7 @@ pub fn main() void {
     const bringup_cfg = board.bringup.Cfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = board.bringup.Rates{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
-    if (hal.abi.ra8_cgc_usbhs_pll_enable() != ok) demoPanicHalt();
+    if (hal.cgc.usbhsPllEnable() != ok) demoPanicHalt();
     if (demoPinsInit() != ok) demoPanicHalt();
     core.log.init();
     core.log.emitInfo("TZSECONLYHS", "tz_secure_only_usb_hs boot, CGC OK, USBHS pin routed");

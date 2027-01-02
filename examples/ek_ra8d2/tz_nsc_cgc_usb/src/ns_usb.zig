@@ -286,13 +286,13 @@ fn ns_usb_worker(arg: usize) void {
     if (usbDcdInit(ra8_usb_speed_fs) != core.err.ok) return;
     state_p.* = tz_usb_state_dcd_ready;
 
-    if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_fs, true) != core.err.ok) return;
+    if (hal.usb.device.attach(ra8_usb_speed_fs, true) != core.err.ok) return;
     state_p.* = tz_usb_state_attached;
 
     state_p.* = tz_usb_state_dispatched;
     while (true) {
-        hal.abi.ra8_usb_dispatch(ra8_usb_speed_fs);
-        intsts_p.* |= hal.abi.ra8_usb_intsts0_snapshot(ra8_usb_speed_fs);
+        hal.usb.dispatch(ra8_usb_speed_fs);
+        intsts_p.* |= hal.usb.intsts0Snapshot(ra8_usb_speed_fs);
         disp_p.* += 1;
         match_p.* += 1;
     }

@@ -20,9 +20,9 @@ fn endpointArmOutPid(pipe: u8, ep_addr: u8) void {
         }
     }
     if (auto_echo_pipe) {
-        _ = ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, pipe);
+        _ = ra8_hal.usb.rearmOutPipe(state.dcd.speed, pipe);
     } else {
-        _ = ra8_hal.abi.ra8_usb_park_out_pipe(state.dcd.speed, pipe);
+        _ = ra8_hal.usb.parkOutPipe(state.dcd.speed, pipe);
     }
 }
 
@@ -49,7 +49,7 @@ fn endpointCreate(ep_opt: ?*usb_types.Endpoint) u32 {
     };
 
     const max_pkt: u16 = ep.descriptor.wMaxPacketSize;
-    if (ra8_hal.abi.ra8_usb_configure_endpoint(
+    if (ra8_hal.usb.configureEndpoint(
         state.dcd.speed,
         pipe,
         ep_addr & state.ra8_usb_ep_addr_num_mask,
@@ -72,7 +72,7 @@ fn endpointStall(ep_opt: ?*usb_types.Endpoint) u32 {
     const ep = ep_opt orelse return usb_types.status_error;
     const pipe = state.epToPipe(ep.descriptor.bEndpointAddress);
     if (pipe >= state.ra8_usb_dcd_max_pipes) return usb_types.status_error;
-    return if (ra8_hal.abi.ra8_usb_stall_endpoint(state.dcd.speed, pipe) == fw_core.err.ok) usb_types.status_ok else usb_types.status_error;
+    return if (ra8_hal.usb.stallEndpoint(state.dcd.speed, pipe) == fw_core.err.ok) usb_types.status_ok else usb_types.status_error;
 }
 
 fn endpointDestroy(ep_opt: ?*usb_types.Endpoint) u32 {

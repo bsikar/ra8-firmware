@@ -62,18 +62,18 @@ pub const addr_fixed: u8 = 0;
 pub const addr_inc: u8 = 2;
 
 /// `RDtcXferInfo`: one 16-byte transfer-information block.
-pub const Ti = extern struct { mr: u32, sar: u32, dar: u32, crb: u16, cra: u16 };
+pub const Ti = extern struct { mr: u32 = 0, sar: u32 = 0, dar: u32 = 0, crb: u16 = 0, cra: u16 = 0 };
 
 /// `ra8_dtc_xfer_cfg_t`.
 pub const Cfg = extern struct {
-    src: ?*const anyopaque,
-    dst: ?*anyopaque,
-    src_mode: u8,
-    dst_mode: u8,
-    unit: u8,
-    mode: u8,
-    unit_count: u16,
-    block_count: u16,
+    src: ?*const anyopaque = null,
+    dst: ?*anyopaque = null,
+    src_mode: u8 = 0,
+    dst_mode: u8 = 0,
+    unit: u8 = 0,
+    mode: u8 = 0,
+    unit_count: u16 = 0,
+    block_count: u16 = 0,
 };
 
 pub const EventFn = *const fn (ctx: ?*anyopaque, status: u16) void;

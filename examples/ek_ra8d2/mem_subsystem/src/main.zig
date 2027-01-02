@@ -67,81 +67,38 @@ const mem_gen_shift_out: u5 = 24;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
-const Ra8Slab = extern struct { raw: [20]u8 align(4) = @splat(0) };
-const FwArena = extern struct { raw: [16]u8 align(4) = @splat(0) };
-const Ra8TileKey = extern struct {
-    image_id: u32 = 0,
-    tile_x: u16 = 0,
-    tile_y: u16 = 0,
-    zoom: u16 = 0,
-    pad: u16 = 0,
-};
-const Ra8TileDims = extern struct { w: u16 = 0, h: u16 = 0 };
-const FwKeycacheCell = extern struct { raw: [16]u8 align(4) = @splat(0) };
-const Ra8Tile = extern struct { pixels: ?[*]const u8 = null, width: u16 = 0, height: u16 = 0 };
-const ra8_tile_decode_fn = *const fn (?*anyopaque, *const Ra8TileKey, [*]u8, u32, *u16, *u16) Ra8Err;
-const FwTileCacheCfg = extern struct {
-    cell_mem: [*]u8,
-    cell_bytes: u32,
-    cell_count: u32,
-    meta: [*]FwKeycacheCell,
-    keys: [*]Ra8TileKey,
-    dims: [*]Ra8TileDims,
-    buckets: [*]i32,
-    bucket_count: u32,
-    decode: ?ra8_tile_decode_fn = null,
-    decode_ctx: ?*anyopaque,
-};
-const FwTileCache = extern struct { raw: [104]u8 align(4) = @splat(0) };
-const FwVmemFrame = extern struct { raw: [16]u8 align(4) = @splat(0) };
-const FwVmemKey = extern struct { raw: [16]u8 align(8) = @splat(0) };
-const fw_vmem_loader_fn = *const fn (?*anyopaque, u32, u64, [*]u8, u32) Ra8Err;
-const FwVmemCfg = extern struct {
-    frame_mem: [*]u8,
-    frame_bytes: u32,
-    frame_count: u32,
-    meta: [*]FwVmemFrame,
-    keys: [*]FwVmemKey,
-    buckets: [*]i32,
-    bucket_count: u32,
-    loader: ?fw_vmem_loader_fn = null,
-    loader_ctx: ?*anyopaque,
-    protected_pct: u8 = 0,
-};
-const FwVmem = extern struct { raw: [140]u8 align(4) = @splat(0) };
-const FwVmemStream = extern struct { raw: [24]u8 align(8) = @splat(0) };
-const Ra8VsourceObj = extern struct { raw: [32]u8 align(8) = @splat(0) };
-const Ra8Vsource = extern struct { raw: [12]u8 align(4) = @splat(0) };
-const ra8_vsource_read_fn = *const fn (?*anyopaque, u64, ?[*]u8, u32) Ra8Err;
+const Ra8Slab = mem.Slab;
+const FwArena = mem.Arena;
+const Ra8TileKey = mem.tile_cache.Key;
+const Ra8TileDims = mem.tile_cache.Dims;
+const FwKeycacheCell = mem.keycache.Cell;
+const Ra8Tile = mem.tile_cache.Tile;
+const FwTileCacheCfg = mem.tile_cache.Cfg;
+const FwTileCache = mem.Tiles;
+const FwVmemFrame = mem.keycache.Cell;
+const FwVmemKey = mem.vmem.Key;
+const FwVmemCfg = mem.vmem.Cfg;
+const FwVmem = mem.vmem.State;
+const FwVmemStream = mem.vmem_stream.Stream;
+const Ra8VsourceObj = mem.vsource.Obj;
+const Ra8Vsource = mem.vsource.Registry;
 
-comptime {
-    if (@sizeOf(Ra8Slab) != 20) @compileError("slab");
-    if (@sizeOf(FwArena) != 16) @compileError("arena");
-    if (@sizeOf(Ra8TileKey) != 12) @compileError("tile_key");
-    if (@sizeOf(Ra8TileDims) != 4) @compileError("tile_dims");
-    if (@sizeOf(FwKeycacheCell) != 16) @compileError("kc_cell");
-    if (@sizeOf(FwTileCache) != 104) @compileError("tile_cache");
-    if (@sizeOf(FwVmem) != 140) @compileError("vmem");
-    if (@sizeOf(FwVmemStream) != 24) @compileError("vmem_stream");
-    if (@sizeOf(Ra8VsourceObj) != 32) @compileError("vsource_obj");
-    if (@sizeOf(Ra8Vsource) != 12) @compileError("vsource");
-}
-
-fn fwArenaInit(a: *FwArena, base: *anyopaque, size: u32) Ra8Err {
-    return mem.arena.init(@ptrCast(@alignCast(a)), @ptrCast(base), size).code();
+fn fwArenaInit(a: *FwArena, base: [*]u8, size: u32) Ra8Err {
+    return a.init(base, size).code();
 }
 
 fn fwTileCacheStats(tc: *const FwTileCache, hits: ?*u32, misses: ?*u32, evicts: ?*u32) Ra8Err {
-    const self: *const mem.Tiles = @ptrCast(@alignCast(tc));
-    return self.stats(hits, misses, evicts).code();
+    return tc.stats(hits, misses, evicts).code();
 }
 
 fn fwVmemStats(vm: *const FwVmem, hits: ?*u32, misses: ?*u32, evicts: ?*u32) Ra8Err {
-    return mem.Pages.stats(@ptrCast(@alignCast(vm)), hits, misses, evicts).code();
+    return mem.Pages.stats(vm, hits, misses, evicts).code();
 }
 
 fn fwVmemStreamReadChecked(st: *FwVmemStream, off: u64, buf: [*]u8, len: u32, out_got: *u32) Ra8Err {
-    return mem.abi.fw_vmem_stream_read(st, off, buf, len, out_got);
+    const res = mem.readStream(st, off, buf[0..len]);
+    out_got.* = res.copied;
+    return res.err.code();
 }
 
 const ra8_vsource_loader = mem.vsourceLoader;
@@ -243,22 +200,22 @@ fn memPrintUint(value_in: u32) void {
 
 fn memRunSlab(r: *MemReport) bool {
     var slab: Ra8Slab = .{};
-    if (mem.abi.ra8_slab_init(@ptrCast(&slab), &slab_pool, slab_pool.len, mem_slab_cell_bytes) != ok) return false;
+    if (slab.init(&slab_pool, slab_pool.len, mem_slab_cell_bytes).code() != ok) return false;
     var cells: [mem_slab_cells]?*anyopaque = @splat(null);
     for (&cells) |*c| {
-        if (mem.abi.ra8_slab_alloc(@ptrCast(&slab), c) != ok) return false;
+        if (slab.alloc(c).code() != ok) return false;
     }
     var extra: ?*anyopaque = null;
-    if (mem.abi.ra8_slab_alloc(@ptrCast(&slab), &extra) != no_mem) return false;
+    if (slab.alloc(&extra).code() != no_mem) return false;
     var i: usize = 0;
     while (i < mem_slab_freed) : (i += 1) {
-        if (mem.abi.ra8_slab_free(@ptrCast(&slab), cells[i].?) != ok) return false;
+        if (slab.free(cells[i].?).code() != ok) return false;
     }
     var free_before: u32 = 0;
-    if (mem.abi.ra8_slab_stats(@ptrCast(&slab), &free_before, null) != ok or free_before != mem_slab_freed) return false;
-    if (mem.abi.ra8_slab_init(@ptrCast(&slab), &slab_pool, slab_pool.len, mem_slab_cell_bytes) != ok) return false;
+    if (slab.stats(&free_before, null).code() != ok or free_before != mem_slab_freed) return false;
+    if (slab.init(&slab_pool, slab_pool.len, mem_slab_cell_bytes).code() != ok) return false;
     var total: u32 = 0;
-    if (mem.abi.ra8_slab_stats(@ptrCast(&slab), &r.slab_free, &total) != ok) return false;
+    if (slab.stats(&r.slab_free, &total).code() != ok) return false;
     return total == mem_slab_cells and r.slab_free == mem_slab_cells;
 }
 
@@ -267,29 +224,31 @@ fn memRunArena(r: *MemReport) bool {
     if (fwArenaInit(&arena, &arena_pool, arena_pool.len) != ok) return false;
     var b0: ?*anyopaque = null;
     var b1: ?*anyopaque = null;
-    if (mem.abi.fw_arena_carve(&arena, mem_arena_carve0, mem_arena_align0, &b0) != ok) return false;
-    if (mem.abi.fw_arena_carve(&arena, mem_arena_carve1, mem_arena_align1, &b1) != ok) return false;
+    if (arena.carve(mem_arena_carve0, mem_arena_align0, &b0).code() != ok) return false;
+    if (arena.carve(mem_arena_carve1, mem_arena_align1, &b1).code() != ok) return false;
     var big: ?*anyopaque = null;
-    if (mem.abi.fw_arena_carve(&arena, mem_arena_big, mem_arena_align0, &big) != no_mem) return false;
+    if (arena.carve(mem_arena_big, mem_arena_align0, &big).code() != no_mem) return false;
     if (fwArenaInit(&arena, &arena_pool, arena_pool.len) != ok) return false;
-    if (mem.abi.fw_arena_remaining(&arena, &r.arena_free) != ok) return false;
+    r.arena_free = arena.remaining();
     return r.arena_free == mem_arena_pool_bytes;
 }
 
-fn memTileDecode(_: ?*anyopaque, key: *const Ra8TileKey, cell: [*]u8, cell_bytes: u32, out_w: *u16, out_h: *u16) Ra8Err {
-    @memset(cell[0..cell_bytes], 0);
-    cell[0] = @truncate(key.tile_x);
-    out_w.* = mem_tile_dim;
-    out_h.* = mem_tile_dim;
+fn memTileDecode(_: ?*anyopaque, key: ?*const Ra8TileKey, cell: ?[*]u8, cell_bytes: u32, out_w: ?*u16, out_h: ?*u16) Ra8Err {
+    const dst = cell orelse return null_ptr;
+    const k = key orelse return null_ptr;
+    @memset(dst[0..cell_bytes], 0);
+    dst[0] = @truncate(k.tile_x);
+    if (out_w) |w| w.* = mem_tile_dim;
+    if (out_h) |h| h.* = mem_tile_dim;
     return ok;
 }
 
 fn memTileTouch(tc: *FwTileCache, tx: u16) Ra8Err {
     const k: Ra8TileKey = .{ .tile_x = tx };
-    var t: Ra8Tile = .{};
-    const err = mem.abi.fw_tile_cache_get(tc, @ptrCast(&k), @ptrCast(&t));
-    if (err != ok) return err;
-    return mem.abi.fw_tile_cache_put(tc, t.pixels);
+    return switch (tc.get(&k)) {
+        .tile => |t| tc.put(t.pixels orelse return null_ptr).code(),
+        .failed => |e| e.code(),
+    };
 }
 
 fn memRunTiles(r: *MemReport) bool {
@@ -306,7 +265,7 @@ fn memRunTiles(r: *MemReport) bool {
         .decode = memTileDecode,
         .decode_ctx = null,
     };
-    if (mem.abi.fw_tile_cache_init(&tc, @ptrCast(&cfg)) != ok) return false;
+    if (tc.init(&cfg).code() != ok) return false;
     var i: u32 = 0;
     while (i < mem_tile_distinct) : (i += 1) {
         if (memTileTouch(&tc, @intCast(i)) != ok) return false;
@@ -323,8 +282,7 @@ fn memRunTiles(r: *MemReport) bool {
         r.tile_evictions == mem_tile_exp_evict;
 }
 
-fn memBackingRead(_: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) Ra8Err {
-    const out = buf orelse return null_ptr;
+fn memBackingRead(_: ?*anyopaque, offset: u64, out: [*]u8, len: u32) Ra8Err {
     var i: u32 = 0;
     while (i < len) : (i += 1) {
         out[i] = memGenByte(offset + i);
@@ -357,9 +315,9 @@ fn memVmemReadWindows(st: *FwVmemStream, crc: *u32) bool {
 
 fn memRunVmem(r: *MemReport) bool {
     var vs: Ra8Vsource = .{};
-    if (mem.abi.ra8_vsource_init(&vs, &vmem_objs, mem_vmem_objs) != ok) return false;
+    if (mem.vsource.init(&vs, vmem_objs[0..mem_vmem_objs]).code() != ok) return false;
     var obj_id: u32 = 0;
-    if (mem.abi.ra8_vsource_add_paged(&vs, memBackingRead, null, 0, mem_vmem_obj_bytes, &obj_id) != ok) return false;
+    if (mem.vsource.addPaged(&vs, memBackingRead, null, 0, mem_vmem_obj_bytes, &obj_id).code() != ok) return false;
     var vm: FwVmem = .{};
     const vcfg: FwVmemCfg = .{
         .frame_mem = &vmem_frames,
@@ -372,9 +330,9 @@ fn memRunVmem(r: *MemReport) bool {
         .loader = ra8_vsource_loader,
         .loader_ctx = &vs,
     };
-    if (mem.abi.fw_vmem_init(&vm, &vcfg) != ok) return false;
+    if (mem.Pages.init(&vm, &vcfg).code() != ok) return false;
     var st: FwVmemStream = .{};
-    if (mem.abi.fw_vmem_stream_init(&st, &vm, obj_id, mem_vmem_obj_bytes) != ok) return false;
+    if (mem.vmem_stream.init(&st, &vm, obj_id, mem_vmem_obj_bytes).code() != ok) return false;
     var crc: u32 = mem_crc_init;
     if (!memVmemReadWindows(&st, &crc)) return false;
     r.vmem_crc = crc ^ mem_crc_xorout;

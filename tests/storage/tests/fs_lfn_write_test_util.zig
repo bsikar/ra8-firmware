@@ -113,12 +113,12 @@ pub fn forC(comptime C: type) type {
             count: u32 = 0,
         };
 
-        pub fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+        pub fn collectCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
             _ = attr;
             _ = size;
             const l: *NameList = @ptrCast(@alignCast(ctx orelse return));
             if (l.count < lw_names_cap) {
-                const src = std.mem.sliceTo(name orelse return, 0);
+                const src = name;
                 const copy_len = @min(src.len, lw_name_cap - 1);
                 @memcpy(l.name[l.count][0..copy_len], src[0..copy_len]);
                 l.name[l.count][copy_len] = 0;
@@ -128,7 +128,7 @@ pub fn forC(comptime C: type) type {
 
         pub fn listdirIsExactly(h: ?*C.Ra8FsMount, path: [:0]const u8, want: []const u8) u8 {
             var l: NameList = .{};
-            if (C.ra8_fs_listdir(h, path.ptr, @ptrCast(&collectCb), &l) != C.ok) return 0;
+            if (C.ra8_fs_listdir(h, path, @ptrCast(&collectCb), &l) != C.ok) return 0;
             if (l.count != 1) return 0;
             return if (std.mem.eql(u8, std.mem.sliceTo(&l.name[0], 0), want)) 1 else 0;
         }
@@ -144,13 +144,13 @@ pub fn forC(comptime C: type) type {
             var payload: [lw_payload]u8 = @splat(0);
             fillPayload(&payload, lw_payload);
             var f: ?*C.Ra8FsFile = null;
-            if (C.ra8_fs_open(h, path.ptr, C.ra8_fs_mode_write, &f) != C.ok) @panic("open write failed");
+            if (C.ra8_fs_open(h, path, C.ra8_fs_mode_write, &f) != C.ok) @panic("open write failed");
             if (C.ra8_fs_write(f, &payload, lw_payload) != C.ok) @panic("write failed");
             if (C.ra8_fs_close(f) != C.ok) @panic("close failed");
 
             var back: [lw_payload]u8 = @splat(0);
             var got: u32 = 0;
-            if (C.ra8_fs_open(h, path.ptr, C.ra8_fs_mode_read, &f) != C.ok) @panic("open read failed");
+            if (C.ra8_fs_open(h, path, C.ra8_fs_mode_read, &f) != C.ok) @panic("open read failed");
             if (C.ra8_fs_read(f, &back, lw_payload, &got) != C.ok) @panic("read failed");
             if (got != lw_payload or !std.mem.eql(u8, &payload, &back)) @panic("verify mismatch");
             if (C.ra8_fs_close(f) != C.ok) @panic("close read failed");

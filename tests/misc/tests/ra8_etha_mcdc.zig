@@ -48,7 +48,7 @@ const etha_mcdc_lit_x66: u8 = 0x66;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn makeCfg(mode: soc.etha.Ra8EthaOpc) hal.etha.Config {

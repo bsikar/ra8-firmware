@@ -19,7 +19,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/abi_types.zig"),
     });
 
-    const root_mod = b.addModule("fw_audio", .{
+    _ = b.addModule("fw_audio", .{
         .imports = &.{
             .{ .name = "fw_core", .module = core_mod },
             .{ .name = "audio_abi_types", .module = audio_abi_types_mod },
@@ -28,14 +28,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const library = b.addLibrary(.{
-        .name = "fw_audio",
-        .linkage = .static,
-        .root_module = root_mod,
-    });
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),

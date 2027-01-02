@@ -393,24 +393,22 @@ pub fn write_locked(file_opt: ?*File, buf_opt: ?[*]const u8, len: u32) u16 {
 /// things.
 /// Build a sibling 8.3 temporary filename in the same parent directory as `path`
 /// (e.g. `dir/file.bin` -> `dir/~FWFS00.TMP`) for atomic replacement (RA8FW-2513).
-fn build_temp_path(path: [*:0]const u8, attempt: u8, out: *[260]u8) ?[*:0]const u8 {
-    const slice = std.mem.sliceTo(path, 0);
+fn build_temp_path(slice: []const u8, attempt: u8, out: *[260]u8) ?[]const u8 {
     var dir_len: usize = 0;
     for (slice, 0..) |ch, i| {
         if (ch == '/' or ch == '\\') dir_len = i + 1;
     }
     const suffix_len: usize = 11; // "~FWFS00.TMP"
-    if (dir_len + suffix_len + 1 > out.len) return null;
+    if (dir_len + suffix_len > out.len) return null;
     if (dir_len > 0) @memcpy(out[0..dir_len], slice[0..dir_len]);
     var suffix = "~FWFS00.TMP".*;
     suffix[5] = @intCast('0' + (attempt / 10));
     suffix[6] = @intCast('0' + (attempt % 10));
     @memcpy(out[dir_len .. dir_len + suffix_len], &suffix);
-    out[dir_len + suffix_len] = 0;
-    return @ptrCast(out[0 .. dir_len + suffix_len :0].ptr);
+    return out[0 .. dir_len + suffix_len];
 }
 
-pub fn write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) u16 {
+pub fn write_file_locked(handle: ?*Mount, path: ?[]const u8, data: ?[*]const u8, len: u32) u16 {
     const m = handle orelse return err_null_ptr;
     const p = path orelse return err_null_ptr;
     const d = data orelse return err_null_ptr;
@@ -430,7 +428,7 @@ pub fn write_file_locked(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const 
             return err_access_denied;
         }
         var tmp_buf: [260]u8 = undefined;
-        var tmp_path: ?[*:0]const u8 = null;
+        var tmp_path: ?[]const u8 = null;
         var attempt: u8 = 0;
         while (attempt < 16) : (attempt += 1) {
             const cand = build_temp_path(p, attempt, &tmp_buf) orelse break;
@@ -536,7 +534,7 @@ pub fn ra8_fs_write(file: ?*File, buf: ?[*]const u8, len: u32) u16 {
     return err;
 }
 
-pub fn ra8_fs_write_file(handle: ?*Mount, path: ?[*:0]const u8, data: ?[*]const u8, len: u32) u16 {
+pub fn ra8_fs_write_file(handle: ?*Mount, path: ?[]const u8, data: ?[*]const u8, len: u32) u16 {
     fs_lock.lock_acquire();
     const err = write_file_locked(handle, path, data, len);
     fs_lock.lock_release();

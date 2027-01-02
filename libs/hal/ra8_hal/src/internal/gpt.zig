@@ -88,31 +88,31 @@ pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
 /// Mirror of ra8_gpt_cfg_t.
 pub const Cfg = extern struct {
-    mode: u8,
-    prescaler: u8,
-    period: u32,
-    duty_a: u32,
-    duty_b: u32,
-    auto_start: bool,
+    mode: u8 = 0,
+    prescaler: u8 = 0,
+    period: u32 = 0,
+    duty_a: u32 = 0,
+    duty_b: u32 = 0,
+    auto_start: bool = false,
 };
 
 /// Mirror of ra8_gpt_pwm_pin_cfg_t.
 pub const PinCfg = extern struct {
-    output_enable: bool,
-    polarity: u8,
-    stop_level: u8,
-    disable_on_fault: u8,
+    output_enable: bool = false,
+    polarity: u8 = 0,
+    stop_level: u8 = 0,
+    disable_on_fault: u8 = 0,
 };
 
 /// Mirror of ra8_gpt_three_phase_cfg_t.
 pub const ThreePhaseCfg = extern struct {
-    channels: [three_phase_count]u8,
-    mode: u8,
-    prescaler: u8,
-    period_counts: u32,
-    initial_duty_u: u32,
-    initial_duty_v: u32,
-    initial_duty_w: u32,
+    channels: [three_phase_count]u8 = @splat(0),
+    mode: u8 = 0,
+    prescaler: u8 = 0,
+    period_counts: u32 = 0,
+    initial_duty_u: u32 = 0,
+    initial_duty_v: u32 = 0,
+    initial_duty_w: u32 = 0,
 };
 
 comptime {

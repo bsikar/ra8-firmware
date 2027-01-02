@@ -18,7 +18,7 @@ const ra8_board_glcdc_fmt_rgb565: u8 = 2;
 const ra8_touch_max_points: usize = 5;
 
 const board_abi = @import("ra8_board_ek_ra8d2").abi;
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const ext_abi = @import("ra8_ext_ic").abi;
 const board = struct {
     const ra8_board_backlight_init = board_abi.ra8_board_backlight_init;
@@ -30,8 +30,8 @@ const board = struct {
     const ra8_board_sw_init = board_abi.ra8_board_sw_init;
     const ra8_board_sw_read = board_abi.ra8_board_sw_read;
     const ra8_board_lcd_panel_power_on = board_abi.ra8_board_lcd_panel_power_on;
-    const ra8_gpio_output_init = hal_abi.ra8_gpio_output_init;
-    const ra8_gpio_write = hal_abi.ra8_gpio_write;
+    const ra8_gpio_output_init = hal_abi.gpio.outputInit;
+    const ra8_gpio_write = hal_abi.gpio.write;
     const ra8_board_glcdc_init = board_abi.ra8_board_glcdc_init;
     fn ra8_board_touch_open(cfg: *const abi.TouchCfg) abi.Err {
         return board_abi.ra8_board_touch_open(cfg);

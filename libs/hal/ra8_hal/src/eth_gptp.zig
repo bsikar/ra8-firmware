@@ -10,7 +10,7 @@ const gptp = @import("internal/eth_gptp.zig");
 const tag = "ETHGPT";
 
 /// `ra8_eth_gptp_cfg_t`.
-const Cfg = extern struct { clk_hz: u32 };
+pub const Cfg = extern struct { clk_hz: u32 = 0 };
 
 var state: gptp.State = .{};
 

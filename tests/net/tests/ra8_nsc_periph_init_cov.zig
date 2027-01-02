@@ -5,7 +5,7 @@
 //! MSTP fault injection + ordered s_initialized latch idempotency vectors.
 //!
 //! Note (W5B/W5C): Wave 5A migrated `ra8_nsc_periph_init.zig` to direct Zig
-//! `hal.abi.ra8_{pwr,isr,dma}_init` calls, so legacy `-Wl,--wrap=` link-time
+//! `hal.{pwr,isr,dmac}` calls, so legacy `-Wl,--wrap=` link-time
 //! interposition (`__real_*`/`__wrap_*`) was removed. If per-dependency fault
 //! injection for `pwr`/`isr`/`dma` init is still desired, add a Zig DI
 //! hook seam in `libs/security/ra8_nsc/src/ra8_nsc_periph_init.zig` in W5C.

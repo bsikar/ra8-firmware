@@ -15,32 +15,35 @@ pub const err_ok: u16 = 0;
 pub const err_timeout: u16 = 0x108;
 pub const err_would_block: u16 = 0x10B;
 
-/// Low-level RA8 SCI UART operations matching `ra8_hal.abi`.
+/// Low-level RA8 SCI UART operations matching `ra8_hal.sci`.
 pub const SciOps = struct {
     ctx: ?*anyopaque = null,
     writePolling: *const fn (ctx: ?*anyopaque, channel: u8, data: [*]const u8, len: u32) u16,
     getcPolling: ?*const fn (ctx: ?*anyopaque, channel: u8, out_byte: *u8) u16 = null,
     flush: ?*const fn (ctx: ?*anyopaque, channel: u8) u16 = null,
 
-    /// Bind directly to `ra8_hal` (accepting `@import("ra8_hal")` or `@import("ra8_hal").abi`).
+    /// Bind directly to `ra8_hal` (typed `ra8_hal.sci` facade or compatible test double).
     pub fn bindHal(comptime Hal: type) SciOps {
-        const Abi = if (@hasDecl(Hal, "abi")) Hal.abi else Hal;
+        const Sci = if (@hasDecl(Hal, "sci")) Hal.sci else Hal;
         const Impl = struct {
             fn write(_: ?*anyopaque, channel: u8, data: [*]const u8, len: u32) u16 {
-                return Abi.ra8_sci_write_polling(channel, data, len);
+                if (@hasDecl(Sci, "writePolling")) return Sci.writePolling(channel, data, len);
+                return Sci.ra8_sci_write_polling(channel, data, len);
             }
             fn getc(_: ?*anyopaque, channel: u8, out_byte: *u8) u16 {
-                return Abi.ra8_sci_getc_polling(channel, out_byte);
+                if (@hasDecl(Sci, "getcPolling")) return Sci.getcPolling(channel, out_byte);
+                return Sci.ra8_sci_getc_polling(channel, out_byte);
             }
             fn doFlush(_: ?*anyopaque, channel: u8) u16 {
-                return Abi.ra8_sci_flush(channel);
+                if (@hasDecl(Sci, "flush")) return Sci.flush(channel);
+                return Sci.ra8_sci_flush(channel);
             }
         };
         return .{
             .ctx = null,
             .writePolling = Impl.write,
-            .getcPolling = if (@hasDecl(Abi, "ra8_sci_getc_polling")) Impl.getc else null,
-            .flush = if (@hasDecl(Abi, "ra8_sci_flush")) Impl.doFlush else null,
+            .getcPolling = if (@hasDecl(Sci, "getcPolling") or @hasDecl(Sci, "ra8_sci_getc_polling")) Impl.getc else null,
+            .flush = if (@hasDecl(Sci, "flush") or @hasDecl(Sci, "ra8_sci_flush")) Impl.doFlush else null,
         };
     }
 };
@@ -487,15 +490,15 @@ test "ByteStreamAdapter binds ra8_io.ByteStream-shaped sink to fw_diag.Shell" {
 test "SciOps.bindHal and Ra8IoStreamAdapter resolve ra8_hal and ra8_io facades cleanly" {
     const FakeHal = struct {
         var tx_count: usize = 0;
-        pub const abi = struct {
-            pub fn ra8_sci_write_polling(_: u8, _: [*]const u8, len: u32) u16 {
+        pub const sci = struct {
+            pub fn writePolling(_: u8, _: [*]const u8, len: u32) u16 {
                 tx_count += len;
                 return err_ok;
             }
-            pub fn ra8_sci_getc_polling(_: u8, _: *u8) u16 {
+            pub fn getcPolling(_: u8, _: *u8) u16 {
                 return err_would_block;
             }
-            pub fn ra8_sci_flush(_: u8) u16 {
+            pub fn flush(_: u8) u16 {
                 return err_ok;
             }
         };

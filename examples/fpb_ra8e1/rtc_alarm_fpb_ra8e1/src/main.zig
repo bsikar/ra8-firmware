@@ -14,15 +14,7 @@ const rtc_irq_alarm: u8 = 1;
 const rtc_irq_periodic: u8 = 4;
 const poll_limit: u32 = 200;
 
-const RtcDatetime = extern struct {
-    year: u16 = 0,
-    month: u8 = 0,
-    day: u8 = 0,
-    weekday: u8 = 0,
-    hour: u8 = 0,
-    minute: u8 = 0,
-    second: u8 = 0,
-};
+const RtcDatetime = hal.rtc.Datetime;
 
 export var g_rtc_pass: u32 = 0;
 export var g_rtc_fail: u32 = 0;
@@ -43,8 +35,8 @@ pub fn main() void {
     if (board.bringup.run(&bcfg, &rates) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL bringup\r\n");
     hal.isr.enableGlobals();
 
-    if (hal.direct.ra8_rtc_clock_init(rtc_clk_loco) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL clk\r\n");
-    if (hal.abi.ra8_rtc_init() != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL init\r\n");
+    if (hal.rtc.clockInit(rtc_clk_loco) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL clk\r\n");
+    if (hal.rtc.init() != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL init\r\n");
 
     const seed: RtcDatetime = .{
         .year = 2026,
@@ -55,25 +47,25 @@ pub fn main() void {
         .minute = 0,
         .second = 0,
     };
-    if (hal.abi.ra8_rtc_set(&seed) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL set\r\n");
+    if (hal.rtc.set(&seed) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL set\r\n");
 
     var now: RtcDatetime = .{};
-    if (hal.abi.ra8_rtc_get(&now) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL get\r\n");
+    if (hal.rtc.get(&now) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL get\r\n");
     if (now.year != 2026 or now.month != 1 or now.day != 2) {
         failHalt("rtc_alarm_fpb_ra8e1: FAIL date_mismatch\r\n");
     }
 
     var alarm = now;
     alarm.second = (alarm.second + 2) % 60;
-    if (hal.abi.ra8_rtc_set_alarm(&alarm) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL set_alarm\r\n");
+    if (hal.rtc.setAlarm(&alarm) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL set_alarm\r\n");
     const mask: u8 = rtc_irq_alarm | rtc_irq_periodic;
-    if (hal.abi.ra8_rtc_set_irq_enable(mask) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL irq_en\r\n");
+    if (hal.rtc.setIrqEnable(mask) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL irq_en\r\n");
 
     var fired = false;
     var i: u32 = 0;
     while (i < poll_limit) : (i += 1) {
         var status: u8 = 0;
-        if (hal.abi.ra8_rtc_get_status(&status) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL status\r\n");
+        if (hal.rtc.getStatus(&status) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL status\r\n");
         if ((status & mask) != 0) {
             fired = true;
             break;
@@ -81,7 +73,7 @@ pub fn main() void {
         core.time.delayMs(50);
     }
     if (!fired) failHalt("rtc_alarm_fpb_ra8e1: FAIL alarm_timeout\r\n");
-    if (hal.abi.ra8_rtc_clear_status(mask) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL clear\r\n");
+    if (hal.rtc.clearStatus(mask) != ok) failHalt("rtc_alarm_fpb_ra8e1: FAIL clear\r\n");
 
     const pp: *volatile u32 = &g_rtc_pass;
     pp.* +%= 1;

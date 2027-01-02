@@ -94,7 +94,7 @@ test "bdvs wired into ra8_vsource_add_paged" {
     try std.testing.expectEqual(fw_core.err.ok, ra8_io.blockdev_vsource.ra8_io_blockdev_vsource_init(&state_ctx, @ptrCast(&state_bd)));
 
     var vs: fw_mem.vsource.Registry = .{};
-    @memset(std.mem.asBytes(&objs), 0);
+    objs = @splat(.{});
     try std.testing.expectEqual(fw_core.err.ok, fw_mem.vsource.init(&vs, objs[0..t_objs]).code());
     var oid: u32 = vsrc_oid_poison;
     try std.testing.expectEqual(

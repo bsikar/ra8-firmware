@@ -66,17 +66,17 @@ fn run_copy() Ra8Err {
         .src_inc = true,
         .dst_inc = true,
     };
-    var err = hal.abi.ra8_dmac_start_block(dma_hal_channel, &cfg);
+    var err = hal.dmac.dmac0.startBlock(dma_hal_channel, &cfg);
     if (err != core.err.ok) return err;
 
-    err = hal.abi.ra8_dmac_software_trigger(dma_hal_channel);
+    err = hal.dmac.dmac0.softwareTrigger(dma_hal_channel);
     if (err != core.err.ok) {
-        _ = hal.abi.ra8_dmac_stop(dma_hal_channel);
+        _ = hal.dmac.dmac0.stop(dma_hal_channel);
         return err;
     }
 
-    err = hal.abi.ra8_dmac_wait_idle(dma_hal_channel, dma_hal_poll_limit);
-    const stop_err = hal.abi.ra8_dmac_stop(dma_hal_channel);
+    err = hal.dmac.dmac0.waitIdle(dma_hal_channel, dma_hal_poll_limit);
+    const stop_err = hal.dmac.dmac0.stop(dma_hal_channel);
     if (err != core.err.ok) return err;
     return stop_err;
 }

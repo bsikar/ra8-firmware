@@ -53,8 +53,8 @@ pub fn systemInit() void {
 
     if (boot_options.cache_mpu) {
         if (boot_options.cache_via_hal) {
-            ra8_hal.abi.ra8_cache_icache_enable();
-            ra8_hal.abi.ra8_cache_dcache_enable();
+            ra8_hal.sys.cache.ra8_cache_icache_enable();
+            ra8_hal.sys.cache.ra8_cache_dcache_enable();
         } else {
             dsb();
             scb_ext.write32(off_iciallu, 0);
@@ -62,7 +62,7 @@ pub fn systemInit() void {
             isb();
             scb.rmw32(off_ccr, 0, ccr_ic | ccr_bp);
             if ((scb.read32(off_ccr) & ccr_dc) == 0) {
-                ra8_hal.abi.ra8_cache_dcache_invalidate_all();
+                ra8_hal.sys.cache.ra8_cache_dcache_invalidate_all();
                 scb.rmw32(off_ccr, 0, ccr_dc);
             }
             dsb();

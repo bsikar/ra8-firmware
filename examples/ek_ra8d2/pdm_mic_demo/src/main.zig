@@ -47,26 +47,11 @@ const zero_pdm_channel_cfg: PdmChannelCfg = .{
     .lpf_h1 = @splat(0),
 };
 
-const AudioSource = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const AudioSource = hal.audio.Source;
 
-const AudioSourcePdmState = extern struct {
-    raw: [11]u32 = @splat(0),
-};
+const AudioSourcePdmState = hal.audio.PdmState;
 
-const AudioSourcePdmCfg = extern struct {
-    pdm: PdmChannelCfg = zero_pdm_channel_cfg,
-    sample_rate_hz: u32 = 0,
-    samples_per_frame: u32 = 0,
-    settle_ms: u32 = 0,
-    discard_samples: u32 = 0,
-    poll_attempts: u32 = 0,
-    channel: u8 = 0,
-    valid_bits: u8 = 0,
-    irq_priority: u8 = 0,
-};
+const AudioSourcePdmCfg = hal.audio.PdmCfg;
 
 const AudioBuffer = extern struct {
     data: ?*anyopaque = null,
@@ -281,7 +266,7 @@ pub fn main() void {
         panicHalt();
     }
     const source_cfg = AudioSourcePdmCfg{
-        .pdm = board_cfg.pdm,
+        .pdm = @as(*const hal.audio.PdmChannelCfg, @ptrCast(&board_cfg.pdm)).*,
         .sample_rate_hz = board_cfg.sample_rate_hz,
         .samples_per_frame = pdm_demo_window,
         .settle_ms = pdm_demo_settle_ms,
@@ -290,7 +275,7 @@ pub fn main() void {
         .channel = board_cfg.channel,
         .valid_bits = board_cfg.valid_bits,
     };
-    if (hal.abi.fw_audio_source_pdm_init(&pdm_demo_source, &pdm_demo_source_state, &source_cfg) != ok) {
+    if (hal.audio.sourcePdmInit(&pdm_demo_source, &pdm_demo_source_state, &source_cfg) != ok) {
         tx(banner_fail);
         panicHalt();
     }
@@ -312,7 +297,7 @@ pub fn main() void {
         tx(banner_inactive);
         panicHalt();
     }
-    _ = hal.abi.ra8_pdm_stop(board_cfg.channel);
+    _ = hal.pdm.stop(board_cfg.channel);
     tx(banner_pass);
     while (true) {
         asm volatile ("wfi");

@@ -18,7 +18,6 @@ const err_sink_policy = @import("internal/error/sink.zig");
 const pin_registry = @import("internal/pin_validator/registry.zig");
 const boot_internal = @import("internal/boot/region.zig");
 const canary_internal = @import("internal/infrastructure/canary.zig");
-const heap_sbrk = @import("internal/heap/sbrk.zig");
 
 const err_code = struct {
     pub const ok: u16 = 0;
@@ -487,12 +486,5 @@ pub const infrastructure = struct {
 
     pub fn stackCanaryCheck() u16 {
         return if (canary_internal.intact()) err_code.ok else err_code.canary_corrupt;
-    }
-};
-
-pub const sbrk = struct {
-    pub fn trap(incr: isize) ?*anyopaque {
-        _ = incr;
-        fatal.fatalError(heap_sbrk.policy.tag.ptr, heap_sbrk.policy.message.ptr, heap_sbrk.policy.err);
     }
 };

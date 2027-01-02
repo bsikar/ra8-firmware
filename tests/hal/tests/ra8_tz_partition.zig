@@ -124,7 +124,7 @@ test "apply programmes and enables the SAU" {
     };
 
     try std.testing.expectEqual(fw_core.err.ok, ra8_tz.abi.ra8_tz_partition_apply(&partition));
-    try std.testing.expect(hal.direct.ra8_sau_is_enabled());
+    try std.testing.expect(hal.sau.isEnabled());
 }
 
 test "NSC is accepted and an unknown attribute is not" {
@@ -239,5 +239,5 @@ test "the canonical board map is applicable and default-deny" {
     }
 
     try std.testing.expectEqual(fw_core.err.ok, ra8_tz.abi.ra8_tz_partition_apply(map));
-    try std.testing.expect(hal.direct.ra8_sau_is_enabled());
+    try std.testing.expect(hal.sau.isEnabled());
 }

@@ -11,9 +11,8 @@ fn mentions(items: []const []const u8, needle: []const u8) bool {
 
 test "modules link with rtos_module.ld and enter at demo_module_start" {
     try std.testing.expect(std.mem.endsWith(u8, hello.linker_script, "rtos_module.ld"));
-    try std.testing.expect(mentions(&hello.link_flags, "-Wl,-e,demo_module_start"));
-    try std.testing.expect(mentions(&hello.link_flags, "-nostartfiles"));
-    try std.testing.expect(mentions(&hello.link_flags, "-mcpu=cortex-m33"));
+    try std.testing.expect(mentions(&hello.link_flags, "demo_module_start"));
+    try std.testing.expect(mentions(&hello.link_flags, "--emit-relocs"));
     try std.testing.expectEqual(@as(u32, 0x444F4D52), hello.preamble_id);
     try std.testing.expectEqualStrings(".fw_module", hello.module_section);
 }

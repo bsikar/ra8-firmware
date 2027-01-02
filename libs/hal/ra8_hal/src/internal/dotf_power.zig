@@ -17,28 +17,28 @@ const invalid_arg: u16 = 0x103;
 
 /// `ra8_dotf_region_t`.
 pub const Region = extern struct {
-    start_addr: u32,
-    end_addr: u32,
-    key_index: u8,
-    region_id: u8,
+    start_addr: u32 = 0,
+    end_addr: u32 = 0,
+    key_index: u8 = 0,
+    region_id: u8 = 0,
 };
 
 /// `ra8_dotf_key_handle_t`.
 pub const KeyHandle = extern struct {
-    size: u32,
-    key_index: u8,
-    valid: u8,
-    words: [8]u32,
+    size: u32 = 0,
+    key_index: u8 = 0,
+    valid: u8 = 0,
+    words: [8]u32 = @splat(0),
 };
 
 /// `ra8_dotf_open_cfg_t`.
 pub const OpenCfg = extern struct {
-    channel: u8,
-    key: KeyHandle,
-    iv_words: [iv_word_count]u32,
-    region: Region,
-    sca_level: u8,
-    enable_after: bool,
+    channel: u8 = 0,
+    key: KeyHandle = .{},
+    iv_words: [iv_word_count]u32 = @splat(0),
+    region: Region = .{},
+    sca_level: u8 = 0,
+    enable_after: bool = false,
 };
 
 pub fn channelInRange(channel: u8) bool {

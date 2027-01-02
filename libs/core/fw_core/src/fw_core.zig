@@ -22,7 +22,6 @@ pub const error_interface = zig_api.error_interface;
 pub const fatal = zig_api.runtime.fatal;
 pub const infrastructure = zig_api.infrastructure;
 pub const pin_validator = zig_api.pin_validator;
-pub const sbrk = zig_api.sbrk;
 pub const time_interface = zig_api.time_interface;
 
 pub const secure = struct {

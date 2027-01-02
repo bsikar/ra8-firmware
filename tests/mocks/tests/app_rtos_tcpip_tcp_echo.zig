@@ -29,8 +29,8 @@ fn testTcpipEthEventCb(ctx: ?*anyopaque, event_mask: u32) void {
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    _ = hal.abi.ra8_eth_close();
-    _ = hal.abi.ra8_eth_deinit();
+    _ = hal.ether.close();
+    _ = hal.ether.deinit();
     last_eth_event_mask = 0;
     last_eth_event_ctx = null;
     soc.system.ra8_sys_oscsf().* = sys_oscsf_all_ready;
@@ -48,53 +48,53 @@ fn makeTcpipCfg() defs.Ra8EthCfg {
 
 test "rtos_tcpip_tcp_echo: cgc_init + board_ethernet_init" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(fw_err.ok, hal.cgc.init());
     try std.testing.expectEqual(fw_err.ok, board.abi.ra8_board_ethernet_init());
 }
 
 // MC/DC: Compound decision `cfg == NULL || channel out of range` (all-valid vector).
 test "rtos_tcpip_tcp_echo: ra8_eth_open at demo MAC" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
+    try std.testing.expectEqual(fw_err.ok, hal.ether.init());
     const cfg = makeTcpipCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.ether.open(&cfg));
 }
 
 test "rtos_tcpip_tcp_echo: attach event handler" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
+    try std.testing.expectEqual(fw_err.ok, hal.ether.init());
     const cfg = makeTcpipCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.ether.open(&cfg));
 
-    hal.abi.ra8_eth_attach_handler(testTcpipEthEventCb, @ptrFromInt(eth_handler_ctx_token));
+    hal.ether.attachHandler(testTcpipEthEventCb, @ptrFromInt(eth_handler_ctx_token));
 }
 
 // MC/DC: Decision `out_stats == NULL` (non-NULL vector).
 test "rtos_tcpip_tcp_echo: get_stats returns ok" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
+    try std.testing.expectEqual(fw_err.ok, hal.ether.init());
     const cfg = makeTcpipCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.ether.open(&cfg));
 
     var stats: defs.Ra8EthStats = .{};
-    const err = hal.abi.ra8_eth_get_stats(&stats);
+    const err = hal.ether.getStats(&stats);
     try std.testing.expect(err == fw_err.ok or err == fw_err.not_initialized);
 }
 
 // MC/DC: Compound decision `out_mask == NULL` / `mask == 0` (non-NULL / non-zero vector).
 test "rtos_tcpip_tcp_echo: status get + clear" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
+    try std.testing.expectEqual(fw_err.ok, hal.ether.init());
     const cfg = makeTcpipCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.ether.open(&cfg));
 
     var mask: u32 = event_mask_all;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_get_status(&mask));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_clear_status(mask));
+    try std.testing.expectEqual(fw_err.ok, hal.ether.getStatus(&mask));
+    try std.testing.expectEqual(fw_err.ok, hal.ether.clearStatus(mask));
 }
 
 test "rtos_tcpip_tcp_echo: attach with NULL fn detaches" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
-    hal.abi.ra8_eth_attach_handler(null, null);
+    try std.testing.expectEqual(fw_err.ok, hal.ether.init());
+    hal.ether.attachHandler(null, null);
 }

@@ -13,7 +13,7 @@ const tag = "SMBUS";
 const BusOps = @import("fw_if").i2c_bus_ops.BusOps;
 
 /// ra8_smbus_cfg_t.
-const Cfg = extern struct { bus: BusOps, pec_enabled: bool };
+pub const Cfg = struct { bus: BusOps = .{}, pec_enabled: bool = false };
 
 const CBus = struct {
     ops: BusOps,

@@ -62,3 +62,4 @@ pub const ethosu = struct {
     pub const invokeV3 = ethosu_unit.ethosu_invoke_v3;
     pub const releaseDriver = ethosu_unit.ethosu_release_driver;
 };
+pub const EthosuDriver = @import("../internal/ethosu.zig").Driver;

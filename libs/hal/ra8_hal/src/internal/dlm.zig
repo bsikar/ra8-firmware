@@ -52,7 +52,7 @@ pub const DlmStatus = extern struct {
 pub const DlmHw = extern struct {
     read32: ?*const fn (?*anyopaque, usize) u32,
     write32: ?*const fn (?*anyopaque, usize, u32) void,
-    ctx: ?*anyopaque,
+    ctx: ?*anyopaque = null,
 };
 
 pub fn getStatusHw(hw_opt: ?*const DlmHw, out_opt: ?*DlmStatus) u16 {

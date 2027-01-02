@@ -18,7 +18,7 @@ const vocab = @import("vocab.zig");
 const Err = vocab.Err;
 const Limits = vocab.SlabLimits;
 /// `ra8_slab`, field for field.
-pub const Slab = extern struct {
+pub const Slab = struct {
     base: ?[*]u8 = null,
     cell_bytes: u32 = 0,
     cell_count: u32 = 0,
@@ -44,6 +44,22 @@ pub const Slab = extern struct {
 
     fn setNext(self: *Slab, idx: u32, link: u32) void {
         @memcpy(self.cell(idx)[0..@sizeOf(u32)], std.mem.asBytes(&link));
+    }
+
+    pub fn init(self: *Slab, buffer: [*]u8, buffer_bytes: u32, cell_bytes: u32) Err {
+        return @import("slab.zig").init(self, buffer, buffer_bytes, cell_bytes);
+    }
+
+    pub fn alloc(self: *Slab, out_cell: *?*anyopaque) Err {
+        return @import("slab.zig").alloc(self, out_cell);
+    }
+
+    pub fn free(self: *Slab, cell_ptr: *anyopaque) Err {
+        return @import("slab.zig").free(self, cell_ptr);
+    }
+
+    pub fn stats(self: *const Slab, out_free: ?*u32, out_total: ?*u32) Err {
+        return @import("slab.zig").stats(self, out_free, out_total);
     }
 };
 
@@ -113,14 +129,6 @@ pub fn stats(slab: *const Slab, out_free: ?*u32, out_total: ?*u32) Err {
     if (out_free) |dst| dst.* = slab.free_count;
     if (out_total) |dst| dst.* = slab.cell_count;
     return .ok;
-}
-
-comptime {
-    std.debug.assert(@offsetOf(Slab, "base") == 0);
-    std.debug.assert(@offsetOf(Slab, "cell_bytes") == @sizeOf(usize));
-    std.debug.assert(@offsetOf(Slab, "cell_count") == @sizeOf(usize) + 4);
-    std.debug.assert(@offsetOf(Slab, "free_head") == @sizeOf(usize) + 8);
-    std.debug.assert(@offsetOf(Slab, "free_count") == @sizeOf(usize) + 12);
 }
 
 test {

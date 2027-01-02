@@ -22,7 +22,7 @@ var test_fb: [test_app_fb_pixels]u16 align(fb_alignment_bytes) = @splat(0);
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     @memset(&test_fb, 0);
 }
 

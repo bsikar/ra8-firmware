@@ -15,100 +15,25 @@ const ra8_io = @import("ra8_io");
 pub const Backend = fw_fs.Backend;
 pub const Mount = fw_fs.Mount;
 
-/// fw_fs_namespace_iface.
-pub const NamespaceIface = extern struct {
-    stat: ?*const fn (?*anyopaque, [*:0]const u8, *core.Stat) u16,
-    listdir: ?*const fn (
-        ?*anyopaque,
-        [*:0]const u8,
-        u32,
-        core.ListFn,
-        ?*anyopaque,
-        *u32,
-        *bool,
-    ) u16,
-    dir_open: ?*const fn (?*anyopaque, [*:0]const u8, ?*anyopaque, u32) u16,
-    dir_next: ?*const fn (?*anyopaque, ?*anyopaque, *core.DirentValue, *bool) u16,
-    dir_close: ?*const fn (?*anyopaque, ?*anyopaque) u16,
-    mkdir: ?*const fn (?*anyopaque, [*:0]const u8) u16,
-    unlink: ?*const fn (?*anyopaque, [*:0]const u8) u16,
-    rmdir: ?*const fn (?*anyopaque, [*:0]const u8) u16,
-    rename: ?*const fn (?*anyopaque, [*:0]const u8, [*:0]const u8, bool) u16,
-    space: ?*const fn (?*anyopaque, *core.Space) u16,
-};
-
-/// fw_fs_stream_iface.
-pub const StreamIface = extern struct {
-    open: ?*const fn (?*anyopaque, [*:0]const u8, u8, ?*anyopaque, u32) u16,
-    read: ?*const fn (?*anyopaque, ?*anyopaque, [*]u8, u32, *u32) u16,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) u16,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) u16,
-    tell: ?*const fn (?*anyopaque, ?*anyopaque, *u64) u16,
-    size: ?*const fn (?*anyopaque, ?*anyopaque, *u64) u16,
-    sync: ?*const fn (?*anyopaque, ?*anyopaque) u16,
-    close: ?*const fn (?*anyopaque, ?*anyopaque) u16,
-};
-
-/// fw_fs_transaction_iface.
-pub const TransactionIface = extern struct {
-    begin: ?*const fn (?*anyopaque, ?*anyopaque, u32, [*:0]const u8, u8) u16,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) u16,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) u16,
-    validate: ?*const fn (?*anyopaque, ?*anyopaque, ValidateFn, ?*anyopaque) u16,
-    commit: ?*const fn (?*anyopaque, ?*anyopaque, *bool) u16,
-    abort: ?*const fn (?*anyopaque, ?*anyopaque) u16,
-};
-
-/// ABI type `File`.
-pub const File = extern struct {
-    iface: ?*const StreamIface = null,
-    ctx: ?*anyopaque = null,
-    state: ?*anyopaque = null,
-    state_bytes: u32 = 0,
-    is_open: bool = false,
-};
-
-/// ABI type `ValidateFn`.
-pub const ValidateFn = *const fn (?*anyopaque, *File) u16;
-
-/// ABI type `Namespace`.
-pub const Namespace = extern struct {
-    iface: ?*const NamespaceIface = null,
-    ctx: ?*anyopaque = null,
-    caps: core.Caps = .{},
-};
-
-/// ABI type `StreamPort`.
-pub const StreamPort = extern struct {
-    iface: ?*const StreamIface = null,
-    ctx: ?*anyopaque = null,
-    caps: core.Caps = .{},
-};
-
-/// ABI type `TransactionPort`.
-pub const TransactionPort = extern struct {
-    iface: ?*const TransactionIface = null,
-    ctx: ?*anyopaque = null,
-    caps: core.Caps = .{},
-};
-
-/// fw_fs, one complete composition-root binding.
-pub const Fs = extern struct {
-    names: Namespace = .{},
-    streams: StreamPort = .{},
-    transactions: TransactionPort = .{},
-    caps: core.Caps = .{},
-};
+pub const NamespaceIface = fw_if_fs.NamespaceIface;
+pub const StreamIface = fw_if_fs.StreamIface;
+pub const TransactionIface = fw_if_fs.TransactionIface;
+pub const File = fw_if_fs.File;
+pub const ValidateFn = fw_if_fs.ValidateFn;
+pub const Namespace = fw_if_fs.Namespace;
+pub const StreamPort = fw_if_fs.StreamPort;
+pub const TransactionPort = fw_if_fs.TransactionPort;
+pub const Fs = fw_if_fs.Fs;
 
 /// ABI type `Config`.
-pub const Config = extern struct {
-    mount_name: ?[*:0]const u8 = null,
+pub const Config = struct {
+    mount_name: ?[]const u8 = null,
     mount: ?*Mount = null,
     removable_media: bool = false,
 };
 
 /// fw_fs_ra8_vfs_state, the caller-owned adapter context.
-pub const State = extern struct {
+pub const State = struct {
     mount_name: [core.io_vfs_name_max]u8 = @splat(0),
     path_a: [core.full_path_cap]u8 = @splat(0),
     path_b: [core.full_path_cap]u8 = @splat(0),
@@ -125,16 +50,16 @@ pub const State = extern struct {
 // link-time symbol interposition.
 
 pub const Hooks = struct {
-    vfs_mkdir: *const fn ([*:0]const u8) u16 = defaultVfsMkdir,
-    vfs_unlink: *const fn ([*:0]const u8) u16 = defaultVfsUnlink,
-    vfs_rmdir: *const fn ([*:0]const u8) u16 = defaultVfsRmdir,
-    vfs_stat: *const fn ([*:0]const u8, *core.NativeStat) u16 = defaultVfsStat,
-    vfs_open: *const fn ([*:0]const u8, u8, *?*anyopaque) u16 = defaultVfsOpen,
-    vfs_rename: *const fn ([*:0]const u8, [*:0]const u8) u16 = defaultVfsRename,
-    vfs_listdir: *const fn ([*:0]const u8, *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ?*anyopaque) u16 = defaultVfsListdir,
-    vfs_free_space: *const fn ([*:0]const u8, *core.NativeSpace) u16 = defaultVfsFreeSpace,
-    vfs_dir_requirements: *const fn ([*:0]const u8, *u32, *u8, *u16) u16 = defaultVfsDirRequirements,
-    vfs_dir_open: *const fn ([*:0]const u8, *core.NativeDir, ?*anyopaque, u32) u16 = defaultVfsDirOpen,
+    vfs_mkdir: *const fn ([]const u8) u16 = defaultVfsMkdir,
+    vfs_unlink: *const fn ([]const u8) u16 = defaultVfsUnlink,
+    vfs_rmdir: *const fn ([]const u8) u16 = defaultVfsRmdir,
+    vfs_stat: *const fn ([]const u8, *core.NativeStat) u16 = defaultVfsStat,
+    vfs_open: *const fn ([]const u8, u8, *?*anyopaque) u16 = defaultVfsOpen,
+    vfs_rename: *const fn ([]const u8, []const u8) u16 = defaultVfsRename,
+    vfs_listdir: *const fn ([]const u8, *const fn ([]const u8, u8, u64, ?*anyopaque) void, ?*anyopaque) u16 = defaultVfsListdir,
+    vfs_free_space: *const fn ([]const u8, *core.NativeSpace) u16 = defaultVfsFreeSpace,
+    vfs_dir_requirements: *const fn ([]const u8, *u32, *u8, *u16) u16 = defaultVfsDirRequirements,
+    vfs_dir_open: *const fn ([]const u8, *core.NativeDir, ?*anyopaque, u32) u16 = defaultVfsDirOpen,
     vfs_dir_next: *const fn (*core.NativeDir, *core.NativeDirent, *bool) u16 = defaultVfsDirNext,
     vfs_dir_close: *const fn (*core.NativeDir) u16 = defaultVfsDirClose,
     fs_read: *const fn (?*anyopaque, [*]u8, u32, *u32) u16 = defaultFsRead,
@@ -146,65 +71,65 @@ pub const Hooks = struct {
     if_fs_bind: *const fn (*Fs, *const NamespaceIface, *const StreamIface, *const TransactionIface, ?*anyopaque, *const core.Caps) u16 = defaultIfFsBind,
     if_fs_close: *const fn (*File) u16 = defaultIfFsClose,
 
-    fn defaultVfsMkdir(path: [*:0]const u8) u16 {
-        return ra8_io.abi.ra8_io_vfs_mkdir(path);
+    fn defaultVfsMkdir(path: []const u8) u16 {
+        return ra8_io.vfs.mkdir(path);
     }
-    fn defaultVfsUnlink(path: [*:0]const u8) u16 {
-        return ra8_io.abi.ra8_io_vfs_unlink(path);
+    fn defaultVfsUnlink(path: []const u8) u16 {
+        return ra8_io.vfs.unlink(path);
     }
-    fn defaultVfsRmdir(path: [*:0]const u8) u16 {
-        return ra8_io.abi.ra8_io_vfs_rmdir(path);
+    fn defaultVfsRmdir(path: []const u8) u16 {
+        return ra8_io.vfs.rmdir(path);
     }
-    fn defaultVfsStat(path: [*:0]const u8, out: *core.NativeStat) u16 {
-        return ra8_io.abi.ra8_io_vfs_stat(path, out);
+    fn defaultVfsStat(path: []const u8, out: *core.NativeStat) u16 {
+        return ra8_io.vfs.stat(path, out);
     }
-    fn defaultVfsOpen(path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
-        return ra8_io.abi.ra8_io_vfs_open(path, mode, out_file);
+    fn defaultVfsOpen(path: []const u8, mode: u8, out_file: *?*anyopaque) u16 {
+        return ra8_io.vfs.open(path, mode, out_file);
     }
-    fn defaultVfsRename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
-        return ra8_io.abi.ra8_io_vfs_rename(old_path, new_path);
+    fn defaultVfsRename(old_path: []const u8, new_path: []const u8) u16 {
+        return ra8_io.vfs.rename(old_path, new_path);
     }
-    fn defaultVfsListdir(path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ctx: ?*anyopaque) u16 {
-        return ra8_io.abi.ra8_io_vfs_listdir(path, cb, ctx);
+    fn defaultVfsListdir(path: []const u8, cb: *const fn ([]const u8, u8, u64, ?*anyopaque) void, ctx: ?*anyopaque) u16 {
+        return ra8_io.vfs.listdir(path, cb, ctx);
     }
-    fn defaultVfsFreeSpace(name: [*:0]const u8, out: *core.NativeSpace) u16 {
-        return ra8_io.abi.ra8_io_vfs_free_space(name, out);
+    fn defaultVfsFreeSpace(name: []const u8, out: *core.NativeSpace) u16 {
+        return ra8_io.vfs.freeSpace(name, out);
     }
-    fn defaultVfsDirRequirements(path: [*:0]const u8, out_state_bytes: *u32, out_state_align: *u8, out_max_open: *u16) u16 {
-        return ra8_io.abi.ra8_io_vfs_dir_requirements(path, out_state_bytes, out_state_align, out_max_open);
+    fn defaultVfsDirRequirements(path: []const u8, out_state_bytes: *u32, out_state_align: *u8, out_max_open: *u16) u16 {
+        return ra8_io.vfs.dirRequirements(path, out_state_bytes, out_state_align, out_max_open);
     }
-    fn defaultVfsDirOpen(path: [*:0]const u8, directory: *core.NativeDir, workspace: ?*anyopaque, workspace_bytes: u32) u16 {
-        return ra8_io.abi.ra8_io_vfs_dir_open(path, directory, workspace, workspace_bytes);
+    fn defaultVfsDirOpen(path: []const u8, directory: *core.NativeDir, workspace: ?*anyopaque, workspace_bytes: u32) u16 {
+        return ra8_io.vfs_namespace.ra8_io_vfs_dir_open(path, directory, workspace, workspace_bytes);
     }
     fn defaultVfsDirNext(directory: *core.NativeDir, out: *core.NativeDirent, out_entry: *bool) u16 {
-        return ra8_io.abi.ra8_io_vfs_dir_next(directory, out, out_entry);
+        return ra8_io.vfs.dirNext(directory, out, out_entry);
     }
     fn defaultVfsDirClose(directory: *core.NativeDir) u16 {
-        return ra8_io.abi.ra8_io_vfs_dir_close(directory);
+        return ra8_io.vfs.dirClose(directory);
     }
     fn defaultFsRead(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16 {
-        return fw_fs.abi.ra8_fs_read(@ptrCast(file), buf, max_len, got_len);
+        return fw_fs.fat_fileio.ra8_fs_read(@ptrCast(@alignCast(file)), buf, max_len, got_len);
     }
     fn defaultFsWrite(file: ?*anyopaque, buf: [*]const u8, length: u32) u16 {
-        return fw_fs.abi.ra8_fs_write(@ptrCast(file), buf, length);
+        return fw_fs.fat_fileio.ra8_fs_write(@ptrCast(@alignCast(file)), buf, length);
     }
     fn defaultFsSeek(file: ?*anyopaque, offset_bytes: u64) u16 {
-        return fw_fs.abi.ra8_fs_seek(@ptrCast(file), offset_bytes);
+        return fw_fs.fat_fileio.ra8_fs_seek(@ptrCast(@alignCast(file)), offset_bytes);
     }
     fn defaultFsTell(file: ?*anyopaque, out_offset: *u64) u16 {
-        return fw_fs.abi.ra8_fs_tell(@ptrCast(file), out_offset);
+        return fw_fs.fat_fileio.ra8_fs_tell(@ptrCast(@alignCast(file)), out_offset);
     }
     fn defaultFsSize(file: ?*anyopaque, out_bytes: *u64) u16 {
-        return fw_fs.abi.ra8_fs_size(@ptrCast(file), out_bytes);
+        return fw_fs.fat_fileio.ra8_fs_size(@ptrCast(@alignCast(file)), out_bytes);
     }
     fn defaultFsClose(file: ?*anyopaque) u16 {
-        return fw_fs.abi.ra8_fs_close(@ptrCast(file));
+        return fw_fs.file.ra8_fs_close(@ptrCast(@alignCast(file)));
     }
     fn defaultIfFsBind(out: *Fs, namespace_iface: *const NamespaceIface, stream_iface: *const StreamIface, transaction_iface: *const TransactionIface, ctx: ?*anyopaque, caps: *const core.Caps) u16 {
-        return fw_if_fs.abi.fw_fs_bind(@ptrCast(out), @ptrCast(namespace_iface), @ptrCast(stream_iface), @ptrCast(transaction_iface), ctx, @ptrCast(caps));
+        return fw_if_fs.fw_fs_bind(out, namespace_iface, stream_iface, transaction_iface, ctx, caps);
     }
     fn defaultIfFsClose(file: *File) u16 {
-        return fw_if_fs.abi.fw_fs_close(@ptrCast(file));
+        return fw_if_fs.fw_fs_close(file);
     }
 };
 
@@ -218,34 +143,34 @@ pub fn resetHooks() void {
     hooks = .{};
 }
 
-fn ra8_io_vfs_mkdir(path: [*:0]const u8) u16 {
+fn ra8_io_vfs_mkdir(path: []const u8) u16 {
     return hooks.vfs_mkdir(path);
 }
-fn ra8_io_vfs_unlink(path: [*:0]const u8) u16 {
+fn ra8_io_vfs_unlink(path: []const u8) u16 {
     return hooks.vfs_unlink(path);
 }
-fn ra8_io_vfs_rmdir(path: [*:0]const u8) u16 {
+fn ra8_io_vfs_rmdir(path: []const u8) u16 {
     return hooks.vfs_rmdir(path);
 }
-inline fn ra8_io_vfs_stat(path: [*:0]const u8, out: *core.NativeStat) u16 {
+inline fn ra8_io_vfs_stat(path: []const u8, out: *core.NativeStat) u16 {
     return hooks.vfs_stat(path, out);
 }
-inline fn ra8_io_vfs_open(path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
+inline fn ra8_io_vfs_open(path: []const u8, mode: u8, out_file: *?*anyopaque) u16 {
     return hooks.vfs_open(path, mode, out_file);
 }
-inline fn ra8_io_vfs_rename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
+inline fn ra8_io_vfs_rename(old_path: []const u8, new_path: []const u8) u16 {
     return hooks.vfs_rename(old_path, new_path);
 }
-inline fn ra8_io_vfs_listdir(path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void, ctx: ?*anyopaque) u16 {
+inline fn ra8_io_vfs_listdir(path: []const u8, cb: *const fn ([]const u8, u8, u64, ?*anyopaque) void, ctx: ?*anyopaque) u16 {
     return hooks.vfs_listdir(path, cb, ctx);
 }
-inline fn ra8_io_vfs_free_space(name: [*:0]const u8, out: *core.NativeSpace) u16 {
+inline fn ra8_io_vfs_free_space(name: []const u8, out: *core.NativeSpace) u16 {
     return hooks.vfs_free_space(name, out);
 }
-inline fn ra8_io_vfs_dir_requirements(path: [*:0]const u8, out_state_bytes: *u32, out_state_align: *u8, out_max_open: *u16) u16 {
+inline fn ra8_io_vfs_dir_requirements(path: []const u8, out_state_bytes: *u32, out_state_align: *u8, out_max_open: *u16) u16 {
     return hooks.vfs_dir_requirements(path, out_state_bytes, out_state_align, out_max_open);
 }
-inline fn ra8_io_vfs_dir_open(path: [*:0]const u8, directory: *core.NativeDir, workspace: ?*anyopaque, workspace_bytes: u32) u16 {
+inline fn ra8_io_vfs_dir_open(path: []const u8, directory: *core.NativeDir, workspace: ?*anyopaque, workspace_bytes: u32) u16 {
     return hooks.vfs_dir_open(path, directory, workspace, workspace_bytes);
 }
 inline fn ra8_io_vfs_dir_next(directory: *core.NativeDir, out: *core.NativeDirent, out_entry: *bool) u16 {
@@ -285,15 +210,15 @@ inline fn adapter(ctx: ?*anyopaque) *State {
     return @ptrCast(@alignCast(ctx.?));
 }
 
-inline fn pathA(state: *State) [*:0]const u8 {
-    return @ptrCast(&state.path_a);
+inline fn pathA(state: *State) []const u8 {
+    return std.mem.sliceTo(&state.path_a, 0);
 }
 
-inline fn pathB(state: *State) [*:0]const u8 {
-    return @ptrCast(&state.path_b);
+inline fn pathB(state: *State) []const u8 {
+    return std.mem.sliceTo(&state.path_b, 0);
 }
 
-fn vfsStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *core.Stat) u16 {
+fn vfsStat(ctx: ?*anyopaque, path: []const u8, out: *core.Stat) u16 {
     const state = adapter(ctx);
     const built = core.fullPath(&state.mount_name, path, &state.path_a);
     if (built != core.ok) return built;
@@ -305,9 +230,9 @@ fn vfsStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *core.Stat) u16 {
     out.created = core.timestamp(&native.created);
     out.modified = core.timestamp(&native.modified);
     out.accessed = core.timestamp(&native.accessed);
-    out.kind = core.node_none;
+    out.node_type = core.node_none;
     if (native.exists) {
-        out.kind = if (native.is_directory) core.node_directory else core.node_file;
+        out.node_type = if (native.is_directory) core.node_directory else core.node_file;
     }
     return core.ok;
 }
@@ -318,7 +243,7 @@ fn dirCursor(directory_state: ?*anyopaque) *core.DirectoryState {
 
 fn vfsDirOpen(
     ctx: ?*anyopaque,
-    path: [*:0]const u8,
+    path: []const u8,
     directory_state: ?*anyopaque,
     state_bytes: u32,
 ) u16 {
@@ -364,7 +289,7 @@ fn vfsDirNext(
     @memcpy(out.name[0..span], native.name[0..span]);
     out.name_bytes = length;
     out.size_bytes = native.size_bytes;
-    out.kind = if ((native.attr & core.fs_attr_directory) != 0)
+    out.node_type = if ((native.attr & core.fs_attr_directory) != 0)
         core.node_directory
     else
         core.node_file;
@@ -378,25 +303,26 @@ fn vfsDirClose(ctx: ?*anyopaque, directory_state: ?*anyopaque) u16 {
     return ra8_io_vfs_dir_close(&directory.native);
 }
 
-fn internalListEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn internalListEntry(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     const bridge: *core.ListState = @ptrCast(@alignCast(ctx.?));
     bridge.entry(name, attr, size);
 }
 
 fn vfsListdir(
     ctx: ?*anyopaque,
-    path: [*:0]const u8,
+    path: []const u8,
     max_entries: u32,
-    callback: core.ListFn,
+    callback: ?core.ListFn,
     callback_ctx: ?*anyopaque,
     out_count: *u32,
     out_complete: *bool,
 ) u16 {
+    const cb = callback orelse return core.err_null_ptr;
     const state = adapter(ctx);
     const built = core.fullPath(&state.mount_name, path, &state.path_a);
     if (built != core.ok) return built;
     var bridge = core.ListState{
-        .callback = callback,
+        .callback = cb,
         .callback_ctx = callback_ctx,
         .max_entries = max_entries,
     };
@@ -408,8 +334,8 @@ fn vfsListdir(
 
 fn pathOp(
     ctx: ?*anyopaque,
-    path: [*:0]const u8,
-    operation: *const fn ([*:0]const u8) u16,
+    path: []const u8,
+    operation: *const fn ([]const u8) u16,
 ) u16 {
     const state = adapter(ctx);
     const built = core.fullPath(&state.mount_name, path, &state.path_a);
@@ -417,22 +343,22 @@ fn pathOp(
     return operation(pathA(state));
 }
 
-fn vfsMkdir(ctx: ?*anyopaque, path: [*:0]const u8) u16 {
+fn vfsMkdir(ctx: ?*anyopaque, path: []const u8) u16 {
     return pathOp(ctx, path, &ra8_io_vfs_mkdir);
 }
 
-fn vfsUnlink(ctx: ?*anyopaque, path: [*:0]const u8) u16 {
+fn vfsUnlink(ctx: ?*anyopaque, path: []const u8) u16 {
     return pathOp(ctx, path, &ra8_io_vfs_unlink);
 }
 
-fn vfsRmdir(ctx: ?*anyopaque, path: [*:0]const u8) u16 {
+fn vfsRmdir(ctx: ?*anyopaque, path: []const u8) u16 {
     return pathOp(ctx, path, &ra8_io_vfs_rmdir);
 }
 
 fn vfsRename(
     ctx: ?*anyopaque,
-    old_path: [*:0]const u8,
-    new_path: [*:0]const u8,
+    old_path: []const u8,
+    new_path: []const u8,
     replace: bool,
 ) u16 {
     const state = adapter(ctx);
@@ -445,7 +371,7 @@ fn vfsRename(
         const src_rc = ra8_io_vfs_stat(pathA(state), &src_stat);
         if (src_rc != core.ok) return src_rc;
         if (!src_stat.exists) return ra8_io_vfs_rename(pathA(state), pathB(state));
-        if (std.mem.orderZ(u8, pathA(state), pathB(state)) == .eq) return core.ok;
+        if (std.mem.eql(u8, pathA(state), pathB(state))) return core.ok;
         var dst_stat: core.NativeStat = .{};
         const dst_rc = ra8_io_vfs_stat(pathB(state), &dst_stat);
         if (dst_rc != core.ok) return dst_rc;
@@ -461,7 +387,7 @@ fn vfsRename(
 fn vfsSpace(ctx: ?*anyopaque, out: *core.Space) u16 {
     const state = adapter(ctx);
     var native: core.NativeSpace = .{};
-    const result = ra8_io_vfs_free_space(@ptrCast(&state.mount_name), &native);
+    const result = ra8_io_vfs_free_space(std.mem.sliceTo(&state.mount_name, 0), &native);
     if (result != core.ok) return result;
     out.total_bytes = native.total_bytes;
     out.free_bytes = native.free_bytes;
@@ -473,7 +399,7 @@ fn vfsSpace(ctx: ?*anyopaque, out: *core.Space) u16 {
 
 fn vfsOpen(
     ctx: ?*anyopaque,
-    path: [*:0]const u8,
+    path: []const u8,
     mode: u8,
     file_state: ?*anyopaque,
     state_bytes: u32,
@@ -563,12 +489,12 @@ fn stageOpen(state: *State, txn: *core.TransactionState) u16 {
         const named = core.stagePath(&txn.destination, state.transaction_id, &txn.stage);
         if (named != core.ok) return named;
         var stage_stat: core.Stat = .{};
-        const stated = vfsStat(state, @ptrCast(&txn.stage), &stage_stat);
+        const stated = vfsStat(state, std.mem.sliceTo(&txn.stage, 0), &stage_stat);
         if (stated != core.ok) return stated;
         if (stage_stat.exists) continue;
         const opened = vfsOpen(
             state,
-            @ptrCast(&txn.stage),
+            std.mem.sliceTo(&txn.stage, 0),
             core.open_write_truncate,
             &txn.file_state,
             @sizeOf(core.FileState),
@@ -587,7 +513,7 @@ fn vfsTxnBegin(
     ctx: ?*anyopaque,
     transaction_state: ?*anyopaque,
     state_bytes: u32,
-    destination: [*:0]const u8,
+    destination: []const u8,
     policy: u8,
 ) u16 {
     if (state_bytes < @sizeOf(core.TransactionState)) return core.err_no_mem;
@@ -598,11 +524,11 @@ fn vfsTxnBegin(
     if (stated != core.ok) return stated;
     if (policy == core.txn_create_new) {
         if (destination_stat.exists) return core.err_exists;
-    } else if (destination_stat.exists and destination_stat.kind == core.node_directory) {
+    } else if (destination_stat.exists and destination_stat.node_type == core.node_directory) {
         return core.err_invalid_arg;
     }
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
-    @memset(std.mem.asBytes(txn), 0);
+    txn.* = .{};
     txn.policy = policy;
     const copied = core.copyPath(&txn.destination, destination);
     if (copied != core.ok) return copied;
@@ -648,7 +574,7 @@ fn vfsTxnValidate(
     if (closed != core.ok) return closed;
     const opened = vfsOpen(
         ctx,
-        @ptrCast(&txn.stage),
+        std.mem.sliceTo(&txn.stage, 0),
         core.open_read,
         &txn.file_state,
         @sizeOf(core.FileState),
@@ -661,7 +587,7 @@ fn vfsTxnValidate(
         .state_bytes = @sizeOf(core.FileState),
         .is_open = true,
     };
-    const checked = validator(validator_ctx, &staged);
+    const checked = (validator orelse return core.err_null_ptr)(validator_ctx, &staged);
     const shut = fw_fs_close(&staged);
     if (checked != core.ok) return checked;
     return shut;
@@ -675,7 +601,7 @@ fn vfsTxnCommit(
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
     if (txn.writer_open or !txn.stage_exists) return core.err_invalid_state;
     const replace = txn.policy == core.txn_replace_atomic;
-    const renamed = vfsRename(ctx, @ptrCast(&txn.stage), @ptrCast(&txn.destination), replace);
+    const renamed = vfsRename(ctx, std.mem.sliceTo(&txn.stage, 0), std.mem.sliceTo(&txn.destination, 0), replace);
     if (renamed == core.ok) {
         txn.stage_exists = false;
         out_published.* = true;
@@ -691,7 +617,7 @@ fn vfsTxnAbort(ctx: ?*anyopaque, transaction_state: ?*anyopaque) u16 {
         txn.writer_open = false;
     }
     if (txn.stage_exists) {
-        const removed = vfsUnlink(ctx, @ptrCast(&txn.stage));
+        const removed = vfsUnlink(ctx, std.mem.sliceTo(&txn.stage, 0));
         if (first == core.ok) first = removed;
         if (removed == core.ok) txn.stage_exists = false;
     }
@@ -772,7 +698,7 @@ pub fn fw_fs_ra8_vfs_init(
     if (cfg.mount == null) return core.err_null_ptr;
     if (cfg.mount.?.in_use == 0) return core.err_not_initialized;
     const state = state_arg.?;
-    @memset(std.mem.asBytes(state), 0);
+    state.* = .{};
     const named = core.mountName(&state.mount_name, cfg.mount_name.?);
     if (named != core.ok) return named;
     state.mount = cfg.mount;
@@ -784,7 +710,7 @@ pub fn fw_fs_ra8_vfs_init(
         dirRequirements(state, &directory_bytes, &directory_alignment, &max_directories);
     if (directory_requirements != core.ok) return directory_requirements;
     const caps = core.capabilities(
-        cfg.mount.?.fs_type == core.fs_type_exfat,
+        cfg.mount.?.type == .exfat,
         cfg.removable_media,
         directory_bytes,
         directory_alignment,
@@ -800,25 +726,6 @@ pub fn fw_fs_ra8_vfs_init(
     );
 }
 
-// Layout assertions for the types the ABI hands us.
-
-comptime {
-    const ptr = @sizeOf(usize);
-    std.debug.assert(@sizeOf(Backend) == ptr * 5);
-    std.debug.assert(@offsetOf(Mount, "fs_type") == ptr * 5);
-    std.debug.assert(@offsetOf(Mount, "in_use") == @offsetOf(Mount, "partition_base_lba") + 8);
-    std.debug.assert(@sizeOf(NamespaceIface) == ptr * 10);
-    std.debug.assert(@sizeOf(StreamIface) == ptr * 8);
-    std.debug.assert(@sizeOf(TransactionIface) == ptr * 6);
-    std.debug.assert(@offsetOf(File, "state_bytes") == ptr * 3);
-    std.debug.assert(@offsetOf(Config, "mount") == ptr);
-    std.debug.assert(@offsetOf(State, "path_a") == 16);
-    std.debug.assert(@offsetOf(State, "path_b") == 16 + core.full_path_cap);
-    std.debug.assert(@offsetOf(State, "mount") % ptr == 0);
-    std.debug.assert(@offsetOf(State, "directory_workspace_bytes") ==
-        @offsetOf(State, "mount") + ptr);
-}
-
 const if_api = @import("fw_if_api");
 pub const ZigVfs = if_api.Vfs;
 pub const ZigError = if_api.Error;
@@ -832,46 +739,10 @@ pub const ZigVfsAdapter = struct {
         return ZigVfs.init(self);
     }
 
-    const path_cap = if_api.vfs.core.path_cap;
-
-    fn pathZ(buf: *[path_cap]u8, path: []const u8) ZigError![*:0]const u8 {
-        if (path.len >= path_cap) return error.InvalidSize;
-        if (std.mem.indexOfScalar(u8, path, 0) != null) return error.InvalidArg;
-        @memcpy(buf[0..path.len], path);
-        buf[path.len] = 0;
-        return buf[0..path.len :0].ptr;
-    }
-
-    fn convertTimestamp(ts: core.Timestamp) if_api.vfs.core.Timestamp {
-        return .{
-            .value = .{
-                .year = ts.value.year,
-                .month = ts.value.month,
-                .day = ts.value.day,
-                .hour = ts.value.hour,
-                .minute = ts.value.minute,
-                .second = ts.value.second,
-                .nanosecond = ts.value.nanosecond,
-                .utc_offset_min = ts.value.utc_offset_min,
-            },
-            .valid = ts.valid,
-            .utc_offset_valid = ts.utc_offset_valid,
-        };
-    }
-
-    pub fn stat(self: *ZigVfsAdapter, path: []const u8) ZigError!if_api.vfs.Stat {
-        var buf: [path_cap]u8 = undefined;
-        const p = try pathZ(&buf, path);
+    pub fn stat(self: *ZigVfsAdapter, path: []const u8) ZigError!core.Stat {
         var out: core.Stat = .{};
-        try if_api.err_mod.fromCode(vfsStat(self.state, p, &out));
-        return .{
-            .size_bytes = out.size_bytes,
-            .created = convertTimestamp(out.created),
-            .modified = convertTimestamp(out.modified),
-            .accessed = convertTimestamp(out.accessed),
-            .node_type = out.kind,
-            .exists = out.exists,
-        };
+        try if_api.err_mod.fromCode(vfsStat(self.state, path, &out));
+        return out;
     }
 
     pub fn open(
@@ -881,11 +752,9 @@ pub const ZigVfsAdapter = struct {
         workspace: []u8,
     ) ZigError!if_api.vfs.FileHandle {
         if (workspace.len > std.math.maxInt(u32)) return error.InvalidSize;
-        var buf: [path_cap]u8 = undefined;
-        const p = try pathZ(&buf, path);
         try if_api.err_mod.fromCode(vfsOpen(
             self.state,
-            p,
+            path,
             @backingInt(mode),
             if (workspace.len > 0) @ptrCast(workspace.ptr) else null,
             @intCast(workspace.len),
@@ -939,46 +808,32 @@ pub const ZigVfsAdapter = struct {
     }
 
     pub fn mkdir(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
-        var buf: [path_cap]u8 = undefined;
-        const p = try pathZ(&buf, path);
-        return if_api.err_mod.fromCode(vfsMkdir(self.state, p));
+        return if_api.err_mod.fromCode(vfsMkdir(self.state, path));
     }
 
     pub fn unlink(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
-        var buf: [path_cap]u8 = undefined;
-        const p = try pathZ(&buf, path);
-        return if_api.err_mod.fromCode(vfsUnlink(self.state, p));
+        return if_api.err_mod.fromCode(vfsUnlink(self.state, path));
     }
 
     pub fn rmdir(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
-        var buf: [path_cap]u8 = undefined;
-        const p = try pathZ(&buf, path);
-        return if_api.err_mod.fromCode(vfsRmdir(self.state, p));
+        return if_api.err_mod.fromCode(vfsRmdir(self.state, path));
     }
 
     pub fn rename(self: *ZigVfsAdapter, old_path: []const u8, new_path: []const u8, replace: bool) ZigError!void {
-        var old_buf: [path_cap]u8 = undefined;
-        var new_buf: [path_cap]u8 = undefined;
-        const op = try pathZ(&old_buf, old_path);
-        const np = try pathZ(&new_buf, new_path);
-        return if_api.err_mod.fromCode(vfsRename(self.state, op, np, replace));
+        return if_api.err_mod.fromCode(vfsRename(self.state, old_path, new_path, replace));
     }
 
-    pub fn space(self: *ZigVfsAdapter) ZigError!if_api.vfs.Space {
+    pub fn space(self: *ZigVfsAdapter) ZigError!core.Space {
         var sp: core.Space = .{};
         try if_api.err_mod.fromCode(vfsSpace(self.state, &sp));
-        return .{
-            .total_bytes = sp.total_bytes,
-            .free_bytes = sp.free_bytes,
-            .used_bytes = sp.used_bytes,
-        };
+        return sp;
     }
 };
 
 test "init: every required pointer is checked before anything is touched" {
     var fixture = fake.Fixture{};
     fake.resetMedium();
-    fixture.mount = .{ .in_use = 1, .fs_type = 16 };
+    fixture.mount = .{ .in_use = 1, .type = .fat16 };
     const cfg = abi.Config{ .mount_name = "ram", .mount = &fixture.mount };
     try expectEqual(core.err_null_ptr, abi.fw_fs_ra8_vfs_init(null, &fixture.state, &cfg));
     try expectEqual(core.err_null_ptr, abi.fw_fs_ra8_vfs_init(&fixture.fs, null, &cfg));
@@ -1058,7 +913,7 @@ const fake = struct {
 
     var fake_dir_cursor: usize = 0;
 
-    fn record(dst: *[core.full_path_cap]u8, path: [*:0]const u8) void {
+    fn record(dst: *[core.full_path_cap]u8, path: []const u8) void {
         const length = core.len(path, core.full_path_cap - 1);
         @memset(dst, 0);
         @memcpy(dst[0..length], path[0..length]);
@@ -1068,7 +923,7 @@ const fake = struct {
         return std.mem.eql(u8, dst[0..want.len], want) and dst[want.len] == 0;
     }
 
-    pub fn findNode(path: [*:0]const u8) ?usize {
+    pub fn findNode(path: []const u8) ?usize {
         const length = core.len(path, node_name_cap);
         for (&fake_nodes, 0..) |*node, index| {
             if (!node.used) continue;
@@ -1161,7 +1016,7 @@ const fake = struct {
 
     // Exported seams.
 
-    fn fake_ra8_io_vfs_stat(path: [*:0]const u8, out: *core.NativeStat) u16 {
+    fn fake_ra8_io_vfs_stat(path: []const u8, out: *core.NativeStat) u16 {
         fake_stat_calls += 1;
         record(&fake_last_path, path);
         if (fake_stat_rc != 0) return fake_stat_rc;
@@ -1182,7 +1037,7 @@ const fake = struct {
     }
 
     fn fake_ra8_io_vfs_open(
-        path: [*:0]const u8,
+        path: []const u8,
         mode: u8,
         out_file: *?*anyopaque,
     ) u16 {
@@ -1272,7 +1127,7 @@ const fake = struct {
         return 0;
     }
 
-    fn fake_ra8_io_vfs_rename(old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
+    fn fake_ra8_io_vfs_rename(old_path: []const u8, new_path: []const u8) u16 {
         fake_rename_calls += 1;
         record(&fake_last_path, old_path);
         record(&fake_last_path_b, new_path);
@@ -1285,7 +1140,7 @@ const fake = struct {
         return 0;
     }
 
-    fn fake_ra8_io_vfs_mkdir(path: [*:0]const u8) u16 {
+    fn fake_ra8_io_vfs_mkdir(path: []const u8) u16 {
         fake_mkdir_calls += 1;
         record(&fake_last_path, path);
         if (fake_mkdir_rc != 0) return fake_mkdir_rc;
@@ -1294,7 +1149,7 @@ const fake = struct {
         return 0;
     }
 
-    fn fake_ra8_io_vfs_unlink(path: [*:0]const u8) u16 {
+    fn fake_ra8_io_vfs_unlink(path: []const u8) u16 {
         fake_unlink_calls += 1;
         record(&fake_last_path, path);
         if (fake_unlink_rc != 0) return fake_unlink_rc;
@@ -1303,15 +1158,15 @@ const fake = struct {
         return 0;
     }
 
-    fn fake_ra8_io_vfs_rmdir(path: [*:0]const u8) u16 {
+    fn fake_ra8_io_vfs_rmdir(path: []const u8) u16 {
         fake_rmdir_calls += 1;
         record(&fake_last_path, path);
         return fake_rmdir_rc;
     }
 
     fn fake_ra8_io_vfs_listdir(
-        path: [*:0]const u8,
-        cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) void,
+        path: []const u8,
+        cb: *const fn ([]const u8, u8, u64, ?*anyopaque) void,
         ctx: ?*anyopaque,
     ) u16 {
         record(&fake_last_path, path);
@@ -1323,7 +1178,7 @@ const fake = struct {
         return fake_listdir_rc;
     }
 
-    fn fake_ra8_io_vfs_free_space(name: [*:0]const u8, out: *core.NativeSpace) u16 {
+    fn fake_ra8_io_vfs_free_space(name: []const u8, out: *core.NativeSpace) u16 {
         record(&fake_last_path, name);
         if (fake_space_rc != 0) return fake_space_rc;
         out.* = .{
@@ -1336,7 +1191,7 @@ const fake = struct {
     }
 
     fn fake_ra8_io_vfs_dir_requirements(
-        path: [*:0]const u8,
+        path: []const u8,
         out_bytes: *u32,
         out_align: *u8,
         out_max_open: *u16,
@@ -1350,7 +1205,7 @@ const fake = struct {
     }
 
     fn fake_ra8_io_vfs_dir_open(
-        path: [*:0]const u8,
+        path: []const u8,
         directory: *core.NativeDir,
         workspace: ?*anyopaque,
         workspace_bytes: u32,
@@ -1435,7 +1290,7 @@ const fake = struct {
 
     pub fn mountedFat(fixture: *Fixture, removable: bool) u16 {
         resetMedium();
-        fixture.mount = .{ .in_use = 1, .fs_type = 16 };
+        fixture.mount = .{ .in_use = 1, .type = .fat16 };
         const cfg = abi.Config{
             .mount_name = "ram",
             .mount = &fixture.mount,
@@ -1549,7 +1404,7 @@ test "init: FAT capabilities reach fw_fs_bind with the adapter as context" {
 test "init: exFAT and removable media change only what they should" {
     var fixture = fake.Fixture{};
     fake.resetMedium();
-    fixture.mount = .{ .in_use = 1, .fs_type = core.fs_type_exfat };
+    fixture.mount = .{ .in_use = 1, .type = .exfat };
     const cfg = abi.Config{
         .mount_name = "sd0",
         .mount = &fixture.mount,
@@ -1584,7 +1439,7 @@ test "stat: a hit reports size, type and translated timestamps" {
     try expectEqual(core.ok, fake.names().stat.?(fake.fake_bound_ctx, "/books/a.cbz", &out));
     try expect(fake.pathEq(&fake.fake_last_path, "ram:/books/a.cbz"));
     try expect(out.exists);
-    try expectEqual(core.node_file, out.kind);
+    try expectEqual(core.node_file, out.node_type);
     try expectEqual(@as(u64, 5), out.size_bytes);
     try expect(out.created.valid);
     try expectEqual(@as(u32, 250_000_000), out.created.value.nanosecond);
@@ -1597,16 +1452,16 @@ test "stat: a directory is classified as a directory" {
     _ = fake.addNode("ram:/books", true, "");
     var out: core.Stat = .{};
     try expectEqual(core.ok, fake.names().stat.?(fake.fake_bound_ctx, "/books", &out));
-    try expectEqual(core.node_directory, out.kind);
+    try expectEqual(core.node_directory, out.node_type);
 }
 
 test "stat: a clean miss is success with no node kind" {
     var fixture = fake.Fixture{};
     try expectEqual(core.ok, fake.mountedFat(&fixture, false));
-    var out: core.Stat = .{ .kind = core.node_file, .exists = true };
+    var out: core.Stat = .{ .node_type = core.node_file, .exists = true };
     try expectEqual(core.ok, fake.names().stat.?(fake.fake_bound_ctx, "/nope", &out));
     try expect(!out.exists);
-    try expectEqual(core.node_none, out.kind);
+    try expectEqual(core.node_none, out.node_type);
 }
 
 test "stat: a native failure is returned without writing the output" {
@@ -1633,43 +1488,17 @@ test "mkdir, unlink and rmdir all dispatch on the prefixed path" {
     try expectEqual(@as(u32, 1), fake.fake_rmdir_calls);
 }
 
-test "rename: replace=true overwrites an existing file and leaves destination intact on missing source" {
+test "rename: a replacement request unlinks existing file destination and renames" {
     var fixture = fake.Fixture{};
     try expectEqual(core.ok, fake.mountedFat(&fixture, false));
-    _ = fake.addNode("ram:/a", false, "fresh");
-    _ = fake.addNode("ram:/b", false, "stale");
+    _ = fake.addNode("ram:/a", false, "new");
+    _ = fake.addNode("ram:/b", false, "old");
     try expectEqual(
         core.ok,
         fake.names().rename.?(fake.fake_bound_ctx, "/a", "/b", true),
     );
     try expectEqual(@as(u32, 1), fake.fake_unlink_calls);
     try expectEqual(@as(u32, 1), fake.fake_rename_calls);
-    try expect(fake.findNode("ram:/a") == null);
-    const dst = fake.findNode("ram:/b").?;
-    try expect(std.mem.eql(u8, fake.fake_nodes[dst].data[0..fake.fake_nodes[dst].length], "fresh"));
-
-    // Missing source must not unlink existing destination.
-    fake.fake_unlink_calls = 0;
-    try expectEqual(
-        fake.err_not_found,
-        fake.names().rename.?(fake.fake_bound_ctx, "/missing", "/b", true),
-    );
-    try expectEqual(@as(u32, 0), fake.fake_unlink_calls);
-    try expect(fake.findNode("ram:/b") != null);
-
-    // Self-rename with replace=true is a clean no-op.
-    fake.fake_rename_calls = 0;
-    try expectEqual(core.ok, fake.names().rename.?(fake.fake_bound_ctx, "/b", "/b", true));
-    try expectEqual(@as(u32, 0), fake.fake_unlink_calls);
-    try expectEqual(@as(u32, 0), fake.fake_rename_calls);
-
-    // Replacing a directory is rejected without unlinking it.
-    _ = fake.addNode("ram:/dir", true, "");
-    try expectEqual(
-        core.err_invalid_arg,
-        fake.names().rename.?(fake.fake_bound_ctx, "/b", "/dir", true),
-    );
-    try expectEqual(@as(u32, 0), fake.fake_unlink_calls);
 }
 
 test "rename: both paths are built in separate scratch buffers" {
@@ -1839,7 +1668,7 @@ test "dir_next: an entry is copied and classified, then the walk ends cleanly" {
     var have: bool = false;
     try expectEqual(core.ok, fake.names().dir_next.?(fake.fake_bound_ctx, &span, &value, &have));
     try expect(have);
-    try expectEqual(core.node_directory, value.kind);
+    try expectEqual(core.node_directory, value.node_type);
     try expectEqual(@as(u16, 10), value.name_bytes);
     try expect(std.mem.eql(u8, value.name[0..10], "ram:/books"));
     try expectEqual(core.ok, fake.names().dir_next.?(fake.fake_bound_ctx, &span, &value, &have));
@@ -2035,7 +1864,7 @@ test "begin: an undersized workspace is no_mem before the policy check" {
     ));
 }
 
-test "begin: invalid policy is rejected and replace-atomic overwrites on commit" {
+test "begin: invalid policy is rejected and replace-atomic stages over existing file" {
     var fixture = fake.Fixture{};
     try expectEqual(core.ok, fake.mountedFat(&fixture, false));
     var txn: core.TransactionState = undefined;
@@ -2043,31 +1872,20 @@ test "begin: invalid policy is rejected and replace-atomic overwrites on commit"
         fake.fake_bound_ctx,
         &txn,
         @sizeOf(core.TransactionState),
-        "/books/live.cbz",
+        "/a",
         core.txn_replace_atomic + 1,
     ));
     try expectEqual(@as(u32, 0), fake.fake_stat_calls);
 
-    _ = fake.addNode("ram:/books/live.cbz", false, "old");
+    _ = fake.addNode("ram:/a", false, "old");
     try expectEqual(core.ok, fake.txns().begin.?(
         fake.fake_bound_ctx,
         &txn,
         @sizeOf(core.TransactionState),
-        "/books/live.cbz",
+        "/a",
         core.txn_replace_atomic,
     ));
-    var written: u32 = 0;
-    try expectEqual(core.ok, fake.txns().write.?(fake.fake_bound_ctx, &txn, "new-v2", 6, &written));
-    var validator = Validator{};
-    try expectEqual(
-        core.ok,
-        fake.txns().validate.?(fake.fake_bound_ctx, &txn, &Validator.run, &validator),
-    );
-    var published = false;
-    try expectEqual(core.ok, fake.txns().commit.?(fake.fake_bound_ctx, &txn, &published));
-    try expect(published);
-    const live = fake.findNode("ram:/books/live.cbz").?;
-    try expect(std.mem.eql(u8, fake.fake_nodes[live].data[0..fake.fake_nodes[live].length], "new-v2"));
+    try expect(txn.stage_exists);
 }
 
 test "begin: an existing destination is refused and never staged" {

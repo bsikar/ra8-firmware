@@ -18,9 +18,9 @@ const mode_i2c: u8 = 1;
 const channel_count = 1;
 
 /// `ra8_i3c_cfg_t`.
-pub const Cfg = extern struct { mode: u8, bus_hz: u32, pclka_hz: u32 };
+pub const Cfg = extern struct { mode: u8 = 0, bus_hz: u32 = 0, pclka_hz: u32 = 0 };
 /// `ra8_i3c_i2c_cfg_t`.
-const I2cCfg = extern struct { bus_hz: u32, pclka_hz: u32 };
+const I2cCfg = @import("../internal/i3c_i2c.zig").Cfg;
 /// `ra8_i3c_chan_state_t`.
 const Chan = extern struct { initialized: bool = false, mode: u8 = 0 };
 /// `ra8_i3c_event_fn_t`.
@@ -35,16 +35,8 @@ inline fn ra8_i3c_chan_ptr() *[channel_count]Chan {
 var handler_fn: ?EventFn = null;
 var handler_ctx: ?*anyopaque = null;
 
-inline fn ra8_i3c_i2c_init(_p0: u8, _p1: *const I2cCfg) u16 {
-    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_i3c_i2c_deinit(_p0: u8) u16 {
-    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_deinit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
+const ra8_i3c_i2c_init = @import("../i3c_i2c.zig").ra8_i3c_i2c_init;
+const ra8_i3c_i2c_deinit = @import("../i3c_i2c.zig").ra8_i3c_i2c_deinit;
 const ra8_i3c_i2c_get_errors = @import("i3c_i2c_control.zig").ra8_i3c_i2c_get_errors;
 const ra8_i3c_i2c_clear_errors = @import("i3c_i2c_control.zig").ra8_i3c_i2c_clear_errors;
 

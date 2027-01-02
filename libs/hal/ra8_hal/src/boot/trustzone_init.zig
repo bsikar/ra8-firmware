@@ -11,13 +11,13 @@ const ra8_hal = @import("ra8_hal");
 
 pub fn trustzoneInitWithConfig(sar_cfg: *const ra8_hal.tz_sar.Config) u16 {
     if (!boot_options.trust_zone) return 0;
-    const sau_rc = ra8_hal.abi.ra8_sau_apply_boot_map();
+    const sau_rc = ra8_hal.sau.applyBootMap();
     if (sau_rc != 0) return sau_rc;
     return ra8_hal.tz_sar.apply(sar_cfg);
 }
 
 pub fn trustzoneInit() void {
     if (!boot_options.trust_zone) return;
-    _ = ra8_hal.abi.ra8_sau_apply_boot_map();
+    _ = ra8_hal.sau.applyBootMap();
     _ = ra8_hal.tz_sar.applyBootConfig();
 }

@@ -31,7 +31,7 @@ fn mountFixture() !?*c.Ra8FsMount {
     return h;
 }
 
-fn writeSmall(h: ?*c.Ra8FsMount, path: ?[*:0]const u8) !void {
+fn writeSmall(h: ?*c.Ra8FsMount, path: ?[]const u8) !void {
     const buf: [dcov_payload]u8 = @splat(dcov_seed);
     try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, path, &buf, buf.len));
 }
@@ -218,7 +218,7 @@ test "exfat dirs cov: a directory grows past one cluster via mkdir" {
     for (0..total) |i| {
         var path_buf: [dcov_path_cap]u8 = undefined;
         const path = try std.fmt.bufPrint(&path_buf, "/FULL/D{d}\x00", .{i});
-        try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, @ptrCast(path.ptr)));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, path));
     }
 
     var counted: mut_util.MutListCtx = .{};

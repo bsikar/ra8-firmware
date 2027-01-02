@@ -59,7 +59,7 @@ fn stubIpcIrqCb(ctx: ?*anyopaque, channel: u8, event_id: ht.Ra8IpcIrqEventId) vo
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_isr_init();
+    _ = hal.isr.init();
     ipc_cb_count = 0;
     ipc_cb_last_channel = ipc_ch_unset;
     ipc_cb_last_event_mask = 0;
@@ -74,8 +74,8 @@ fn prep() void {
     for (&ring_slots) |*slot| {
         slot.* = 0;
     }
-    _ = hal.direct.ra8_ipc_attach_handler(null, null);
-    _ = hal.direct.ra8_ipc_attach_nmi_handler(null, null);
+    _ = hal.ipc.attachHandler(null, null);
+    _ = hal.ipc.attachNmiHandler(null, null);
 }
 
 fn makeCfg(channel: u8) ht.Ra8IpcConfig {
@@ -102,107 +102,107 @@ fn makeRing() ht.Ra8IpcRing {
 test "ipc ring init + predicates" {
     prep();
     var r = makeRing();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringInit(&r));
     var empty: bool = false;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_is_empty(&r, &empty));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringIsEmpty(&r, &empty));
     try std.testing.expect(empty);
     var full: bool = true;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_is_full(&r, &full));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringIsFull(&r, &full));
     try std.testing.expect(!full);
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_init(null));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_is_empty(null, &empty));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_is_empty(&r, null));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_is_full(null, &full));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_is_full(&r, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringInit(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringIsEmpty(null, &empty));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringIsEmpty(&r, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringIsFull(null, &full));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringIsFull(&r, null));
 }
 
 test "ipc ring init bad params" {
     prep();
     var r = makeRing();
     r.slots = null;
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringInit(&r));
 
     r = makeRing();
     r.head = null;
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringInit(&r));
 
     r = makeRing();
     r.tail = null;
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringInit(&r));
 
     r = makeRing();
     r.capacity = 0;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.ringInit(&r));
 
     r = makeRing();
     r.capacity = 3;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.ringInit(&r));
 
     r = makeRing();
     r.channel = ra8_ipc_test_ch_bad;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.ringInit(&r));
 
     r = makeRing();
     r.sem_id = ra8_ipc_test_sem_bad;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.ringInit(&r));
 
     r = makeRing();
     r.notify_id = @as(ht.Ra8IpcIrqEventId, soc.ipc.ra8_ipc_irq_event_count);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.ringInit(&r));
 }
 
 test "ipc ring produce/consume" {
     prep();
     var r = makeRing();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringInit(&r));
 
     var got: u32 = ipc_ring_lit_xff;
-    try std.testing.expectEqual(fw_core.err.no_data, hal.direct.ra8_ipc_ring_consume(&r, &got));
+    try std.testing.expectEqual(fw_core.err.no_data, hal.ipc.ringConsume(&r, &got));
     try std.testing.expectEqual(@as(u32, 0xFF), got);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_produce(&r, ra8_ipc_test_msg_a));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_produce(&r, ra8_ipc_test_msg_b));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_consume(&r, &got));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringProduce(&r, ra8_ipc_test_msg_a));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringProduce(&r, ra8_ipc_test_msg_b));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringConsume(&r, &got));
     try std.testing.expectEqual(ra8_ipc_test_msg_a, got);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_consume(&r, &got));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringConsume(&r, &got));
     try std.testing.expectEqual(ra8_ipc_test_msg_b, got);
 }
 
 test "ipc ring full -> busy" {
     prep();
     var r = makeRing();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_init(&r));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringInit(&r));
     for (0..ra8_ipc_test_ring_cap) |i| {
-        try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_produce(&r, ra8_ipc_test_msg_a + @as(u32, @intCast(i))));
+        try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringProduce(&r, ra8_ipc_test_msg_a + @as(u32, @intCast(i))));
     }
     var full: bool = false;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_ring_is_full(&r, &full));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.ringIsFull(&r, &full));
     try std.testing.expect(full);
-    try std.testing.expectEqual(fw_core.err.busy, hal.direct.ra8_ipc_ring_produce(&r, 0xFF));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_produce(null, 0));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_consume(null, null));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_ring_consume(&r, null));
+    try std.testing.expectEqual(fw_core.err.busy, hal.ipc.ringProduce(&r, 0xFF));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringProduce(null, 0));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringConsume(null, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.ringConsume(&r, null));
 }
 
 test "ipc send through channel_for_send (happy)" {
     prep();
     var send_ch: u8 = @intCast(ipc_ring_lit_xff);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, 0, &send_ch));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, 0, &send_ch));
     try std.testing.expect(send_ch < ra8_ipc_test_ch_bad);
 
     const cfg = makeCfg(send_ch);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_init(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_send_message(send_ch, ra8_ipc_test_msg_c));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.initRaw(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.sendMessage(send_ch, ra8_ipc_test_msg_c));
 }
 
 test "ipc recv through channel_for_recv (happy)" {
     prep();
     var recv_ch: u8 = @intCast(ipc_ring_lit_xff);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_channel_for_recv(soc.ipc.ra8_ipc_core_cpu0, 0, &recv_ch));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.channelForRecvRaw(soc.ipc.ra8_ipc_core_cpu0, 0, &recv_ch));
     try std.testing.expect(recv_ch < ra8_ipc_test_ch_bad);
 
     const cfg = makeCfg(recv_ch);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.initRaw(&cfg));
 
     const reg = soc.ipc.ra8_ipc_channel(recv_ch);
     try std.testing.expect(reg != null);
@@ -210,18 +210,18 @@ test "ipc recv through channel_for_recv (happy)" {
     reg.?.*.RXD = ra8_ipc_test_msg_a;
 
     var got: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_recv_message(recv_ch, &got));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.recvMessageRaw(recv_ch, &got));
     try std.testing.expectEqual(ra8_ipc_test_msg_a, got);
 }
 
 test "ipc attach recv handler -> dispatch" {
     prep();
     const cfg = makeCfg(ra8_ipc_test_ch_first);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.initRaw(&cfg));
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_ipc_attach_event_handler(
+        hal.ipc.attachEventHandler(
             ra8_ipc_test_ch_first,
             ht.ra8_ipc_irq_event_0,
             stubIpcIrqCb,
@@ -231,7 +231,7 @@ test "ipc attach recv handler -> dispatch" {
     const reg = soc.ipc.ra8_ipc_channel(ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
     reg.?.*.STA = soc.ipc.ra8_ipc_sta_mask_irq0;
-    hal.direct.ra8_ipc_dispatch(ra8_ipc_test_ch_first);
+    hal.ipc.dispatch(ra8_ipc_test_ch_first);
     try std.testing.expect(ipc_irq_cb_count >= 1);
     try std.testing.expectEqual(ra8_ipc_test_ch_first, ipc_irq_cb_last_channel);
     try std.testing.expectEqual(@as(u8, ht.ra8_ipc_irq_event_0), ipc_irq_cb_last_event);
@@ -239,55 +239,55 @@ test "ipc attach recv handler -> dispatch" {
 
 test "ipc NULL-arg sweep" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_init(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.initRaw(null));
 
     var out_ch: u8 = 0;
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, 0, null));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_channel_for_recv(soc.ipc.ra8_ipc_core_cpu1, 0, null));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, 0, &out_ch));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, 0, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.channelForRecvRaw(soc.ipc.ra8_ipc_core_cpu1, 0, null));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, 0, &out_ch));
 
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_recv_message(ra8_ipc_test_ch_first, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.recvMessageRaw(ra8_ipc_test_ch_first, null));
 
     var written: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_send_burst(ra8_ipc_test_ch_first, null, 1, &written));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_get_status(ra8_ipc_test_ch_first, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.sendBurstRaw(ra8_ipc_test_ch_first, null, 1, &written));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.getStatusRaw(ra8_ipc_test_ch_first, null));
 }
 
 test "ipc channel out-of-range sweep" {
     prep();
 
     const bad_cfg = makeCfg(ra8_ipc_test_ch_bad);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_init(&bad_cfg));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_deinit(ra8_ipc_test_ch_way));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_reset_fifo(ra8_ipc_test_ch_bad));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_send_message(ra8_ipc_test_ch_bad, ra8_ipc_test_msg_a));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.initRaw(&bad_cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.deinit(ra8_ipc_test_ch_way));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.resetFifo(ra8_ipc_test_ch_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.sendMessage(ra8_ipc_test_ch_bad, ra8_ipc_test_msg_a));
     var got: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_recv_message(ra8_ipc_test_ch_bad, &got));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_clear_errors(ra8_ipc_test_ch_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.recvMessageRaw(ra8_ipc_test_ch_bad, &got));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.clearErrors(ra8_ipc_test_ch_bad));
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_ipc_attach_event_handler(ra8_ipc_test_ch_bad, ht.ra8_ipc_irq_event_0, stubIpcIrqCb, null),
+        hal.ipc.attachEventHandler(ra8_ipc_test_ch_bad, ht.ra8_ipc_irq_event_0, stubIpcIrqCb, null),
     );
 }
 
 test "ipc mailbox full rejection" {
     prep();
     const cfg = makeCfg(ra8_ipc_test_ch_first);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.initRaw(&cfg));
 
     const reg = soc.ipc.ra8_ipc_channel(ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
     reg.?.*.STA = soc.ipc.ra8_ipc_sta_mask_full;
-    try std.testing.expectEqual(fw_core.err.busy, hal.direct.ra8_ipc_send_message(ra8_ipc_test_ch_first, ra8_ipc_test_msg_b));
+    try std.testing.expectEqual(fw_core.err.busy, hal.ipc.sendMessage(ra8_ipc_test_ch_first, ra8_ipc_test_msg_b));
 }
 
 test "ipc mailbox empty rejection" {
     prep();
     const cfg = makeCfg(ra8_ipc_test_ch_first);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.initRaw(&cfg));
 
     var got: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.no_data, hal.direct.ra8_ipc_recv_message(ra8_ipc_test_ch_first, &got));
+    try std.testing.expectEqual(fw_core.err.no_data, hal.ipc.recvMessageRaw(ra8_ipc_test_ch_first, &got));
 }
 
 test "ipc MC/DC: can_access + dispatch 2-cond decisions" {
@@ -302,27 +302,27 @@ test "ipc MC/DC: can_access + dispatch 2-cond decisions" {
         .world = ht.ra8_ipc_world_non_secure,
         .access = ht.ra8_ipc_access_unprivileged,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_can_access(ra8_ipc_test_ch_mid, &want_v1, &ok));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.canAccess(ra8_ipc_test_ch_mid, &want_v1, &ok));
     try std.testing.expect(ok);
 
     const want_v2: ht.Ra8IpcAttr = .{
         .world = ht.ra8_ipc_world_secure,
         .access = ht.ra8_ipc_access_unprivileged,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_can_access(ra8_ipc_test_ch_mid, &want_v2, &ok));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.canAccess(ra8_ipc_test_ch_mid, &want_v2, &ok));
     try std.testing.expect(!ok);
 
     const want_v3: ht.Ra8IpcAttr = .{
         .world = ht.ra8_ipc_world_non_secure,
         .access = ht.ra8_ipc_access_privileged,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_can_access(ra8_ipc_test_ch_mid, &want_v3, &ok));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.canAccess(ra8_ipc_test_ch_mid, &want_v3, &ok));
     try std.testing.expect(!ok);
 
     prep();
     const cfg = makeCfg(ra8_ipc_test_ch_first);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_init(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_attach_handler(stubIpcCb, null));
-    hal.direct.ra8_ipc_dispatch(ra8_ipc_test_ch_first);
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.initRaw(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.attachHandler(stubIpcCb, null));
+    hal.ipc.dispatch(ra8_ipc_test_ch_first);
     try std.testing.expectEqual(@as(u32, 0), ipc_cb_count);
 }

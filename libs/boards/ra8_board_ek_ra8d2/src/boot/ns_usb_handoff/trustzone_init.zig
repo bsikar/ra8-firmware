@@ -11,7 +11,7 @@
 
 const boot_options = @import("boot_options");
 const fw_core = @import("fw_core");
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const ra8_board = @import("ra8_board");
 const tz_boot = @import("ra8_tz_secure_boot");
 
@@ -56,16 +56,16 @@ fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: *u32) ErrCode {
     return tz_boot.abi.ra8_tz_psar_set_ns(psar_addr, ns_mask, out_seen);
 }
 fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) ErrCode {
-    return hal_abi.ra8_pfs_route_peripheral(pin, psel, owner);
+    return hal_abi.gpio.pfsRoutePeripheral(pin, psel, owner);
 }
 fn ra8_gpio_output_init(pin: u16, init_level: u8) ErrCode {
-    return hal_abi.ra8_gpio_output_init(pin, init_level);
+    return hal_abi.gpio.outputInit(pin, init_level);
 }
 fn ra8_pin_validator_reset() void {
     fw_core.pin_validator.reset();
 }
 fn ra8_cgc_usbhs_pll_enable() ErrCode {
-    return hal_abi.ra8_cgc_usbhs_pll_enable();
+    return hal_abi.cgc.usbhsPllEnable();
 }
 fn ra8_board_io_expander_set_usbhs_host_mode() ErrCode {
     return ra8_board.io_expander.setUsbhsHostMode();

@@ -28,7 +28,7 @@ const ra8_board_uart_console_init = board.console.init;
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_on = board.leds.on;
 const ra8_board_led_toggle = board.leds.toggle;
-const ra8_spi_xfer8 = hal.abi.ra8_spi_xfer8;
+const ra8_spi_xfer8 = hal.spi.xfer8;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 
@@ -53,7 +53,7 @@ fn setupOrHalt() void {
         .lsb_first = false,
         .loopback = true,
     };
-    if (hal.abi.ra8_spi_init(spi_demo_spi_channel, @ptrCast(@alignCast(&spi_cfg))) != ra8_ok) panicHalt();
+    if (hal.spi.init(spi_demo_spi_channel, @ptrCast(@alignCast(&spi_cfg))) != ra8_ok) panicHalt();
     if (ra8_board_led_init(ra8_board_led1) != ra8_ok) panicHalt();
     if (ra8_board_led_init(ra8_board_led2) != ra8_ok) panicHalt();
 }

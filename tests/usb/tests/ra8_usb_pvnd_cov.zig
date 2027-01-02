@@ -33,37 +33,37 @@ fn testSetupCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_pvnd_close();
+    _ = hal.mstp.init();
+    _ = hal.usb.pvndClose();
     setup_cb_calls = 0;
     setup_cb_return_code = fw_err.ok;
 }
 
 test "ra8_usb_pvnd_set_descriptors: NULL / zero-len / store" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pvnd_set_descriptors(null, test_desc_len));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pvnd_set_descriptors(&sample_desc, 0));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pvndSetDescriptors(null, test_desc_len));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pvndSetDescriptors(&sample_desc, 0));
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_pvnd_set_descriptors(&sample_desc, @intCast(sample_desc.len)),
+        hal.usb.pvndSetDescriptors(&sample_desc, @intCast(sample_desc.len)),
     );
 }
 
 test "ra8_usb_pvnd_recv reports no_data and zeroes got_len on empty pipe" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
 
     var buf: [test_recv_capacity]u8 = @splat(0);
     var got: u16 = t_got_unset;
-    try std.testing.expectEqual(fw_err.no_data, hal.abi.ra8_usb_pvnd_recv(&buf, test_recv_capacity, &got));
+    try std.testing.expectEqual(fw_err.no_data, hal.usb.pvndRecv(&buf, test_recv_capacity, &got));
     try std.testing.expectEqual(@as(u16, 0), got);
 }
 
 test "ra8_usb_pvnd_recv drains a staged bank and reports the byte count" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
 
     const reg = soc.usb.ra8_usb_fs();
     reg.*.BRDYSTS = test_pipe1_brdy_bit;
@@ -71,14 +71,14 @@ test "ra8_usb_pvnd_recv drains a staged bank and reports the byte count" {
 
     var buf: [test_recv_capacity]u8 = @splat(0);
     var got: u16 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_recv(&buf, test_recv_capacity, &got));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndRecv(&buf, test_recv_capacity, &got));
     try std.testing.expectEqual(test_recv_avail, got);
 }
 
 test "ra8_usb_pvnd_handle_setup stalls EP0 when the vendor callback fails" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_attach_setup_handler(&testSetupCb, null));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndAttachSetupHandler(&testSetupCb, null));
 
     setup_cb_return_code = fw_err.timeout;
     var setup: hal.usb.Setup = .{};
@@ -88,7 +88,7 @@ test "ra8_usb_pvnd_handle_setup stalls EP0 when the vendor callback fails" {
     setup.w_index = 0;
     setup.w_length = 0;
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndHandleSetup(&setup));
     try std.testing.expectEqual(@as(i32, 1), setup_cb_calls);
 }
 
@@ -97,8 +97,8 @@ test "ra8_usb_pvnd_init maps a device-init failure to hw_init_failed" {
 
     var i: u16 = 0;
     while (i < test_mstp_saturate) : (i += 1) {
-        _ = hal.abi.ra8_mstp_enable(soc.mstp.ra8_mstp_usbfs);
+        _ = hal.mstp.enable(soc.mstp.ra8_mstp_usbfs);
     }
 
-    try std.testing.expectEqual(fw_err.hw_init_failed, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.hw_init_failed, hal.usb.pvndInit(hal.usb.speed_fs));
 }

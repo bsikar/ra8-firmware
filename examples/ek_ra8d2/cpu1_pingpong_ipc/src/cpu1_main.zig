@@ -72,7 +72,7 @@ const sau_cfg = Ra8SauCfg{
 };
 
 fn cpu1SauInit() void {
-    if (hal.abi.ra8_sau_configure(&sau_cfg) != core.err.ok) {
+    if (hal.sau.configure(&sau_cfg) != core.err.ok) {
         return;
     }
     write32(probe_sau_addr, probe_sau_val);

@@ -72,18 +72,8 @@ pub const epaper = struct {
 
     pub const Area = geom.Area;
     pub const Waveform = geom.Waveform;
-    pub const BusOps = extern struct {
-        xfer8: ?*const anyopaque = null,
-        ctx: ?*anyopaque = null,
-    };
-    pub const Cfg = extern struct {
-        bus: BusOps = .{},
-        waveform: Waveform = .{ .init = 0, .du = 0, .gc16 = 0, .a2 = 0 },
-        reset_pin: u16 = 0,
-        busy_pin: u16 = 0,
-        panel_width: u16 = 0,
-        panel_height: u16 = 0,
-    };
+    pub const BusOps = geom.BusOps;
+    pub const Cfg = geom.Cfg;
     pub const DevInfo = devinfo.DevInfo;
     pub const InfoHead = geom.InfoHead;
 
@@ -188,6 +178,9 @@ pub const sdcard = struct {
 
 pub const ether_phy = struct {
     pub const internal = @import("internal/ether_phy.zig");
+    const unit = @import("ether_phy.zig");
+    pub const Link = internal.Link;
+    pub const Cfg = internal.Cfg;
 
     pub const ra8_ether_phy_open = abi.ra8_ether_phy_open;
     pub const ra8_ether_phy_close = abi.ra8_ether_phy_close;

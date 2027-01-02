@@ -237,7 +237,7 @@ fn runPageTurns(mb: *volatile Erm33Mailbox, base: [*]const u8) void {
         }
         mb.turn_req = turn;
         asm volatile ("dsb" ::: .{ .memory = true });
-        _ = hal.abi.ra8_ipc_send_event(cpu1_ipc_wake_channel, ra8_ipc_irq_event_0);
+        _ = hal.ipc.sendEvent(cpu1_ipc_wake_channel, ra8_ipc_irq_event_0);
         var wait: u32 = 0;
         while (wait < m33_ack_budget) : (wait += 1) {
             if (mb.turn_ack >= turn) break;

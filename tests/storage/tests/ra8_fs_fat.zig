@@ -49,7 +49,7 @@ fn buildFat16Volume() ![]u8 {
     return buf;
 }
 
-fn listdirCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn listdirCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;

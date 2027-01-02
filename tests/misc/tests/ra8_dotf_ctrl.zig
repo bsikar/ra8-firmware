@@ -53,7 +53,7 @@ fn dotfRegs(channel: u8) ?*volatile soc.dotf.Ra8DotfRegs {
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     cb_count = 0;
     cb_last_ch = 0;
 }

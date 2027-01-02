@@ -44,3 +44,7 @@ pub const frameDropSet = unit.ra8_ceu_frame_drop_set;
 pub const dmaPump = unit.ra8_ceu_dma_pump;
 pub const setDmaBuffer = unit.ra8_ceu_set_dma_buffer;
 pub const captureStart = unit.ra8_ceu_capture_start;
+
+pub const exitStop = @import("../direct/exit_stop.zig").ra8_ceu_exit_stop;
+
+pub const captureStop = @import("../ceu.zig").ra8_ceu_capture_disarm;

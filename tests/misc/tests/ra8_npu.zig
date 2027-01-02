@@ -55,9 +55,9 @@ fn npuFillJob(job: *npu.Ra8NpuJob) void {
 }
 
 fn npuPrep() !void {
-    _ = hal.abi.ra8_npu_deinit();
+    _ = hal.npu.deinit();
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_init());
+    try std.testing.expectEqual(err.ok, hal.npu.init());
 }
 
 fn npuAssertRegion(idx: npu.Ra8NpuRegionIdx, base: u64) !void {
@@ -155,27 +155,27 @@ test "npu rejects ops before init" {
     var id: u32 = 0;
     var done = false;
 
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_run());
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_read_id(&id));
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_read_config(&id));
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_read_prot(&id));
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_read_qread(&id));
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_poll(&done));
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_irq_arm());
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_wait_irq());
+    try std.testing.expectEqual(err.not_initialized, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.not_initialized, hal.npu.run());
+    try std.testing.expectEqual(err.not_initialized, hal.npu.readId(&id));
+    try std.testing.expectEqual(err.not_initialized, hal.npu.readConfig(&id));
+    try std.testing.expectEqual(err.not_initialized, hal.npu.readProt(&id));
+    try std.testing.expectEqual(err.not_initialized, hal.npu.readQread(&id));
+    try std.testing.expectEqual(err.not_initialized, hal.npu.poll(&done));
+    try std.testing.expectEqual(err.not_initialized, hal.npu.irqArm());
+    try std.testing.expectEqual(err.not_initialized, hal.npu.waitIrq());
 }
 
 test "npu init ungates + id/config/prot/qread readable" {
     try npuPrep();
 
     var id: u32 = t_id_unset;
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_read_id(null));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_read_config(null));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_read_prot(null));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_read_qread(null));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.readId(null));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.readConfig(null));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.readProt(null));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.readQread(null));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_read_id(&id));
+    try std.testing.expectEqual(err.ok, hal.npu.readId(&id));
     try std.testing.expectEqual(@as(u32, 0), id);
 
     var cfg: u32 = t_id_unset;
@@ -184,33 +184,33 @@ test "npu init ungates + id/config/prot/qread readable" {
     npu.ra8_npu_reg(npu.ra8_npu_off_config).* = test_npu_cfg_u55_256;
     npu.ra8_npu_reg(npu.ra8_npu_off_prot).* = test_npu_prot_sample;
     npu.ra8_npu_reg(npu.ra8_npu_off_qread).* = test_npu_qread_sample;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_read_config(&cfg));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_read_prot(&prot));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_read_qread(&qread));
+    try std.testing.expectEqual(err.ok, hal.npu.readConfig(&cfg));
+    try std.testing.expectEqual(err.ok, hal.npu.readProt(&prot));
+    try std.testing.expectEqual(err.ok, hal.npu.readQread(&qread));
     try std.testing.expectEqual(test_npu_cfg_u55_256, cfg);
     try std.testing.expectEqual(test_npu_prot_sample, prot);
     try std.testing.expectEqual(test_npu_qread_sample, qread);
 }
 
 test "npu init/deinit propagate MSTP read-back timeout" {
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_deinit());
+    try std.testing.expectEqual(err.ok, hal.npu.deinit());
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
 
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&npu.ra8_mstp().*.MSTPCRA));
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_npu_init());
+    try std.testing.expectEqual(err.hw_timeout, hal.npu.init());
     var id: u32 = t_id_unset;
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_read_id(&id));
+    try std.testing.expectEqual(err.not_initialized, hal.npu.readId(&id));
 
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_init());
+    try std.testing.expectEqual(err.ok, hal.npu.init());
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&npu.ra8_mstp().*.MSTPCRA));
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_npu_deinit());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_read_id(&id));
+    try std.testing.expectEqual(err.hw_timeout, hal.npu.deinit());
+    try std.testing.expectEqual(err.ok, hal.npu.readId(&id));
 
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_deinit());
+    try std.testing.expectEqual(err.ok, hal.npu.deinit());
 }
 
 test "npu submit programs queue + regions" {
@@ -218,7 +218,7 @@ test "npu submit programs queue + regions" {
 
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
 
     const cs: u64 = @intFromPtr(&state_cmd_stream);
     try std.testing.expectEqual(@as(u32, @truncate(cs & test_npu_addr_lo_mask)), npu.ra8_npu_reg(npu.ra8_npu_off_qbase_lo).*);
@@ -236,30 +236,30 @@ test "npu submit rejects bad args" {
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
 
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_submit(null));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.submit(null));
 
     var no_stream = job;
     no_stream.cmd_stream = null;
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_submit(&no_stream));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.submit(&no_stream));
 
     var empty = job;
     empty.cmd_stream_bytes = 0;
-    try std.testing.expectEqual(err.invalid_size, hal.abi.ra8_npu_submit(&empty));
+    try std.testing.expectEqual(err.invalid_size, hal.npu.submit(&empty));
 
     var too_many = job;
     too_many.region_count = test_npu_too_many_regions;
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_submit(&too_many));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.submit(&too_many));
 }
 
 test "npu run needs submit then kicks" {
     try npuPrep();
 
-    try std.testing.expectEqual(err.invalid_state, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.invalid_state, hal.npu.run());
 
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.run());
 
     try std.testing.expectEqual(@as(u32, 1) << npu.ra8_npu_cmd_run_bit, npu.ra8_npu_reg(npu.ra8_npu_off_cmd).*);
 }
@@ -269,27 +269,27 @@ test "npu poll + status decode" {
 
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.run());
 
     var done = true;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_poll(&done));
+    try std.testing.expectEqual(err.ok, hal.npu.poll(&done));
     try std.testing.expect(!done);
 
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = @as(u32, 1) << npu.ra8_npu_status_cmd_end_bit;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_poll(&done));
+    try std.testing.expectEqual(err.ok, hal.npu.poll(&done));
     try std.testing.expect(done);
 
     var st: npu.Ra8NpuStatus = .{};
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = (@as(u32, 1) << npu.ra8_npu_status_state_bit) |
         (@as(u32, 1) << npu.ra8_npu_status_cmd_end_bit);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_read_status(&st));
+    try std.testing.expectEqual(err.ok, hal.npu.readStatus(&st));
     try std.testing.expect(st.running);
     try std.testing.expect(st.cmd_end);
     try std.testing.expect(!st.fault);
 
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = @as(u32, 1) << npu.ra8_npu_status_bus_error_bit;
-    try std.testing.expectEqual(err.hw_error, hal.abi.ra8_npu_poll(&done));
+    try std.testing.expectEqual(err.hw_error, hal.npu.poll(&done));
 }
 
 test "npu wait paths + clear irq" {
@@ -297,17 +297,17 @@ test "npu wait paths + clear irq" {
 
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.run());
 
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = @as(u32, 1) << npu.ra8_npu_status_cmd_end_bit;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_wait());
+    try std.testing.expectEqual(err.ok, hal.npu.wait());
 
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = @as(u32, 1) << npu.ra8_npu_status_ecc_fault_bit;
-    try std.testing.expectEqual(err.hw_error, hal.abi.ra8_npu_wait());
+    try std.testing.expectEqual(err.hw_error, hal.npu.wait());
 
     npu.ra8_npu_reg(npu.ra8_npu_off_cmd).* = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_clear_irq());
+    try std.testing.expectEqual(err.ok, hal.npu.clearIrq());
     try std.testing.expectEqual(@as(u32, 1) << npu.ra8_npu_cmd_clear_irq_bit, npu.ra8_npu_reg(npu.ra8_npu_off_cmd).*);
 }
 
@@ -316,10 +316,10 @@ test "npu wait times out" {
 
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.run());
 
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_npu_wait());
+    try std.testing.expectEqual(err.hw_timeout, hal.npu.wait());
 }
 
 test "npu reset + deinit" {
@@ -327,20 +327,20 @@ test "npu reset + deinit" {
 
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_reset());
-    try std.testing.expectEqual(err.invalid_state, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.reset());
+    try std.testing.expectEqual(err.invalid_state, hal.npu.run());
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_deinit());
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_npu_reset());
+    try std.testing.expectEqual(err.ok, hal.npu.deinit());
+    try std.testing.expectEqual(err.not_initialized, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.not_initialized, hal.npu.reset());
 }
 
 test "npu reset propagates a stuck STATUS.reset timeout" {
     try npuPrep();
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = @as(u32, 1) << npu.ra8_npu_status_reset_bit;
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_npu_reset());
+    try std.testing.expectEqual(err.hw_timeout, hal.npu.reset());
 }
 
 test "npu irq arm/wait gating" {
@@ -349,11 +349,11 @@ test "npu irq arm/wait gating" {
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
 
-    try std.testing.expectEqual(err.invalid_state, hal.abi.ra8_npu_irq_arm());
-    try std.testing.expectEqual(err.invalid_state, hal.abi.ra8_npu_wait_irq());
+    try std.testing.expectEqual(err.invalid_state, hal.npu.irqArm());
+    try std.testing.expectEqual(err.invalid_state, hal.npu.waitIrq());
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_irq_arm());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.irqArm());
 }
 
 test "npu irq-driven completion" {
@@ -361,17 +361,17 @@ test "npu irq-driven completion" {
 
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_irq_arm());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.irqArm());
+    try std.testing.expectEqual(err.ok, hal.npu.run());
 
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = 0;
-    hal.abi.ra8_npu_irq_handler(null);
+    hal.npu.irqHandler(null);
     try std.testing.expectEqual(@as(u32, 1) << npu.ra8_npu_cmd_clear_irq_bit, npu.ra8_npu_reg(npu.ra8_npu_off_cmd).*);
 
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = @as(u32, 1) << npu.ra8_npu_status_cmd_end_bit;
-    hal.abi.ra8_npu_irq_handler(null);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_wait_irq());
+    hal.npu.irqHandler(null);
+    try std.testing.expectEqual(err.ok, hal.npu.waitIrq());
 }
 
 test "npu irq fault + timeout paths" {
@@ -379,20 +379,20 @@ test "npu irq fault + timeout paths" {
 
     var job: npu.Ra8NpuJob = .{};
     npuFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_irq_arm());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.irqArm());
+    try std.testing.expectEqual(err.ok, hal.npu.run());
 
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = @as(u32, 1) << npu.ra8_npu_status_bus_error_bit;
-    hal.abi.ra8_npu_irq_handler(null);
-    try std.testing.expectEqual(err.hw_error, hal.abi.ra8_npu_wait_irq());
+    hal.npu.irqHandler(null);
+    try std.testing.expectEqual(err.hw_error, hal.npu.waitIrq());
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_irq_arm());
+    try std.testing.expectEqual(err.ok, hal.npu.irqArm());
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = 0;
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_npu_wait_irq());
+    try std.testing.expectEqual(err.hw_timeout, hal.npu.waitIrq());
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_deinit());
-    hal.abi.ra8_npu_irq_handler(null);
+    try std.testing.expectEqual(err.ok, hal.npu.deinit());
+    hal.npu.irqHandler(null);
 }
 
 test "npu exec add-const job end-to-end" {
@@ -402,17 +402,17 @@ test "npu exec add-const job end-to-end" {
 
     var job: npu.Ra8NpuJob = .{};
     npuExecFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.run());
 
     npuExecMock();
 
     var done = false;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_poll(&done));
+    try std.testing.expectEqual(err.ok, hal.npu.poll(&done));
     try std.testing.expect(done);
 
     var st: npu.Ra8NpuStatus = .{};
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_read_status(&st));
+    try std.testing.expectEqual(err.ok, hal.npu.readStatus(&st));
     try std.testing.expect(st.cmd_end);
     try std.testing.expect(!st.fault);
 
@@ -432,13 +432,13 @@ test "npu exec rejects non-fake stream" {
 
     var job: npu.Ra8NpuJob = .{};
     npuExecFillJob(&job);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.run());
 
     npuExecMock();
 
     var done = true;
-    try std.testing.expectEqual(err.hw_error, hal.abi.ra8_npu_poll(&done));
+    try std.testing.expectEqual(err.hw_error, hal.npu.poll(&done));
 
     for (0..test_exec_bytes) |i| {
         try std.testing.expectEqual(@as(u8, 0), exec_output[i]);

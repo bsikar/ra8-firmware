@@ -206,12 +206,7 @@ pub fn build(b: *std.Build) void {
     const dlm_lockdown_opt_in = dlm_lockdown_opt_in_dep or (b.option(bool, "dlm-lockdown-opt-in", "Arm DLM debug-port lockdown APIs (required for production SKU releases; see docs/ROOT_OF_TRUST.md)") orelse false);
     const allow_test_signing_key = b.option(bool, "allow-test-signing-key", "Permit libs/os/fw_app/tools/test_key.zig in mod_* verifiers (defaults to !production-build)") orelse !production_build;
     const appimg_pubkey_hex = b.option([]const u8, "appimg-pubkey", "Configured 64-hex Ed25519 .fwapp verification public key");
-    const toolchain = b.option(
-        cross_image.lld_toolchain.Toolchain,
-        "toolchain",
-        "ARM linker/C toolchain: zigcc (default, Zig + LLD) or gcc (legacy arm-none-eabi-gcc)",
-    ) orelse cross_image.lld_toolchain.Toolchain.zigcc;
-    const zigcc_opt = b.option(cross_image.lld_toolchain.OptOverride, "zigcc-opt", "Optimization override for zigcc toolchain: default (Release=-Os, Debug/RelWithDebInfo=-Oz), og, os, oz") orelse .default;
+    const opt_override = b.option(cross_image.lld_toolchain.OptOverride, "zigcc-opt", "Optimization override for Zig + LLD toolchain: default (Release=-Os, Debug/RelWithDebInfo=-Oz), og, os, oz") orelse .default;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
     arm.full_nsc_surface = full_nsc_surface;
@@ -342,7 +337,7 @@ pub fn build(b: *std.Build) void {
 
     const all_apps = cross_sources.allCrossApps(b);
     const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for EK-RA8D2, RA8P1, FPB-RA8E1 (CM85) and FPB-RA4T1 (CM33)", .{all_apps.len}));
-    cross_image.addCrossBuild(b, arm_step, arm, app_filter, toolchain, zigcc_opt);
+    cross_image.addCrossBuild(b, arm_step, arm, app_filter, opt_override);
 
     const eil_board = b.option([]const u8, "board", "Target board for zig build eil (ek-ra8d2, fpb-ra8e1, fpb-ra4t1, ra8p1)") orelse "ek-ra8d2";
     const eil_only = b.option([]const u8, "only", "Optional comma-separated app filter for zig build eil");
@@ -354,7 +349,7 @@ pub fn build(b: *std.Build) void {
     const eil_emu_opt = b.option([]const u8, "emu-optimize", "Emulator optimize mode when building ra8_eil on demand") orelse "ReleaseFast";
     const eil_step = b.step("eil", eil.step_description);
     const eil_arm = arm;
-    eil.add(b, eil_step, eil_arm, toolchain, zigcc_opt, .{
+    eil.add(b, eil_step, eil_arm, opt_override, .{
         .board = eil_board,
         .only = eil_only,
         .skip_build = eil_skip_build,
@@ -379,17 +374,8 @@ pub fn build(b: *std.Build) void {
     const mod_touch_led_m33_step = b.step("mod-touch-led-m33", "Build the touch-to-LED demo module for CPU1 (Cortex-M33) as arm/mod_touch_led_m33.elf");
     cross_image.addModTouchLedM33(b, mod_touch_led_m33_step, arm);
 
-    // Optional override for `rtos-module-check`, which needs Arm GNU GCC 13.3+
-    // for the GCC-only `-msingle-pic-base` relocation probe. Defaults to PATH
-    // lookup with `/opt/arm-gnu-toolchain-*` fallbacks.
-    const arm_gnu_dir = b.option(
-        []const u8,
-        rtos_module_target.toolchain_option,
-        "Optional Arm GNU Toolchain 13.3+ bin directory for " ++ rtos_module_check.step_name ++
-            " (default: PATH, then /opt/arm-gnu-toolchain-*)",
-    );
     const rtos_module_check_step = b.step("rtos-module-check", rtos_module_check.step_description);
-    cross_image.addRtosModuleCheck(b, rtos_module_check_step, arm, arm_gnu_dir);
+    cross_image.addRtosModuleCheck(b, rtos_module_check_step, arm);
 
     // The app tree's own shape ledger: every ra8_add_app() declaration under
     // examples/ and apps/, reduced to its shape and diffed against the

@@ -26,11 +26,7 @@ fn mipi_phy_find_timing(mode: u8, pclka_mhz: u8, rate_mbps: u16, out: *anyopaque
     return common.ok;
 }
 const ra8_mipi_phy_set_pclka_freq = @import("mipi_phy.zig").ra8_mipi_phy_set_pclka_freq;
-inline fn ra8_mstp_is_stopped(_p0: u16, _p1: *bool) u16 {
-    const target = @import("../mstp.zig").ra8_mstp_is_stopped;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_mstp_is_stopped = @import("../mstp.zig").ra8_mstp_is_stopped;
 
 fn reg(off: usize) u32 {
     const p: *const volatile u32 = @ptrFromInt(ops.base_addr + off);

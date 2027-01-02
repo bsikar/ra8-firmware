@@ -13,7 +13,6 @@ Run from the repository root:
 
 ```sh
 # Build ra8_fake_mmap.o and all Zig archives only
-zig build host-check-core-hal -j2
 
 # Run a single domain suite
 zig build host-tests -Dsuite=core -j2
@@ -53,7 +52,7 @@ in-tree package instantiated through the workspace; `-Dhost-optimize=<mode>`
 
 `tests/build.zig` forwards `cd tests && zig build <step>` (`test`, `build-only`,
 `fuzz`, `bench`, `unit-tests`, `select-affected`, `list`, `mocks-support`,
-`check-core-hal`, `epub-probe`) and the `-D` options above to the `host-*`
+`epub-probe`) and the `-D` options above to the `host-*`
 steps of the root build, so existing invocations keep working. `--fuzz` and `-j`
 apply to the root invocation only.
 

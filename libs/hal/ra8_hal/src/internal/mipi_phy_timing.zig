@@ -17,28 +17,28 @@ const pmul_div_table = [4]u8{ 1, 2, 4, 8 };
 
 /// `ra8_mipi_phy_pll_t`: D-PHY PLL coefficients.
 pub const Pll = extern struct {
-    idiv: u8,
-    pmul: u8,
-    nfmul: u8,
-    nmul_int: u16,
+    idiv: u8 = 0,
+    pmul: u8 = 0,
+    nfmul: u8 = 0,
+    nmul_int: u16 = 0,
 };
 
 /// `ra8_mipi_phy_timing_t`: DPHYTIM1..6 values.
 pub const Timing = extern struct {
-    tinit: u32,
-    tclkprep: u8,
-    tclksett: u8,
-    tclkmiss: u8,
-    thsprep: u8,
-    thssett: u8,
-    tclkzero: u8,
-    tclkpre: u8,
-    tclkpost: u8,
-    tclktrl: u8,
-    thszero: u8,
-    thstrl: u8,
-    thsexit: u8,
-    tlpx: u8,
+    tinit: u32 = 0,
+    tclkprep: u8 = 0,
+    tclksett: u8 = 0,
+    tclkmiss: u8 = 0,
+    thsprep: u8 = 0,
+    thssett: u8 = 0,
+    tclkzero: u8 = 0,
+    tclkpre: u8 = 0,
+    tclkpost: u8 = 0,
+    tclktrl: u8 = 0,
+    thszero: u8 = 0,
+    thstrl: u8 = 0,
+    thsexit: u8 = 0,
+    tlpx: u8 = 0,
 };
 
 pub const TableRow = struct {

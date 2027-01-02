@@ -1,17 +1,22 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Layout mirrors of the two `ra8_io` types this board layer holds by value.
-//! Both are deliberately small and stable; the board owns the storage, the
-//! sink owns what goes in it.
+//! Canonical `fw_if_api` / `ra8_io` stream types held by value in the board layer.
 
-/// `ra8_io_stream_t`: a bound sink vtable plus its context.
-pub const IoStream = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
+const fw_if = @import("fw_if");
+
+const has_ra8_io = blk: {
+    const bc = @import("build_config");
+    break :blk @hasDecl(bc, "has_ra8_io") and bc.has_ra8_io;
 };
 
-/// `ra8_io_stream_uart_state_t`: the sink's private SCI channel.
-pub const UartState = extern struct {
-    channel: u8 = 0,
-};
+/// Bound byte-stream handle (`fw_if_api.stream.Stream`).
+pub const IoStream = fw_if.stream.Stream;
+
+/// UART stream sink's private SCI channel state.
+pub const UartState = if (has_ra8_io)
+    @import("ra8_io").stream_uart.State
+else
+    struct {
+        channel: u8 = 0,
+    };

@@ -15,12 +15,7 @@ const adc_trig_software: u8 = 0;
 const vref_mv: u32 = 3300;
 const full_scale: u32 = 4095;
 
-const AdcCfg = extern struct {
-    resolution: u8,
-    trigger: u8,
-    right_aligned: bool,
-    scan_mode: bool,
-};
+const AdcCfg = hal.adc.AdcCfg;
 
 pub export var g_adc_b_ra8p1_raw: u32 = 0;
 pub export var g_adc_b_ra8p1_mv: u32 = 0;
@@ -67,7 +62,7 @@ pub fn main() void {
         .right_aligned = true,
         .scan_mode = false,
     };
-    if (hal.direct.ra8_adc_init_configured(&cfg) != core.err.ok) {
+    if (hal.adc.initConfigured(&cfg) != core.err.ok) {
         _ = board.console.write("adc_b_ra8p1: init FAIL\r\n");
         _ = board.console.flush();
         panicHalt();
@@ -75,7 +70,7 @@ pub fn main() void {
 
     while (true) {
         var raw: u16 = 0;
-        if (hal.abi.ra8_adc_read_channel(adc_channel, &raw) != core.err.ok) {
+        if (hal.adc.readChannel(adc_channel, &raw) != core.err.ok) {
             _ = board.console.write("adc_b_ra8p1: read FAIL\r\n");
             _ = board.console.flush();
             break;

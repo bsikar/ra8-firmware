@@ -27,7 +27,7 @@ fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
     _ = usb_pal.abi.ra8_usb_pal_deinit();
-    _ = hal.abi.ra8_cgc_init();
+    _ = hal.cgc.init();
 }
 
 // MC/DC: V1 (`mul_int=80, mul_q=0 -> ok`).
@@ -84,8 +84,8 @@ test "tz_nsc_cgc_usb: pll2 + usbfs + get_clock_hz chain" {
 // MC/DC: Five chained `!= ok` guards (all-ok chain).
 test "tz_nsc_cgc_usb: full bring-up chain" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_tz_pin_dp, defs.ra8_psel_usb_fs, "tz.dp"));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_tz_pin_dm, defs.ra8_psel_usb_fs, "tz.dm"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_tz_pin_dp, defs.ra8_psel_usb_fs, "tz.dp"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_tz_pin_dm, defs.ra8_psel_usb_fs, "tz.dm"));
     try std.testing.expectEqual(fw_err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led1));
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs));
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_attach(@intFromBool(true)));

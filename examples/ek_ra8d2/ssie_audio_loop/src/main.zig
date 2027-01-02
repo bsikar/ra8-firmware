@@ -18,41 +18,24 @@ const ssie_loop_rx_threshold: u8 = 4;
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const SsieCfg = extern struct {
-    role: u8 = 0,
-    format: u8 = 0,
-    data_word: u8 = 0,
-    system_word: u8 = 0,
-    bclk_div: u8 = 0,
-    use_gpt_clk: bool = false,
-    long_frame: bool = false,
-    bckp_rising: bool = false,
-    lrckp_low: bool = false,
-    spdp_high: bool = false,
-    byte_swap: bool = false,
-    lr_continue: bool = false,
-    bck_idle_stop: bool = false,
-    enable_aucke: bool = false,
-    tx_threshold: u8 = 0,
-    rx_threshold: u8 = 0,
-};
+const SsieCfg = hal.ssie.Cfg;
 
 comptime {
     if (@sizeOf(SsieCfg) != 16) @compileError("SsieCfg size mismatch");
 }
 
-const ra8_ssie_init = hal.abi.ra8_ssie_init;
+const ra8_ssie_init = hal.ssie.init;
 fn ra8_ssie_start(channel: u8, dir: u8) u16 {
-    return hal.abi.ra8_ssie_start(channel, dir);
+    return hal.ssie.start(channel, dir);
 }
 fn ra8_ssie_write_sample(channel: u8, sample: u32) u16 {
-    return hal.abi.ra8_ssie_write_sample(channel, sample);
+    return hal.ssie.writeSample(channel, sample);
 }
 fn ra8_ssie_stop(channel: u8) u16 {
-    return hal.abi.ra8_ssie_stop(channel);
+    return hal.ssie.stop(channel);
 }
 fn ra8_ssie_deinit(channel: u8) u16 {
-    return hal.abi.ra8_ssie_deinit(channel);
+    return hal.ssie.deinit(channel);
 }
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 

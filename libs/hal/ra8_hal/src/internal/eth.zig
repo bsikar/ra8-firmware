@@ -65,12 +65,7 @@ pub const Cfg = extern struct {
 };
 
 /// Mirrors `ra8_eth_link_t`.
-pub const Link = extern struct {
-    link_up: u8 = 0,
-    speed_mbps: u16 = 0,
-    full_duplex: u8 = 0,
-    bmsr: u16 = 0,
-};
+pub const Link = @import("eth_link.zig").Link;
 
 /// Mirrors `ra8_eth_stats_t`.
 pub const Stats = extern struct {
@@ -87,44 +82,9 @@ pub const State = extern struct {
     stats: Stats = .{},
 };
 
-/// Mirrors `Ra8GwcaBasicDescriptor` (8 bytes).
-pub const BasicDesc = extern struct {
-    ds_l: u8 = 0,
-    ds_h_info0: u8 = 0,
-    err_die_dt: u8 = 0,
-    ptr_h: u8 = 0,
-    ptr_l: u32 = 0,
-};
-
-/// Mirrors `Ra8GwcaExtDescriptor` (16 bytes).
-pub const ExtDesc = extern struct {
-    ds_l: u8 = 0,
-    ds_h_info0: u8 = 0,
-    err_die_dt: u8 = 0,
-    ptr_h: u8 = 0,
-    ptr_l: u32 = 0,
-    info1_lo: u32 = 0,
-    info1_hi: u32 = 0,
-};
-
-/// Mirrors `ra8_eth_gwca_default_state_t`.
-pub const GwcaDefaultState = extern struct {
-    linkfix_table: ?[*]BasicDesc = null,
-    linkfix_count: u32 = 0,
-    rx_chain: ?[*]BasicDesc = null,
-    rx_depth: u32 = 0,
-    rx_pool: ?[*]u8 = null,
-    rx_slot_bytes: u32 = 0,
-    rx_queue_index: u32 = 0,
-    rx_head: u32 = 0,
-    tx_chain: ?[*]ExtDesc = null,
-    tx_depth: u32 = 0,
-    tx_pool: ?[*]u8 = null,
-    tx_slot_bytes: u32 = 0,
-    tx_queue_index: u32 = 0,
-    tx_tail: u32 = 0,
-    mac_port: u8 = 0,
-};
+pub const BasicDesc = @import("eth_gwca_queue.zig").Desc;
+pub const ExtDesc = @import("eth_gwca_queue.zig").ExtDesc;
+pub const GwcaDefaultState = @import("eth_gwca_recv.zig").DefaultState;
 
 comptime {
     if (@sizeOf(Cfg) != 14 or @offsetOf(Cfg, "num_tx_descriptors") != 8 or @offsetOf(Cfg, "buffer_size") != 12) {
@@ -194,8 +154,8 @@ pub fn testRxSlot(rx_head: u32, rx_depth: u32) u32 {
 
 pub fn stampBasicDescFsingle(desc: *BasicDesc, copy_len: u32) void {
     desc.ds_l = @truncate(copy_len & 0xFF);
-    desc.ds_h_info0 = (desc.ds_h_info0 & 0xF0) | @as(u8, @truncate((copy_len >> 8) & 0x0F));
-    desc.err_die_dt = (desc.err_die_dt & 0x0F) | (gwdcc_dt_fsingle << 4);
+    desc.b1 = (desc.b1 & 0xF0) | @as(u8, @truncate((copy_len >> 8) & 0x0F));
+    desc.b2 = (desc.b2 & 0x0F) | (gwdcc_dt_fsingle << 4);
 }
 
 const std = @import("std");
@@ -227,11 +187,11 @@ test "resolveSizes defaults and validation" {
 
 test "rx slot and basic descriptor stamp" {
     try std.testing.expectEqual(@as(u32, 3), eth.testRxSlot(11, 9));
-    var d: eth.BasicDesc = .{ .ds_h_info0 = 0xA0, .err_die_dt = 0x05 };
+    var d: eth.BasicDesc = .{ .b1 = 0xA0, .b2 = 0x05 };
     eth.stampBasicDescFsingle(&d, 0x5AA);
     try std.testing.expectEqual(@as(u8, 0xAA), d.ds_l);
-    try std.testing.expectEqual(@as(u8, 0xA5), d.ds_h_info0);
-    try std.testing.expectEqual(@as(u8, 0x85), d.err_die_dt);
+    try std.testing.expectEqual(@as(u8, 0xA5), d.b1);
+    try std.testing.expectEqual(@as(u8, 0x85), d.b2);
 }
 
 test "DMA descriptor ring storage is 32-byte cache-line aligned and padded" {

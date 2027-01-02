@@ -22,7 +22,7 @@ pub const err_not_initialized: u16 = err_mod.code_not_initialized;
 pub const err_null_ptr: u16 = err_mod.code_null_ptr;
 
 /// Block device geometry and capability descriptor.
-pub const Caps = extern struct {
+pub const Caps = struct {
     block_count: u32 = 0,
     erase_unit_blocks: u32 = 0,
     program_size_bytes: u32 = 0,
@@ -160,7 +160,7 @@ pub const EraseFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32) u16;
 pub const GetCapsFn = *const fn (ctx: ?*const anyopaque, out: ?*Caps) u16;
 pub const SyncFn = *const fn (ctx: ?*anyopaque) u16;
 
-pub const Iface = extern struct {
+pub const Iface = struct {
     read: ?ReadFn = null,
     write: ?WriteFn = null,
     erase: ?EraseFn = null,
@@ -168,16 +168,10 @@ pub const Iface = extern struct {
     sync: ?SyncFn = null,
 };
 
-pub const Device = extern struct {
+pub const Device = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
 };
-
-comptime {
-    std.debug.assert(@offsetOf(Device, "ctx") == @sizeOf(usize));
-    std.debug.assert(@sizeOf(Device) == 2 * @sizeOf(usize));
-    std.debug.assert(@sizeOf(Iface) == 5 * @sizeOf(usize));
-}
 
 fn boundIface(bd: ?*const Device) union(enum) { iface: *const Iface, err: u16 } {
     const dev = bd orelse return .{ .err = err_null_ptr };

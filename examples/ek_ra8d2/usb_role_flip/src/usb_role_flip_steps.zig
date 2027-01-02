@@ -29,9 +29,9 @@ const usb_pal = @import("ra8_usb_pal");
 const ra8_pin_validator_release = core.pin_validator.release;
 const ra8_usb_pal_init = usb_pal.abi.ra8_usb_pal_init;
 const ra8_usb_pal_deinit = usb_pal.abi.ra8_usb_pal_deinit;
-const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
-const ra8_usb_host_init = hal.abi.ra8_usb_host_init;
-const ra8_usb_host_deinit = hal.abi.ra8_usb_host_deinit;
+const ra8_usb_device_attach = hal.usb.device.attach;
+const ra8_usb_host_init = hal.usb.hostInit;
+const ra8_usb_host_deinit = hal.usb.hostDeinit;
 const usbDcdInit = usb_dcd.ra8UsbDcdInit;
 const usbDcdDeinit = usb_dcd.ra8UsbDcdDeinit;
 

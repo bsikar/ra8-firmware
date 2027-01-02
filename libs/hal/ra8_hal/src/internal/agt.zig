@@ -54,19 +54,19 @@ pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8) void;
 
 /// ra8_agt_pulse_cfg_t.
 pub const PulseCfg = extern struct {
-    period: u16,
-    duty: u16,
-    mode: u8,
-    polarity: u8,
-    compare: u8,
+    period: u16 = 0,
+    duty: u16 = 0,
+    mode: u8 = 0,
+    polarity: u8 = 0,
+    compare: u8 = 0,
 };
 
 /// ra8_agt_cascade_cfg_t.
 pub const CascadeCfg = extern struct {
-    reload32: u32,
-    clock: u8,
-    on_underflow: ?EventFn,
-    ctx: ?*anyopaque,
+    reload32: u32 = 0,
+    clock: u8 = 0,
+    on_underflow: ?EventFn = null,
+    ctx: ?*anyopaque = null,
 };
 
 comptime {

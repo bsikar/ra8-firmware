@@ -25,15 +25,7 @@ const secs_per_min: u16 = 60;
 const mins_per_hour: u16 = 60;
 const hours_per_day: u16 = 24;
 
-const Ra8RtcDatetime = extern struct {
-    year: u16 = 0,
-    month: u8 = 0,
-    day: u8 = 0,
-    weekday: u8 = 0,
-    hour: u8 = 0,
-    minute: u8 = 0,
-    second: u8 = 0,
-};
+const Ra8RtcDatetime = hal.rtc.Datetime;
 
 const boot_msg = "lpm_dpsby3: boot\r\n";
 
@@ -47,13 +39,13 @@ fn setupOrHalt() void {
     const bcfg: board.bringup.Cfg = .{ .console_baud = baud };
     var bout: board.bringup.Rates = .{};
     if (board.bringup.run(&bcfg, &bout) != core.err.ok) panicHalt();
-    if (hal.abi.ra8_rtc_init() != core.err.ok) panicHalt();
+    if (hal.rtc.init() != core.err.ok) panicHalt();
     const seed: Ra8RtcDatetime = .{
         .year = seed_year,
         .month = seed_month,
         .day = seed_day,
     };
-    if (hal.abi.ra8_rtc_set(&seed) != core.err.ok) panicHalt();
+    if (hal.rtc.set(&seed) != core.err.ok) panicHalt();
     const lpm_cfg: hal.lpm.Config = .{
         .io_port_keep = false,
         .opa_bus_keep = true,
@@ -82,9 +74,9 @@ fn addOffset(now: *const Ra8RtcDatetime) Ra8RtcDatetime {
 
 fn armWake(now: *const Ra8RtcDatetime) Ra8Err {
     const a = addOffset(now);
-    var err = hal.abi.ra8_rtc_set_alarm(&a);
+    var err = hal.rtc.setAlarm(&a);
     if (err != core.err.ok) return err;
-    err = hal.abi.ra8_rtc_set_irq_enable(ra8_rtc_irq_alarm);
+    err = hal.rtc.setIrqEnable(ra8_rtc_irq_alarm);
     if (err != core.err.ok) return err;
     err = hal.lpm.armDpsier(ra8_lpm_dpsier_idx_2, ra8_lpm_dpsier2_drtcaie_mask);
     if (err != core.err.ok) return err;
@@ -98,7 +90,7 @@ pub fn main() void {
 
     while (true) {
         var now: Ra8RtcDatetime = .{};
-        if (hal.abi.ra8_rtc_get(&now) != core.err.ok) break;
+        if (hal.rtc.get(&now) != core.err.ok) break;
         if (armWake(&now) != core.err.ok) break;
         if (hal.lpm.prcrUnlock() != core.err.ok) break;
         const sleep_err = hal.lpm.enterSleep(ra8_sleep_mode_deep_standby);

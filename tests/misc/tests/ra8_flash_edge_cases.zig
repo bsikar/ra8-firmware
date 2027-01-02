@@ -33,7 +33,7 @@ fn makeCfg() fl.Ra8FlashCfg {
 test "flash blank_check on partially-erased page returns false" {
     mocks.ra8_fake_mmap_reset();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.flash.init(&cfg));
 
     const p: [*]volatile u8 = @ptrFromInt(flash_edge_addr_extra_in);
     for (0..16) |i| {
@@ -44,18 +44,18 @@ test "flash blank_check on partially-erased page returns false" {
     }
 
     var blank: bool = true;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_blank_check(flash_edge_addr_extra_in, 32, &blank));
+    try std.testing.expectEqual(err.ok, hal.flash.blankCheck(flash_edge_addr_extra_in, 32, &blank));
     try std.testing.expect(!blank);
 
     blank = false;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_blank_check(flash_edge_addr_extra_in, 16, &blank));
+    try std.testing.expectEqual(err.ok, hal.flash.blankCheck(flash_edge_addr_extra_in, 16, &blank));
     try std.testing.expect(blank);
 }
 
 test "flash blank_check spanning page boundary" {
     mocks.ra8_fake_mmap_reset();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.flash.init(&cfg));
 
     const p: [*]volatile u8 = @ptrFromInt(flash_edge_addr_extra_in);
     for (0..32) |i| {
@@ -66,7 +66,7 @@ test "flash blank_check spanning page boundary" {
     }
 
     var blank: bool = true;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_blank_check(flash_edge_addr_extra_in, 64, &blank));
+    try std.testing.expectEqual(err.ok, hal.flash.blankCheck(flash_edge_addr_extra_in, 64, &blank));
     try std.testing.expect(!blank);
 }
 
@@ -75,11 +75,11 @@ test "flash write_block rejects spans crossing the 32-byte page" {
     const buf: [32]u8 = @splat(0);
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_flash_write_block(@intCast(soc.flash.ra8_flash_code_start + 30), &buf, 8, fl.ra8_flash_world_ns),
+        hal.flash.writeBlock(@intCast(soc.flash.ra8_flash_code_start + 30), &buf, 8, fl.ra8_flash_world_ns),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_flash_write_block(@intCast(soc.flash.ra8_flash_code_start + 28), &buf, 8, fl.ra8_flash_world_ns),
+        hal.flash.writeBlock(@intCast(soc.flash.ra8_flash_code_start + 28), &buf, 8, fl.ra8_flash_world_ns),
     );
 }
 
@@ -92,16 +92,16 @@ test "flash config_set_write returns hw_error when MSTATR sets OTERR" {
     const buf: [soc.flash.ra8_mram_config_set_word_count]u16 = @splat(0);
     try std.testing.expectEqual(
         err.hw_error,
-        hal.abi.ra8_flash_config_set_write(@intCast(flash_edge_addr_extra_in), &buf),
+        hal.flash.configSetWrite(@intCast(flash_edge_addr_extra_in), &buf),
     );
 }
 
 test "flash extra_mram_erase rejects address outside the window" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_extra_mram_erase(flash_edge_addr_extra_bad));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.extraMramErase(flash_edge_addr_extra_bad));
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_flash_extra_mram_erase(flash_edge_addr_below_mram),
+        hal.flash.extraMramErase(flash_edge_addr_below_mram),
     );
 }
 
@@ -110,7 +110,7 @@ test "flash config_set_write returns hw_timeout if MRDY never asserts" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = 0;
 
     const buf: [soc.flash.ra8_mram_config_set_word_count]u16 = @splat(0);
-    const r = hal.abi.ra8_flash_config_set_write(@intCast(flash_edge_addr_extra_in), &buf);
+    const r = hal.flash.configSetWrite(@intCast(flash_edge_addr_extra_in), &buf);
     try std.testing.expect(r == err.hw_timeout or r == err.hw_error);
 }
 

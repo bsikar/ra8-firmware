@@ -3,7 +3,7 @@
 //!
 //! Injectable GPT backend DI seam for `if_ra8_gpt`.
 //!
-//! Production firmware routes calls to `ra8_hal.abi.ra8_gpt_*` (or an
+//! Production firmware routes calls to `ra8_hal.gpt.*` (or an
 //! `MmioBus`-backed GPT32 register controller). Host unit tests inject a
 //! fake `GptBackend` or `MmioGptBackend`, eliminating `.linkage = .weak` test
 //! stubs and `ra8_fake_mmap.o` dependencies.
@@ -76,67 +76,67 @@ pub const GptBackend = struct {
     const hal_vtable: VTable = .{
         .init = struct {
             fn f(_: *anyopaque, ch: u8, cfg: *const hal.gpt.Cfg) u16 {
-                return hal.abi.ra8_gpt_init(ch, cfg);
+                return hal.gpt.init(ch, cfg);
             }
         }.f,
         .deinit = struct {
             fn f(_: *anyopaque, ch: u8) u16 {
-                return hal.abi.ra8_gpt_deinit(ch);
+                return hal.gpt.deinit(ch);
             }
         }.f,
         .start = struct {
             fn f(_: *anyopaque, ch: u8) u16 {
-                return hal.abi.ra8_gpt_start(ch);
+                return hal.gpt.start(ch);
             }
         }.f,
         .stop = struct {
             fn f(_: *anyopaque, ch: u8) u16 {
-                return hal.abi.ra8_gpt_stop(ch);
+                return hal.gpt.stop(ch);
             }
         }.f,
         .read = struct {
             fn f(_: *anyopaque, ch: u8, out_counts: ?*u32) u16 {
-                return hal.abi.ra8_gpt_read(ch, out_counts);
+                return hal.gpt.read(ch, out_counts);
             }
         }.f,
         .period_set = struct {
             fn f(_: *anyopaque, ch: u8, period: u32) u16 {
-                return hal.abi.ra8_gpt_period_set(ch, period);
+                return hal.gpt.periodSet(ch, period);
             }
         }.f,
         .duty_cycle_set = struct {
             fn f(_: *anyopaque, ch: u8, pin: u8, compare: u32) u16 {
-                return hal.abi.ra8_gpt_duty_cycle_set(ch, pin, compare);
+                return hal.gpt.dutyCycleSet(ch, pin, compare);
             }
         }.f,
         .set_duty = struct {
             fn f(_: *anyopaque, ch: u8, ccr: u8, compare: u32) u16 {
-                return hal.abi.ra8_gpt_set_duty(ch, ccr, compare);
+                return hal.gpt.setDuty(ch, ccr, compare);
             }
         }.f,
         .pwm_pin_configure = struct {
             fn f(_: *anyopaque, ch: u8, pin: u8, cfg: *const hal.gpt.PinCfg) u16 {
-                return hal.abi.ra8_gpt_pwm_pin_configure(ch, pin, cfg);
+                return hal.gpt.pwmPinConfigure(ch, pin, cfg);
             }
         }.f,
         .capture_configure = struct {
             fn f(_: *anyopaque, ch: u8, ccr: u8, source_mask: u32) u16 {
-                return hal.abi.ra8_gpt_capture_configure(ch, ccr, source_mask);
+                return hal.gpt.captureConfigure(ch, ccr, source_mask);
             }
         }.f,
         .capture_read = struct {
             fn f(_: *anyopaque, ch: u8, ccr: u8, out_counts: ?*u32) u16 {
-                return hal.abi.ra8_gpt_capture_read(ch, ccr, out_counts);
+                return hal.gpt.captureRead(ch, ccr, out_counts);
             }
         }.f,
         .get_status = struct {
             fn f(_: *anyopaque, ch: u8, out_status: *u32) u16 {
-                return hal.abi.ra8_gpt_get_status(ch, out_status);
+                return hal.gpt.getStatus(ch, out_status);
             }
         }.f,
         .clear_status = struct {
             fn f(_: *anyopaque, ch: u8, mask: u32) u16 {
-                return hal.abi.ra8_gpt_clear_status(ch, mask);
+                return hal.gpt.clearStatus(ch, mask);
             }
         }.f,
     };

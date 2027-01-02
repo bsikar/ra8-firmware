@@ -344,7 +344,7 @@ pub const GptBacklightCfg = struct {
     ctx: ?*anyopaque = null,
 };
 
-/// Concrete `ra8_gpt` PWM adapter implementing `PwmIface` over `ra8_hal.abi`
+/// Concrete `ra8_gpt` PWM adapter implementing `PwmIface` over `ra8_hal.gpt`
 /// GPT32 channels (`GTIOCnA` or `GTIOCnB`). Keeps the period, Q16 duty, and
 /// running flag per instance so duty changes use buffered compare registers
 /// (`GTCCRC`/`GTCCRE`) while running and also update the active CCR while
@@ -379,9 +379,9 @@ pub const GptPwmAdapter = struct {
 
     fn applyDuty(self: *GptPwmAdapter, ch: PwmCh) u16 {
         const compare = compareFor(self.period, self.duty_q16);
-        const err = hal.abi.ra8_gpt_duty_cycle_set(ch.index, self.gpt_pin, compare);
+        const err = hal.gpt.dutyCycleSet(ch.index, self.gpt_pin, compare);
         if (err != impl.err_ok or self.running) return err;
-        return hal.abi.ra8_gpt_set_duty(ch.index, self.gpt_pin, compare);
+        return hal.gpt.setDuty(ch.index, self.gpt_pin, compare);
     }
 
     fn configurePin(self: *GptPwmAdapter, ch: PwmCh, polarity: u8) u16 {
@@ -392,7 +392,7 @@ pub const GptPwmAdapter = struct {
             .stop_level = if (low) hal.gpt.StopLevel.high else hal.gpt.StopLevel.low,
             .disable_on_fault = hal.gpt.Disable.none,
         };
-        return hal.abi.ra8_gpt_pwm_pin_configure(ch.index, self.gpt_pin, &pin_cfg);
+        return hal.gpt.pwmPinConfigure(ch.index, self.gpt_pin, &pin_cfg);
     }
 
     fn fromCtx(raw: ?*anyopaque) ?*GptPwmAdapter {
@@ -429,7 +429,7 @@ pub const GptPwmAdapter = struct {
             .duty_b = 0,
             .auto_start = false,
         };
-        var err = hal.abi.ra8_gpt_init(ch.index, &gpt_cfg);
+        var err = hal.gpt.init(ch.index, &gpt_cfg);
         if (err == impl.err_ok) err = self.configurePin(ch, polarity);
         if (err == impl.err_ok) {
             self.channel = ch.index;
@@ -439,7 +439,7 @@ pub const GptPwmAdapter = struct {
             err = self.applyDuty(ch);
         }
         if (err != impl.err_ok) {
-            _ = hal.abi.ra8_gpt_deinit(ch.index);
+            _ = hal.gpt.deinit(ch.index);
             return err;
         }
         self.is_open = true;
@@ -451,13 +451,13 @@ pub const GptPwmAdapter = struct {
         if (!self.is_open or self.channel != ch.index) return impl.err_invalid_state;
         self.is_open = false;
         self.running = false;
-        return hal.abi.ra8_gpt_deinit(ch.index);
+        return hal.gpt.deinit(ch.index);
     }
 
     fn start(raw: ?*anyopaque, ch: PwmCh) u16 {
         const self = fromCtx(raw) orelse return impl.err_null_ptr;
         if (!self.is_open or self.channel != ch.index) return impl.err_invalid_state;
-        const err = hal.abi.ra8_gpt_start(ch.index);
+        const err = hal.gpt.start(ch.index);
         if (err == impl.err_ok) self.running = true;
         return err;
     }
@@ -465,7 +465,7 @@ pub const GptPwmAdapter = struct {
     fn stop(raw: ?*anyopaque, ch: PwmCh) u16 {
         const self = fromCtx(raw) orelse return impl.err_null_ptr;
         if (!self.is_open or self.channel != ch.index) return impl.err_invalid_state;
-        const err = hal.abi.ra8_gpt_stop(ch.index);
+        const err = hal.gpt.stop(ch.index);
         if (err == impl.err_ok) self.running = false;
         return err;
     }
@@ -474,7 +474,7 @@ pub const GptPwmAdapter = struct {
         const self = fromCtx(raw) orelse return impl.err_null_ptr;
         if (!self.is_open or self.channel != ch.index) return impl.err_invalid_state;
         if (period == 0 or period > gpt_period_max) return impl.err_invalid_arg;
-        const err = hal.abi.ra8_gpt_period_set(ch.index, period);
+        const err = hal.gpt.periodSet(ch.index, period);
         if (err != impl.err_ok) return err;
         self.period = period;
         return self.applyDuty(ch);
@@ -752,14 +752,14 @@ const backlight_abi_tests = struct {
             last_direct_compare = 0;
             last_gate = 0xFF;
             pin_cfg_err = 0;
-            test_hal.abi.on_gpt_init = onInit;
-            test_hal.abi.on_gpt_deinit = onDeinit;
-            test_hal.abi.on_gpt_start = onStart;
-            test_hal.abi.on_gpt_stop = onStop;
-            test_hal.abi.on_gpt_period_set = onPeriodSet;
-            test_hal.abi.on_gpt_set_duty = onSetDuty;
-            test_hal.abi.on_gpt_duty_cycle_set = onDutyCycleSet;
-            test_hal.abi.on_gpt_pwm_pin_configure = onPinCfg;
+            test_hal.gpt.on_init = onInit;
+            test_hal.gpt.on_deinit = onDeinit;
+            test_hal.gpt.on_start = onStart;
+            test_hal.gpt.on_stop = onStop;
+            test_hal.gpt.on_period_set = onPeriodSet;
+            test_hal.gpt.on_set_duty = onSetDuty;
+            test_hal.gpt.on_duty_cycle_set = onDutyCycleSet;
+            test_hal.gpt.on_pwm_pin_configure = onPinCfg;
         }
 
         fn onInit(ch: u8, cfg: ?*const test_hal.gpt.Cfg) u16 {

@@ -26,7 +26,7 @@ var vin_frame_last_ctx: ?*anyopaque = null;
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn stubVinFrame(ctx: ?*anyopaque, buf: ?*anyopaque, len: u32) void {
@@ -39,7 +39,7 @@ fn stubVinFrame(ctx: ?*anyopaque, buf: ?*anyopaque, len: u32) void {
 test "vin init happy" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
 
     const mc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_mc).*;
     try std.testing.expectEqual(@as(u32, 0), mc & vin_regs.ra8_vin_mc_me);
@@ -57,35 +57,35 @@ test "vin init happy" {
 
 test "vin init null cfg" {
     prep();
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_vin_init(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.vin.init(null));
 }
 
 test "vin init zero stride" {
     prep();
     var cfg = vin_util.makeCfg();
     cfg.image_stride_px = 0;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.vin.init(&cfg));
 }
 
 test "vin init bad interlace mode" {
     prep();
     var cfg = vin_util.makeCfg();
     cfg.interlace_mode = 3;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.vin.init(&cfg));
 }
 
 test "vin init bad clp mode" {
     prep();
     var cfg = vin_util.makeCfg();
     cfg.pixel_clip_mode = 4;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.vin.init(&cfg));
 }
 
 test "vin reset" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_reset());
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.reset());
     const mc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_mc).*;
     try std.testing.expectEqual(@as(u32, 0), mc & vin_regs.ra8_vin_mc_me);
 }
@@ -93,8 +93,8 @@ test "vin reset" {
 test "vin capture_arm single" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_capture_arm(vin_util.ra8_vin_capture_single));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.captureArm(vin_util.ra8_vin_capture_single));
 
     const mc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_mc).*;
     const fc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_fc).*;
@@ -105,8 +105,8 @@ test "vin capture_arm single" {
 test "vin capture_arm continuous" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_capture_arm(vin_util.ra8_vin_capture_continuous));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.captureArm(vin_util.ra8_vin_capture_continuous));
 
     const mc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_mc).*;
     const fc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_fc).*;
@@ -117,10 +117,10 @@ test "vin capture_arm continuous" {
 test "vin capture_arm field-skip" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_vin_capture_arm(vin_util.ra8_vin_capture_continuous_field_skip),
+        hal.vin.captureArm(vin_util.ra8_vin_capture_continuous_field_skip),
     );
     const fc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_fc).*;
     try std.testing.expect((fc & vin_regs.ra8_vin_fc_cc) != 0);
@@ -129,24 +129,24 @@ test "vin capture_arm field-skip" {
 test "vin capture_arm invalid mode" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_vin_capture_arm(0xFF));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.vin.captureArm(0xFF));
 }
 
 test "vin capture_arm already running" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_capture_arm(vin_util.ra8_vin_capture_single));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_vin_capture_arm(vin_util.ra8_vin_capture_single));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.captureArm(vin_util.ra8_vin_capture_single));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.vin.captureArm(vin_util.ra8_vin_capture_single));
 }
 
 test "vin capture_disarm" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_capture_arm(vin_util.ra8_vin_capture_continuous));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_capture_stop());
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.captureArm(vin_util.ra8_vin_capture_continuous));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.captureStop());
 
     const mc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_mc).*;
     const fc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_fc).*;
@@ -159,30 +159,30 @@ test "vin capture_disarm" {
 test "vin capture_disarm stuck AXI drain times out" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_capture_arm(vin_util.ra8_vin_capture_continuous));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.captureArm(vin_util.ra8_vin_capture_continuous));
     const mtc_reg = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_mtcstop);
     try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_wait(mtc_reg));
-    try std.testing.expectEqual(fw_err.hw_timeout, hal.abi.ra8_vin_capture_stop());
+    try std.testing.expectEqual(fw_err.hw_timeout, hal.vin.captureStop());
     mocks.ra8_fake_mmio_reset();
 }
 
 test "vin capture_disarm idle" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_vin_capture_stop());
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.vin.captureStop());
 }
 
 test "vin capture_start(buf,w,h,format) happy" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
 
     const buf: ?*anyopaque = @ptrFromInt(vin_util.ra8_vin_test_fb_alt);
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_vin_capture_start(buf, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
+        hal.vin.captureStart(buf, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
     );
     try std.testing.expectEqual(vin_util.ra8_vin_test_fb_alt, vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_mb1).*);
     try std.testing.expectEqual(@as(u32, ra8_vin_test_w), vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_is).*);
@@ -193,49 +193,49 @@ test "vin capture_start(buf,w,h,format) happy" {
 test "vin capture_start NULL buf" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.abi.ra8_vin_capture_start(null, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
+        hal.vin.captureStart(null, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
     );
 }
 
 test "vin capture_start bad geometry" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
     const buf: ?*anyopaque = @ptrFromInt(vin_util.ra8_vin_test_fb_alt);
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_vin_capture_start(buf, 0, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
+        hal.vin.captureStart(buf, 0, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
     );
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_vin_capture_start(buf, ra8_vin_test_w, 0, vin_util.ra8_vin_input_rgb888),
+        hal.vin.captureStart(buf, ra8_vin_test_w, 0, vin_util.ra8_vin_input_rgb888),
     );
 }
 
 test "vin capture_start misaligned buf" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
     const bad: ?*anyopaque = @ptrFromInt(vin_util.ra8_vin_test_fb_alt + 1);
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_vin_capture_start(bad, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
+        hal.vin.captureStart(bad, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
     );
 }
 
 test "vin capture_stop wrapper" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
     const buf: ?*anyopaque = @ptrFromInt(vin_util.ra8_vin_test_fb_alt);
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_vin_capture_start(buf, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
+        hal.vin.captureStart(buf, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_rgb888),
     );
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_capture_stop());
+    try std.testing.expectEqual(fw_err.ok, hal.vin.captureStop());
     const mc = vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_mc).*;
     try std.testing.expectEqual(@as(u32, 0), mc & vin_regs.ra8_vin_mc_me);
 }
@@ -243,10 +243,10 @@ test "vin capture_stop wrapper" {
 test "vin set_window happy" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_vin_set_window(
+        hal.vin.setWindow(
             ra8_vin_test_window_x,
             ra8_vin_test_window_y,
             ra8_vin_test_window_w,
@@ -260,9 +260,9 @@ test "vin set_window happy" {
 test "vin set_window invalid" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_vin_set_window(0, 0, 0, 0));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_vin_set_window(4090, 0, 100, 1));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.vin.setWindow(0, 0, 0, 0));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.vin.setWindow(4090, 0, 100, 1));
 }
 
 test "vin attach_frame_handler" {
@@ -273,18 +273,18 @@ test "vin attach_frame_handler" {
     vin_frame_last_ctx = null;
 
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
 
     const buf: ?*anyopaque = @ptrFromInt(vin_util.ra8_vin_test_fb_alt);
     const ctx_ptr: ?*anyopaque = @ptrFromInt(vin_util.ra8_vin_test_ctx);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_attach_frame_handler(stubVinFrame, ctx_ptr));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.attachFrameHandler(stubVinFrame, ctx_ptr));
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_vin_capture_start(buf, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_raw8),
+        hal.vin.captureStart(buf, ra8_vin_test_w, ra8_vin_test_h, vin_util.ra8_vin_input_raw8),
     );
 
     vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_ints).* = vin_regs.ra8_vin_int_fme;
-    hal.abi.ra8_vin_dispatch();
+    hal.vin.dispatch();
     try std.testing.expectEqual(@as(u32, 1), vin_frame_count);
     try std.testing.expectEqual(@intFromPtr(buf), @intFromPtr(vin_frame_last_buf));
     try std.testing.expectEqual(
@@ -293,17 +293,17 @@ test "vin attach_frame_handler" {
     );
     try std.testing.expectEqual(@as(usize, vin_util.ra8_vin_test_ctx), @intFromPtr(vin_frame_last_ctx));
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_attach_frame_handler(null, null));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.attachFrameHandler(null, null));
     vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_ints).* = vin_regs.ra8_vin_int_fme;
-    hal.abi.ra8_vin_dispatch();
+    hal.vin.dispatch();
     try std.testing.expectEqual(@as(u32, 1), vin_frame_count);
 }
 
 test "vin deinit" {
     prep();
     const cfg = vin_util.makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_init(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_vin_deinit());
+    try std.testing.expectEqual(fw_err.ok, hal.vin.init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.vin.deinit());
 
     try std.testing.expectEqual(@as(u32, 0), vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_mc).*);
     try std.testing.expectEqual(@as(u32, 0), vin_regs.ra8_vin_reg32(vin_regs.ra8_vin_off_fc).*);

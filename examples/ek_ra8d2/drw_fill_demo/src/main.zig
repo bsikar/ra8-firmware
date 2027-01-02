@@ -16,24 +16,12 @@ const drw_demo_rect_xy: i16 = 8;
 const drw_demo_rect_wh: u16 = 16;
 const drw_demo_center: u16 = 16;
 
-const Ra8DrwConfig = extern struct {
-    framebuffer_addr: usize,
-    pitch_px: u16,
-    format: u8,
-    enable_caches: bool,
-    enable_buffered_writes: bool,
-};
+const Ra8DrwConfig = hal.drw.Config;
 
-const Ra8DrwRect = extern struct {
-    x: i16,
-    y: i16,
-    width_px: u16,
-    height_px: u16,
-    color_argb8888: u32,
-};
+const Ra8DrwRect = hal.drw.Rect;
 
 fn ra8_drw_get_hwrevision(out_rev: *u32) Ra8Err {
-    return hal.abi.ra8_drw_get_hwrevision(out_rev);
+    return hal.drw.getHwRevision(out_rev);
 }
 
 const drw_demo_ok_msg = "drw: fill match=Y\r\n";
@@ -79,7 +67,7 @@ fn drw_demo_configure() Ra8Err {
     if (ra8_drw_get_hwrevision(&rev) == core.err.ok) {
         g_drw_rev = rev;
     }
-    return hal.abi.ra8_drw_init(&cfg);
+    return hal.drw.init(&cfg);
 }
 
 fn drw_demo_fill_and_check(out_ok: *bool) Ra8Err {
@@ -93,12 +81,12 @@ fn drw_demo_fill_and_check(out_ok: *bool) Ra8Err {
         .height_px = drw_demo_rect_wh,
         .color_argb8888 = drw_demo_fill_argb,
     };
-    const ferr = hal.abi.ra8_drw_fill_rect(&rect);
+    const ferr = hal.drw.fillRect(&rect);
     if (ferr != core.err.ok) {
         g_drw_fill_err = ferr;
         return ferr;
     }
-    const werr = hal.abi.ra8_drw_wait_idle(drw_demo_idle_budget);
+    const werr = hal.drw.waitIdle(drw_demo_idle_budget);
     g_drw_fill_err = if (werr == core.err.ok) 0 else werr;
 
     const centre = drw_fb[drw_demo_px(drw_demo_center, drw_demo_center)];

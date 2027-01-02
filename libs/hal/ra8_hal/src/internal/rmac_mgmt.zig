@@ -44,27 +44,27 @@ pub const off = struct {
 
 /// Mirrors ra8_rmac_status_t.
 pub const Status = extern struct {
-    err_status: u32,
-    mon_status: [3]u32,
-    phy_monitor: u32,
-    mrmac0: u32,
-    mrmac1: u32,
+    err_status: u32 = 0,
+    mon_status: [3]u32 = @splat(0),
+    phy_monitor: u32 = 0,
+    mrmac0: u32 = 0,
+    mrmac1: u32 = 0,
 };
 
 /// Mirrors ra8_rmac_stats_t: pause/PFC/EEE, then 23 RX words, then 10 TX.
 pub const Stats = extern struct {
-    pause_tx_manual: u32,
-    pause_tx_auto: u32,
-    pause_rx: u32,
-    false_carrier: u32,
-    eee_count: u32,
-    pfc_tx_manual: [pfc_group_count]u32,
-    pfc_tx_auto: [pfc_group_count]u32,
-    pfc_rx: [pfc_rx_count]u32,
-    rx_overflow: u32,
-    rx_hdr_crc_err: u32,
-    rx: [21]u32,
-    tx: [10]u32,
+    pause_tx_manual: u32 = 0,
+    pause_tx_auto: u32 = 0,
+    pause_rx: u32 = 0,
+    false_carrier: u32 = 0,
+    eee_count: u32 = 0,
+    pfc_tx_manual: [pfc_group_count]u32 = @splat(0),
+    pfc_tx_auto: [pfc_group_count]u32 = @splat(0),
+    pfc_rx: [pfc_rx_count]u32 = @splat(0),
+    rx_overflow: u32 = 0,
+    rx_hdr_crc_err: u32 = 0,
+    rx: [21]u32 = @splat(0),
+    tx: [10]u32 = @splat(0),
 };
 
 comptime {

@@ -25,7 +25,7 @@ fn stubPoegCb(ctx: ?*anyopaque, mask: u32) void {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     poeg_cb_count = 0;
     poeg_cb_last_mask = 0;
     poeg_cb_last_ctx = null;
@@ -44,7 +44,7 @@ test "poeg init configured" {
     prep();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_init(ra8_poeg_test_group_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.init(ra8_poeg_test_group_valid, &cfg));
 
     const reg = soc.poeg.ra8_poeg(ra8_poeg_test_group_valid);
     try std.testing.expect(reg != null);
@@ -56,20 +56,20 @@ test "poeg init configured" {
 
 test "poeg init null cfg" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_poeg_init(ra8_poeg_test_group_valid, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.poeg.init(ra8_poeg_test_group_valid, null));
 }
 
 test "poeg init bad group" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_poeg_init(ra8_poeg_test_group_bad, &cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.poeg.init(ra8_poeg_test_group_bad, &cfg));
 }
 
 test "poeg deinit" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_init(ra8_poeg_test_group_valid, &cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_deinit(ra8_poeg_test_group_valid));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.init(ra8_poeg_test_group_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.deinit(ra8_poeg_test_group_valid));
 
     const reg = soc.poeg.ra8_poeg(ra8_poeg_test_group_valid);
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.POEGG);
@@ -77,14 +77,14 @@ test "poeg deinit" {
 
 test "poeg deinit bad group" {
     prep();
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_poeg_deinit(ra8_poeg_test_group_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.poeg.deinit(ra8_poeg_test_group_bad));
 }
 
 test "poeg trigger stop" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_init(ra8_poeg_test_group_valid, &cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_trigger_stop(ra8_poeg_test_group_valid));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.init(ra8_poeg_test_group_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.triggerStop(ra8_poeg_test_group_valid));
 
     const reg = soc.poeg.ra8_poeg(ra8_poeg_test_group_valid);
     try std.testing.expect((reg.?.*.POEGG & @as(u32, @intCast(ht.ra8_poeg_status_ssf))) != 0);
@@ -92,7 +92,7 @@ test "poeg trigger stop" {
 
 test "poeg trigger stop bad group" {
     prep();
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_poeg_trigger_stop(ra8_poeg_test_group_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.poeg.triggerStop(ra8_poeg_test_group_bad));
 }
 
 test "poeg status read + clear" {
@@ -103,7 +103,7 @@ test "poeg status read + clear" {
         @as(u32, @intCast(ht.ra8_poeg_status_iocf));
 
     var mask: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_get_status(ra8_poeg_test_group_valid, &mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.getStatus(ra8_poeg_test_group_valid, &mask));
     try std.testing.expectEqual(
         @as(u32, @intCast(ht.ra8_poeg_status_pidf)) | @as(u32, @intCast(ht.ra8_poeg_status_iocf)),
         mask,
@@ -111,29 +111,29 @@ test "poeg status read + clear" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_poeg_clear_status(ra8_poeg_test_group_valid, @intCast(ht.ra8_poeg_status_pidf)),
+        hal.poeg.clearStatus(ra8_poeg_test_group_valid, @intCast(ht.ra8_poeg_status_pidf)),
     );
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_get_status(ra8_poeg_test_group_valid, &mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.getStatus(ra8_poeg_test_group_valid, &mask));
     try std.testing.expectEqual(@as(u32, 0), mask & @as(u32, @intCast(ht.ra8_poeg_status_pidf)));
     try std.testing.expectEqual(@as(u32, @intCast(ht.ra8_poeg_status_iocf)) | 0x4, mask & 0x7);
 }
 
 test "poeg status null out" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_poeg_get_status(ra8_poeg_test_group_valid, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.poeg.getStatus(ra8_poeg_test_group_valid, null));
 }
 
 test "poeg attach + dispatch" {
     prep();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_poeg_attach_handler(ra8_poeg_test_group_valid, stubPoegCb, @ptrFromInt(0xA1A1)),
+        hal.poeg.attachHandler(ra8_poeg_test_group_valid, stubPoegCb, @ptrFromInt(0xA1A1)),
     );
 
     const reg = soc.poeg.ra8_poeg(ra8_poeg_test_group_valid);
     reg.?.*.POEGG = @as(u32, @intCast(ht.ra8_poeg_status_ssf));
 
-    hal.direct.ra8_poeg_dispatch(ra8_poeg_test_group_valid);
+    hal.poeg.dispatch(ra8_poeg_test_group_valid);
     try std.testing.expectEqual(@as(u32, 1), poeg_cb_count);
     try std.testing.expectEqual(@as(u32, @intCast(ht.ra8_poeg_status_ssf)), poeg_cb_last_mask);
     try std.testing.expectEqual(@as(usize, 0xA1A1), @intFromPtr(poeg_cb_last_ctx));
@@ -141,10 +141,10 @@ test "poeg attach + dispatch" {
 
 test "poeg dispatch no handler" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_attach_handler(ra8_poeg_test_group_valid, null, null));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.attachHandler(ra8_poeg_test_group_valid, null, null));
 
-    hal.direct.ra8_poeg_dispatch(ra8_poeg_test_group_valid);
-    hal.direct.ra8_poeg_dispatch(ra8_poeg_test_group_bad);
+    hal.poeg.dispatch(ra8_poeg_test_group_valid);
+    hal.poeg.dispatch(ra8_poeg_test_group_bad);
     try std.testing.expectEqual(@as(u32, 0), poeg_cb_count);
 }
 
@@ -152,23 +152,23 @@ test "poeg attach bad group" {
     prep();
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_poeg_attach_handler(ra8_poeg_test_group_bad, stubPoegCb, null),
+        hal.poeg.attachHandler(ra8_poeg_test_group_bad, stubPoegCb, null),
     );
 }
 
 test "poeg power transition" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_init(ra8_poeg_test_group_valid, &cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_enter_stop(ra8_poeg_test_group_valid));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_poeg_exit_stop(ra8_poeg_test_group_valid));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_poeg_enter_stop(ra8_poeg_test_group_bad));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_poeg_exit_stop(ra8_poeg_test_group_bad));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.init(ra8_poeg_test_group_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.enterStop(ra8_poeg_test_group_valid));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.exitStop(ra8_poeg_test_group_valid));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.poeg.enterStop(ra8_poeg_test_group_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.poeg.exitStop(ra8_poeg_test_group_bad));
 }
 
 test "poeg init_ext programs CDRE0..3 ACMPHS trip and noise filter" {
     prep();
-    const ext: hal.direct.poeg.ExtCfg = .{
+    const ext: hal.poeg.ExtCfg = .{
         .enable_pin = true,
         .enable_ioc = false,
         .enable_osc_stop = false,
@@ -177,14 +177,14 @@ test "poeg init_ext programs CDRE0..3 ACMPHS trip and noise filter" {
         .noise_filter_enable = true,
         .noise_filter_clk = 1,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.poeg.ra8_poeg_init_ext(ra8_poeg_test_group_valid, &ext));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.initExt(ra8_poeg_test_group_valid, &ext));
     const reg = soc.poeg.ra8_poeg(ra8_poeg_test_group_valid).?;
     try std.testing.expectEqual(@as(u32, 0x7000_0510), reg.*.POEGG);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.poeg.ra8_poeg_set_noise_filter(ra8_poeg_test_group_valid, true, 3));
+    try std.testing.expectEqual(fw_core.err.ok, hal.poeg.setNoiseFilter(ra8_poeg_test_group_valid, true, 3));
     try std.testing.expectEqual(@as(u32, 0xF000_0517), reg.*.POEGG);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.poeg.ra8_poeg_init_ext(ra8_poeg_test_group_bad, &ext));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.poeg.initExt(ra8_poeg_test_group_bad, &ext));
     var mask: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_poeg_get_status(ra8_poeg_test_group_bad, &mask));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_poeg_clear_status(ra8_poeg_test_group_bad, 1));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.poeg.getStatus(ra8_poeg_test_group_bad, &mask));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.poeg.clearStatus(ra8_poeg_test_group_bad, 1));
 }

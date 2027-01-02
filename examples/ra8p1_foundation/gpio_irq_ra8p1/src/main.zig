@@ -34,7 +34,7 @@ pub fn main() void {
     var rates = board.bringup.Rates{};
     if (board.bringup.run(&cfg, &rates) != core.err.ok) panicHalt();
     if (core.time.init(rates.cpuclk0_hz) != core.err.ok) panicHalt();
-    if (hal.direct.ra8_icu_init() != core.err.ok) panicHalt();
+    if (hal.icu.init() != core.err.ok) panicHalt();
 
     if (board.switches.init(board.switches.sw1) != core.err.ok) panicHalt();
     if (board.switches.init(board.switches.sw2) != core.err.ok) panicHalt();
@@ -45,14 +45,14 @@ pub fn main() void {
     var pressed: u8 = 0;
     if (board.switches.read(board.switches.sw1, &pressed) != core.err.ok) panicHalt();
     var irqcr: u8 = 0;
-    if (hal.direct.ra8_icu_read_irqcr(board.pins.SwIrq.sw1, &irqcr) != core.err.ok) panicHalt();
+    if (hal.icu.readIrqcr(board.pins.SwIrq.sw1, &irqcr) != core.err.ok) panicHalt();
 
     hal.isr.enableGlobals();
     _ = board.console.write("gpio_irq_ra8p1: sw1=irq13 sw2=irq12 armed PASS\r\n");
     _ = board.console.flush();
 
     while (true) {
-        if (hal.direct.ra8_icu_read_irqcr(board.pins.SwIrq.sw1, &irqcr) != core.err.ok) break;
+        if (hal.icu.readIrqcr(board.pins.SwIrq.sw1, &irqcr) != core.err.ok) break;
         if ((irqcr & irqf_mask) != 0) {
             _ = board.leds.toggle(board.leds.led1);
         }

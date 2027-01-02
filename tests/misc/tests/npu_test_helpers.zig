@@ -3,6 +3,7 @@
 
 //! Zig NPU test fixture types, constants, and fake blob for `tests/misc/tests/ra8_npu*.zig`.
 
+const hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
 const err = @import("fw_core").err;
 pub const Ra8Err = err.Err;
@@ -42,20 +43,9 @@ pub const ra8_npu_status_cmd_end_bit = soc.npu.ra8_npu_status_cmd_end_bit;
 pub const ra8_npu_status_ecc_fault_bit = soc.npu.ra8_npu_status_ecc_fault_bit;
 pub const ra8_npu_reg = soc.npu.ra8_npu_reg;
 
-pub const Ra8NpuJob = extern struct {
-    cmd_stream: ?*const anyopaque = null,
-    cmd_stream_bytes: u32 = 0,
-    region_count: u8 = 0,
-    region_base: [ra8_npu_region_count]u64 = @splat(0),
-};
+pub const Ra8NpuJob = hal.npu.NpuJob;
 
-pub const Ra8NpuStatus = extern struct {
-    raw: u32 = 0,
-    running: bool = false,
-    irq_raised: bool = false,
-    cmd_end: bool = false,
-    fault: bool = false,
-};
+pub const Ra8NpuStatus = hal.npu.NpuStatus;
 
 pub const ra8_npu_fake_magic: u32 = 0x5E55_0000;
 pub const ra8_npu_fake_magic_mask: u32 = 0xFFFF_0000;
@@ -121,27 +111,13 @@ pub const ra8_npu_xip_ospi_cs0_min: u32 = 0x8000_0000;
 pub const ra8_npu_xip_ospi_cs1_min: u32 = 0x9000_0000;
 pub const ra8_npu_xip_ospi_cs_size: u32 = 0x1000_0000;
 
-pub const Ra8NpuArena = extern struct {
-    base: ?[*]u8 = null,
-    bytes: u32 = 0,
-};
+pub const Ra8NpuArena = hal.npu.NpuArena;
 
-pub const Ra8NpuFlashWindow = extern struct {
-    mapped_base: ?*const anyopaque = null,
-    xip_base: u32 = 0,
-    window_bytes: u32 = 0,
-};
+pub const Ra8NpuFlashWindow = hal.npu.NpuFlashWindow;
 
-pub const Ra8NpuModelEntry = extern struct {
-    blob: ?*const anyopaque = null,
-    blob_bytes: u32 = 0,
-    xip_addr: u32 = 0,
-};
+pub const Ra8NpuModelEntry = hal.npu.NpuModelEntry;
 
-pub const Ra8NpuModelTable = extern struct {
-    models: ?[*]const Ra8NpuModelEntry = null,
-    count: u32 = 0,
-};
+pub const Ra8NpuModelTable = hal.npu.NpuModelTable;
 
 const npu_model_addk_fake_data align(4) = [_]u8{
     0x4E, 0x50, 0x55, 0x31, 0x01, 0x00, 0x00, 0x00, 0xE4, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00,

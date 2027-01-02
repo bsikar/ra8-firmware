@@ -17,7 +17,7 @@ const hal = @import("ra8_hal");
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn openFixture() !void {
@@ -41,7 +41,7 @@ fn openFixture() !void {
         .eswclk_hz = 0,
         .mdc_hz = 0,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_rmac_init(soc.rmac.ra8_rmac_port_0, &rcfg));
+    try std.testing.expectEqual(err.ok, hal.rmac.init(soc.rmac.ra8_rmac_port_0, &rcfg));
     soc.etha.ra8_etha(soc.etha.ra8_etha_port_0).*.EAMS = @intCast(soc.etha.ra8_etha_opc_operation);
 }
 

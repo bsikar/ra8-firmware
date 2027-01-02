@@ -59,7 +59,7 @@ fn observeRoot(path: [*:0]const u8) PosixRootObservation {
     var fs: c.FwFs = .{};
     var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
-    const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = std.mem.span(path), .removable_media = false };
     var observation: PosixRootObservation = .{
         .cleanup = c.ok,
         .before = probeFd(),
@@ -287,7 +287,7 @@ fn checkZeroStateFailure(root: [*:0]const u8) !void {
     try formatPath(&missing_path, root, "/zero-missing");
     var fs: c.FwFs = .{};
     var state: c.FwFsPosixState = .{};
-    const cfg: c.FwFsPosixCfg = .{ .root_path = &missing_path, .removable_media = true };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = std.mem.sliceTo(&missing_path, 0), .removable_media = true };
     const before = probeFd();
     const status = c.fw_fs_posix_init(&fs, &state, &cfg);
     const after = probeFd();

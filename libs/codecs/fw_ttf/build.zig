@@ -18,22 +18,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const lib_mod = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    const lib = b.addLibrary(.{
-        .name = "fw_ttf",
-        .linkage = .static,
-        .root_module = lib_mod,
-    });
-    lib.bundle_compiler_rt = lib.root_module.resolved_target.?.result.os.tag != .freestanding;
-    lib.link_function_sections = true;
-    lib.link_data_sections = true;
-    b.installArtifact(lib);
-
     // Freestanding Cortex-M85 compilation check (zero OS/libc/heap dependencies).
     const cm85_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
@@ -46,14 +30,12 @@ pub fn build(b: *std.Build) void {
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
-    const arm_lib = b.addLibrary(.{
+    const arm_obj = b.addObject(.{
         .name = "fw_ttf_m85",
-        .linkage = .static,
         .root_module = arm_mod,
     });
-    arm_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
-    freestanding_step.dependOn(&arm_lib.step);
+    freestanding_step.dependOn(&arm_obj.step);
 
     const test_step = b.step("test", "Run fw_ttf unit, golden, and fuzz tests");
 

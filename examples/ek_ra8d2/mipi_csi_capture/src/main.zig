@@ -12,85 +12,19 @@ const phy_mode_csi_device: u8 = 0;
 const dt_yuv422_8bit: u8 = 0x1E;
 const dt_rgb565: u8 = 0x22;
 
-const CsiConfig = extern struct {
-    lanes: u8 = 2,
-    generic_rule: bool = false,
-    eccv13: bool = true,
-    lfsren: bool = false,
-    zlmd: bool = false,
-    edmd: bool = false,
-    rvmd: bool = false,
-    frrclk: u16 = 16,
-    frrskw: u16 = 16,
-    epd_enable: bool = false,
-    epd_option_2: bool = false,
-    epd_long_spacer: u16 = 0,
-    epd_short_spacer: u16 = 0,
-    vlsien: u8 = 0,
-    eotp_enable: bool = true,
-    dt_low_mask: u32 = 1 << dt_yuv422_8bit,
-    dt_high_mask: u32 = 1 << (dt_rgb565 - 32),
-    rx_irq_mask: u32 = 0,
-    dl_irq_mask: [2]u32 = @splat(0),
-    vc_irq_mask: [16]u32 = @splat(0),
-    pm_irq_mask: u32 = 0,
-    short_irq_mask: u32 = 0,
-    short_threshold: u8 = 1,
-    short_store_enable: bool = true,
-};
+const CsiConfig = hal.mipi_csi.Config;
 
-const VinCfg = extern struct {
-    input_fmt: u8,
-    bypass_csc: bool,
-    big_endian: bool,
-    interlace_mode: u8,
-    pixel_clip_mode: u8,
-    image_stride_px: u16,
-    framebuffer_addr_1: u32,
-    framebuffer_addr_2: u32,
-    framebuffer_addr_3: u32,
-    interrupt_enable: u32,
-    scanline_compare: u16,
-};
+const VinCfg = hal.vin.Config;
 
-const VinPreclip = extern struct {
-    line_start: u16,
-    line_end: u16,
-    pixel_start: u16,
-    pixel_end: u16,
-};
+const VinPreclip = hal.vin.Preclip;
 
-const VinCsiInput = extern struct {
-    virtual_channel: u8,
-    data_type: u8,
-    zero_extend: bool,
-};
+const VinCsiInput = hal.vin.CsiInput;
 
-const VinDataMode = extern struct {
-    conv_mode: u8,
-    alpha_bit: bool,
-    byte_swap: bool,
-    extend_rgb: bool,
-    yc_through: bool,
-    y_mode: u8,
-    alpha_byte: u8,
-};
+const VinDataMode = hal.vin.DataMode;
 
-const VinUdsScale = extern struct {
-    v_mantissa: u8,
-    v_fraction: u16,
-    h_mantissa: u8,
-    h_fraction: u16,
-};
+const VinUdsScale = hal.vin.UdsScale;
 
-const VinModuleStatus = extern struct {
-    capture_active: bool = false,
-    active_video: bool = false,
-    even_field: bool = false,
-    frame_buffer_id: u8 = 0,
-    memory_active: bool = false,
-    latest_frame_buffer: u8 = 0,
-};
+const VinModuleStatus = hal.vin.ModuleStatus;
 
 // Triple-buffered 128-byte-aligned VIN DMA ring slots.
 var vin_fb0: [512]u8 align(128) = @splat(0);
@@ -111,37 +45,47 @@ fn onVinFrame(_: ?*anyopaque, _: ?*anyopaque, _: u32) void {}
 
 fn runPipeline() u16 {
     // 1. Configure MIPI D-PHY for 2-lane CSI-2 device mode.
-    var rc = hal.direct.ra8_mipi_phy_switch_mode(phy_mode_csi_device);
+    var rc = hal.mipi_phy.switchMode(phy_mode_csi_device);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_phy_set_lane_count(2);
+    rc = hal.mipi_phy.setLaneCount(2);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_phy_set_eotp(1);
+    rc = hal.mipi_phy.setEotp(1);
     if (rc != ok) return rc;
 
     // 2. Initialize MIPI CSI-2 receiver + VC0 + data-type filters + short-packet FIFO.
-    const csi_cfg: CsiConfig = .{};
-    rc = hal.direct.ra8_mipi_csi_init(&csi_cfg);
+    const csi_cfg: CsiConfig = .{
+        .lanes = 2,
+        .eccv13 = true,
+        .frrclk = 16,
+        .frrskw = 16,
+        .eotp_enable = true,
+        .dt_low_mask = 1 << dt_yuv422_8bit,
+        .dt_high_mask = 1 << (dt_rgb565 - 32),
+        .short_threshold = 1,
+        .short_store_enable = true,
+    };
+    rc = hal.mipi_csi.init(&csi_cfg);
     if (rc != ok) return rc;
-    defer _ = hal.direct.ra8_mipi_csi_deinit();
+    defer _ = hal.mipi_csi.deinit();
 
     rc = hal.mipi.csi.setVirtualChannels(0x0001);
     if (rc != ok) return rc;
     rc = hal.mipi.csi.setDataTypeFilter(1 << dt_yuv422_8bit, 1 << (dt_rgb565 - 32));
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_short_packet_configure(1, true);
+    rc = hal.mipi_csi.shortPacketConfigure(1, true);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_attach_handler(&onCsiEvent, null);
+    rc = hal.mipi_csi.attachHandler(&onCsiEvent, null);
     if (rc != ok) return rc;
-    defer hal.direct.ra8_mipi_csi_detach_all_handlers();
+    defer hal.mipi_csi.detachAllHandlers();
 
     var mod_info: hal.mipi.CsiModuleInfo = .{ .version = 0, .lanes_max = 0, .fifo_stages = 0, .raw = 0 };
     rc = hal.mipi.csi.getModuleInfo(&mod_info);
     if (rc != ok) return rc;
     @as(*volatile u32, &g_csi_mod_raw).* = mod_info.raw;
 
-    rc = hal.direct.ra8_mipi_csi_start_receive();
+    rc = hal.mipi_csi.startReceive();
     if (rc != ok) return rc;
-    defer _ = hal.direct.ra8_mipi_csi_stop_receive();
+    defer _ = hal.mipi_csi.stopReceive();
 
     // 3. Initialize VIN with triple-buffered DMA framebuffers, preclip, UDS, and CSI-2 input.
     const vin_cfg: VinCfg = .{
@@ -157,9 +101,9 @@ fn runPipeline() u16 {
         .interrupt_enable = 0,
         .scanline_compare = 32,
     };
-    rc = hal.abi.ra8_vin_init(&vin_cfg);
+    rc = hal.vin.init(&vin_cfg);
     if (rc != ok) return rc;
-    defer _ = hal.abi.ra8_vin_deinit();
+    defer _ = hal.vin.deinit();
 
     const preclip: VinPreclip = .{
         .line_start = 0,
@@ -188,23 +132,23 @@ fn runPipeline() u16 {
         .h_fraction = 0,
     };
 
-    rc = hal.abi.ra8_vin_set_preclip(&preclip);
+    rc = hal.vin.setPreclip(&preclip);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_set_csi_input(&csi_in);
+    rc = hal.vin.setCsiInput(&csi_in);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_set_data_mode(&data_mode);
+    rc = hal.vin.setDataMode(&data_mode);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_set_uds_scale(&uds_1to1);
+    rc = hal.vin.setUdsScale(&uds_1to1);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_enable_scaling(false);
+    rc = hal.vin.enableScaling(false);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_attach_frame_handler(&onVinFrame, null);
+    rc = hal.vin.attachFrameHandler(&onVinFrame, null);
     if (rc != ok) return rc;
 
     // 4. Arm and start VIN capture, then inspect live CSI-2 + VIN status registers.
-    rc = hal.abi.ra8_vin_capture_start(&vin_fb0, 128, 120, 0);
+    rc = hal.vin.captureStart(&vin_fb0, 128, 120, 0);
     if (rc != ok) return rc;
-    defer _ = hal.abi.ra8_vin_capture_disarm();
+    defer _ = hal.vin.captureDisarm();
 
     var rx_sts: u32 = 0;
     var dl0_sts: u32 = 0;
@@ -217,20 +161,20 @@ fn runPipeline() u16 {
 
     rc = hal.mipi.csi.getStatus(&rx_sts);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_dl_get_status(0, &dl0_sts);
+    rc = hal.mipi_csi.dlGetStatus(0, &dl0_sts);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_dl_get_status(1, &dl1_sts);
+    rc = hal.mipi_csi.dlGetStatus(1, &dl1_sts);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_vc_get_status(0, &vc0_sts);
+    rc = hal.mipi_csi.vcGetStatus(0, &vc0_sts);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_pm_get_status(&pm_sts);
+    rc = hal.mipi_csi.pmGetStatus(&pm_sts);
     if (rc != ok) return rc;
 
-    rc = hal.abi.ra8_vin_get_module_status(&vin_mod);
+    rc = hal.vin.getModuleStatus(&vin_mod);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_get_line_count(&line_cnt);
+    rc = hal.vin.getLineCount(&line_cnt);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_get_active_buffer(&active_buf);
+    rc = hal.vin.getActiveBuffer(&active_buf);
     if (rc != ok) return rc;
 
     @as(*volatile u32, &g_csi_rx_sts).* = rx_sts;

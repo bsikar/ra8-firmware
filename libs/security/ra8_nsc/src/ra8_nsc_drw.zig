@@ -30,17 +30,17 @@ const NscDrwState = struct {
 
 var s_drw_state: NscDrwState = .{};
 
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 fn ra8_drw_init(cfg: *const abi.DrwConfig) abi.Err {
-    return hal_abi.ra8_drw_init(cfg);
+    return hal_abi.drw.init(@ptrCast(cfg));
 }
 fn ra8_drw_fill_rect(rect: *const abi.DrwRect) abi.Err {
-    return hal_abi.ra8_drw_fill_rect(rect);
+    return hal_abi.drw.fillRect(@ptrCast(rect));
 }
-const ra8_drw_wait_idle = hal_abi.ra8_drw_wait_idle;
-const ra8_drw_deinit = hal_abi.ra8_drw_deinit;
-const ra8_cache_dcache_clean_invalidate_by_addr = hal_abi.ra8_cache_dcache_clean_invalidate_by_addr;
-const ra8_cache_dcache_invalidate_by_addr = hal_abi.ra8_cache_dcache_invalidate_by_addr;
+const ra8_drw_wait_idle = hal_abi.drw.waitIdle;
+const ra8_drw_deinit = hal_abi.drw.deinit;
+const ra8_cache_dcache_clean_invalidate_by_addr = hal_abi.system.cache.dcacheCleanInvalidateByAddr;
+const ra8_cache_dcache_invalidate_by_addr = hal_abi.system.cache.dcacheInvalidateByAddr;
 
 fn writefmtBpp(fmt: u8) u8 {
     return switch (fmt) {

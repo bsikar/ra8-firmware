@@ -122,7 +122,7 @@ pub const handle_words_rsa2048_priv: u32 = 132;
 pub const handle_words_rsa3072_priv: u32 = 196;
 pub const handle_words_rsa4096_priv: u32 = 260;
 
-pub const Config = extern struct { run_bist: bool };
+pub const Config = extern struct { run_bist: bool = false };
 pub const EventFn = *const fn (ctx: ?*anyopaque, isr: u32) void;
 
 pub const Handle = extern struct {
@@ -132,17 +132,17 @@ pub const Handle = extern struct {
 };
 
 pub const Sha256Ctx = extern struct {
-    state: [8]u32,
-    block: [64]u8,
-    total_bytes: u64,
-    used: u32,
-    initialized: u8,
+    state: [8]u32 = @splat(0),
+    block: [64]u8 = @splat(0),
+    total_bytes: u64 = 0,
+    used: u32 = 0,
+    initialized: u8 = 0,
 };
 
 pub const HmacSha256Ctx = extern struct {
-    inner: Sha256Ctx,
-    key_block: [64]u8,
-    initialized: u8,
+    inner: Sha256Ctx = .{},
+    key_block: [64]u8 = @splat(0),
+    initialized: u8 = 0,
 };
 
 comptime {

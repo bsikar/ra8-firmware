@@ -132,7 +132,7 @@ pub fn forC(comptime C: type) type {
                 var buf: [32]u8 = undefined;
                 const name = emptyFilePath(&buf, dir_path, @intCast(i));
                 var f: ?*C.Ra8FsFile = null;
-                if (C.ra8_fs_open(h, name.ptr, C.ra8_fs_mode_write, &f) != C.ok) @panic("create open failed");
+                if (C.ra8_fs_open(h, name, C.ra8_fs_mode_write, &f) != C.ok) @panic("create open failed");
                 if (C.ra8_fs_close(f) != C.ok) @panic("create close failed");
             }
         }
@@ -142,7 +142,7 @@ pub fn forC(comptime C: type) type {
             for (0..count) |i| {
                 var buf: [32]u8 = undefined;
                 const name = emptyFilePath(&buf, dir_path, @intCast(i));
-                if (C.ra8_fs_unlink(h, name.ptr) != C.ok) @panic("unlink failed");
+                if (C.ra8_fs_unlink(h, name) != C.ok) @panic("unlink failed");
             }
         }
     };

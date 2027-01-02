@@ -3,6 +3,7 @@
 
 //! Zig peripheral test types and constants for `tests/misc/tests/ra8_{lvd,smbus,ssie,ulpt,riic,io_*,port_constants,npu_quant}*.zig`.
 
+const hal = @import("ra8_hal");
 const common = @import("hal_mock_common.zig");
 const ra8_io = @import("ra8_io");
 pub const Ra8Err = common.Ra8Err;
@@ -65,10 +66,7 @@ pub const ra8_i2c_speed_standard: Ra8I2cSpeed = common.ra8_i2c_speed_standard;
 pub const ra8_i2c_speed_fast: Ra8I2cSpeed = 400_000;
 pub const ra8_i2c_speed_fast_plus: Ra8I2cSpeed = 1_000_000;
 
-pub const Ra8I2cCfg = extern struct {
-    bus_hz: u32 = 0,
-    pclkb_hz: u32 = 0,
-};
+pub const Ra8I2cCfg = hal.i2c.Cfg;
 
 pub const Ra8I2cErrMask = u8;
 pub const ra8_i2c_err_none: Ra8I2cErrMask = 0x00;
@@ -91,24 +89,14 @@ pub const ra8_i2c_peripheral_event_stop: Ra8I2cPeripheralEvent = 3;
 
 pub const Ra8I2cPeripheralEventFn = ?*const fn (?*anyopaque, Ra8I2cPeripheralEvent) void;
 
-pub const Ra8I2cPeripheralCfg = extern struct {
-    own_addr_7b: u8 = 0,
-    slot: Ra8I2cPeripheralSlot = 0,
-    general_call: bool = false,
-    clock_stretch: bool = false,
-    irq_enable: bool = false,
-};
+pub const Ra8I2cPeripheralCfg = hal.i2c.PeripheralCfg;
 
 // ---- I3C / I3C_I2C (ra8_i3c, ra8_i3c_i2c) ------------------------------
 pub const Ra8I3cMode = u8;
 pub const ra8_i3c_mode_native: Ra8I3cMode = 0;
 pub const ra8_i3c_mode_i2c: Ra8I3cMode = 1;
 
-pub const Ra8I3cCfg = extern struct {
-    mode: Ra8I3cMode = 0,
-    bus_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+pub const Ra8I3cCfg = hal.i3c.Cfg;
 
 pub const Ra8I3cI2cSpeed = u32;
 pub const ra8_i3c_i2c_speed_standard: Ra8I3cI2cSpeed = 100_000;
@@ -127,25 +115,11 @@ pub const ra8_spi_width_8: Ra8SpiBitWidth = 7;
 pub const ra8_spi_width_16: Ra8SpiBitWidth = 15;
 pub const ra8_spi_width_32: Ra8SpiBitWidth = 31;
 
-pub const Ra8SpiCfg = extern struct {
-    baud_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-    mode: Ra8SpiMode = 0,
-    lsb_first: bool = false,
-    loopback: bool = false,
-};
+pub const Ra8SpiCfg = hal.spi.Cfg;
 
-pub const Ra8SpiBusOps = extern struct {
-    xfer8: ?*const fn (?*anyopaque, u8, ?*u8) Ra8Err = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Ra8SpiBusOps = ra8_io.SpiBusOps;
 
-pub const Ra8SciSpiCfg = extern struct {
-    baud_hz: u32 = 0,
-    pclk_hz: u32 = 0,
-    mode: Ra8SpiMode = 0,
-    lsb_first: bool = false,
-};
+pub const Ra8SciSpiCfg = hal.sci_spi.RawCfg;
 
 // ---- ra8_io I2C / SPI bus handles (ra8_io_i2c_bus, ra8_io_spi_bus*) ----
 pub const Ra8IoI2cBusIface = ra8_io.i2c_bus_mod.Iface;
@@ -160,10 +134,7 @@ pub const ra8_smbus_block_max: Ra8SmbusLimits = 255;
 pub const ra8_smbus_frame_max: Ra8SmbusLimits = 258;
 pub const ra8_smbus_alert_addr_7b: Ra8SmbusLimits = 0x0C;
 
-pub const Ra8SmbusCfg = extern struct {
-    bus: Ra8I2cBusOps = .{},
-    pec_enabled: bool = false,
-};
+pub const Ra8SmbusCfg = hal.smbus.Cfg;
 
 pub const Ra8SmbusAlertFn = ?*const fn (?*anyopaque, u8, u8) void;
 
@@ -222,23 +193,9 @@ pub const ra8_lvd_ch2: Ra8LvdChannel = 2;
 pub const ra8_lvd_ch4: Ra8LvdChannel = 4;
 pub const ra8_lvd_ch5: Ra8LvdChannel = 5;
 
-pub const Ra8LvdCfg = extern struct {
-    threshold: Ra8LvdPvdlvl = 0,
-    edge: Ra8LvdEdge = 0,
-    irq_type: Ra8LvdIrqType = 0,
-    response: Ra8LvdResponse = 0,
-    negate: Ra8LvdNegate = 0,
-    hysteresis: Ra8LvdHysteresis = 0,
-    filter_div: Ra8LvdLocoDiv = 0,
-    filter_en: bool = false,
-    irq_enable: bool = false,
-    clear_status: bool = false,
-};
+pub const Ra8LvdCfg = hal.lvd.Cfg;
 
-pub const Ra8LvdStatus = extern struct {
-    crossed: bool = false,
-    above: bool = false,
-};
+pub const Ra8LvdStatus = hal.lvd.Status;
 
 pub const Ra8LvdEventFn = ?*const fn (?*anyopaque, Ra8LvdChannel) void;
 
@@ -334,45 +291,11 @@ pub const Ra8SsieTestStatus = u32;
 pub const ra8_ssie_test_ssifsr_demo: Ra8SsieTestStatus = (0x0A << 24) | (0x05 << 8) | 0x00010001;
 pub const ra8_ssie_test_ssisr_err: Ra8SsieTestStatus = 0x04000000 | 0x10000000;
 
-pub const Ra8SsieCfg = extern struct {
-    role: Ra8SsieRole = 0,
-    format: Ra8SsieFormat = 0,
-    data_word: Ra8SsieDataWord = 0,
-    system_word: Ra8SsieSystemWord = 0,
-    bclk_div: Ra8SsieBclkDiv = 0,
-    use_gpt_clk: bool = false,
-    long_frame: bool = false,
-    bckp_rising: bool = false,
-    lrckp_low: bool = false,
-    spdp_high: bool = false,
-    byte_swap: bool = false,
-    lr_continue: bool = false,
-    bck_idle_stop: bool = false,
-    enable_aucke: bool = false,
-    tx_threshold: u8 = 0,
-    rx_threshold: u8 = 0,
-};
+pub const Ra8SsieCfg = hal.ssie.Cfg;
 
-pub const Ra8SsieStatus = extern struct {
-    ssisr: u32 = 0,
-    ssifsr: u32 = 0,
-    rx_count: u8 = 0,
-    tx_count: u8 = 0,
-    rx_full: bool = false,
-    tx_empty: bool = false,
-    idle: bool = false,
-    @"error": bool = false,
-    events: u8 = 0,
-};
+pub const Ra8SsieStatus = hal.ssie.Status;
 
-pub const Ra8SsieDmaCfg = extern struct {
-    tx_dma_channel: u8 = 0,
-    rx_dma_channel: u8 = 0,
-    tx_buffer: ?[*]u32 = null,
-    rx_buffer: ?[*]u32 = null,
-    tx_samples: u16 = 0,
-    rx_samples: u16 = 0,
-};
+pub const Ra8SsieDmaCfg = hal.ssie.DmaCfg;
 
 pub const Ra8SsieEventFn = ?*const fn (?*anyopaque, u8, u8, u32) void;
 

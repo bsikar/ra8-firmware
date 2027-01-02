@@ -31,7 +31,7 @@ fn appResetWorld(dregion: u8) void {
 
 fn appMapIsCanonical() bool {
     var count: u8 = 0;
-    const map = ra8_mpu.abi.ra8_mpu_boot_map(&count);
+    const map = ra8_mpu.bootMap(&count);
     if (map == null) {
         return false;
     }
@@ -54,8 +54,8 @@ fn appMapIsCanonical() bool {
 test "mpu_boot_map_hal: apply_boot_map installs the map + enables MPU" {
     appResetWorld(app_mpu_dregion);
 
-    try std.testing.expectEqual(err.ok, ra8_mpu.abi.ra8_mpu_apply_boot_map());
-    try std.testing.expectEqual(true, (ra8_mpu.abi.ra8_mpu_is_enabled() != 0));
+    try std.testing.expectEqual(err.ok, ra8_mpu.applyBootMap());
+    try std.testing.expectEqual(true, (ra8_mpu.isEnabled() != 0));
     try std.testing.expectEqual(true, appMapIsCanonical());
 
     const s: soc.mpu.RMpuRegs = soc.mpu.ra8_mpu_regs().*;
@@ -72,11 +72,11 @@ test "mpu_boot_map_hal: apply_boot_map installs the map + enables MPU" {
 
 test "mpu_boot_map_hal: step-1 verdict is FAIL when MPU never enabled" {
     appResetWorld(app_mpu_dregion);
-    try std.testing.expectEqual(false, (ra8_mpu.abi.ra8_mpu_is_enabled() != 0));
+    try std.testing.expectEqual(false, (ra8_mpu.isEnabled() != 0));
 }
 
 test "mpu_boot_map_hal: apply fails + MPU stays off on too few regions" {
     appResetWorld(app_mpu_few);
-    try std.testing.expectEqual(err.invalid_arg, ra8_mpu.abi.ra8_mpu_apply_boot_map());
-    try std.testing.expectEqual(false, (ra8_mpu.abi.ra8_mpu_is_enabled() != 0));
+    try std.testing.expectEqual(err.invalid_arg, ra8_mpu.applyBootMap());
+    try std.testing.expectEqual(false, (ra8_mpu.isEnabled() != 0));
 }

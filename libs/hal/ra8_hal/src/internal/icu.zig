@@ -28,9 +28,9 @@ pub const irqcr_mask_flten: u8 = 0x80;
 
 /// `ra8_icu_irq_cfg_t`: sense and filter_div are uint8_t enums.
 pub const Cfg = extern struct {
-    sense: u8,
-    filter_div: u8,
-    filter_en: bool,
+    sense: u8 = 0,
+    filter_div: u8 = 0,
+    filter_en: bool = false,
 };
 
 pub const Error = error{ InvalidIrq, InvalidEvent };

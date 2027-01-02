@@ -10,8 +10,7 @@ scripts do not define heap anchors ('end', '_end') or '.heap' sections.
 Differentiates between:
   - live symbols vs discarded symbols
   - live archive members vs discarded sections vs LOAD-only archives
-  - project sbrk trap vs libnosys bump allocator
-  - allowed libgcc compiler helpers vs forbidden libc symbols
+  - allowed Zig compiler_rt helpers vs forbidden libc/allocator symbols
 """
 
 from __future__ import annotations
@@ -61,6 +60,8 @@ def _forbidden_symbols() -> set[str]:
         "_calloc_r",
         "_realloc_r",
         "_free_r",
+        "_sbrk",
+        "_sbrk",
         "_sbrk_r",
         "_malloc_usable_size_r",
         "__assert_func",
@@ -84,7 +85,7 @@ def _forbidden_archives() -> set[str]:
 
 def _allowed_compiler_archives() -> set[str]:
     """Return compiler support archives that are explicitly allowed."""
-    return {"libgcc.a", "libm.a"}
+    return {"libcompiler_rt_cortex_m85.a", "libcompiler_rt_cortex_m33.a"}
 
 
 def _allowed_project_archives() -> set[str]:
@@ -101,74 +102,18 @@ def _allowed_project_archives() -> set[str]:
     }
 
 
-def _allowed_libm_members() -> set[str]:
-    """Return explicitly approved libm.a members (transcendental functions without malloc/stdio)."""
-    return {
-        "libm_a-e_exp.o",
-        "libm_a-math_err.o",
-        "libm_a-s_finite.o",
-        "libm_a-s_fmax.o",
-        "libm_a-s_fpclassify.o",
-        "libm_a-s_round.o",
-        "libm_a-w_exp.o",
-        "libm_a-wf_acos.o",
-        "libm_a-wf_atan2.o",
-        "libm_a-wf_fmod.o",
-        "libm_a-wf_pow.o",
-        "libm_a-wf_sqrt.o",
-        "libm_a-sf_finite.o",
-        "libm_a-sf_cos.o",
-        "libm_a-sf_fabs.o",
-        "libm_a-sf_nan.o",
-        "libm_a-sf_sin.o",
-        "libm_a-sf_tan.o",
-        "libm_a-kf_cos.o",
-        "libm_a-kf_sin.o",
-        "libm_a-kf_tan.o",
-        "libm_a-ef_acos.o",
-        "libm_a-ef_atan2.o",
-        "libm_a-ef_sqrt.o",
-        "libm_a-ef_fmod.o",
-        "libm_a-ef_pow.o",
-        "libm_a-sf_ceil.o",
-        "libm_a-sf_floor.o",
-        "libm_a-ef_rem_pio2.o",
-        "libm_a-math_errf.o",
-        "libm_a-sf_scalbn.o",
-        "libm_a-sf_atan.o",
-        "libm_a-kf_rem_pio2.o",
-    }
-
-
 def _reviewed_runtime_primitives() -> set[str]:
-    """Explicit, reviewed allowlist for project-owned freestanding ABI primitives."""
+    """Explicit, reviewed allowlist for compiler-required freestanding ABI primitives."""
     return {
         "memset",
         "memcpy",
         "memmove",
         "memcmp",
-        "memchr",
-        "strlen",
-        "strnlen",
-        "strcmp",
-        "strncmp",
-        "strchr",
-        "strrchr",
-        "strstr",
-        "strcpy",
-        "strncpy",
-        "abs",
     }
 
 
 def find_tool(tool_name: str) -> str | None:
-    """Locate tool binary in RA8_ARM_TOOLCHAIN_BIN, PATH, or standard toolchain paths."""
-    env_bin = os.environ.get("RA8_ARM_TOOLCHAIN_BIN")
-    if env_bin:
-        p = pathlib.Path(env_bin) / tool_name
-        if p.is_file() and os.access(p, os.X_OK):
-            return str(p)
-
+    """Locate tool binary on PATH or in standard system directories."""
     path_dirs = os.environ.get("PATH", "").split(os.pathsep)
     for d in path_dirs:
         if d:
@@ -176,18 +121,7 @@ def find_tool(tool_name: str) -> str | None:
             if p.is_file() and os.access(p, os.X_OK):
                 return str(p)
 
-    home_opt_15 = str(pathlib.Path.home() / "opt" / "arm-gnu-toolchain-15.2" / "bin")
-    home_opt_13 = str(pathlib.Path.home() / "opt" / "arm-gnu-toolchain-13.3" / "bin")
-    known_paths = [
-        home_opt_15,
-        "/opt/arm-gnu-toolchain-15.2/bin",
-        home_opt_13,
-        "/opt/arm-gnu-toolchain/bin",
-        "/opt/toolchains/arm-gnu-toolchain-13.3/bin",
-        "/usr/local/bin",
-        "/usr/bin",
-    ]
-    for d in known_paths:
+    for d in ("/usr/local/bin", "/usr/bin"):
         p = pathlib.Path(d) / tool_name
         if p.is_file() and os.access(p, os.X_OK):
             return str(p)
@@ -208,20 +142,10 @@ def analyze_image(
         if candidate_map.is_file():
             map_path = candidate_map
 
-    nm_bin = (
-        nm_binary
-        or find_tool("arm-none-eabi-nm")
-        or find_tool("llvm-nm")
-        or find_tool("nm")
-    )
-    readelf_bin = (
-        readelf_binary
-        or find_tool("arm-none-eabi-readelf")
-        or find_tool("llvm-readelf")
-        or find_tool("readelf")
-    )
+    nm_bin = nm_binary or find_tool("llvm-nm") or find_tool("nm")
+    readelf_bin = readelf_binary or find_tool("llvm-readelf") or find_tool("readelf")
     if not nm_bin:
-        msg = "nm tool not found (tried arm-none-eabi-nm, llvm-nm, nm)"
+        msg = "nm tool not found (tried llvm-nm, nm)"
         raise RuntimeError(msg)
 
     symbols, has_heap_section = _read_symbols_and_heap(elf_path, nm_bin, readelf_bin)
@@ -271,17 +195,9 @@ def _check_live_archive_policy(app_name: str, analysis: dict[str, Any]) -> list[
     project = _allowed_project_archives() | set(analysis.get("project_zig_archives", []))
     live = analysis.get("live_archive_members", {})
     for arch in sorted(live):
-        if arch in allowed:
-            if arch == "libm.a":
-                unapproved = [m for m in live[arch] if m not in _allowed_libm_members()]
-                if unapproved:
-                    violations.append(
-                        f"{app_name}: contains unapproved libm.a members: {sorted(unapproved)}"
-                    )
-        elif arch in project or arch in _forbidden_archives():
+        if arch in allowed or arch in project or arch in _forbidden_archives():
             continue
-        else:
-            violations.append(f"{app_name}: contains unapproved live archive '{arch}'")
+        violations.append(f"{app_name}: contains unapproved live archive '{arch}'")
     return violations
 
 
@@ -311,8 +227,8 @@ def _check_primitive_providers(app_name: str, analysis: dict[str, Any]) -> list[
         split = _split_archive_provider(provider)
         if split is None:
             continue
-        arch, member = split
-        if arch not in allowed or (arch == "libm.a" and member not in _allowed_libm_members()):
+        arch, _member = split
+        if arch not in allowed:
             violations.append(
                 f"{app_name}: runtime primitive '{sym}' resolved to unapproved '{provider}'"
             )

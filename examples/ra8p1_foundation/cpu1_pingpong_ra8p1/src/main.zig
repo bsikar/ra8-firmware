@@ -57,9 +57,9 @@ pub fn main() void {
     const block = shared.block();
     block.* = .{ .ping_seq = 0, .pong_seq = 0, .ping_payload = 0, .pong_payload = 0 };
     asm volatile ("dsb" ::: .{ .memory = true });
-    if (hal.abi.ra8_cgc_init() != core.err.ok) park();
+    if (hal.cgc.init() != core.err.ok) park();
     const console = board.console.init(baud) == core.err.ok;
-    if (hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != core.err.ok) {
+    if (hal.dual_core.release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != core.err.ok) {
         if (console) say(fail_line);
         park();
     }

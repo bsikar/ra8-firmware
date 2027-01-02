@@ -11,8 +11,8 @@ const epaper = @import("internal/epaper.zig");
 
 const tag: [:0]const u8 = "EPAPER";
 
-const ra8_gpio_write = @import("ra8_hal").direct.ra8_gpio_write;
-const ra8_gpio_read = @import("ra8_hal").direct.ra8_gpio_read;
+const ra8_gpio_write = @import("ra8_hal").gpio.write;
+const ra8_gpio_read = @import("ra8_hal").gpio.read;
 const ra8_delay_ms = common.delayMs;
 
 var panel: epaper.Panel = .{};

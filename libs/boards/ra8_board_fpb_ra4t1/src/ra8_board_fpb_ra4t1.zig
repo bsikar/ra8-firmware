@@ -137,7 +137,7 @@ fn defaultIsrEnable() void {
         cb();
         return;
     }
-    hal.abi.ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 }
 
 fn initSci9VcomBaud(baud: u32) u16 {
@@ -327,7 +327,7 @@ pub const switches = struct {
         if (hooks_mod.get().isr_register) |reg_fn| {
             return reg_fn(@as(u16, 1) + pins_impl.switches.sw1_irq, h, ctx, 8, null);
         }
-        return hal.abi.ra8_isr_register(@as(u16, 1) + pins_impl.switches.sw1_irq, h, ctx, 8, null);
+        return hal.isr.register(@as(u16, 1) + pins_impl.switches.sw1_irq, h, ctx, 8, null);
     }
 };
 

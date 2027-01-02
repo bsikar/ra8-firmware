@@ -11,21 +11,9 @@ const dma = @import("internal/dma.zig");
 
 const tag = "DMA";
 
-inline fn ra8_dmac_start(_p0: u8, _p1: *const dma.Config) u16 {
-    const target = @import("direct/dmac.zig").ra8_dmac_start;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_dmac_start_triggered(_p0: u8, _p1: *const dma.Config, _p2: u16) u16 {
-    const target = @import("direct/dmac.zig").ra8_dmac_start_triggered;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
-}
-inline fn ra8_dmac_stop(_p0: u8) u16 {
-    const target = @import("direct/dmac.zig").ra8_dmac_stop;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
+const ra8_dmac_start = @import("direct/dmac.zig").ra8_dmac_start;
+const ra8_dmac_start_triggered = @import("direct/dmac.zig").ra8_dmac_start_triggered;
+const ra8_dmac_stop = @import("direct/dmac.zig").ra8_dmac_stop;
 
 var state: dma.State = .{};
 

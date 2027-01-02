@@ -25,7 +25,7 @@ fn stubComaCb(ctx: ?*anyopaque, mask: u32) void {
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     coma_cb_count = 0;
     coma_cb_last_mask = 0;
 }

@@ -69,9 +69,9 @@ pub fn main() void {
         .values = @splat(0),
     };
     asm volatile ("dsb" ::: .{ .memory = true });
-    if (hal.abi.ra8_cgc_init() != ok) park();
+    if (hal.cgc.init() != ok) park();
     const console = board.abi.ra8_board_uart_console_init(baud) == ok;
-    if (hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) {
+    if (hal.dual_core.release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) {
         if (console) say(fail_line);
         park();
     }

@@ -18,17 +18,19 @@ const has_ra8_io = blk: {
     break :blk @hasDecl(bc, "has_ra8_io") and bc.has_ra8_io;
 };
 
+const fw_if = @import("fw_if");
+
 fn defaultUartStreamInit(s: *stream.IoStream, state: *stream.UartState, channel: u8) ErrCode {
-    return @import("ra8_io").abi.ra8_io_stream_uart_init(@ptrCast(s), @ptrCast(state), channel);
+    return @import("ra8_io").stream_uart.init(s, state, channel);
 }
 fn defaultI2cBindRiic(bus: *IoI2cBus, channel: u8) ErrCode {
-    return @import("ra8_io").abi.ra8_io_i2c_bus_bind_riic(@ptrCast(bus), channel);
+    return @import("ra8_io").i2c_bus_riic.bind(bus, channel);
 }
 fn defaultI2cBindI3c(bus: *IoI2cBus, channel: u8) ErrCode {
-    return @import("ra8_io").abi.ra8_io_i2c_bus_bind_i3c(@ptrCast(bus), channel);
+    return @import("ra8_io").i2c_bus_i3c.bind(bus, channel);
 }
 fn defaultI2cAsOps(bus: *const IoI2cBus, out: *I2cBusOps) ErrCode {
-    return @import("ra8_io").abi.ra8_io_i2c_bus_as_ops(@ptrCast(bus), @ptrCast(out));
+    return @import("ra8_io").i2c_bus.asOps(bus, out);
 }
 
 /// 16-bit board/HAL status code (`ra8_err_t`).
@@ -111,31 +113,16 @@ pub const GptPwmPinCfg = extern struct {
 };
 
 /// Generic Ring-3 I2C bus operations vtable handed to sensor drivers.
-pub const I2cBusOps = extern struct {
-    write: ?*const fn (
-        ctx: ?*anyopaque,
-        addr: u8,
-        data: [*]const u8,
-        len: u32,
-        send_stop: bool,
-    ) ErrCode,
-    read: ?*const fn (ctx: ?*anyopaque, addr: u8, data: [*]u8, len: u32) ErrCode,
-    transfer: ?*const fn (
-        ctx: ?*anyopaque,
-        addr: u8,
-        wr: [*]const u8,
-        wr_len: u32,
-        rd: [*]u8,
-        rd_len: u32,
-    ) ErrCode,
-    ctx: ?*anyopaque,
-};
+pub const I2cBusOps = fw_if.i2c_bus_ops.BusOps;
 
 /// Opaque `ra8_io` I2C bus handle owned by the board adapter.
-pub const IoI2cBus = extern struct {
-    iface: ?*const anyopaque,
-    ctx: ?*anyopaque,
-};
+pub const IoI2cBus = if (has_ra8_io)
+    @import("ra8_io").I2cBus
+else
+    struct {
+        iface: ?*const anyopaque = null,
+        ctx: ?*anyopaque = null,
+    };
 
 /// `ra8_i3c_cfg_t`.
 pub const I3cCfg = extern struct {
@@ -145,7 +132,7 @@ pub const I3cCfg = extern struct {
 };
 
 /// `ra8_touch_cfg_t`, the GT911 driver's open config.
-pub const TouchCfg = extern struct {
+pub const TouchCfg = struct {
     bus: I2cBusOps,
     target_7b: u8,
     irq_pin: u8,

@@ -4,6 +4,7 @@
 //! Zig HAL ABI types, enum/flag constants, and inline wait helpers
 //! shared by `tests/hal/tests/*` (zero `extern fn`, zero `export fn`).
 
+const hal = @import("ra8_hal");
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
 const mocks = @import("ra8_test_mocks");
@@ -96,12 +97,7 @@ pub const Ra8AdcTrigger = u8;
 pub const ra8_adc_trig_software: Ra8AdcTrigger = 0;
 pub const ra8_adc_trig_external: Ra8AdcTrigger = 1;
 pub const ra8_adc_trig_elc: Ra8AdcTrigger = 2;
-pub const Ra8AdcCfg = extern struct {
-    resolution: Ra8AdcResolution = 0,
-    trigger: Ra8AdcTrigger = 0,
-    right_aligned: bool = false,
-    scan_mode: bool = false,
-};
+pub const Ra8AdcCfg = hal.adc.Cfg;
 pub const Ra8AdcStatusMask = u16;
 pub const ra8_adc_status_busy: Ra8AdcStatusMask = 0x8000;
 pub const ra8_adc_status_ie: Ra8AdcStatusMask = 0x1000;
@@ -116,12 +112,7 @@ pub const ra8_adc_oversample_4x: Ra8AdcOversample = 1;
 pub const ra8_adc_oversample_16x: Ra8AdcOversample = 2;
 pub const Ra8AdcScanGroupCaps = u8;
 pub const ra8_adc_scan_group_max_channels: Ra8AdcScanGroupCaps = 8;
-pub const Ra8AdcScanGroupCfg = extern struct {
-    num_channels: u8 = 0,
-    channels: [ra8_adc_scan_group_max_channels]u8 = @splat(0),
-    trigger: Ra8AdcTriggerSrc = 0,
-    priority: Ra8AdcPriority = 0,
-};
+pub const Ra8AdcScanGroupCfg = hal.adc.ScanGroupCfg;
 pub const Ra8AdcSelfdiagMode = u8;
 pub const ra8_adc_selfdiag_mode_1: Ra8AdcSelfdiagMode = 1;
 pub const ra8_adc_selfdiag_mode_2: Ra8AdcSelfdiagMode = 2;
@@ -132,8 +123,4 @@ pub const ra8_adc_chan_int_ref_volt: Ra8AdcInternalChan = 0x65;
 pub const Ra8TsnCalTemp = i16;
 pub const ra8_tsn_cal_temp_high_125: Ra8TsnCalTemp = 125;
 pub const ra8_tsn_cal_temp_low_n40: Ra8TsnCalTemp = -40;
-pub const Ra8TsnConfig = extern struct {
-    high_ref_degc: Ra8TsnCalTemp = 0,
-    low_ref_degc: Ra8TsnCalTemp = 0,
-    stab_us: u16 = 0,
-};
+pub const Ra8TsnConfig = hal.tsn.Config;

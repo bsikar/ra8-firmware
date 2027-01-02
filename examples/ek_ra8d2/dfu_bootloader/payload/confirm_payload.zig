@@ -82,7 +82,7 @@ pub export fn payload_reset() callconv(.c) noreturn {
     // NASA Rule 2 exemption: terminal leaf payload heartbeat loop; refreshes WDT0
     // if trial watchdog was armed by the bootloader before hand-off.
     while (true) {
-        _ = hal.abi.ra8_wdt_refresh_for(ra8_wdt0);
+        _ = hal.wdt.refreshFor(ra8_wdt0);
         counter.* = counter.* +% 1;
     }
 }

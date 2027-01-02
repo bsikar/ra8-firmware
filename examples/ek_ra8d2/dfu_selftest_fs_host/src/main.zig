@@ -358,12 +358,12 @@ fn dfu_panic_halt() noreturn {
 }
 
 fn dfu_route_usb_or_halt() void {
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "dfu.hs_vbus") != core.err.ok) dfu_panic_halt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "dfu.hs_vbus") != core.err.ok) dfu_panic_halt();
     if (board.usb.hsPowerSet(false) != core.err.ok) dfu_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_usbfs_pin_vbus, ra8_psel_usb_fs, "dfu.fs_vbus") != core.err.ok) dfu_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_usbfs_pin_vbusen, ra8_psel_usb_fs, "dfu.fs_vbusen") != core.err.ok) dfu_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_usbfs_pin_dp, ra8_psel_usb_fs, "dfu.fs_dp") != core.err.ok) dfu_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_usbfs_pin_dm, ra8_psel_usb_fs, "dfu.fs_dm") != core.err.ok) dfu_panic_halt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_usbfs_pin_vbus, ra8_psel_usb_fs, "dfu.fs_vbus") != core.err.ok) dfu_panic_halt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_usbfs_pin_vbusen, ra8_psel_usb_fs, "dfu.fs_vbusen") != core.err.ok) dfu_panic_halt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_usbfs_pin_dp, ra8_psel_usb_fs, "dfu.fs_dp") != core.err.ok) dfu_panic_halt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_usbfs_pin_dm, ra8_psel_usb_fs, "dfu.fs_dm") != core.err.ok) dfu_panic_halt();
 }
 
 fn dfu_setup_or_halt() void {
@@ -373,8 +373,8 @@ fn dfu_setup_or_halt() void {
     };
     var out = board.bringup.Rates{};
     if (board.bringup.run(&cfg, &out) != core.err.ok) dfu_panic_halt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != core.err.ok) dfu_panic_halt();
-    if (hal.abi.ra8_cgc_usbhs_pll_enable() != core.err.ok) dfu_panic_halt();
+    if (hal.cgc.usbfsClockEnable() != core.err.ok) dfu_panic_halt();
+    if (hal.cgc.usbhsPllEnable() != core.err.ok) dfu_panic_halt();
     dfu_route_usb_or_halt();
 }
 

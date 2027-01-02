@@ -12,10 +12,7 @@ pub fn build(b: *std.Build) void {
 
     const mem_dep = b.dependency("fw_mem", .{ .target = target, .optimize = optimize });
     const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
-    const arch_dep = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize });
-
-    const core_lib = core_dep.artifact("fw_core_zig");
-    const arch_lib = arch_dep.artifact("fw_arch_armv8m");
+    _ = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize });
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/glyph_bench.zig"),
@@ -24,8 +21,6 @@ pub fn build(b: *std.Build) void {
     });
     mod.addImport("fw_core", core_dep.module("fw_core"));
     mod.addImport("fw_mem", mem_dep.module("fw_mem"));
-    mod.linkLibrary(core_lib);
-    mod.linkLibrary(arch_lib);
 
     const exe = b.addExecutable(.{ .name = "glyph_bench", .root_module = mod });
     exe.link_gc_sections = true;

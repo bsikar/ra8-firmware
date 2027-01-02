@@ -81,91 +81,91 @@ pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) void;
 pub const FrameFn = *const fn (ctx: ?*anyopaque, buf: ?*anyopaque, len: u32) void;
 
 pub const Config = extern struct {
-    input_fmt: u8,
-    bypass_csc: bool,
-    big_endian: bool,
-    interlace_mode: u8,
-    pixel_clip_mode: u8,
-    image_stride_px: u16,
-    framebuffer_addr_1: u32,
-    framebuffer_addr_2: u32,
-    framebuffer_addr_3: u32,
-    interrupt_enable: u32,
-    scanline_compare: u16,
+    input_fmt: u8 = 0,
+    bypass_csc: bool = false,
+    big_endian: bool = false,
+    interlace_mode: u8 = 0,
+    pixel_clip_mode: u8 = 0,
+    image_stride_px: u16 = 0,
+    framebuffer_addr_1: u32 = 0,
+    framebuffer_addr_2: u32 = 0,
+    framebuffer_addr_3: u32 = 0,
+    interrupt_enable: u32 = 0,
+    scanline_compare: u16 = 0,
 };
 
 pub const Preclip = extern struct {
-    line_start: u16,
-    line_end: u16,
-    pixel_start: u16,
-    pixel_end: u16,
+    line_start: u16 = 0,
+    line_end: u16 = 0,
+    pixel_start: u16 = 0,
+    pixel_end: u16 = 0,
 };
 
 pub const UdsScale = extern struct {
-    v_mantissa: u8,
-    v_fraction: u16,
-    h_mantissa: u8,
-    h_fraction: u16,
+    v_mantissa: u8 = 0,
+    v_fraction: u16 = 0,
+    h_mantissa: u8 = 0,
+    h_fraction: u16 = 0,
 };
 
 pub const UdsCtrl = extern struct {
-    b_cb_nearest: bool,
-    g_y_nearest: bool,
-    r_cr_nearest: bool,
-    multitap: bool,
-    advanced_bl: bool,
-    advanced_amd: bool,
+    b_cb_nearest: bool = false,
+    g_y_nearest: bool = false,
+    r_cr_nearest: bool = false,
+    multitap: bool = false,
+    advanced_bl: bool = false,
+    advanced_amd: bool = false,
 };
 
 pub const YcToRgb = extern struct {
-    y_multiplier: u16,
-    enable_round: bool,
-    y_sub: u16,
-    cbcr_sub: u16,
-    cr_mul_lo: u16,
-    cr_mul_hi: u16,
-    cb_mul_lo: u16,
-    cb_mul_hi: u16,
+    y_multiplier: u16 = 0,
+    enable_round: bool = false,
+    y_sub: u16 = 0,
+    cbcr_sub: u16 = 0,
+    cr_mul_lo: u16 = 0,
+    cr_mul_hi: u16 = 0,
+    cb_mul_lo: u16 = 0,
+    cb_mul_hi: u16 = 0,
 };
 
 pub const RgbToYcChan = extern struct {
-    r_coeff: u16,
-    g_coeff: u16,
-    b_coeff: u16,
-    add_offset: u16,
-    enable_hen: bool,
-    shift_down: u8,
+    r_coeff: u16 = 0,
+    g_coeff: u16 = 0,
+    b_coeff: u16 = 0,
+    add_offset: u16 = 0,
+    enable_hen: bool = false,
+    shift_down: u8 = 0,
 };
 
 pub const DataMode = extern struct {
-    conv_mode: u8,
-    alpha_bit: bool,
-    byte_swap: bool,
-    extend_rgb: bool,
-    yc_through: bool,
-    y_mode: u8,
-    alpha_byte: u8,
+    conv_mode: u8 = 0,
+    alpha_bit: bool = false,
+    byte_swap: bool = false,
+    extend_rgb: bool = false,
+    yc_through: bool = false,
+    y_mode: u8 = 0,
+    alpha_byte: u8 = 0,
 };
 
 pub const CsiInput = extern struct {
-    virtual_channel: u8,
-    data_type: u8,
-    zero_extend: bool,
+    virtual_channel: u8 = 0,
+    data_type: u8 = 0,
+    zero_extend: bool = false,
 };
 
 pub const FieldDetect = extern struct {
-    enable: bool,
-    even_field_sel: bool,
-    even_field_num: u8,
+    enable: bool = false,
+    even_field_sel: bool = false,
+    even_field_num: u8 = 0,
 };
 
 pub const ModuleStatus = extern struct {
-    capture_active: bool,
-    active_video: bool,
-    even_field: bool,
-    frame_buffer_id: u8,
-    memory_active: bool,
-    latest_frame_buffer: u8,
+    capture_active: bool = false,
+    active_video: bool = false,
+    even_field: bool = false,
+    frame_buffer_id: u8 = 0,
+    memory_active: bool = false,
+    latest_frame_buffer: u8 = 0,
 };
 
 pub const State = struct {

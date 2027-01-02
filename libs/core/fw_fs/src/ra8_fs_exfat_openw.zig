@@ -185,9 +185,9 @@ fn openCreated(m: *Mount, dir: *const c.ExfatDir, name: [*]const u16, nlen: u32,
 }
 
 /// Opens `path` for `mode` (write or append), creating the leaf if missing.
-pub fn exfat_open_write(m: *Mount, path: [*:0]const u8, mode: c.FsMode, out: *?*File) u16 {
+pub fn exfat_open_write(m: *Mount, path: []const u8, mode: c.FsMode, out: *?*File) u16 {
     var parent: c.ExfatDir = .{};
-    var leaf: ?[*:0]const u8 = null;
+    var leaf: ?[]const u8 = null;
     var e = fs_exfat_dir.exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) return e;
     const leaf_ptr = leaf orelse return err_invalid_arg;
@@ -315,7 +315,7 @@ const unit_tests = struct {
         return ow.exfat_open_write(&fake.mount_store, "/dir/f.bin", mode, out);
     }
 
-    fn openAt(path: [*:0]const u8, mode: c.FsMode, out: *?*ow.File) u16 {
+    fn openAt(path: []const u8, mode: c.FsMode, out: *?*ow.File) u16 {
         return ow.exfat_open_write(&fake.mount_store, path, mode, out);
     }
 

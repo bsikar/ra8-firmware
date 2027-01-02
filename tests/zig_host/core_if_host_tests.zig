@@ -15,7 +15,6 @@ const MacroDef = struct {
 
 const LinkMode = enum {
     core_hal,
-    freestanding_prefixed,
     ra8_fs_only,
 };
 
@@ -46,14 +45,6 @@ const specs = [_]SuiteSpec{
         .name = "test_ra8_error_sink_log",
         .root_source = "core/tests/ra8_error_sink_log.zig",
         .headers = "",
-    },
-    .{
-        .suite = "core",
-        .name = "test_ra8_freestanding",
-        .root_source = "core/tests/ra8_freestanding.zig",
-        .headers = "",
-        .extra_defines = &.{.{ .name = "RA8_TEST_FREESTANDING", .value = "1" }},
-        .link_mode = .freestanding_prefixed,
     },
     .{
         .suite = "core",
@@ -103,14 +94,6 @@ const specs = [_]SuiteSpec{
         .name = "test_ra8_log_host_safety",
         .root_source = "core/tests/ra8_log_host_safety.zig",
         .headers = "",
-    },
-    .{
-        .suite = "core",
-        .name = "test_ra8_rand_stub",
-        .root_source = "core/tests/ra8_rand_stub.zig",
-        .headers = "",
-        .extra_defines = &.{.{ .name = "RA8_TEST_FREESTANDING", .value = "1" }},
-        .link_mode = .freestanding_prefixed,
     },
     .{
         .suite = "core",
@@ -257,9 +240,6 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         if (std.mem.eql(u8, spec.name, "test_ra8_io_stream_posix")) {}
         switch (spec.link_mode) {
             .core_hal => ctx.bundle.attach(exe, ctx.target),
-            .freestanding_prefixed => {
-                exe.root_module.addImport("ra8_freestanding", ctx.bundle.zig_archives.ra8_freestanding_prefixed_mod);
-            },
             .ra8_fs_only => {},
         }
         ctx.build_step.dependOn(&exe.step);

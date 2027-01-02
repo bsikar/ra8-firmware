@@ -20,110 +20,55 @@ const list_cap: u32 = 8;
 const ok: u16 = 0;
 const invalid_arg: u16 = 259;
 const access_denied: u16 = 274;
-const ra8_fs_type_fat12: u8 = 12;
-const fw_fs_node_file: u8 = 1;
-const fw_fs_open_read: u8 = 0;
-const fw_fs_open_write_truncate: u8 = 1;
-const fw_fs_txn_create_new: u8 = 0;
-const fw_fs_cap_namespace: u32 = 1;
-const fw_fs_cap_stream: u32 = 2;
-const fw_fs_cap_atomic_replace: u32 = 16;
-const fw_fs_cap_durable_file_sync: u32 = 256;
-const fw_fs_cap_durable_directory_sync: u32 = 512;
-const fw_fs_cap_transactions: u32 = 1024;
-const fw_fs_cap_symlinks: u32 = 2048;
+const ra8_fs_type_fat12 = fs.fs_type_fat12;
+const fw_fs_node_file: u8 = if_api.err.node_file;
+const fw_fs_open_read: u8 = if_api.err.open_read;
+const fw_fs_open_write_truncate: u8 = if_api.err.open_write_truncate;
+const fw_fs_txn_create_new: u8 = if_api.err.txn_create_new;
+const fw_fs_cap_namespace: u32 = if_api.err.cap_namespace;
+const fw_fs_cap_stream: u32 = if_api.err.cap_stream;
+const fw_fs_cap_atomic_replace: u32 = if_api.err.cap_atomic_replace;
+const fw_fs_cap_durable_file_sync: u32 = if_api.err.cap_durable_file_sync;
+const fw_fs_cap_durable_directory_sync: u32 = if_api.err.cap_durable_directory_sync;
+const fw_fs_cap_transactions: u32 = if_api.err.cap_transactions;
+const fw_fs_cap_symlinks: u32 = if_api.err.cap_symlinks;
 
 const Ra8Err = u16;
-const Ra8FsMount = opaque {};
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const Ra8IoStream = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-const Ra8IoBlockdev = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-const Ra8FsBackend = extern struct { raw: [20]u8 align(4) = @splat(0) };
-const Ra8FsFormatOpts = extern struct { type: u8 = 0, label: ?[*:0]const u8 = null, sectors_per_cluster: u8 = 0 };
-const FwFsCaps = extern struct {
-    max_file_bytes: u64 = 0,
-    flags: u32 = 0,
-    file_workspace_bytes: u32 = 0,
-    directory_workspace_bytes: u32 = 0,
-    transaction_workspace_bytes: u32 = 0,
-    path_max_bytes: u16 = 0,
-    name_max_bytes: u16 = 0,
-    max_open_files: u16 = 0,
-    max_open_directories: u16 = 0,
-    file_workspace_align: u8 = 0,
-    directory_workspace_align: u8 = 0,
-    transaction_workspace_align: u8 = 0,
-};
-const FwFsNamespace = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null, caps: FwFsCaps = .{} };
-const FwFs = extern struct { names: FwFsNamespace = .{}, streams: FwFsNamespace = .{}, transactions: FwFsNamespace = .{}, caps: FwFsCaps = .{} };
-const FwFsRa8VfsState = extern struct { raw: [1092]u8 align(4) = @splat(0) };
-const FwFsRa8VfsCfg = extern struct { mount_name: [*:0]const u8, mount: ?*Ra8FsMount, removable_media: bool = false };
-const FwFsFile = extern struct { raw: [20]u8 align(4) = @splat(0) };
-const FwFsDir = extern struct { raw: [64]u8 align(8) = @splat(0) };
-const FwFsTransaction = extern struct { raw: [20]u8 align(4) = @splat(0) };
-const FwFsDatetime = extern struct { nanosecond: u32 = 0, year: u16 = 0, utc_offset_min: i16 = 0, month: u8 = 0, day: u8 = 0, hour: u8 = 0, minute: u8 = 0, second: u8 = 0 };
-const FwFsTimestamp = extern struct { value: FwFsDatetime = .{}, valid: bool = false, utc_offset_valid: bool = false };
-const FwFsStat = extern struct { size_bytes: u64 = 0, created: FwFsTimestamp = .{}, modified: FwFsTimestamp = .{}, accessed: FwFsTimestamp = .{}, type: u8 = 0, exists: bool = false };
-const FwFsDirentValue = extern struct { name: [512]u8 = @splat(0), size_bytes: u64 = 0, name_bytes: u16 = 0, type: u8 = 0 };
+const FwFsCaps = if_api.err.Caps;
+const FwFs = if_api.fs.Fs;
+const FwFsRa8VfsState = if_ra8_vfs.State;
+const FwFsRa8VfsCfg = if_ra8_vfs.Config;
+const FwFsFile = if_api.fs.File;
+const FwFsDir = if_api.fs.Dir;
+const FwFsTransaction = if_api.fs.Transaction;
+const FwFsStat = if_api.err.Stat;
+const FwFsDirentValue = if_api.err.DirentValue;
 
 const ra8_log_init = core.log.init;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
-const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
-const ra8_io_vfs_init = io.abi.ra8_io_vfs_init;
-const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;
-const ra8_io_vfs_unmount = io.abi.ra8_io_vfs_unmount;
-inline fn fw_fs_ra8_vfs_init(out: *FwFs, state: *FwFsRa8VfsState, cfg: *const FwFsRa8VfsCfg) Ra8Err {
-    return if_ra8_vfs.fw_fs_ra8_vfs_init(@ptrCast(@alignCast(out)), @ptrCast(@alignCast(state)), @ptrCast(@alignCast(cfg)));
-}
-inline fn fw_fs_get_caps(fs_obj: *const FwFs, out: *FwFsCaps) Ra8Err {
-    return if_api.fs.abi.fw_fs_get_caps(@ptrCast(@alignCast(fs_obj)), @ptrCast(@alignCast(out)));
-}
-inline fn fw_fs_mkdir(names: *const FwFsNamespace, path: [*:0]const u8) Ra8Err {
-    return if_api.fs.abi.fw_fs_mkdir(@ptrCast(@alignCast(names)), path);
-}
-inline fn fw_fs_stat(names: *const FwFsNamespace, path: [*:0]const u8, out: *FwFsStat) Ra8Err {
-    return if_api.fs.abi.fw_fs_stat(@ptrCast(@alignCast(names)), path, @ptrCast(@alignCast(out)));
-}
-inline fn fw_fs_unlink(names: *const FwFsNamespace, path: [*:0]const u8) Ra8Err {
-    return if_api.fs.abi.fw_fs_unlink(@ptrCast(@alignCast(names)), path);
-}
-inline fn fw_fs_open(streams: *const FwFsNamespace, path: [*:0]const u8, mode: u8, file: *FwFsFile, workspace: ?*anyopaque, workspace_size: u32) Ra8Err {
-    return if_api.fs.abi.fw_fs_open(@ptrCast(@alignCast(streams)), path, mode, @ptrCast(@alignCast(file)), workspace, workspace_size);
-}
-inline fn fw_fs_read(file: *FwFsFile, dst: [*]u8, cap: u32, out_read: *u32) Ra8Err {
-    return if_api.fs.abi.fw_fs_read(@ptrCast(@alignCast(file)), dst, cap, out_read);
-}
-inline fn fw_fs_write(file: *FwFsFile, source: [*]const u8, length: u32, out_written: *u32) Ra8Err {
-    return if_api.fs.abi.fw_fs_write(@ptrCast(@alignCast(file)), source, length, out_written);
-}
-inline fn fw_fs_close(file: *FwFsFile) Ra8Err {
-    return if_api.fs.abi.fw_fs_close(@ptrCast(@alignCast(file)));
-}
-inline fn fw_fs_dir_open(names: *const FwFsNamespace, path: [*:0]const u8, directory: *FwFsDir, workspace: ?*anyopaque, workspace_size: u32) Ra8Err {
-    return if_api.fs.abi.fw_fs_dir_open(@ptrCast(@alignCast(names)), path, @ptrCast(@alignCast(directory)), workspace, workspace_size);
-}
-inline fn fw_fs_dir_next(directory: *FwFsDir, out: *FwFsDirentValue, out_entry: *bool) Ra8Err {
-    return if_api.fs.abi.fw_fs_dir_next(@ptrCast(@alignCast(directory)), @ptrCast(@alignCast(out)), @ptrCast(out_entry));
-}
-inline fn fw_fs_dir_close(directory: *FwFsDir) Ra8Err {
-    return if_api.fs.abi.fw_fs_dir_close(@ptrCast(@alignCast(directory)));
-}
-inline fn fw_fs_transaction_begin(port: *const FwFsNamespace, destination: [*:0]const u8, policy: u8, transaction: *FwFsTransaction, workspace: ?*anyopaque, workspace_size: u32) Ra8Err {
-    return if_api.fs.abi.fw_fs_transaction_begin(@ptrCast(@alignCast(port)), destination, policy, @ptrCast(@alignCast(transaction)), workspace, workspace_size);
-}
-inline fn fw_fs_transaction_write(transaction: *FwFsTransaction, source: [*]const u8, length: u32, out_written: *u32) Ra8Err {
-    return if_api.fs.abi.fw_fs_transaction_write(@ptrCast(@alignCast(transaction)), source, length, out_written);
-}
-inline fn fw_fs_transaction_validate(transaction: *FwFsTransaction, validator: ?*const fn (?*anyopaque, *FwFsFile) Ra8Err, validator_ctx: ?*anyopaque) Ra8Err {
-    return if_api.fs.abi.fw_fs_transaction_validate(@ptrCast(@alignCast(transaction)), @ptrCast(validator), validator_ctx);
-}
-inline fn fw_fs_transaction_commit(transaction: *FwFsTransaction, out_published: *bool) Ra8Err {
-    return if_api.fs.abi.fw_fs_transaction_commit(@ptrCast(@alignCast(transaction)), @ptrCast(out_published));
-}
-inline fn fw_fs_transaction_abort(transaction: *FwFsTransaction) Ra8Err {
-    return if_api.fs.abi.fw_fs_transaction_abort(@ptrCast(@alignCast(transaction)));
-}
+const ra8_sci_flush = hal.sci.flush;
+const ra8_fs_unmount = fs.unmount;
+const ra8_io_vfs_init = io.vfs.init;
+const ra8_io_vfs_mount = io.vfs.mount;
+const ra8_io_vfs_unmount = io.vfs.unmount;
+const fw_fs_ra8_vfs_init = if_ra8_vfs.fw_fs_ra8_vfs_init;
+const fw_fs_get_caps = if_api.fs.fw_fs_get_caps;
+const fw_fs_mkdir = if_api.fs.fw_fs_mkdir;
+const fw_fs_stat = if_api.fs.fw_fs_stat;
+const fw_fs_unlink = if_api.fs.fw_fs_unlink;
+const fw_fs_open = if_api.fs.fw_fs_open;
+const fw_fs_read = if_api.fs.fw_fs_read;
+const fw_fs_write = if_api.fs.fw_fs_write;
+const fw_fs_close = if_api.fs.fw_fs_close;
+const fw_fs_dir_open = if_api.fs.fw_fs_dir_open;
+const fw_fs_dir_next = if_api.fs.fw_fs_dir_next;
+const fw_fs_dir_close = if_api.fs.fw_fs_dir_close;
+const fw_fs_transaction_begin = if_api.fs.fw_fs_transaction_begin;
+const fw_fs_transaction_write = if_api.fs.fw_fs_transaction_write;
+const fw_fs_transaction_validate = if_api.fs.fw_fs_transaction_validate;
+const fw_fs_transaction_commit = if_api.fs.fw_fs_transaction_commit;
+const fw_fs_transaction_abort = if_api.fs.fw_fs_transaction_abort;
 
 const payload = [_]u8{ 0x52, 0x41, 0x38, 0x2D, 0x56, 0x46, 0x53 };
 const staged_val = [_]u8{ 0xDE, 0xAD, 0xBE, 0xEF };
@@ -138,33 +83,27 @@ var disk: [disk_blocks * block_bytes]u8 = @splat(0);
 var file_work_state: [file_work]u8 align(8) = @splat(0);
 var dir_work_state: [dir_work]u8 align(8) = @splat(0);
 var txn_work_state: [txn_work]u8 align(8) = @splat(0);
-var blockdev: Ra8IoBlockdev = .{};
-var ram_state: [12]u8 align(4) = @splat(0);
-var backend_state: Ra8FsBackend = .{};
-var mount_state: ?*Ra8FsMount = null;
+var blockdev: io.Blockdev = .{};
+var ram_state: io.BlockdevRamState = .{};
+var backend_state: fs.Backend = .{};
+var mount_state: ?*fs.Mount = null;
 var fs_state: FwFs = .{};
 var adapter: FwFsRa8VfsState = .{};
-var uart: Ra8IoStream = .{};
+var uart: io.Stream = .{};
 
-comptime {
-    if (@sizeOf(FwFsCaps) != 40 or @sizeOf(FwFsNamespace) != 48 or @sizeOf(FwFs) != 184 or @sizeOf(FwFsStat) != 72 or @sizeOf(FwFsDirentValue) != 528) {
-        @compileError("fw_fs ABI size mismatch");
-    }
-}
-
-fn printStr(text: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), text.ptr);
+fn printStr(text: []const u8) void {
+    _ = io.stream.puts(&uart, text);
 }
 
 fn bindVolume() Ra8Err {
-    var err = io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(&blockdev)), @ptrCast(@alignCast(&ram_state)), &disk, disk_blocks, false);
+    var err = io.blockdev_ram.init(&blockdev, &ram_state, &disk, disk_blocks, false);
     if (err != ok) return err;
-    err = io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(&blockdev)), &backend_state);
+    err = io.blockdev.asFsBackend(&blockdev, &backend_state);
     if (err != ok) return err;
-    const fmt = Ra8FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "PORT" };
-    err = fs.abi.ra8_fs_format(@ptrCast(@alignCast(&backend_state)), @ptrCast(@alignCast(&fmt)));
+    const fmt = fs.FormatOpts{ .type = ra8_fs_type_fat12, .label = "PORT" };
+    err = fs.format(&backend_state, &fmt);
     if (err != ok) return err;
-    err = fs.abi.ra8_fs_mount(@ptrCast(@alignCast(&backend_state)), @ptrCast(@alignCast(&mount_state)));
+    err = fs.mount(&backend_state, &mount_state);
     if (err != ok) return err;
     err = ra8_io_vfs_init();
     if (err != ok) return err;
@@ -219,7 +158,7 @@ fn roundTrip() Ra8Err {
     var stat = FwFsStat{};
     err = fw_fs_stat(&fs_state.names, file_val, &stat);
     if (err != ok) return err;
-    return if (stat.exists and stat.type == fw_fs_node_file and stat.size_bytes == payload.len) ok else invalid_arg;
+    return if (stat.exists and stat.node_type == fw_fs_node_file and stat.size_bytes == payload.len) ok else invalid_arg;
 }
 
 fn cstrEq(buf: []const u8, literal: []const u8) bool {
@@ -235,9 +174,9 @@ fn walkDir() Ra8Err {
     var seen: u32 = 0;
     while (seen < list_cap) : (seen += 1) {
         var entry = FwFsDirentValue{};
-        var present = false;
+        var present: u8 = 0;
         err = fw_fs_dir_next(&cursor, &entry, &present);
-        if (err != ok or !present) break;
+        if (err != ok or present == 0) break;
         if (cstrEq(&entry.name, leaf)) matched += 1;
     }
     const closed = fw_fs_dir_close(&cursor);
@@ -246,7 +185,7 @@ fn walkDir() Ra8Err {
     return if (matched == 1) ok else invalid_arg;
 }
 
-fn validateStage(_: ?*anyopaque, staged: *FwFsFile) Ra8Err {
+fn validateStage(_: ?*anyopaque, staged: ?*FwFsFile) Ra8Err {
     var actual: [staged_val.len]u8 = @splat(0);
     var got: u32 = 0;
     const err = fw_fs_read(staged, &actual, actual.len, &got);
@@ -272,13 +211,13 @@ fn publishStaged() Ra8Err {
         _ = fw_fs_transaction_abort(&txn);
         return err;
     }
-    var published = false;
+    var published: u8 = 0;
     err = fw_fs_transaction_commit(&txn, &published);
     if (err != ok) {
         _ = fw_fs_transaction_abort(&txn);
         return err;
     }
-    if (!published) return invalid_arg;
+    if (published == 0) return invalid_arg;
     var again = FwFsTransaction{};
     if (fw_fs_transaction_begin(&fs_state.transactions, published_val, fw_fs_txn_create_new, &again, &txn_work_state, txn_work_state.len) == ok) {
         _ = fw_fs_transaction_abort(&again);
@@ -324,8 +263,8 @@ pub fn main() void {
     const bcfg = Ra8BoardBringupCfg{ .console_baud = console_baud_val };
     var bout = Ra8BoardBringupOut{};
     const bringup_err = board.bringup.run(@ptrCast(@alignCast(&bcfg)), @ptrCast(@alignCast(&bout)));
-    _ = board.console_stream.open(@ptrCast(@alignCast(&uart)));
-    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
+    _ = board.console_stream.open(&uart);
+    _ = io.log.attach(&uart);
     printStr("vfs_port_demo: boot\r\n");
     if (bringup_err != ok) {
         printStr("vfs_port_demo: bringup FAIL\r\n");

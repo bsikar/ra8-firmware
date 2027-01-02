@@ -20,32 +20,14 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const library_module = b.createModule(.{
-        .root_source_file = b.path("src/mem.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-
-    const library = b.addLibrary(.{
-        .name = "fw_mem",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
-
     const test_step = b.step("test", "Run Zig fw_mem tests");
     const tests = b.addTest(.{ .root_module = fw_mem_mod });
     test_step.dependOn(&b.addRunArtifact(tests).step);
-    const mem_abi_test_mod = b.createModule(.{
+    const mem_facade_test_mod = b.createModule(.{
         .root_source_file = b.path("src/mem.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const mem_abi_tests = b.addTest(.{ .root_module = mem_abi_test_mod });
-    test_step.dependOn(&b.addRunArtifact(mem_abi_tests).step);
+    const mem_facade_tests = b.addTest(.{ .root_module = mem_facade_test_mod });
+    test_step.dependOn(&b.addRunArtifact(mem_facade_tests).step);
 }

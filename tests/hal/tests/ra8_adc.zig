@@ -57,7 +57,7 @@ fn makeCfg() ht.Ra8AdcCfg {
 test "adc init happy" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     try std.testing.expect((soc.adc_b.ra8_adc_b_adclkenr().* & soc.adc_b.ra8_adclkenr_mask_clken) != 0);
     try std.testing.expectEqual(@as(u32, soc.adc_b.ra8_adclkcr_pclka_div3), soc.adc_b.ra8_adc_b_adclkcr().*);
     try std.testing.expectEqual(@as(u32, soc.adc_b.ra8_adcnvstr_default), soc.adc_b.ra8_adc_b_adcnvstr().*);
@@ -78,7 +78,7 @@ test "adc read_channel null out" {
 
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_zero, null),
+        hal.adc.readChannel(ra8_adc_test_ch_zero, null),
     );
 }
 
@@ -88,7 +88,7 @@ test "adc read_channel out of range" {
     var raw: u16 = 0;
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_oor, &raw),
+        hal.adc.readChannel(ra8_adc_test_ch_oor, &raw),
     );
 }
 
@@ -98,7 +98,7 @@ test "adc read_channel huge ch" {
     var raw: u16 = 0;
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_huge, &raw),
+        hal.adc.readChannel(ra8_adc_test_ch_huge, &raw),
     );
 }
 
@@ -107,7 +107,7 @@ test "adc read_channel: ch 23 (hcr valid, addr oob)" {
     var raw: u16 = 0;
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_hcr_no_addr, &raw),
+        hal.adc.readChannel(ra8_adc_test_ch_hcr_no_addr, &raw),
     );
 }
 
@@ -117,7 +117,7 @@ test "adc read_channel: ADACT0 idle -> completes" {
     soc.adc_b.ra8_adc_b_addr(ra8_adc_test_ch_zero).?.* = ra8_adc_test_result_a;
 
     var raw: u16 = 0;
-    const err = hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_zero, &raw);
+    const err = hal.adc.readChannel(ra8_adc_test_ch_zero, &raw);
 
     try std.testing.expectEqual(fw_core.err.ok, err);
     try std.testing.expectEqual(ra8_adc_test_result_a, raw);
@@ -139,7 +139,7 @@ test "adc read_channel: poll timeout" {
     soc.adc_b.ra8_adc_b_adsr().* = soc.adc_b.ra8_adsr_mask_adact0;
 
     var raw: u16 = adc_poison_out;
-    const err = hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_valid, &raw);
+    const err = hal.adc.readChannel(ra8_adc_test_ch_valid, &raw);
     try std.testing.expectEqual(fw_core.err.hw_timeout, err);
     try std.testing.expectEqual(@as(u16, 0), raw);
 }
@@ -148,7 +148,7 @@ test "adc init configured: 14b right-aligned" {
     mocks.ra8_fake_mmap_reset();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
 
     try std.testing.expectEqual(
         ra8_adc_test_admd0_single_scan,
@@ -162,7 +162,7 @@ test "adc init configured: 14b right-aligned" {
 test "adc init configured null" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_adc_init_configured(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.adc.initConfigured(null));
 }
 
 test "adc init configured: scan mode" {
@@ -170,7 +170,7 @@ test "adc init configured: scan mode" {
 
     var cfg = makeCfg();
     cfg.scan_mode = true;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
     try std.testing.expectEqual(
         ra8_adc_test_admd0_continuous,
         soc.adc_b.ra8_adc_b_admdr().* & soc.adc_b.ra8_admdr_mask_admd0,
@@ -183,7 +183,7 @@ test "adc init configured: software trigger clears STTRGEN" {
     soc.adc_b.ra8_adc_b_adtrgenr().* = ra8_adc_test_trgen_all;
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
         soc.adc_b.ra8_adc_b_adtrgenr().* & ra8_adc_test_trgen_group_bit,
@@ -195,7 +195,7 @@ test "adc init configured: external-pin trigger arms STTRGEN" {
 
     var cfg = makeCfg();
     cfg.trigger = ht.ra8_adc_trig_external;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
     try std.testing.expectEqual(
         ra8_adc_test_trgen_group_bit,
         soc.adc_b.ra8_adc_b_adtrgenr().* & ra8_adc_test_trgen_group_bit,
@@ -207,7 +207,7 @@ test "adc init configured: ELC trigger arms STTRGEN" {
 
     var cfg = makeCfg();
     cfg.trigger = ht.ra8_adc_trig_elc;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
     try std.testing.expectEqual(
         ra8_adc_test_trgen_group_bit,
         soc.adc_b.ra8_adc_b_adtrgenr().* & ra8_adc_test_trgen_group_bit,
@@ -219,7 +219,7 @@ test "adc init configured: unknown trigger rejected" {
 
     var cfg = makeCfg();
     cfg.trigger = @as(ht.Ra8AdcTrigger, adc_trigger_invalid);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.adc.initConfigured(&cfg));
     try std.testing.expectEqual(@as(u32, 0), soc.adc_b.ra8_adc_b_admdr().*);
 }
 
@@ -228,7 +228,7 @@ test "adc init configured: left-aligned supported" {
 
     var cfg = makeCfg();
     cfg.right_aligned = false;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
     try std.testing.expectEqual(
         soc.adc_b.ra8_adclkenr_mask_clken,
         soc.adc_b.ra8_adc_b_adclkenr().* & soc.adc_b.ra8_adclkenr_mask_clken,
@@ -240,7 +240,7 @@ test "adc init legacy: software trigger clears STTRGEN" {
 
     soc.adc_b.ra8_adc_b_adtrgenr().* = ra8_adc_test_trgen_all;
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     try std.testing.expectEqual(
         @as(u32, 0),
         soc.adc_b.ra8_adc_b_adtrgenr().* & ra8_adc_test_trgen_group_bit,
@@ -251,8 +251,8 @@ test "adc deinit" {
     mocks.ra8_fake_mmap_reset();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.deinit());
     try std.testing.expectEqual(@as(u32, 0), soc.adc_b.ra8_adc_b_admdr().*);
     try std.testing.expectEqual(@as(u32, 0), soc.adc_b.ra8_adc_b_adsger().*);
     try std.testing.expectEqual(@as(u32, 0), soc.adc_b.ra8_adc_b_adclkenr().*);
@@ -262,13 +262,13 @@ test "adc set_resolution updates ADDOPCRC.ADPRC" {
     mocks.ra8_fake_mmap_reset();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
     try std.testing.expectEqual(
         @as(u32, soc.adc_b.ra8_addopcrc_adprc_14bit),
         adcAdprcOf(ra8_adc_test_ch_zero),
     );
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_set_resolution(ht.ra8_adc_res_16bit));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.setResolution(ht.ra8_adc_res_16bit));
     try std.testing.expectEqual(
         @as(u32, soc.adc_b.ra8_addopcrc_adprc_16bit),
         adcAdprcOf(ra8_adc_test_ch_zero),
@@ -278,19 +278,19 @@ test "adc set_resolution updates ADDOPCRC.ADPRC" {
         adcAdprcOf(ra8_adc_test_ch_valid),
     );
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_set_resolution(ht.ra8_adc_res_12bit));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.setResolution(ht.ra8_adc_res_12bit));
     try std.testing.expectEqual(
         @as(u32, soc.adc_b.ra8_addopcrc_adprc_12bit),
         adcAdprcOf(ra8_adc_test_ch_valid),
     );
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_set_resolution(ht.ra8_adc_res_10bit));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.setResolution(ht.ra8_adc_res_10bit));
     try std.testing.expectEqual(
         @as(u32, soc.adc_b.ra8_addopcrc_adprc_10bit),
         adcAdprcOf(ra8_adc_test_ch_max),
     );
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_set_resolution(ht.ra8_adc_res_14bit));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.setResolution(ht.ra8_adc_res_14bit));
     try std.testing.expectEqual(
         @as(u32, soc.adc_b.ra8_addopcrc_adprc_14bit),
         adcAdprcOf(ra8_adc_test_ch_valid),
@@ -307,7 +307,7 @@ test "adc set_resolution bad" {
 
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_adc_set_resolution(@as(ht.Ra8AdcResolution, adc_resolution_invalid)),
+        hal.adc.setResolution(@as(ht.Ra8AdcResolution, adc_resolution_invalid)),
     );
 }
 
@@ -316,7 +316,7 @@ test "adc init configured: 16-bit ADPRC" {
 
     var cfg = makeCfg();
     cfg.resolution = ht.ra8_adc_res_16bit;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
     try std.testing.expectEqual(
         @as(u32, soc.adc_b.ra8_addopcrc_adprc_16bit),
         adcAdprcOf(ra8_adc_test_ch_zero),
@@ -332,7 +332,7 @@ test "adc init configured: bad resolution rejected" {
 
     var cfg = makeCfg();
     cfg.resolution = @as(ht.Ra8AdcResolution, adc_resolution_invalid);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.adc.initConfigured(&cfg));
 }
 
 test "adc status read + clear" {
@@ -342,11 +342,11 @@ test "adc status read + clear" {
     soc.adc_b.ra8_adc_b_adintcr().* = 1;
 
     var mask: u16 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.getStatus(&mask));
     try std.testing.expect((mask & ht.ra8_adc_status_busy) != 0);
     try std.testing.expect((mask & ht.ra8_adc_status_ie) != 0);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_clear_status());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.clearStatus());
     try std.testing.expectEqual(@as(u32, soc.adc_b.ra8_adsr_mask_adact0), soc.adc_b.ra8_adc_b_adsr().*);
     try std.testing.expectEqual(@as(u32, soc.adc_b.ra8_adscanendsr_all), soc.adc_b.ra8_adc_b_adscanendscr().*);
     try std.testing.expectEqual(@as(u32, soc.adc_b.ra8_aderscr_mask_all), soc.adc_b.ra8_adc_b_aderscr().*);
@@ -355,7 +355,7 @@ test "adc status read + clear" {
 
 test "adc status null" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_adc_get_status(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.adc.getStatus(null));
 }
 
 test "adc attach + dispatch" {
@@ -366,13 +366,13 @@ test "adc attach + dispatch" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_attach_handler(stubAdcCb, @ptrFromInt(0xA5A5)),
+        hal.adc.attachHandler(stubAdcCb, @ptrFromInt(0xA5A5)),
     );
 
     const addr = soc.adc_b.ra8_adc_b_addr(ra8_adc_test_ch_valid);
     addr.?.* = ra8_adc_test_result_a;
 
-    hal.direct.ra8_adc_dispatch_cnv_end(ra8_adc_test_ch_valid);
+    hal.adc.dispatchCnvEnd(ra8_adc_test_ch_valid);
     try std.testing.expectEqual(@as(u32, 1), adc_cb_count);
     try std.testing.expectEqual(ra8_adc_test_result_a, adc_cb_last_result);
 }
@@ -381,9 +381,9 @@ test "adc dispatch no handler" {
     mocks.ra8_fake_mmap_reset();
     adc_cb_count = 0;
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_attach_handler(null, null));
-    hal.direct.ra8_adc_dispatch_cnv_end(ra8_adc_test_ch_valid);
-    hal.direct.ra8_adc_dispatch_cnv_end(ra8_adc_test_ch_oor);
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.attachHandler(null, null));
+    hal.adc.dispatchCnvEnd(ra8_adc_test_ch_valid);
+    hal.adc.dispatchCnvEnd(ra8_adc_test_ch_oor);
     try std.testing.expectEqual(@as(u32, 0), adc_cb_count);
 }
 
@@ -391,9 +391,9 @@ test "adc power transition" {
     mocks.ra8_fake_mmap_reset();
 
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init_configured(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_enter_stop());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_exit_stop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.initConfigured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.enterStop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.exitStop());
 }
 
 test "adc live-clock: calibration + scan-end handshake" {
@@ -401,13 +401,13 @@ test "adc live-clock: calibration + scan-end handshake" {
 
     soc.adc_b.ra8_adc_b_adclksr().* = soc.adc_b.ra8_adclksr_mask_clksr;
     soc.adc_b.ra8_adc_b_adcalendsr().* = soc.adc_b.ra8_adcalendsr_adc0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     try std.testing.expectEqual(@as(u32, soc.adc_b.ra8_adcalendsr_adc0), soc.adc_b.ra8_adc_b_adcalendscr().*);
 
     soc.adc_b.ra8_adc_b_adscanendsr().* = ra8_adc_test_default_group_mask;
     soc.adc_b.ra8_adc_b_addr(ra8_adc_test_ch_valid).?.* = ra8_adc_test_result_b;
     var raw: u16 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_valid, &raw));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.readChannel(ra8_adc_test_ch_valid, &raw));
     try std.testing.expectEqual(ra8_adc_test_result_b, raw);
     try std.testing.expectEqual(ra8_adc_test_default_group_mask, soc.adc_b.ra8_adc_b_adscanendscr().*);
 
@@ -415,7 +415,7 @@ test "adc live-clock: calibration + scan-end handshake" {
     raw = adc_poison_out;
     try std.testing.expectEqual(
         fw_core.err.hw_timeout,
-        hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_valid, &raw),
+        hal.adc.readChannel(ra8_adc_test_ch_valid, &raw),
     );
     try std.testing.expectEqual(@as(u16, 0), raw);
 }

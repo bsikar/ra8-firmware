@@ -26,8 +26,8 @@ const GptCfg = hal.gpt.Cfg;
 
 const DmaCompleteFn = ?*const fn (?*anyopaque) void;
 
-const ra8_dma_release = hal.direct.ra8_dma_release;
-const ra8_gpt_write_dma = hal.direct.ra8_gpt_write_dma;
+const ra8_dma_release = hal.dmac.dmaRelease;
+const ra8_gpt_write_dma = hal.gpt.writeDma;
 const period_table = [gpt_dma_demo_period_count]u32{
     0x0000_1000,
     0x0000_2000,
@@ -47,7 +47,7 @@ fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
-    if (hal.abi.ra8_dma_init() != ok) panicHalt();
+    if (hal.dmac.dmaInit() != ok) panicHalt();
 }
 
 fn onComplete(ctx: ?*anyopaque) void {
@@ -66,7 +66,7 @@ fn armChannel() u16 {
         .duty_b = 0,
         .auto_start = true,
     };
-    return hal.abi.ra8_gpt_init(gpt_dma_demo_channel, &cfg);
+    return hal.gpt.init(gpt_dma_demo_channel, &cfg);
 }
 
 fn runOne() bool {

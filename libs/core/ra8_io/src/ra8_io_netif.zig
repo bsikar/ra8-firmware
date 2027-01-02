@@ -18,20 +18,16 @@ pub const err_not_initialized: u16 = io_err.not_initialized;
 
 /// The bound backend vtable (ra8_io_netif_internal); both rows mandatory
 /// by contract, NULL-checked only for a malformed backend.
-pub const Iface = extern struct {
+pub const Iface = struct {
     send: ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) u16,
     poll: ?*const fn (ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) u16,
 };
 
 /// The caller-allocated handle: a bound vtable plus its backend context.
-pub const Bus = extern struct {
+pub const Bus = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
 };
-
-comptime {
-    if (@sizeOf(Bus) != 2 * @sizeOf(usize)) @compileError("Bus must be two pointers");
-}
 
 const Bound = struct {
     iface: *const Iface,
@@ -46,7 +42,7 @@ fn vtable(netif: ?*const Bus) union(enum) { bound: Bound, err: u16 } {
 }
 
 /// RA8_CHECK_NULL_PTR: log the missing piece once, report a null pointer.
-fn missing(message: [*:0]const u8) u16 {
+fn missing(message: []const u8) u16 {
     io_log.emitError(tag, message);
     return err_null_ptr;
 }
@@ -98,7 +94,7 @@ const unit_tests = struct {
     var last_inout: ?*u16 = null;
     var result: u16 = 0;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 

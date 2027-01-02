@@ -36,13 +36,9 @@ const scan_limit: u32 = c.exfat_scan_limit;
 /// ra8_fs_fat_prim.zig.
 /// The mount's shared sector scratch: the boot sector sits here when the
 /// caller reaches parse_volume.
-/// C strlen on a NUL-terminated name; shared with the FAT name code.
-pub fn strlen(s: [*:0]const u8) u32 {
-    var n: u32 = 0;
-    while (s[n] != 0) {
-        n += 1;
-    }
-    return n;
+/// Byte length of a slice (clamped to first NUL if present).
+pub fn strlen(s: []const u8) u32 {
+    return @intCast(std.mem.indexOfScalar(u8, s, 0) orelse s.len);
 }
 
 /// ASCII case fold for 8.3 name comparisons; anything outside a-z is itself.
@@ -263,7 +259,7 @@ pub fn exfat_name_chunk_eq(entry: [*]const u8, name: [*]const u16, pos: u32, nle
 /// it never depends on the volume carrying the one this build embeds.
 /// Anything else does, and a NameHash computed with the wrong fold is a
 /// disagreement with the on-disk format rather than a limitation of this API.
-pub fn exfat_name_to_units(m: *const Mount, path: [*:0]const u8, out: [*]u16, out_units: *u32) u16 {
+pub fn exfat_name_to_units(m: *const Mount, path: []const u8, out: [*]u16, out_units: *u32) u16 {
     const err = utf.utf8_to_utf16(path, out, name_cap, out_units);
     if (err != ok) {
         return err;
@@ -280,7 +276,7 @@ pub fn exfat_name_to_units(m: *const Mount, path: [*:0]const u8, out: [*]u16, ou
 
 /// Convert a lookup name to units, folding the too-long failure into the
 /// caller's own error code.
-pub fn exfat_needle_units(m: *const Mount, name: [*:0]const u8, out: [*]u16, out_units: *u32, too_long: u16) u16 {
+pub fn exfat_needle_units(m: *const Mount, name: []const u8, out: [*]u16, out_units: *u32, too_long: u16) u16 {
     const e = exfat_name_to_units(m, name, out, out_units);
     return if (e == err_no_mem) too_long else e;
 }
@@ -326,12 +322,10 @@ fn matchSet(m: *const Mount, cur: *c.ExfatCursor, name: [*]const u16, nlen: u32,
 }
 
 /// Scan a directory for a File entry whose set names `path`.
-pub fn exfat_find(m: *const Mount, dir: *const c.ExfatDir, path_in: [*:0]const u8, out_strm: [*]u8, out_attr: *u8) u16 {
-    // Leading slashes are not part of the name; match FAT's path_to_83
-    // behavior so ra8_fs_open("/name") resolves on exFAT too.
+pub fn exfat_find(m: *const Mount, dir: *const c.ExfatDir, path_in: []const u8, out_strm: [*]u8, out_attr: *u8) u16 {
     var path = path_in;
-    while (path[0] == '/') {
-        path += 1;
+    while (path.len > 0 and path[0] == '/') {
+        path = path[1..];
     }
     var need: [name_cap]u16 = @splat(0);
     var nlen: u32 = 0;
@@ -403,7 +397,7 @@ fn seedRead(file: *File, handle: *Mount, strm: [*]const u8) void {
 }
 
 /// Open a file for reading; writing modes route to the openw unit.
-pub fn exfat_open(handle: *Mount, path: [*:0]const u8, mode: c.FsMode, out_file: *?*File) u16 {
+pub fn exfat_open(handle: *Mount, path: []const u8, mode: c.FsMode, out_file: *?*File) u16 {
     // Writing modes need the file's entry-set coordinates, its allocation and
     // its ValidDataLength -- none of which a read open has any use for -- so
     // they get their own path rather than a second half bolted onto this one.
@@ -923,7 +917,7 @@ const unit_tests = struct {
     // here): the shared root pulls every abi module into every test root.
     var walk_sector: *[512]u8 = fs.fat_bytes.walk_sector[0..512];
 
-    fn path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
+    fn path_to_83(path: ?[]const u8, out11: ?[*]u8) u8 {
         _ = path;
         _ = out11;
         return 0;
@@ -942,7 +936,7 @@ const unit_tests = struct {
     // the open/create path is not exercised here, so they only satisfy the linker
     var resolve_err: u16 = 0;
 
-    fn dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) u16 {
+    fn dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: []const u8, plan: *c.DirInsert) u16 {
         _ = m;
         _ = loc;
         _ = leaf;

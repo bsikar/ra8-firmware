@@ -38,7 +38,7 @@ const Err = struct {
 };
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
-const ra8_flash_extra_mram_write = @import("ra8_hal").abi.ra8_flash_extra_mram_write;
+const ra8_flash_extra_mram_write = @import("ra8_hal").flash.extraMramWrite;
 
 /// Mirrors `ra8_dfu_enc_key_provider_t` in `ra8_rot`.
 pub const Provider = extern struct {

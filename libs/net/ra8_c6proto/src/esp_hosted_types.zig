@@ -362,7 +362,7 @@ const port_compat = struct {
     const dummy_pin_iface: Ra8PinInterface = .{};
 
     pub fn defaultPinInterface() *const Ra8PinInterface {
-        if (comptime has_plat) return @ptrCast(@alignCast(@import("ra8_hal").abi.ra8_pin_interface_default()));
+        if (comptime has_plat) return @ptrCast(@alignCast(@import("ra8_hal").gpio.pinInterfaceDefault()));
         return &dummy_pin_iface;
     }
     pub fn logEmitError(tag: [*:0]const u8, message: [*:0]const u8) void {
@@ -384,39 +384,55 @@ const port_compat = struct {
         if (comptime has_plat) @import("fw_core").log.emitInfoVal(tag, message, value);
     }
     pub fn gpioAttachIrq(pin: PortPin, irq_num: u8, cfg: *const Ra8GpioIrqCfg, handler: *const fn (?*anyopaque) void, ctx: ?*anyopaque) Ra8Err {
-        if (comptime has_plat) return @import("ra8_hal").direct.ra8_gpio_attach_irq(pin, irq_num, cfg, handler, ctx);
+        if (comptime has_plat) return @import("ra8_hal").gpio.attachIrq(pin, irq_num, @ptrCast(cfg), handler, ctx);
         return ok;
     }
     pub fn gpioDetachIrq(pin: PortPin, irq_num: u8) Ra8Err {
-        if (comptime has_plat) return @import("ra8_hal").direct.ra8_gpio_detach_irq(pin, irq_num);
+        if (comptime has_plat) return @import("ra8_hal").gpio.detachIrq(pin, irq_num);
         return ok;
     }
     pub fn gpioRelease(pin: PortPin) Ra8Err {
-        if (comptime has_plat) return @import("ra8_hal").abi.ra8_gpio_release(pin);
+        if (comptime has_plat) return @import("ra8_hal").gpio.release(pin);
         return ok;
     }
     pub fn pfsRoutePeripheral(pin: PortPin, psel: u8, owner: [*:0]const u8) Ra8Err {
-        if (comptime has_plat) return @import("ra8_hal").abi.ra8_pfs_route_peripheral(pin, psel, owner);
+        if (comptime has_plat) return @import("ra8_hal").gpio.pfsRoutePeripheral(pin, psel, owner);
         return ok;
     }
     pub fn sciSpiInit(channel: u8, cfg: *const Ra8SciSpiCfg) Ra8Err {
-        if (comptime has_plat) return @import("ra8_hal").abi.ra8_sci_spi_init(channel, @ptrCast(@alignCast(cfg)));
+        if (comptime has_plat) return @import("ra8_hal").sci_spi.initRaw(channel, @ptrCast(@alignCast(cfg)));
         return ok;
     }
     pub fn sciSpiDeinit(channel: u8) Ra8Err {
-        if (comptime has_plat) return @import("ra8_hal").direct.ra8_sci_spi_deinit(channel);
+        if (comptime has_plat) return @import("ra8_hal").sci_spi.deinit(channel);
         return ok;
     }
     pub fn ioSpiBusBindSciSpi(bus: *Ra8IoSpiBus, channel: u8) Ra8Err {
-        if (comptime has_plat) return @import("ra8_io").abi.ra8_io_spi_bus_bind_sci_spi(@ptrCast(@alignCast(bus)), channel);
+        if (comptime has_plat) {
+            const ra8_io = @import("ra8_io");
+            var tmp: ra8_io.SpiBus = .{};
+            const rc = ra8_io.spi_bus_sci_spi.bind(&tmp, channel);
+            if (rc == ok) {
+                bus.iface = @ptrCast(tmp.iface);
+                bus.ctx = tmp.ctx;
+            }
+            return rc;
+        }
         return ok;
     }
     pub fn ioSpiBusWriteRead(bus: *const Ra8IoSpiBus, tx_buf: ?*const anyopaque, rx_buf: ?*anyopaque, len: u32, width: u8) Ra8Err {
-        if (comptime has_plat) return @import("ra8_io").abi.ra8_io_spi_bus_write_read(@ptrCast(@alignCast(bus)), tx_buf, rx_buf, len, width);
+        if (comptime has_plat) {
+            const ra8_io = @import("ra8_io");
+            const tmp: ra8_io.SpiBus = .{
+                .iface = @ptrCast(@alignCast(bus.iface)),
+                .ctx = bus.ctx,
+            };
+            return ra8_io.spi_bus.writeRead(&tmp, tx_buf, rx_buf, len, width);
+        }
         return ok;
     }
     pub fn resetGetCause(out_cause: *ResetCause) Ra8Err {
-        if (comptime has_plat) return @import("ra8_hal").abi.ra8_reset_get_cause(@ptrCast(@alignCast(out_cause)));
+        if (comptime has_plat) return @import("ra8_hal").reset.getCause(@ptrCast(@alignCast(out_cause)));
         return ok;
     }
     pub fn boardClock() ?*const anyopaque {

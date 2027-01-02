@@ -9,12 +9,7 @@
 pub const max_regions: usize = 8;
 
 /// Mirror of `ra8_npu_job_t`.
-pub const Job = extern struct {
-    cmd_stream: ?*const anyopaque = null,
-    cmd_stream_bytes: u32 = 0,
-    region_count: u8 = 0,
-    region_base: [max_regions]u64 = @splat(0),
-};
+pub const Job = @import("npu.zig").NpuJob;
 
 /// `struct ethosu_driver`, opaque to C callers.
 pub const Driver = extern struct {

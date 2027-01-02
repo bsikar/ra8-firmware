@@ -83,7 +83,7 @@ pub const cap_accessed_time: u32 = 1 << 18;
 // Caller-owned value types of the public ABI.
 
 /// ABI type `Caps`.
-pub const Caps = extern struct {
+pub const Caps = struct {
     max_file_bytes: u64 = 0,
     flags: u32 = 0,
     file_workspace_bytes: u32 = 0,
@@ -99,7 +99,7 @@ pub const Caps = extern struct {
 };
 
 /// ABI type `Datetime`.
-pub const Datetime = extern struct {
+pub const Datetime = struct {
     nanosecond: u32 = 0,
     year: u16 = 0,
     utc_offset_min: i16 = 0,
@@ -111,14 +111,14 @@ pub const Datetime = extern struct {
 };
 
 /// ABI type `Timestamp`.
-pub const Timestamp = extern struct {
+pub const Timestamp = struct {
     value: Datetime = .{},
     valid: bool = false,
     utc_offset_valid: bool = false,
 };
 
 /// ABI type `Stat`.
-pub const Stat = extern struct {
+pub const Stat = struct {
     size_bytes: u64 = 0,
     created: Timestamp = .{},
     modified: Timestamp = .{},
@@ -128,15 +128,15 @@ pub const Stat = extern struct {
 };
 
 /// ABI type `Dirent`.
-pub const Dirent = extern struct {
-    name: ?[*:0]const u8 = null,
+pub const Dirent = struct {
+    name: ?[]const u8 = null,
     size_bytes: u64 = 0,
     name_bytes: u16 = 0,
     node_type: u8 = node_none,
 };
 
 /// ABI type `DirentValue`.
-pub const DirentValue = extern struct {
+pub const DirentValue = struct {
     name: [path_cap]u8 = @splat(0),
     size_bytes: u64 = 0,
     name_bytes: u16 = 0,
@@ -144,7 +144,7 @@ pub const DirentValue = extern struct {
 };
 
 /// ABI type `Space`.
-pub const Space = extern struct {
+pub const Space = struct {
     total_bytes: u64 = 0,
     free_bytes: u64 = 0,
     used_bytes: u64 = 0,
@@ -152,25 +152,6 @@ pub const Space = extern struct {
 
 /// ABI type `ListFn`.
 pub const ListFn = ?*const fn (?*anyopaque, *const Dirent, *bool) Err;
-
-comptime {
-    const ptr = @sizeOf(usize);
-    std.debug.assert(@sizeOf(Caps) == 40);
-    std.debug.assert(@offsetOf(Caps, "path_max_bytes") == 24);
-    std.debug.assert(@offsetOf(Caps, "file_workspace_align") == 32);
-    std.debug.assert(@sizeOf(Datetime) == 16);
-    std.debug.assert(@sizeOf(Timestamp) == 20);
-    std.debug.assert(@offsetOf(Timestamp, "valid") == 16);
-    std.debug.assert(@sizeOf(Stat) == 72);
-    std.debug.assert(@offsetOf(Stat, "created") == 8);
-    std.debug.assert(@offsetOf(Stat, "node_type") == 68);
-    const dirent_size_offset = std.mem.alignForward(usize, ptr, 8);
-    std.debug.assert(@offsetOf(Dirent, "size_bytes") == dirent_size_offset);
-    std.debug.assert(@sizeOf(Dirent) == std.mem.alignForward(usize, dirent_size_offset + 11, 8));
-    std.debug.assert(@offsetOf(DirentValue, "size_bytes") == 512);
-    std.debug.assert(@sizeOf(DirentValue) == 528);
-    std.debug.assert(@sizeOf(Space) == 24);
-}
 
 // Workspace and alignment arithmetic.
 
@@ -197,7 +178,7 @@ pub fn workspace(address: usize, bytes: u32, need: u32, alignment: u8) Err {
 // Portable path syntax.
 
 /// internal_component: reject an empty, `.` or `..` component.
-pub fn componentStatus(path: [*]const u8, start: u16, length: u16) Err {
+pub fn componentStatus(path: []const u8, start: u16, length: u16) Err {
     if (length == 0) return err_invalid_arg;
     if (length == 1) {
         if (path[start] == '.') return err_access_denied;
@@ -211,13 +192,13 @@ pub fn componentStatus(path: [*]const u8, start: u16, length: u16) Err {
 }
 
 /// internal_fw_fs_scan_components: walk the bytes after the leading '/'.
-pub fn scanComponents(caps: *const Caps, path: [*]const u8) Err {
+pub fn scanComponents(caps: *const Caps, path: []const u8) Err {
     var component_start: u16 = 1;
     var component_len: u16 = 0;
     var i: u16 = 1;
     while (i < caps.path_max_bytes) : (i +%= 1) {
+        if (i >= path.len or path[i] == 0) return componentStatus(path, component_start, component_len);
         const value = path[i];
-        if (value == 0) return componentStatus(path, component_start, component_len);
         if (value == '/') {
             const component = componentStatus(path, component_start, component_len);
             if (component != ok) return component;
@@ -236,18 +217,18 @@ pub fn scanComponents(caps: *const Caps, path: [*]const u8) Err {
 }
 
 /// fw_fs_path_validate with both pointers already known non-NULL.
-pub fn pathValidate(caps: *const Caps, path: [*]const u8) Err {
+pub fn pathValidate(caps: *const Caps, path: []const u8) Err {
     if (caps.path_max_bytes < 2) return err_invalid_state;
     if (caps.path_max_bytes > path_cap) return err_invalid_state;
     if (caps.name_max_bytes == 0) return err_invalid_state;
-    if (path[0] != '/') return err_invalid_arg;
-    if (path[1] == 0) return ok;
+    if (path.len == 0 or path[0] != '/') return err_invalid_arg;
+    if (path.len == 1 or path[1] == 0) return ok;
     return scanComponents(caps, path);
 }
 
-/// True when the path names the root, i.e. `path[1] == '\0'`.
-pub fn isRoot(path: [*]const u8) bool {
-    return path[1] == 0;
+/// True when the path names the root, i.e. `"/"`.
+pub fn isRoot(path: []const u8) bool {
+    return path.len == 1 or (path.len > 1 and path[1] == 0);
 }
 
 // Backend answer coherence at the trust boundary.
@@ -962,5 +943,5 @@ fn baseCaps() core.Caps {
 }
 
 fn validate(caps: *const core.Caps, path: []const u8) core.Err {
-    return core.pathValidate(caps, path.ptr);
+    return core.pathValidate(caps, path);
 }

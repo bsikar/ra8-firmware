@@ -62,9 +62,9 @@ fn makeMockBackend() fw_fs.Backend {
 
 test "fs_demo: pre-kernel CGC + SysTick" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(fw_err.ok, hal.cgc.init());
     var hz: u32 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_cpuclk0, &hz));
+    try std.testing.expectEqual(fw_err.ok, hal.cgc.getClockHz(defs.ra8_clock_id_cpuclk0, &hz));
     try std.testing.expectEqual(fw_err.ok, fw_core.time.init(hz));
 }
 
@@ -72,14 +72,14 @@ test "fs_demo: pre-kernel CGC + SysTick" {
 test "fs_demo: mount(NULL backend) rejected" {
     resetWorld();
     var handle: ?*fw_fs.Mount = null;
-    try std.testing.expectEqual(fw_err.null_ptr, fw_fs.abi.ra8_fs_mount(null, &handle));
+    try std.testing.expectEqual(fw_err.null_ptr, fw_fs.fat_mount.ra8_fs_mount(null, &handle));
 }
 
 // MC/DC: Compound decision `backend == NULL || out_handle == NULL` (out_handle == NULL vector).
 test "fs_demo: mount(NULL out_handle) rejected" {
     resetWorld();
     const backend = makeMockBackend();
-    try std.testing.expectEqual(fw_err.null_ptr, fw_fs.abi.ra8_fs_mount(&backend, null));
+    try std.testing.expectEqual(fw_err.null_ptr, fw_fs.fat_mount.ra8_fs_mount(&backend, null));
 }
 
 // MC/DC: Decision `read_block == NULL || write_block == NULL || get_capacity == NULL` (read_block == NULL vector).
@@ -88,13 +88,13 @@ test "fs_demo: mount rejects partial backend" {
     var backend = makeMockBackend();
     backend.read_block = null;
     var handle: ?*fw_fs.Mount = null;
-    try std.testing.expect(fw_fs.abi.ra8_fs_mount(&backend, &handle) != fw_err.ok);
+    try std.testing.expect(fw_fs.fat_mount.ra8_fs_mount(&backend, &handle) != fw_err.ok);
 }
 
 test "fs_demo: mount of unformatted device fails cleanly" {
     resetWorld();
     const backend = makeMockBackend();
     var handle: ?*fw_fs.Mount = null;
-    const err = fw_fs.abi.ra8_fs_mount(&backend, &handle);
+    const err = fw_fs.fat_mount.ra8_fs_mount(&backend, &handle);
     try std.testing.expect(err != fw_err.ok);
 }

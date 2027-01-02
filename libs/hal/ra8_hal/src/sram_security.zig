@@ -16,11 +16,7 @@ const ra8_log_emit_error = common.logError;
 /// `ra8_sram_error_fn_t`.
 const ErrFn = *const fn (ctx: ?*anyopaque, bank: u8, is_2bit: bool, err_addr: usize) void;
 
-inline fn ra8_sram_get_status(_p0: *sec.Status) u16 {
-    const target = @import("sram.zig").ra8_sram_get_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
+const ra8_sram_get_status = @import("sram.zig").ra8_sram_get_status;
 
 const tag = "SRAM";
 const none: [sec.bank_count]?ErrFn = @splat(null);

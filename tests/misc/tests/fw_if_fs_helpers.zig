@@ -263,12 +263,12 @@ pub fn fw_fs_transaction_commit(txn: ?*FwFsTransaction, out_published: anytype) 
 pub const fw_fs_transaction_abort = fw_if_api.fs.fw_fs_transaction_abort;
 
 pub fn fw_fs_ra8_vfs_init(out: ?*FwFs, state: ?*FwFsRa8VfsState, cfg: ?*const FwFsRa8VfsCfg) Ra8Err {
-    return if_ra8_vfs.fw_fs_ra8_vfs_init(@ptrCast(out), state, cfg);
+    return if_ra8_vfs.fw_fs_ra8_vfs_init(out, state, cfg);
 }
 pub fn fw_fs_posix_init(out: ?*FwFs, state: ?*FwFsPosixState, cfg: ?*const FwFsPosixCfg) Ra8Err {
-    return ra8_posix.abi.fw_fs_posix_init(@ptrCast(out), state, cfg);
+    return ra8_posix.initFsRaw(out, state, cfg);
 }
-pub const fw_fs_posix_deinit = ra8_posix.abi.fw_fs_posix_deinit;
+pub const fw_fs_posix_deinit = ra8_posix.deinitFsRaw;
 pub const setCloseHook = ra8_posix.setCloseHook;
 pub const closeFd = ra8_posix.closeFd;
 pub const closeFdPreserve = ra8_posix.closeFdPreserve;
@@ -284,15 +284,15 @@ pub const Ra8FsBackend = fw_fs.Backend;
 pub const Ra8FsFormatOpts = fw_fs.FormatOpts;
 pub const Ra8FsMount = fw_fs.Mount;
 pub const ra8_fs_type_fat12 = fw_fs.fs_type_fat12;
-pub const ra8_fs_format = fw_fs.abi.ra8_fs_format;
-pub const ra8_fs_mount = fw_fs.abi.ra8_fs_mount;
-pub const ra8_fs_unmount = fw_fs.abi.ra8_fs_unmount;
+pub const ra8_fs_format = fw_fs.format;
+pub const ra8_fs_mount = fw_fs.mount;
+pub const ra8_fs_unmount = fw_fs.unmount;
 
 pub const ra8_io_block_size_bytes: usize = ra8_io.block_bytes;
 pub const Ra8IoBlockdev = ra8_io.Blockdev;
 pub const Ra8IoBlockdevRamState = ra8_io.BlockdevRamState;
-pub const ra8_io_blockdev_ram_init = ra8_io.abi.ra8_io_blockdev_ram_init;
-pub const ra8_io_blockdev_as_fs_backend = ra8_io.abi.ra8_io_blockdev_as_fs_backend;
-pub const ra8_io_vfs_init = ra8_io.abi.ra8_io_vfs_init;
-pub const ra8_io_vfs_mount = ra8_io.abi.ra8_io_vfs_mount;
-pub const ra8_io_vfs_unmount = ra8_io.abi.ra8_io_vfs_unmount;
+pub const ra8_io_blockdev_ram_init = ra8_io.blockdev_ram.init;
+pub const ra8_io_blockdev_as_fs_backend = ra8_io.blockdev.asFsBackend;
+pub const ra8_io_vfs_init = ra8_io.vfs.init;
+pub const ra8_io_vfs_mount = ra8_io.vfs.mount;
+pub const ra8_io_vfs_unmount = ra8_io.vfs.unmount;

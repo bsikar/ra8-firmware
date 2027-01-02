@@ -37,35 +37,11 @@ const GlcdcTiming = extern struct {
     v_sync: u16 = 3,
 };
 
-const Ra8DrwConfig = extern struct {
-    framebuffer_addr: usize,
-    pitch_px: u16,
-    format: u8,
-    enable_caches: bool,
-    enable_buffered_writes: bool,
-};
+const Ra8DrwConfig = hal.drw.Config;
 
-const Ra8DrwRect = extern struct {
-    x: i16,
-    y: i16,
-    width_px: u16,
-    height_px: u16,
-    color_argb8888: u32,
-};
+const Ra8DrwRect = hal.drw.Rect;
 
-const Ra8DrwBlend = extern struct {
-    use_alpha_channel: bool,
-    src_factor: bool,
-    dst_factor: bool,
-    src_invert: bool,
-    dst_invert: bool,
-    src_factor_alpha: bool,
-    dst_factor_alpha: bool,
-    src_invert_alpha: bool,
-    dst_invert_alpha: bool,
-    use_color2_dst: bool,
-    global_alpha: u8,
-};
+const Ra8DrwBlend = hal.drw.Blend;
 
 const panel_timing = GlcdcTiming{};
 var framebuffer: [fb_pixels]u16 align(64) = @splat(0);
@@ -113,9 +89,9 @@ fn fillRect(x: i16, y: i16, w: u16, h: u16, argb: u32) u16 {
         .height_px = h,
         .color_argb8888 = argb,
     };
-    const err = hal.abi.ra8_drw_fill_rect(&rect);
+    const err = hal.drw.fillRect(&rect);
     if (err != ok) return err;
-    return hal.abi.ra8_drw_wait_idle(drw_idle_budget);
+    return hal.drw.waitIdle(drw_idle_budget);
 }
 
 fn runCompositor() bool {
@@ -142,12 +118,12 @@ fn runCompositor() bool {
     if (fb_info.pixels != @as(?*anyopaque, @ptrCast(&framebuffer))) return false;
 
     var glcdc_sts: u32 = 0;
-    if (hal.direct.ra8_glcdc_get_status(&glcdc_sts) != ok) return false;
+    if (hal.glcdc.getStatus(&glcdc_sts) != ok) return false;
     @as(*volatile u32, &g_comp_glcdc_sts).* = glcdc_sts;
 
     // 2. Bind DRW (Dave2D) to the exact same live GLCDC RGB565 framebuffer.
     var rev: u32 = 0;
-    if (hal.abi.ra8_drw_get_hwrevision(&rev) == ok) {
+    if (hal.drw.getHwRevision(&rev) == ok) {
         @as(*volatile u32, &g_comp_drw_rev).* = rev;
     }
     const drw_cfg = Ra8DrwConfig{
@@ -157,7 +133,7 @@ fn runCompositor() bool {
         .enable_caches = false,
         .enable_buffered_writes = false,
     };
-    if (hal.abi.ra8_drw_init(&drw_cfg) != ok) return false;
+    if (hal.drw.init(&drw_cfg) != ok) return false;
 
     // 3. Composite opaque background + opaque green layer + alpha-blended red overlay.
     const opaque_blend = Ra8DrwBlend{
@@ -173,7 +149,7 @@ fn runCompositor() bool {
         .use_color2_dst = false,
         .global_alpha = 0xFF,
     };
-    if (hal.abi.ra8_drw_set_blend(&opaque_blend) != ok) return false;
+    if (hal.drw.setBlend(&opaque_blend) != ok) return false;
     if (fillRect(0, 0, fb_w, fb_h, color_bg_argb) != ok) return false;
     if (fillRect(16, 16, 64, 64, color_green_argb) != ok) return false;
 
@@ -190,10 +166,10 @@ fn runCompositor() bool {
         .use_color2_dst = false,
         .global_alpha = 0x80,
     };
-    if (hal.abi.ra8_drw_set_blend(&alpha_blend) != ok) return false;
+    if (hal.drw.setBlend(&alpha_blend) != ok) return false;
     if (fillRect(48, 48, 64, 64, color_red_a80_argb) != ok) return false;
 
-    _ = hal.abi.ra8_cache_dcache_clean_invalidate_by_addr(&framebuffer, @sizeOf(@TypeOf(framebuffer)));
+    _ = hal.sys.cache.ra8_cache_dcache_clean_invalidate_by_addr(&framebuffer, @sizeOf(@TypeOf(framebuffer)));
     asm volatile ("dsb" ::: .{ .memory = true });
 
     const full_rect = display_pal.abi.display_full_rect(disp);

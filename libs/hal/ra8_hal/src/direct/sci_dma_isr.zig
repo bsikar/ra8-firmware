@@ -18,11 +18,7 @@ const off_ccr0: usize = 0x08;
 inline fn ra8_sci_state_ptr() *[@as(usize, sd.channel_max) + 1]sd.State {
     return @ptrCast(@alignCast(&@import("sci.zig").ra8_sci_state));
 }
-inline fn ra8_dma_request(_p0: *const anyopaque, _p1: *u8) u16 {
-    const target = @import("../dma.zig").ra8_dma_request;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_dma_request = @import("../dma.zig").ra8_dma_request;
 const ra8_sci_clear_errors = @import("sci_ctl.zig").ra8_sci_clear_errors;
 
 comptime {

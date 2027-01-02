@@ -132,7 +132,7 @@ const lfn = @import("ra8_fs_lfn.zig");
 /// packs directly, a long name gets a unique generated alias and a chain of
 /// LFN slots), then find a free run, growing the directory and retrying up
 /// to the growth cap before reporting the directory full.
-pub fn dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, out: *c.DirInsert) u16 {
+pub fn dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: []const u8, out: *c.DirInsert) u16 {
     out.*.lfn_entries = 0;
     out.*.nunits = 0;
     const kind = lfn.name_classify(leaf, &out.*.units, &out.*.nunits, &out.*.name83, &out.*.ntres);
@@ -417,8 +417,8 @@ const unit_tests = struct {
     test "pack_base upper-cases the base and advances the cursor" {
         var buf: [11]u8 = undefined;
         @memset(&buf, ' ');
-        var p: [*:0]const u8 = "abc.def";
-        const pp: *[*:0]const u8 = &p;
+        var p: []const u8 = "abc.def";
+        const pp: *[]const u8 = &p;
         try std.testing.expectEqual(@as(u8, 1), fs.lfn.pack_base(pp, &buf));
         p = pp.*;
         try std.testing.expectEqual(@as(u8, 'A'), buf[0]);
@@ -430,19 +430,19 @@ const unit_tests = struct {
     test "pack_base refuses overflow and an empty base" {
         var buf: [11]u8 = undefined;
         @memset(&buf, ' ');
-        var long_name: [*:0]const u8 = "ABCDEFGHIJ.TXT";
-        const long_pp: *[*:0]const u8 = &long_name;
+        var long_name: []const u8 = "ABCDEFGHIJ.TXT";
+        const long_pp: *[]const u8 = &long_name;
         try std.testing.expectEqual(@as(u8, 0), fs.lfn.pack_base(long_pp, &buf));
-        var empty: [*:0]const u8 = ".txt";
-        const empty_pp: *[*:0]const u8 = &empty;
+        var empty: []const u8 = ".txt";
+        const empty_pp: *[]const u8 = &empty;
         try std.testing.expectEqual(@as(u8, 0), fs.lfn.pack_base(empty_pp, &buf));
     }
 
     test "pack_base refuses a byte above the ASCII cut" {
         var buf: [11]u8 = undefined;
         @memset(&buf, ' ');
-        var utf8: [*:0]const u8 = "ab\xC3\xA9.txt";
-        const pp: *[*:0]const u8 = &utf8;
+        var utf8: []const u8 = "ab\xC3\xA9.txt";
+        const pp: *[]const u8 = &utf8;
         try std.testing.expectEqual(@as(u8, 0), fs.lfn.pack_base(pp, &buf));
         try std.testing.expectEqual(@as(u8, 'A'), buf[0]);
         try std.testing.expectEqual(@as(u8, 'B'), buf[1]);
@@ -451,7 +451,7 @@ const unit_tests = struct {
     test "pack_ext packs the extension and succeeds with no dot" {
         var buf: [11]u8 = undefined;
         @memset(&buf, ' ');
-        const base_only: [*:0]const u8 = "\x00";
+        const base_only: []const u8 = "";
         try std.testing.expectEqual(@as(u8, 1), fs.lfn.pack_ext(base_only, &buf));
         try std.testing.expectEqual(@as(u8, 1), fs.lfn.pack_ext("txT", &buf)); // not at a dot
         try std.testing.expectEqual(@as(u8, 1), fs.lfn.pack_ext(".txT", &buf));

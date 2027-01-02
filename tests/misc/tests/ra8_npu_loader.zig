@@ -41,9 +41,9 @@ const LtRegion = struct {
 };
 
 fn ltPrep() !void {
-    _ = hal.abi.ra8_npu_deinit();
+    _ = hal.npu.deinit();
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_init());
+    try std.testing.expectEqual(err.ok, hal.npu.init());
 }
 
 fn ltArena(bytes: u32) npu.Ra8NpuArena {
@@ -231,18 +231,18 @@ fn ltRunAndVerifyModel(
     );
     var job: npu.Ra8NpuJob = .{};
     npu.ra8_npu_reg(npu.ra8_npu_off_status).* = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_table_load(table, idx, arena, &job));
+    try std.testing.expectEqual(err.ok, hal.npu.tableLoad(table, idx, arena, &job));
     try std.testing.expectEqual(@intFromPtr(blob + coff), @intFromPtr(job.cmd_stream));
     try std.testing.expectEqual(@as(u64, @intFromPtr(blob + w_off)), job.region_base[0]);
     try std.testing.expectEqual(@as(u64, @intFromPtr(blob + i_off)), job.region_base[1]);
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.run());
     ltExec();
     var done = false;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_poll(&done));
+    try std.testing.expectEqual(err.ok, hal.npu.poll(&done));
     try std.testing.expect(done);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_clear_irq());
+    try std.testing.expectEqual(err.ok, hal.npu.clearIrq());
 
     const in_ptr = blob + i_off;
     const out_ptr: [*]const u8 = @ptrFromInt(@as(usize, @intCast(job.region_base[out_reg])));
@@ -261,7 +261,7 @@ test "loader maps the golden blob into a runnable job" {
     const bytes = npu.ra8_npu_model_addk_fake_bytes();
     var arena = ltArena(@sizeOf(@TypeOf(state_arena)));
     var job: npu.Ra8NpuJob = .{};
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_load(blob, bytes, &arena, &job));
+    try std.testing.expectEqual(err.ok, hal.npu.load(blob, bytes, &arena, &job));
 
     const coff = npu.ra8_npu_blob_read_word(blob, @as(u32, npu.ra8_npu_blob_word_cmd_offset) * lt_word_bytes);
     const cbytes = npu.ra8_npu_blob_read_word(blob, @as(u32, npu.ra8_npu_blob_word_cmd_bytes) * lt_word_bytes);
@@ -277,11 +277,11 @@ test "loader maps the golden blob into a runnable job" {
     try std.testing.expectEqual(@as(u64, @intFromPtr(blob + i_off)), job.region_base[npu.ra8_npu_region_1]);
     try std.testing.expectEqual(@as(u64, @intFromPtr(&state_arena)), job.region_base[npu.ra8_npu_region_2]);
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_submit(&job));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_run());
+    try std.testing.expectEqual(err.ok, hal.npu.submit(&job));
+    try std.testing.expectEqual(err.ok, hal.npu.run());
     ltExec();
     var done = false;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_poll(&done));
+    try std.testing.expectEqual(err.ok, hal.npu.poll(&done));
     try std.testing.expect(done);
 
     try ltCheckOutput(blob, i_off);
@@ -292,9 +292,9 @@ test "loader rejects null arguments" {
     const bytes = npu.ra8_npu_model_addk_fake_bytes();
     var arena = ltArena(@sizeOf(@TypeOf(state_arena)));
     var job: npu.Ra8NpuJob = .{};
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_load(null, bytes, &arena, &job));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_load(blob, bytes, null, &job));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_load(blob, bytes, &arena, null));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.load(null, bytes, &arena, &job));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.load(blob, bytes, null, &job));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.load(blob, bytes, &arena, null));
 }
 
 test "loader rejects malformed containers" {
@@ -305,30 +305,30 @@ test "loader rejects malformed containers" {
     };
     const total = ltBuild(&scratch, &regs);
 
-    try std.testing.expectEqual(err.invalid_size, hal.abi.ra8_npu_load(&scratch, 4, &arena, &job));
+    try std.testing.expectEqual(err.invalid_size, hal.npu.load(&scratch, 4, &arena, &job));
 
     ltPutWord(&scratch, @as(u32, npu.ra8_npu_blob_word_magic) * lt_word_bytes, t_bad_magic);
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.load(&scratch, total, &arena, &job));
 
     _ = ltBuild(&scratch, &regs);
     ltPutWord(&scratch, @as(u32, npu.ra8_npu_blob_word_version) * lt_word_bytes, t_bad_version);
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.load(&scratch, total, &arena, &job));
 
     _ = ltBuild(&scratch, &regs);
     ltPutWord(&scratch, @as(u32, npu.ra8_npu_blob_word_total_bytes) * lt_word_bytes, total + t_size_overshoot);
-    try std.testing.expectEqual(err.out_of_range, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.out_of_range, hal.npu.load(&scratch, total, &arena, &job));
 
     _ = ltBuild(&scratch, &regs);
     ltPutWord(&scratch, @as(u32, npu.ra8_npu_blob_word_region_count) * lt_word_bytes, t_bad_region_count);
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.load(&scratch, total, &arena, &job));
 
     _ = ltBuild(&scratch, &regs);
     ltPutWord(&scratch, @as(u32, npu.ra8_npu_blob_word_cmd_bytes) * lt_word_bytes, 0);
-    try std.testing.expectEqual(err.invalid_size, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.invalid_size, hal.npu.load(&scratch, total, &arena, &job));
 
     _ = ltBuild(&scratch, &regs);
     ltPutWord(&scratch, @as(u32, npu.ra8_npu_blob_word_cmd_offset) * lt_word_bytes, total);
-    try std.testing.expectEqual(err.out_of_range, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.out_of_range, hal.npu.load(&scratch, total, &arena, &job));
 
     _ = ltBuild(&scratch, &regs);
     ltPutWord(
@@ -336,7 +336,7 @@ test "loader rejects malformed containers" {
         @as(u32, npu.ra8_npu_blob_word_region_count) * lt_word_bytes,
         @as(u32, npu.ra8_npu_region_count),
     );
-    try std.testing.expectEqual(err.out_of_range, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.out_of_range, hal.npu.load(&scratch, total, &arena, &job));
 }
 
 test "loader rejects a corrupted payload" {
@@ -347,7 +347,7 @@ test "loader rejects a corrupted payload" {
     };
     const total = ltBuild(&scratch, &regs);
     scratch[total - 1] ^= @as(u8, lt_byte_mask);
-    try std.testing.expectEqual(err.checksum_mismatch, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.checksum_mismatch, hal.npu.load(&scratch, total, &arena, &job));
 }
 
 test "loader rejects a baked region outside the blob" {
@@ -364,7 +364,7 @@ test "loader rejects a baked region outside the blob" {
         total,
     );
     ltPatchChecksum(&scratch, total);
-    try std.testing.expectEqual(err.out_of_range, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.out_of_range, hal.npu.load(&scratch, total, &arena, &job));
 }
 
 test "loader rejects when runtime regions do not fit" {
@@ -375,7 +375,7 @@ test "loader rejects when runtime regions do not fit" {
     };
     const t1 = ltBuild(&scratch, &one);
     var empty = ltArena(0);
-    try std.testing.expectEqual(err.no_mem, hal.abi.ra8_npu_load(&scratch, t1, &empty, &job));
+    try std.testing.expectEqual(err.no_mem, hal.npu.load(&scratch, t1, &empty, &job));
 
     const two = [_]LtRegion{
         .{ .role = @as(u32, npu.ra8_npu_blob_role_scratch), .baked = false, .size = 50 },
@@ -383,7 +383,7 @@ test "loader rejects when runtime regions do not fit" {
     };
     const t2 = ltBuild(&scratch, &two);
     var small = ltArena(t_arena_too_small);
-    try std.testing.expectEqual(err.no_mem, hal.abi.ra8_npu_load(&scratch, t2, &small, &job));
+    try std.testing.expectEqual(err.no_mem, hal.npu.load(&scratch, t2, &small, &job));
 }
 
 test "loader resolves an alias region onto its target's base" {
@@ -395,7 +395,7 @@ test "loader resolves an alias region onto its target's base" {
         .{ .role = @as(u32, npu.ra8_npu_blob_role_output), .size = lt_alias_bytes, .alias = true, .target = 0 },
     };
     const total = ltBuild(&scratch, &regs);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_load(&scratch, total, &arena, &job));
+    try std.testing.expectEqual(err.ok, hal.npu.load(&scratch, total, &arena, &job));
 
     try std.testing.expectEqual(job.region_base[npu.ra8_npu_region_0], job.region_base[npu.ra8_npu_region_1]);
     try std.testing.expectEqual(@as(u64, @intFromPtr(&state_arena)), job.region_base[npu.ra8_npu_region_0]);
@@ -410,11 +410,11 @@ test "arena query skips alias regions, as the load does (RA8FW-429)" {
     };
     const total = ltBuild(&scratch, &regs);
     var needed: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_arena_bytes(&scratch, total, &needed));
+    try std.testing.expectEqual(err.ok, hal.npu.arenaBytes(&scratch, total, &needed));
     try std.testing.expectEqual(lt_alias_bytes, needed);
 
     var exact = ltArena(needed);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_load(&scratch, total, &exact, &job));
+    try std.testing.expectEqual(err.ok, hal.npu.load(&scratch, total, &exact, &job));
 }
 
 test "arena query reports exactly what the golden model needs" {
@@ -422,7 +422,7 @@ test "arena query reports exactly what the golden model needs" {
     var needed: u32 = 0;
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_npu_arena_bytes(npu.ra8_npu_model_addk_fake_blob(), npu.ra8_npu_model_addk_fake_bytes(), &needed),
+        hal.npu.arenaBytes(npu.ra8_npu_model_addk_fake_blob(), npu.ra8_npu_model_addk_fake_bytes(), &needed),
     );
     try std.testing.expectEqual(lt_out_bytes, needed);
     try std.testing.expect(needed <= @sizeOf(@TypeOf(state_arena)));
@@ -431,13 +431,13 @@ test "arena query reports exactly what the golden model needs" {
     var exact = ltArena(needed);
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_npu_load(npu.ra8_npu_model_addk_fake_blob(), npu.ra8_npu_model_addk_fake_bytes(), &exact, &job),
+        hal.npu.load(npu.ra8_npu_model_addk_fake_blob(), npu.ra8_npu_model_addk_fake_bytes(), &exact, &job),
     );
 
     var short_by_one = ltArena(needed - 1);
     try std.testing.expectEqual(
         err.no_mem,
-        hal.abi.ra8_npu_load(npu.ra8_npu_model_addk_fake_blob(), npu.ra8_npu_model_addk_fake_bytes(), &short_by_one, &job),
+        hal.npu.load(npu.ra8_npu_model_addk_fake_blob(), npu.ra8_npu_model_addk_fake_bytes(), &short_by_one, &job),
     );
 }
 
@@ -450,14 +450,14 @@ test "loader rejects malformed alias regions" {
     };
     const t1 = ltBuild(&scratch, &baked_alias);
     var a1 = ltArena(@sizeOf(@TypeOf(state_arena)));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_load(&scratch, t1, &a1, &job));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.load(&scratch, t1, &a1, &job));
 
     const self_alias = [_]LtRegion{
         .{ .role = @as(u32, npu.ra8_npu_blob_role_output), .size = lt_alias_bytes, .alias = true, .target = 0 },
     };
     const t2 = ltBuild(&scratch, &self_alias);
     var a2 = ltArena(@sizeOf(@TypeOf(state_arena)));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_load(&scratch, t2, &a2, &job));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.load(&scratch, t2, &a2, &job));
 
     const size_mismatch = [_]LtRegion{
         .{ .role = @as(u32, npu.ra8_npu_blob_role_scratch), .size = lt_alias_bytes },
@@ -465,7 +465,7 @@ test "loader rejects malformed alias regions" {
     };
     const t3 = ltBuild(&scratch, &size_mismatch);
     var a3 = ltArena(@sizeOf(@TypeOf(state_arena)));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_load(&scratch, t3, &a3, &job));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.load(&scratch, t3, &a3, &job));
 }
 
 test "arena query skips baked regions and counts alignment padding" {
@@ -475,35 +475,35 @@ test "arena query skips baked regions and counts alignment padding" {
         .{ .role = @as(u32, npu.ra8_npu_blob_role_weights), .baked = true, .size = 32 },
     };
     const t1 = ltBuild(&scratch, &baked_only);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_arena_bytes(&scratch, t1, &needed));
+    try std.testing.expectEqual(err.ok, hal.npu.arenaBytes(&scratch, t1, &needed));
     try std.testing.expectEqual(@as(u32, 0), needed);
 
     var job: npu.Ra8NpuJob = .{};
     const none: npu.Ra8NpuArena = .{ .base = null, .bytes = 0 };
     try ltPrep();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_load(&scratch, t1, &none, &job));
+    try std.testing.expectEqual(err.ok, hal.npu.load(&scratch, t1, &none, &job));
 
     const padded = [_]LtRegion{
         .{ .role = @as(u32, npu.ra8_npu_blob_role_scratch), .baked = false, .size = lt_pad_size },
         .{ .role = @as(u32, npu.ra8_npu_blob_role_output), .baked = false, .size = lt_pad_size },
     };
     const t2 = ltBuild(&scratch, &padded);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_arena_bytes(&scratch, t2, &needed));
+    try std.testing.expectEqual(err.ok, hal.npu.arenaBytes(&scratch, t2, &needed));
     try std.testing.expectEqual(lt_pad_expect, needed);
 
     var fits = ltArena(needed);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_load(&scratch, t2, &fits, &job));
+    try std.testing.expectEqual(err.ok, hal.npu.load(&scratch, t2, &fits, &job));
     var one_short = ltArena(needed - 1);
-    try std.testing.expectEqual(err.no_mem, hal.abi.ra8_npu_load(&scratch, t2, &one_short, &job));
+    try std.testing.expectEqual(err.no_mem, hal.npu.load(&scratch, t2, &one_short, &job));
 }
 
 test "arena query refuses null arguments, bad containers, and overflow" {
     var needed: u32 = 0;
 
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_arena_bytes(null, 64, &needed));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.arenaBytes(null, 64, &needed));
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_npu_arena_bytes(npu.ra8_npu_model_addk_fake_blob(), npu.ra8_npu_model_addk_fake_bytes(), null),
+        hal.npu.arenaBytes(npu.ra8_npu_model_addk_fake_blob(), npu.ra8_npu_model_addk_fake_bytes(), null),
     );
 
     const regs = [_]LtRegion{
@@ -511,18 +511,18 @@ test "arena query refuses null arguments, bad containers, and overflow" {
     };
     const total = ltBuild(&scratch, &regs);
     ltPutWord(&scratch, @as(u32, npu.ra8_npu_blob_word_magic) * lt_word_bytes, t_bad_magic);
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_arena_bytes(&scratch, total, &needed));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.arenaBytes(&scratch, total, &needed));
 
     const huge = [_]LtRegion{
         .{ .role = @as(u32, npu.ra8_npu_blob_role_scratch), .baked = false, .size = lt_huge_size },
         .{ .role = @as(u32, npu.ra8_npu_blob_role_output), .baked = false, .size = lt_huge_size },
     };
     const t2 = ltBuild(&scratch, &huge);
-    try std.testing.expectEqual(err.invalid_size, hal.abi.ra8_npu_arena_bytes(&scratch, t2, &needed));
+    try std.testing.expectEqual(err.invalid_size, hal.npu.arenaBytes(&scratch, t2, &needed));
 
     var job: npu.Ra8NpuJob = .{};
     var arena = ltArena(@sizeOf(@TypeOf(state_arena)));
-    try std.testing.expectEqual(err.invalid_size, hal.abi.ra8_npu_load(&scratch, t2, &arena, &job));
+    try std.testing.expectEqual(err.invalid_size, hal.npu.load(&scratch, t2, &arena, &job));
 }
 
 test "flash XIP model binding validates OSPI CS0/CS1 windows and blobs" {
@@ -544,45 +544,45 @@ test "flash XIP model binding validates OSPI CS0/CS1 windows and blobs" {
     };
     var e: npu.Ra8NpuModelEntry = .{};
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_model_from_flash(&cs0, 64, len, &e));
+    try std.testing.expectEqual(err.ok, hal.npu.modelFromFlash(&cs0, 64, len, &e));
     try std.testing.expectEqual(@intFromPtr(&xip_flash[64]), @intFromPtr(e.blob));
     try std.testing.expectEqual(@as(u32, npu.ra8_mem_ospi_cs0_base) + 64, e.xip_addr);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_model_from_flash(&cs1, 64, len, &e));
+    try std.testing.expectEqual(err.ok, hal.npu.modelFromFlash(&cs1, 64, len, &e));
     try std.testing.expectEqual(@as(u32, npu.ra8_mem_ospi_cs1_base) + 64, e.xip_addr);
 
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_model_from_flash(null, 64, len, &e));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_model_from_flash(&cs0, 64, len, null));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.modelFromFlash(null, 64, len, &e));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.modelFromFlash(&cs0, 64, len, null));
     const no_map: npu.Ra8NpuFlashWindow = .{
         .mapped_base = null,
         .xip_base = npu.ra8_mem_ospi_cs0_base,
         .window_bytes = 256,
     };
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_model_from_flash(&no_map, 0, len, &e));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.modelFromFlash(&no_map, 0, len, &e));
     const bad_base: npu.Ra8NpuFlashWindow = .{
         .mapped_base = &xip_flash,
         .xip_base = @as(u32, npu.ra8_mem_mram_base),
         .window_bytes = 256,
     };
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_model_from_flash(&bad_base, 64, len, &e));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.modelFromFlash(&bad_base, 64, len, &e));
     const zero_win: npu.Ra8NpuFlashWindow = .{
         .mapped_base = &xip_flash,
         .xip_base = npu.ra8_mem_ospi_cs0_base,
         .window_bytes = 0,
     };
-    try std.testing.expectEqual(err.invalid_size, hal.abi.ra8_npu_model_from_flash(&zero_win, 0, len, &e));
+    try std.testing.expectEqual(err.invalid_size, hal.npu.modelFromFlash(&zero_win, 0, len, &e));
     const huge_win: npu.Ra8NpuFlashWindow = .{
         .mapped_base = &xip_flash,
         .xip_base = npu.ra8_mem_ospi_cs0_base,
         .window_bytes = @as(u32, npu.ra8_npu_xip_ospi_cs_size) + 1,
     };
-    try std.testing.expectEqual(err.out_of_range, hal.abi.ra8_npu_model_from_flash(&huge_win, 64, len, &e));
+    try std.testing.expectEqual(err.out_of_range, hal.npu.modelFromFlash(&huge_win, 64, len, &e));
     try std.testing.expectEqual(
         err.out_of_range,
-        hal.abi.ra8_npu_model_from_flash(&cs0, @sizeOf(@TypeOf(xip_flash)) - 16, len, &e),
+        hal.npu.modelFromFlash(&cs0, @sizeOf(@TypeOf(xip_flash)) - 16, len, &e),
     );
 
     xip_flash[64 + len - 1] ^= 0x5A;
-    try std.testing.expectEqual(err.checksum_mismatch, hal.abi.ra8_npu_model_from_flash(&cs0, 64, len, &e));
+    try std.testing.expectEqual(err.checksum_mismatch, hal.npu.modelFromFlash(&cs0, 64, len, &e));
 }
 
 test "two external flash models alternate over one shared scratch arena" {
@@ -609,16 +609,16 @@ test "two external flash models alternate over one shared scratch arena" {
         .window_bytes = @sizeOf(@TypeOf(xip_flash)),
     };
     var entries: [2]npu.Ra8NpuModelEntry = @splat(.{});
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_model_from_flash(&cs0, det_off, det_len, &entries[0]));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_model_from_flash(&cs0, rec_off, rec_len, &entries[1]));
+    try std.testing.expectEqual(err.ok, hal.npu.modelFromFlash(&cs0, det_off, det_len, &entries[0]));
+    try std.testing.expectEqual(err.ok, hal.npu.modelFromFlash(&cs0, rec_off, rec_len, &entries[1]));
 
     const table: npu.Ra8NpuModelTable = .{ .models = &entries, .count = 2 };
     var det_need: u32 = 0;
     var rec_need: u32 = 0;
     var shared_bytes: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_arena_bytes(entries[0].blob, entries[0].blob_bytes, &det_need));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_arena_bytes(entries[1].blob, entries[1].blob_bytes, &rec_need));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_shared_arena_bytes(&table, &shared_bytes));
+    try std.testing.expectEqual(err.ok, hal.npu.arenaBytes(entries[0].blob, entries[0].blob_bytes, &det_need));
+    try std.testing.expectEqual(err.ok, hal.npu.arenaBytes(entries[1].blob, entries[1].blob_bytes, &rec_need));
+    try std.testing.expectEqual(err.ok, hal.npu.sharedArenaBytes(&table, &shared_bytes));
     try std.testing.expect(rec_need > det_need);
     try std.testing.expectEqual(rec_need, shared_bytes);
 
@@ -632,9 +632,9 @@ test "two external flash models alternate over one shared scratch arena" {
     var job: npu.Ra8NpuJob = .{};
     const too_short: npu.Ra8NpuArena = .{ .base = &shared_arena, .bytes = shared_bytes - 1 };
     const unaligned: npu.Ra8NpuArena = .{ .base = @ptrCast(&shared_arena[1]), .bytes = shared_bytes };
-    try std.testing.expectEqual(err.no_mem, hal.abi.ra8_npu_table_load(&table, 1, &too_short, &job));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_table_load(&table, 0, &unaligned, &job));
-    try std.testing.expectEqual(err.out_of_range, hal.abi.ra8_npu_table_load(&table, 2, &shared, &job));
+    try std.testing.expectEqual(err.no_mem, hal.npu.tableLoad(&table, 1, &too_short, &job));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.tableLoad(&table, 0, &unaligned, &job));
+    try std.testing.expectEqual(err.out_of_range, hal.npu.tableLoad(&table, 2, &shared, &job));
 }
 
 test "multi-model table planner and loader guard invalid tables" {
@@ -657,10 +657,10 @@ test "multi-model table planner and loader guard invalid tables" {
     var job: npu.Ra8NpuJob = .{};
     const arena: npu.Ra8NpuArena = .{ .base = &shared_arena, .bytes = @sizeOf(@TypeOf(shared_arena)) };
 
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_shared_arena_bytes(null, &canary));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_shared_arena_bytes(&empty_tbl, &canary));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_npu_shared_arena_bytes(&over_tbl, &canary));
-    try std.testing.expectEqual(err.invalid_size, hal.abi.ra8_npu_shared_arena_bytes(&corrupt_tb, &canary));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.sharedArenaBytes(null, &canary));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.sharedArenaBytes(&empty_tbl, &canary));
+    try std.testing.expectEqual(err.invalid_arg, hal.npu.sharedArenaBytes(&over_tbl, &canary));
+    try std.testing.expectEqual(err.invalid_size, hal.npu.sharedArenaBytes(&corrupt_tb, &canary));
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), canary);
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_npu_table_load(null, 0, &arena, &job));
+    try std.testing.expectEqual(err.null_ptr, hal.npu.tableLoad(null, 0, &arena, &job));
 }

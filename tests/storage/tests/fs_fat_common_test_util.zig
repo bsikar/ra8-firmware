@@ -51,7 +51,7 @@ pub fn buildFat16(disk: *MemDisk, blocks: u32, sec_per_clus: u8) void {
     bpb[bpb_off_sig1] = bpb_sig1_val;
 }
 
-pub fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+pub fn countCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;

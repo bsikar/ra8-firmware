@@ -40,20 +40,20 @@ pub const ra8_fake_mmio_fail_nth_wait = mocks.ra8_fake_mmio_fail_nth_wait;
 pub const ra8_fake_mmio_set_poll_hook = mocks.ra8_fake_mmio_set_poll_hook;
 
 pub const Ra8IoStream = ceu_h.Ra8IoStream;
-pub const ra8_io_stream_puts = ra8_io.abi.ra8_io_stream_puts;
+pub const ra8_io_stream_puts = ra8_io.stream.ra8_io_stream_puts;
 
 pub const Ra8I2cCfg = hal.i2c.Cfg;
 pub const ra8_i2c_speed_standard = common.ra8_i2c_speed_standard;
 
 pub const ra8_mstp_init = ceu_h.ra8_mstp_init;
-pub const ra8_mstp_get_refcount = hal.abi.ra8_mstp_get_refcount;
-pub const ra8_cgc_init = hal.abi.ra8_cgc_init;
+pub const ra8_mstp_get_refcount = hal.mstp.getRefcount;
+pub const ra8_cgc_init = hal.cgc.init;
 pub const ra8_cgc_get_clock_hz = ceu_h.ra8_cgc_get_clock_hz;
-pub const ra8_gpio_output_init = hal.abi.ra8_gpio_output_init;
-pub const ra8_i2c_init = hal.abi.ra8_i2c_init;
-pub const ra8_pdm_init = hal.abi.ra8_pdm_init;
-pub const ra8_pdm_deinit = hal.abi.ra8_pdm_deinit;
-pub const ra8_pdm_configure = hal.abi.ra8_pdm_configure;
+pub const ra8_gpio_output_init = hal.gpio.outputInit;
+pub const ra8_i2c_init = hal.i2c.init;
+pub const ra8_pdm_init = hal.pdm.init;
+pub const ra8_pdm_deinit = hal.pdm.deinit;
+pub const ra8_pdm_configure = hal.pdm.configure;
 pub const ra8_touch_close = ext_ic.abi.ra8_touch_close;
 
 // Port, GPIO, Time, Bit Constants, CGC, ISR, Fake IRQ, Exception
@@ -391,33 +391,11 @@ pub const fw_pwm_pol_none: FwPwmPolarity = 0;
 pub const fw_pwm_pol_active_high: FwPwmPolarity = 1;
 pub const fw_pwm_pol_active_low: FwPwmPolarity = 2;
 
-pub const FwPwmCh = extern struct {
-    index: u8 = 0,
-};
+pub const FwPwmCh = fw_if_api.pwm.Ch;
 
-pub const FwPwmCaps = extern struct {
-    channel_count: u8 = 0,
-    counter_bits: u8 = 0,
-    period_max: u32 = 0,
-    has_active_low: bool = false,
-};
-
-pub const FwPwmIface = extern struct {
-    get_caps: ?*const fn (?*anyopaque, ?*FwPwmCaps) Ra8Err = null,
-    open: ?*const fn (?*anyopaque, FwPwmCh, u32, FwPwmPolarity) Ra8Err = null,
-    close: ?*const fn (?*anyopaque, FwPwmCh) Ra8Err = null,
-    start: ?*const fn (?*anyopaque, FwPwmCh) Ra8Err = null,
-    stop: ?*const fn (?*anyopaque, FwPwmCh) Ra8Err = null,
-    set_period: ?*const fn (?*anyopaque, FwPwmCh, u32) Ra8Err = null,
-    set_duty: ?*const fn (?*anyopaque, FwPwmCh, FwPwmDuty) Ra8Err = null,
-};
-
-pub const FwPwm = extern struct {
-    iface: ?*const FwPwmIface = null,
-    ctx: ?*anyopaque = null,
-    caps: FwPwmCaps = .{},
-    bound: bool = false,
-};
+pub const FwPwmCaps = fw_if_api.pwm.Caps;
+pub const FwPwmIface = fw_if_api.pwm.Iface;
+pub const FwPwm = fw_if_api.pwm.Pwm;
 
 pub const FwTimerMode = u8;
 pub const fw_timer_mode_none: FwTimerMode = 0;
@@ -425,36 +403,10 @@ pub const fw_timer_mode_free_run: FwTimerMode = 1;
 pub const fw_timer_mode_one_shot: FwTimerMode = 2;
 pub const fw_timer_mode_capture: FwTimerMode = 3;
 
-pub const FwTimerCh = extern struct {
-    index: u8 = 0,
-};
-
-pub const FwTimerCaps = extern struct {
-    channel_count: u8 = 0,
-    counter_bits: u8 = 0,
-    counter_max: u32 = 0,
-    has_capture: bool = false,
-    has_one_shot: bool = false,
-};
-
-pub const FwTimerIface = extern struct {
-    get_caps: ?*const fn (?*anyopaque, ?*FwTimerCaps) Ra8Err = null,
-    open: ?*const fn (?*anyopaque, FwTimerCh, FwTimerMode, u32) Ra8Err = null,
-    close: ?*const fn (?*anyopaque, FwTimerCh) Ra8Err = null,
-    start: ?*const fn (?*anyopaque, FwTimerCh) Ra8Err = null,
-    stop: ?*const fn (?*anyopaque, FwTimerCh) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, FwTimerCh, ?*u32) Ra8Err = null,
-    set_period: ?*const fn (?*anyopaque, FwTimerCh, u32) Ra8Err = null,
-    capture_read: ?*const fn (?*anyopaque, FwTimerCh, ?*u32) Ra8Err = null,
-    take_wrap: ?*const fn (?*anyopaque, FwTimerCh, ?*bool) Ra8Err = null,
-};
-
-pub const FwTimer = extern struct {
-    iface: ?*const FwTimerIface = null,
-    ctx: ?*anyopaque = null,
-    caps: FwTimerCaps = .{},
-    bound: bool = false,
-};
+pub const FwTimerCh = fw_if_api.timer.Ch;
+pub const FwTimerCaps = fw_if_api.timer.Caps;
+pub const FwTimerIface = fw_if_api.timer.Iface;
+pub const FwTimer = fw_if_api.timer.Timer;
 
 // ---- fw_ov5640 -----------------------------------------------------------
 pub const Ra8I2cBusOps = common.Ra8I2cBusOps;
@@ -476,7 +428,7 @@ pub const FwOv5640 = extern struct {
     initialized: bool = false,
 };
 
-pub const FwOv5640I2cCtx = extern struct {
+pub const FwOv5640I2cCtx = struct {
     bus: Ra8I2cBusOps = .{},
 };
 // ---- ra8_pdm -------------------------------------------------------------

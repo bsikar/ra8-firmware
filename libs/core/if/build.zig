@@ -26,30 +26,6 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
     });
 
-    const library_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_fs.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    // Archive name matches the directory (`libif.a`) so consumers linking
-    // `if` find it consistently.
-    const library = b.addLibrary(.{
-        .name = "if",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    // Split functions and data so --gc-sections can discard unused Zig code
-    // from the single-object archive in firmware images.
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    library.root_module.pic = true;
-    b.installArtifact(library);
-
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),
         .target = target,

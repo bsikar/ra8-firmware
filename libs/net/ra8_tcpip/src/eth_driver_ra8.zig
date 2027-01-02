@@ -42,19 +42,19 @@ pub fn resetEthOps() void {
 fn callEthOpen(cfg: *const ra8_hal.eth.Cfg) u16 {
     if (eth_ops.open) |f| return f(cfg);
     if (comptime builtin.is_test) return fw_core.err.ok;
-    return ra8_hal.abi.ra8_eth_open(cfg);
+    return ra8_hal.ether.open(cfg);
 }
 
 fn callEthClose() u16 {
     if (eth_ops.close) |f| return f();
     if (comptime builtin.is_test) return fw_core.err.ok;
-    return ra8_hal.abi.ra8_eth_close();
+    return ra8_hal.ether.close();
 }
 
 fn callEthWrite(buf: [*]const u8, len: u32) u16 {
     if (eth_ops.write) |f| return f(buf, len);
     if (comptime builtin.is_test) return fw_core.err.ok;
-    return ra8_hal.abi.ra8_eth_write(buf, len);
+    return ra8_hal.ether.write(buf, len);
 }
 
 fn callEthRead(buf: [*]u8, max_len: u32, got: *u32) u16 {
@@ -63,13 +63,13 @@ fn callEthRead(buf: [*]u8, max_len: u32, got: *u32) u16 {
         got.* = 0;
         return fw_core.err.no_data;
     }
-    return ra8_hal.abi.ra8_eth_read(buf, max_len, got);
+    return ra8_hal.ether.read(buf, max_len, got);
 }
 
 fn callEthLinkStatus(link: *ra8_hal.eth.Link) u16 {
     if (eth_ops.link_status) |f| return f(link);
     if (comptime builtin.is_test) return fw_core.err.ok;
-    return ra8_hal.abi.ra8_eth_link_status(link);
+    return ra8_hal.ether.linkStatus(link);
 }
 
 pub const EthDriverDiag = struct {

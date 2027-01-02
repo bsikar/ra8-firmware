@@ -182,11 +182,11 @@ pub fn main() void {
     const block = shared.block();
     block.* = .{};
     asm volatile ("dsb" ::: .{ .memory = true });
-    if (hal.abi.ra8_cgc_init() != ok) park();
+    if (hal.cgc.init() != ok) park();
     var cpu_hz: u32 = 1_000_000_000;
-    if (hal.abi.ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
+    if (hal.cgc.getClockHz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
     _ = board.abi.ra8_board_uart_console_init(baud);
-    if (hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) {
+    if (hal.dual_core.release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) {
         say(cpu1_fail_line);
         park();
     }

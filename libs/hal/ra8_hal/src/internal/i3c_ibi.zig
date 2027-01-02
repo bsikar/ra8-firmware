@@ -30,7 +30,7 @@ const type_main_request: u8 = 2;
 const id_hot_join: u8 = 0x02;
 
 /// `ra8_i3c_ibi_t`.
-pub const Ibi = extern struct { address: u8, type: u8, payload_len: u8, payload: [8]u8, last: u8 };
+pub const Ibi = extern struct { address: u8 = 0, type: u8 = 0, payload_len: u8 = 0, payload: [8]u8 = @splat(0), last: u8 = 0 };
 
 /// Neither SDR, DDR nor TS (`hdrModeInvalid`).
 pub fn hdrModeInvalid(sdr: u32, ddr: u32, ts: u32, mode: u32) bool {

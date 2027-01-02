@@ -16,8 +16,8 @@ const dma_alloc_attempts: u16 = 255;
 
 fn covReset() !void {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_init());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dma_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mstp.init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmaInit());
 }
 
 fn covMakeReq(src_addr: usize, dst_addr: usize) hal.dmac.Request {
@@ -41,19 +41,19 @@ test "ra8_dma_request: width out of range -> ra8_err_invalid_arg" {
     req.width = 3;
     req.count = 1;
     var ch: u8 = 0;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.dmac.dmaRequest(&req, &ch));
 }
 
 test "ra8_dma_init: ra8_mstp_enable saturated -> ra8_err_hw_init_failed" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mstp.init());
 
     var i: u16 = 0;
     while (i < dma_alloc_attempts) : (i += 1) {
-        try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_enable(soc.mstp.ra8_mstp_dmac0_dtc0));
+        try std.testing.expectEqual(fw_core.err.ok, hal.mstp.enable(soc.mstp.ra8_mstp_dmac0_dtc0));
     }
 
-    try std.testing.expectEqual(fw_core.err.hw_init_failed, hal.direct.ra8_dma_init());
+    try std.testing.expectEqual(fw_core.err.hw_init_failed, hal.dmac.dmaInit());
 }
 
 test "ra8_dma_deinit: in-use channel is stopped and cleared" {
@@ -62,28 +62,28 @@ test "ra8_dma_deinit: in-use channel is stopped and cleared" {
     var buf: [4]u8 = @splat(0);
     const req = covMakeReq(@intFromPtr(&buf), @intFromPtr(&buf));
     var ch: u8 = dma_ch_unset;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmaRequest(&req, &ch));
     try std.testing.expectEqual(@as(u8, 0), ch);
 
     var busy: bool = false;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dma_channel_is_busy(ch, &busy));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmaChannelIsBusy(ch, &busy));
     try std.testing.expect(busy);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dma_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmaDeinit());
 
     busy = true;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dma_channel_is_busy(ch, &busy));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmaChannelIsBusy(ch, &busy));
     try std.testing.expect(!busy);
 }
 
 test "ra8_dma_deinit: ra8_mstp_disable underflow -> ra8_err_hw_error" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_init());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dma_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.mstp.init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmaInit());
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_disable(soc.mstp.ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mstp.disable(soc.mstp.ra8_mstp_dmac0_dtc0));
 
-    try std.testing.expectEqual(fw_core.err.hw_error, hal.direct.ra8_dma_deinit());
+    try std.testing.expectEqual(fw_core.err.hw_error, hal.dmac.dmaDeinit());
 }
 
 test "ra8_dma_request: ra8_dmac_start failure -> ra8_err_hw_error" {
@@ -91,13 +91,13 @@ test "ra8_dma_request: ra8_dmac_start failure -> ra8_err_hw_error" {
 
     var i: u16 = 0;
     while (i < dma_alloc_attempts_after_one) : (i += 1) {
-        try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_enable(soc.mstp.ra8_mstp_dmac0_dtc0));
+        try std.testing.expectEqual(fw_core.err.ok, hal.mstp.enable(soc.mstp.ra8_mstp_dmac0_dtc0));
     }
 
     var buf: [4]u8 = @splat(0);
     const req = covMakeReq(@intFromPtr(&buf), @intFromPtr(&buf));
     var ch: u8 = dma_ch_unset;
-    try std.testing.expectEqual(fw_core.err.hw_error, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(fw_core.err.hw_error, hal.dmac.dmaRequest(&req, &ch));
 }
 
 test "ra8_dma_release: ra8_dmac_stop failure -> ra8_err_hw_error" {
@@ -106,17 +106,17 @@ test "ra8_dma_release: ra8_dmac_stop failure -> ra8_err_hw_error" {
     var buf: [4]u8 = @splat(0);
     const req = covMakeReq(@intFromPtr(&buf), @intFromPtr(&buf));
     var ch: u8 = dma_ch_unset;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dma_request(&req, &ch));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmaRequest(&req, &ch));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_disable(soc.mstp.ra8_mstp_dmac0_dtc0));
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_mstp_disable(soc.mstp.ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mstp.disable(soc.mstp.ra8_mstp_dmac0_dtc0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.mstp.disable(soc.mstp.ra8_mstp_dmac0_dtc0));
 
-    try std.testing.expectEqual(fw_core.err.hw_error, hal.direct.ra8_dma_release(ch));
+    try std.testing.expectEqual(fw_core.err.hw_error, hal.dmac.dmaRelease(ch));
 }
 
 test "ra8_dma_fake_peek_request: out-of-range and not-in-use -> null" {
     try covReset();
 
-    try std.testing.expect(hal.abi.ra8_dma_fake_peek_request(255) == null);
-    try std.testing.expect(hal.abi.ra8_dma_fake_peek_request(0) == null);
+    try std.testing.expect(hal.dmac.dmaFakePeekRequest(255) == null);
+    try std.testing.expect(hal.dmac.dmaFakePeekRequest(0) == null);
 }

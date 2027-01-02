@@ -31,23 +31,11 @@ const lsm6dso_odr_104hz: u8 = 0x04;
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 
-const I3cCfg = extern struct {
-    mode: u8 = 0,
-    bus_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const I3cCfg = hal.i3c.Cfg;
 
-const IoI2cBus = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoI2cBus = io.I2cBus;
 
-const I2cBusOps = extern struct {
-    write: ?*const anyopaque = null,
-    read: ?*const anyopaque = null,
-    transfer: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const I2cBusOps = io.I2cBusOps;
 
 const Lsm6dsoI2cCtx = lsm6dso.I2cCtx;
 const Lsm6dsoBus = lsm6dso.Bus;
@@ -116,8 +104,8 @@ fn imuDemoSetupOrHalt() void {
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) imuDemoPanicHalt();
     const pclka_hz = bringup_out.pclka_hz;
-    if (hal.abi.ra8_pfs_route_peripheral(imu_demo_pin_scl, ra8_psel_iic, "imu_demo.scl1") != core.err.ok) imuDemoPanicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(imu_demo_pin_sda, ra8_psel_iic, "imu_demo.sda1") != core.err.ok) imuDemoPanicHalt();
+    if (hal.gpio.pfsRoutePeripheral(imu_demo_pin_scl, ra8_psel_iic, "imu_demo.scl1") != core.err.ok) imuDemoPanicHalt();
+    if (hal.gpio.pfsRoutePeripheral(imu_demo_pin_sda, ra8_psel_iic, "imu_demo.sda1") != core.err.ok) imuDemoPanicHalt();
     if (board.console.init(imu_demo_baud) != core.err.ok) imuDemoPanicHalt();
 
     const iic_cfg = I3cCfg{
@@ -125,7 +113,7 @@ fn imuDemoSetupOrHalt() void {
         .bus_hz = imu_demo_bus_hz,
         .pclka_hz = pclka_hz,
     };
-    if (hal.abi.ra8_i3c_init(imu_demo_iic_channel, &iic_cfg) != core.err.ok) imuDemoPanicHalt();
+    if (hal.i3c.init(imu_demo_iic_channel, &iic_cfg) != core.err.ok) imuDemoPanicHalt();
     if (board.leds.init(ra8_board_led1) != core.err.ok) imuDemoPanicHalt();
     if (board.leds.init(ra8_board_led2) != core.err.ok) imuDemoPanicHalt();
 }
@@ -187,8 +175,8 @@ pub fn main() void {
     hal.isr.enableGlobals();
 
     var bus_ops = I2cBusOps{};
-    if (io.abi.ra8_io_i2c_bus_bind_i3c(&imu_bus, imu_demo_iic_channel) != core.err.ok or
-        io.abi.ra8_io_i2c_bus_as_ops(&imu_bus, &bus_ops) != core.err.ok)
+    if (io.i2c_bus_i3c.bind(&imu_bus, imu_demo_iic_channel) != core.err.ok or
+        io.i2c_bus.asOps(&imu_bus, &bus_ops) != core.err.ok)
     {
         imuDemoTx(banner_err);
         _ = board.leds.on(ra8_board_led2);

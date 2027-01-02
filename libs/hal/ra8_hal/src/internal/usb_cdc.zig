@@ -44,10 +44,10 @@ const data_stage_polls: u16 = 1000;
 
 /// ra8_usb_cdc_line_coding_t.
 pub const LineCoding = extern struct {
-    dte_rate: u32,
-    char_format: u8,
-    parity_type: u8,
-    data_bits: u8,
+    dte_rate: u32 = 0,
+    char_format: u8 = 0,
+    parity_type: u8 = 0,
+    data_bits: u8 = 0,
 };
 
 const default_coding = LineCoding{ .dte_rate = 9600, .char_format = 0, .parity_type = 0, .data_bits = 8 };

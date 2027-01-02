@@ -24,9 +24,9 @@ pub const mask_counter: u32 = 0xFFFF;
 const counter_count = 5;
 
 /// `ra8_etha_cbs_param_t`.
-pub const Param = extern struct { increment: u32, upper_lim: u32 };
+pub const Param = extern struct { increment: u32 = 0, upper_lim: u32 = 0 };
 /// `ra8_etha_stats_t`, counters in register order.
-pub const Counters = extern struct { values: [counter_count]u16 };
+pub const Counters = extern struct { values: [counter_count]u16 = @splat(0) };
 /// What `ra8_etha_get_cbs_state` reports for one class.
 pub const State = struct { enabled: u8, gate_open: u8, oper: Param };
 

@@ -47,30 +47,30 @@ pub const perfctr_1: u8 = 0;
 pub const perfctr_2: u8 = 1;
 
 pub const Line = extern struct {
-    x0: i16,
-    y0: i16,
-    x1: i16,
-    y1: i16,
-    width_px: u16,
-    color_argb8888: u32,
+    x0: i16 = 0,
+    y0: i16 = 0,
+    x1: i16 = 0,
+    y1: i16 = 0,
+    width_px: u16 = 0,
+    color_argb8888: u32 = 0,
 };
 
 pub const Triangle = extern struct {
-    x0: i16,
-    y0: i16,
-    x1: i16,
-    y1: i16,
-    x2: i16,
-    y2: i16,
-    color_argb8888: u32,
+    x0: i16 = 0,
+    y0: i16 = 0,
+    x1: i16 = 0,
+    y1: i16 = 0,
+    x2: i16 = 0,
+    y2: i16 = 0,
+    color_argb8888: u32 = 0,
 };
 
 pub const Dlist = extern struct {
-    buf: ?[*]align(1) u32,
-    cap_words: u32,
-    count: u32,
-    overflow: bool,
-    terminated: bool,
+    buf: ?[*]align(1) u32 = null,
+    cap_words: u32 = 0,
+    count: u32 = 0,
+    overflow: bool = false,
+    terminated: bool = false,
 };
 
 fn toSubpixel(px: i32) u32 {

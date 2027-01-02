@@ -10,16 +10,10 @@ const acmphs_demo_channel: u8 = 0;
 const acmphs_demo_ivpsel: u8 = 0;
 const acmphs_demo_ivrefsel: u8 = 0;
 
-const AcmphsCfg = extern struct {
-    ivpsel: u8,
-    ivrefsel: u8,
-    edge: u8,
-    filter_en: bool,
-    invert_out: bool,
-};
+const AcmphsCfg = hal.acmphs.Cfg;
 
 fn ra8_acmphs_channel_init(ch: u8, cfg: *const AcmphsCfg) u16 {
-    return hal.abi.ra8_acmphs_channel_init(ch, cfg);
+    return hal.acmphs.channelInit(ch, cfg);
 }
 
 pub export var g_acmphs_compare_tick: u32 = 0;
@@ -43,7 +37,7 @@ fn setup() u16 {
     var bringup_out: board.bringup.Rates = .{};
     var err = board.bringup.run(&bringup_cfg, &bringup_out);
     if (err != core.err.ok) return err;
-    err = hal.abi.ra8_acmphs_init();
+    err = hal.acmphs.init();
     if (err != core.err.ok) return err;
     const cfg: AcmphsCfg = .{
         .ivpsel = acmphs_demo_ivpsel,
@@ -57,7 +51,7 @@ fn setup() u16 {
 
 fn oneIter() u16 {
     var lv: u8 = ra8_level_low;
-    const err = hal.abi.ra8_acmphs_read_output(acmphs_demo_channel, &lv);
+    const err = hal.acmphs.readOutput(acmphs_demo_channel, &lv);
     if (err != core.err.ok) return err;
     if (lv > ra8_level_high) return core.err.invalid_state;
     const last_lv: *volatile u32 = &g_acmphs_compare_last_level;

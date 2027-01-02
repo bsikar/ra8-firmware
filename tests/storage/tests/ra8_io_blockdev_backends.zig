@@ -67,7 +67,7 @@ test "xspi geom validation" {
 test "xspi RMW round-trip" {
     mocks.ra8_fake_mmio_reset();
     mocks.ra8_fake_xspi_flash_install();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_xspi_init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ospi.init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
     var bd: ra8_io.blockdev.Device = .{};
     var state: ra8_io.blockdev_xspi.State = undefined;
     try std.testing.expectEqual(fw_core.err.ok, ra8_io.blockdev_xspi.ra8_io_blockdev_xspi_init(&bd, &state, 0, 0, t_xspi_blocks, false));

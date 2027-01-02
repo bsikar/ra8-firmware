@@ -35,32 +35,32 @@ fn glcdcFbSpanBytes(w: u16, h: u16, bpp: u8) ?u32 {
 
 const s_tag = "NSCIO";
 
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 fn ra8_gpt_init(channel: u8, cfg: *const abi.GptCfg) abi.Err {
-    return hal_abi.ra8_gpt_init(channel, @ptrCast(cfg));
+    return hal_abi.gpt.init(channel, @ptrCast(cfg));
 }
 fn ra8_gpt_read(channel: u8, out: *u32) abi.Err {
-    return hal_abi.ra8_gpt_read(channel, out);
+    return hal_abi.gpt.read(channel, out);
 }
-const ra8_adc_init = hal_abi.ra8_adc_init;
-const ra8_adc_read_channel = hal_abi.ra8_adc_read_channel;
-const ra8_dac_b_init = hal_abi.ra8_dac_b_init;
-const ra8_dac_b_write = hal_abi.ra8_dac_b_write;
-const ra8_acmphs_init = hal_abi.ra8_acmphs_init;
-const ra8_acmphs_read_output = hal_abi.ra8_acmphs_read_output;
-const ra8_crc_init = hal_abi.ra8_crc_init;
-const ra8_crc_compute = hal_abi.ra8_crc_compute;
+const ra8_adc_init = hal_abi.adc.init;
+const ra8_adc_read_channel = hal_abi.adc.readChannel;
+const ra8_dac_b_init = hal_abi.dac_b.init;
+const ra8_dac_b_write = hal_abi.dac_b.write;
+const ra8_acmphs_init = hal_abi.acmphs.init;
+const ra8_acmphs_read_output = hal_abi.acmphs.readOutput;
+const ra8_crc_init = hal_abi.crc.init;
+const ra8_crc_compute = hal_abi.crc.compute;
 fn ra8_glcdc_init(cfg: *const abi.GlcdcConfig) abi.Err {
-    return hal_abi.ra8_glcdc_init(cfg);
+    return hal_abi.glcdc.init(@ptrCast(cfg));
 }
-const ra8_glcdc_set_background_color = hal_abi.ra8_glcdc_set_background_color;
-const ra8_glcdc_start = hal_abi.ra8_glcdc_start;
-const ra8_glcdc_layer1_show = hal_abi.ra8_glcdc_layer1_show;
-const ra8_glcdc_deinit = hal_abi.ra8_glcdc_deinit;
-const ra8_sdramc_init = hal_abi.ra8_sdramc_init;
-const ra8_cache_dcache_clean_by_addr = hal_abi.ra8_cache_dcache_clean_by_addr;
-const ra8_pdm_init = hal_abi.ra8_pdm_init;
-const ra8_eth_init = hal_abi.ra8_eth_init;
+const ra8_glcdc_set_background_color = hal_abi.glcdc.setBackgroundColor;
+const ra8_glcdc_start = hal_abi.glcdc.start;
+const ra8_glcdc_layer1_show = hal_abi.glcdc.layer1Show;
+const ra8_glcdc_deinit = hal_abi.glcdc.deinit;
+const ra8_sdramc_init = hal_abi.sdramc.init;
+const ra8_cache_dcache_clean_by_addr = hal_abi.system.cache.dcacheCleanByAddr;
+const ra8_pdm_init = hal_abi.pdm.init;
+const ra8_eth_init = hal_abi.ether.init;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn gptInit(channel: u8, cfg: ?*const abi.GptCfg) callconv(.c) abi.Err {

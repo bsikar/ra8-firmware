@@ -53,12 +53,11 @@ var found_hello: bool = false;
 var names_len: usize = 0;
 var names: [exfat_names_cap]u8 = @splat(0);
 
-// Note for W5C: `fw_fs.abi.ra8_fs_listdir` callback still requires C calling convention.
-fn onEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn onEntry(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     _ = ctx;
-    const slice = std.mem.sliceTo(name, 0);
+    const slice = name;
     if (std.mem.eql(u8, slice, "HELLO.TXT")) {
         found_hello = true;
     }
@@ -75,7 +74,7 @@ fn onEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
 fn namePresent(mnt: *fs.Mount, name: []const u8) bool {
     names_len = 0;
     names[0] = 0;
-    _ = fs.abi.ra8_fs_listdir(mnt, "/", onEntry, null);
+    _ = fs.listdir(mnt, "/", onEntry, null);
     var needle_buf: [exfat_name_cap]u8 = @splat(0);
     if (name.len + 1 > needle_buf.len) return false;
     @memcpy(needle_buf[0..name.len], name);
@@ -115,9 +114,9 @@ fn loadFixture() ![]u8 {
     return loadFixtureFromPath("exfat_small.img");
 }
 
-fn checkOpenReadsHello(mnt: *fs.Mount, path: [*:0]const u8) !void {
+fn checkOpenReadsHello(mnt: *fs.Mount, path: []const u8) !void {
     var fp: ?*fs.File = null;
-    try std.testing.expectEqual(ok_code, fs.open(mnt, path, fs.mode_read, &fp));
+    try std.testing.expectEqual(ok_code, fs.open(mnt, path, .read, &fp));
     var buf: [exfat_read_chunk]u8 = @splat(0);
     var got: u32 = 0;
     const e = fs.read(fp.?, buf[0 .. buf.len - 1], &got);
@@ -151,9 +150,9 @@ test "exFAT mount, listdir, leading-slash open, stat, write, multicluster, and m
     try std.testing.expectEqual(ok_code, fs.mount(&be, &mnt_opt));
     try std.testing.expect(mnt_opt != null);
     const mnt = mnt_opt.?;
-    try std.testing.expectEqual(fs.fs_type_exfat, mnt.fs_type);
+    try std.testing.expectEqual(fs.fs_type_exfat, mnt.type);
 
-    try std.testing.expectEqual(ok_code, fs.abi.ra8_fs_listdir(mnt, "/", onEntry, null));
+    try std.testing.expectEqual(ok_code, fs.listdir(mnt, "/", onEntry, null));
     try std.testing.expect(found_hello);
 
     // A leading slash must resolve on exFAT just like it does on FAT.
@@ -164,27 +163,27 @@ test "exFAT mount, listdir, leading-slash open, stat, write, multicluster, and m
     var nf: ?*fs.File = null;
     try std.testing.expectEqual(
         not_found_code,
-        fs.open(mnt, "/NOPE.TXT", fs.mode_read, &nf),
+        fs.open(mnt, "/NOPE.TXT", .read, &nf),
     );
 
     // Stat paths: directory, ordinary file, missing name, volume root.
     var dir: fs.Stat = .{};
-    try std.testing.expectEqual(ok_code, fs.abi.ra8_fs_stat(mnt, "/.fseventsd", &dir));
+    try std.testing.expectEqual(ok_code, fs.stat(mnt, "/.fseventsd", &dir));
     try std.testing.expect(dir.is_directory);
     try std.testing.expectEqual(@as(u64, 0), dir.size_bytes);
     try std.testing.expect((dir.attr & fs.attr_directory) != 0);
     try std.testing.expect((dir.attr & exfat_attr_hidden) != 0);
 
     var file: fs.Stat = .{};
-    try std.testing.expectEqual(ok_code, fs.abi.ra8_fs_stat(mnt, "/HELLO.TXT", &file));
+    try std.testing.expectEqual(ok_code, fs.stat(mnt, "/HELLO.TXT", &file));
     try std.testing.expect(!file.is_directory);
     try std.testing.expectEqual(@as(u64, @intCast(state_expect.len)), file.size_bytes);
 
     var gone: fs.Stat = .{};
-    try std.testing.expectEqual(not_found_code, fs.abi.ra8_fs_stat(mnt, "/NOPE.TXT", &gone));
+    try std.testing.expectEqual(not_found_code, fs.stat(mnt, "/NOPE.TXT", &gone));
 
     var root: fs.Stat = .{};
-    try std.testing.expectEqual(ok_code, fs.abi.ra8_fs_stat(mnt, "/", &root));
+    try std.testing.expectEqual(ok_code, fs.stat(mnt, "/", &root));
     try std.testing.expect(root.is_directory);
 
     // Single-cluster write/create/rename/unlink round-trip, all with leading slashes.
@@ -193,7 +192,7 @@ test "exFAT mount, listdir, leading-slash open, stat, write, multicluster, and m
     try std.testing.expect(namePresent(mnt, "W83.TXT"));
 
     var fp: ?*fs.File = null;
-    try std.testing.expectEqual(ok_code, fs.open(mnt, "/W83.TXT", fs.mode_read, &fp));
+    try std.testing.expectEqual(ok_code, fs.open(mnt, "/W83.TXT", .read, &fp));
     var buf: [exfat_name_cap]u8 = @splat(0);
     var got: u32 = 0;
     const read_err = fs.read(fp.?, buf[0 .. buf.len - 1], &got);
@@ -218,7 +217,7 @@ test "exFAT mount, listdir, leading-slash open, stat, write, multicluster, and m
     try std.testing.expect(namePresent(mnt, "BIG.BIN"));
 
     var big_fp: ?*fs.File = null;
-    try std.testing.expectEqual(ok_code, fs.open(mnt, "/BIG.BIN", fs.mode_read, &big_fp));
+    try std.testing.expectEqual(ok_code, fs.open(mnt, "/BIG.BIN", .read, &big_fp));
     var total: u32 = 0;
     var mc_err: fs.Err = ok_code;
     while (total < mc_payload_bytes) {
@@ -240,10 +239,10 @@ test "exFAT mount, listdir, leading-slash open, stat, write, multicluster, and m
     // Lookup mismatch branches: same-length wrong name + different-length name.
     try std.testing.expectEqual(
         not_found_code,
-        fs.open(mnt, "/WORLD.TXT", fs.mode_read, &nf),
+        fs.open(mnt, "/WORLD.TXT", .read, &nf),
     );
     try std.testing.expectEqual(
         not_found_code,
-        fs.open(mnt, "/AB.TX", fs.mode_read, &nf),
+        fs.open(mnt, "/AB.TX", .read, &nf),
     );
 }

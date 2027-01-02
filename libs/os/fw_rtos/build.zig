@@ -26,20 +26,6 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "rtos_options", .module = rtos_opts_mod }},
     });
 
-    const lib_mod = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .imports = &.{.{ .name = "rtos_options", .module = rtos_opts_mod }},
-        .target = target,
-        .optimize = optimize,
-    });
-    const lib = b.addLibrary(.{
-        .name = "fw_rtos",
-        .linkage = .static,
-        .root_module = lib_mod,
-    });
-    lib.bundle_compiler_rt = false;
-    b.installArtifact(lib);
-
     const module_pack_mod = b.createModule(.{
         .root_source_file = b.path("src/module_pack.zig"),
         .target = b.graph.host,

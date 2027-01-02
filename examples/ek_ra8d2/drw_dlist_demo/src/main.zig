@@ -30,27 +30,15 @@ const demo_dlist_words: usize = 32;
 const ra8_drw_writefmt_argb8888: u8 = 2;
 const ra8_drw_status_buserr_mask: u32 = (1 << 8) | (1 << 9) | (1 << 10);
 
-const Ra8DrwConfig = extern struct {
-    framebuffer_addr: usize = 0,
-    pitch_px: u16 = 0,
-    format: u8 = ra8_drw_writefmt_argb8888,
-    enable_caches: bool = false,
-    enable_buffered_writes: bool = false,
-};
+const Ra8DrwConfig = hal.drw.Config;
 
-const Ra8DrwRect = extern struct {
-    x: i16 = 0,
-    y: i16 = 0,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    color_argb8888: u32 = 0,
-};
+const Ra8DrwRect = hal.drw.Rect;
 
 fn ra8_drw_get_hwrevision(out_rev: *u32) Ra8Err {
-    return hal.abi.ra8_drw_get_hwrevision(out_rev);
+    return hal.drw.getHwRevision(out_rev);
 }
 fn ra8_drw_get_status(out_status: *u32) Ra8Err {
-    return hal.abi.ra8_drw_get_status(out_status);
+    return hal.drw.getStatus(out_status);
 }
 
 const demo_prefix = "drw: dlist crc=";
@@ -92,7 +80,7 @@ fn demo_configure() Ra8Err {
         .enable_caches = false,
         .enable_buffered_writes = false,
     };
-    const err = hal.abi.ra8_drw_init(&cfg);
+    const err = hal.drw.init(&cfg);
     if (err != core.err.ok) return err;
     var rev: u32 = 0;
     if (ra8_drw_get_hwrevision(&rev) == core.err.ok) {
@@ -172,7 +160,7 @@ pub fn main() noreturn {
 
     while (true) {
         if (hal.drw.ra8_drw_dlist_run(&dl) == core.err.ok) {
-            _ = hal.abi.ra8_drw_wait_idle(demo_idle_budget);
+            _ = hal.drw.waitIdle(demo_idle_budget);
         }
         var status: u32 = 0;
         if (ra8_drw_get_status(&status) == core.err.ok) {

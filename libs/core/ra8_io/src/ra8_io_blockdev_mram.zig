@@ -43,10 +43,10 @@ pub const erase_value_ones: u8 = 0xFF;
 const block_bytes: usize = sdhi.block_bytes;
 
 /// Mirror of ra8_io_blockdev_mram_state_t.
-pub const State = extern struct {
-    base: usize,
-    block_count: u32,
-    read_only: bool,
+pub const State = struct {
+    base: usize = 0,
+    block_count: u32 = 0,
+    read_only: bool = false,
 };
 
 fn ra8_flash_write_block(addr: u32, src: [*]const u8, len: u32, world: u8) u16 {
@@ -218,7 +218,7 @@ const unit_tests = struct {
     var fail_on: u32 = 0;
     var commit_to_backing: bool = false;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
     fn ut_ra8_flash_write_block(addr: u32, src: [*]const u8, len: u32, world: u8) u16 {
@@ -416,3 +416,5 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const init = ra8_io_blockdev_mram_init;

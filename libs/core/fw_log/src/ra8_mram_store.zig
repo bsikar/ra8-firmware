@@ -46,21 +46,23 @@ pub const MramOps = struct {
     readMem: *const fn (ctx: ?*anyopaque, mram_addr: u32, dst: [*]u8, len: u32) u16,
     setWindow: ?*const fn (ctx: ?*anyopaque, low: usize, high: usize) u16 = null,
 
-    /// Bind directly to `ra8_hal` (passing either `@import("ra8_hal")` or `@import("ra8_hal").abi`).
+    /// Bind directly to `ra8_hal` (typed `ra8_hal.flash` facade or compatible test double).
     pub fn bindHal(comptime Hal: type) MramOps {
-        const Abi = if (@hasDecl(Hal, "abi")) Hal.abi else Hal;
+        const Flash = if (@hasDecl(Hal, "flash")) Hal.flash else Hal;
         const Impl = struct {
             fn erase(_: ?*anyopaque, mram_addr: u32, world: u8) u16 {
-                return Abi.ra8_flash_erase_block(mram_addr, world);
+                if (@hasDecl(Flash, "eraseBlock")) return Flash.eraseBlock(mram_addr, world);
+                return Flash.ra8_flash_erase_block(mram_addr, world);
             }
 
             fn write(_: ?*anyopaque, mram_addr: u32, src: ?[*]const u8, len: u32, world: u8) u16 {
-                return Abi.ra8_flash_write_block(mram_addr, src, len, world);
+                if (@hasDecl(Flash, "writeBlock")) return Flash.writeBlock(mram_addr, src, len, world);
+                return Flash.ra8_flash_write_block(mram_addr, src, len, world);
             }
 
             fn read(_: ?*anyopaque, mram_addr: u32, dst: [*]u8, len: u32) u16 {
-                if (@hasDecl(Abi, "ra8_flash_read_mem")) {
-                    return Abi.ra8_flash_read_mem(mram_addr, dst, len);
+                if (@hasDecl(Flash, "ra8_flash_read_mem")) {
+                    return Flash.ra8_flash_read_mem(mram_addr, dst, len);
                 }
                 if (builtin.os.tag == .freestanding) {
                     const src: [*]const volatile u8 = @ptrFromInt(@as(usize, mram_addr));
@@ -73,7 +75,8 @@ pub const MramOps = struct {
             }
 
             fn window(_: ?*anyopaque, low: usize, high: usize) u16 {
-                return Abi.ra8_flash_set_window(low, high);
+                if (@hasDecl(Flash, "setWindow")) return Flash.setWindow(low, high);
+                return Flash.ra8_flash_set_window(low, high);
             }
         };
         return .{
@@ -81,7 +84,7 @@ pub const MramOps = struct {
             .eraseBlock = Impl.erase,
             .writeBlock = Impl.write,
             .readMem = Impl.read,
-            .setWindow = if (@hasDecl(Abi, "ra8_flash_set_window")) Impl.window else null,
+            .setWindow = if (@hasDecl(Flash, "setWindow") or @hasDecl(Flash, "ra8_flash_set_window")) Impl.window else null,
         };
     }
 };
@@ -283,16 +286,19 @@ pub const XspiNorOps = struct {
 
     /// Bind directly to `ra8_hal` xSPI NOR functions.
     pub fn bindHal(comptime Hal: type) XspiNorOps {
-        const Abi = if (@hasDecl(Hal, "abi")) Hal.abi else Hal;
+        const Xspi = if (@hasDecl(Hal, "xspi")) Hal.xspi else Hal;
         const Impl = struct {
             fn erase(_: ?*anyopaque, instance: u8, flash_off: u32) u16 {
-                return Abi.ra8_xspi_flash_erase_sector(instance, flash_off);
+                if (@hasDecl(Xspi, "flashEraseSector")) return Xspi.flashEraseSector(instance, flash_off);
+                return Xspi.ra8_xspi_flash_erase_sector(instance, flash_off);
             }
             fn prog(_: ?*anyopaque, instance: u8, flash_off: u32, data: ?[*]const u8, len: u32) u16 {
-                return Abi.ra8_xspi_flash_program(instance, flash_off, data, len);
+                if (@hasDecl(Xspi, "flashProgram")) return Xspi.flashProgram(instance, flash_off, data, len);
+                return Xspi.ra8_xspi_flash_program(instance, flash_off, data, len);
             }
             fn read(_: ?*anyopaque, instance: u8, flash_off: u32, dst: ?[*]u8, len: u32) u16 {
-                return Abi.ra8_xspi_flash_read(instance, flash_off, dst, len);
+                if (@hasDecl(Xspi, "flashRead")) return Xspi.flashRead(instance, flash_off, dst, len);
+                return Xspi.ra8_xspi_flash_read(instance, flash_off, dst, len);
             }
         };
         return .{
@@ -444,21 +450,21 @@ pub const lpm_mode_sleep: u8 = 0;
 pub const lpm_mode_deep_sleep: u8 = 2;
 pub const lpm_mode_sw_standby: u8 = 8;
 
-/// Low-level RA8 LPM / PWR operations matching `ra8_hal.lpm` / `ra8_hal.abi`.
+/// Low-level RA8 LPM / PWR operations matching `ra8_hal.lpm` / `ra8_hal`.
 pub const LpmOps = struct {
     ctx: ?*anyopaque = null,
     enterSleep: *const fn (ctx: ?*anyopaque, mode: u8) u16,
     enterDeepStandby: ?*const fn (ctx: ?*anyopaque) u16 = null,
     setWakeupSources: ?*const fn (ctx: ?*anyopaque, wupen0: u32, wupen1: u32) u16 = null,
 
-    /// Bind directly to `ra8_hal` (`ra8_hal.lpm` facade or `ra8_hal.abi`).
+    /// Bind directly to `ra8_hal` (`ra8_hal.lpm` facade or `ra8_hal`).
     pub fn bindHal(comptime Hal: type) LpmOps {
         const Impl = struct {
             fn sleep(_: ?*anyopaque, mode: u8) u16 {
                 if (@hasDecl(Hal, "lpm") and @hasDecl(Hal.lpm, "enterSleep")) {
                     return Hal.lpm.enterSleep(mode);
                 }
-                const Abi = if (@hasDecl(Hal, "abi")) Hal.abi else Hal;
+                const Abi = Hal;
                 return Abi.ra8_lpm_enter_sleep(mode);
             }
 
@@ -466,7 +472,7 @@ pub const LpmOps = struct {
                 if (@hasDecl(Hal, "lpm") and @hasDecl(Hal.lpm, "enterDeepStandby")) {
                     return Hal.lpm.enterDeepStandby();
                 }
-                const Abi = if (@hasDecl(Hal, "abi")) Hal.abi else Hal;
+                const Abi = Hal;
                 return Abi.ra8_lpm_enter_deep_standby();
             }
 
@@ -474,11 +480,11 @@ pub const LpmOps = struct {
                 if (@hasDecl(Hal, "lpm") and @hasDecl(Hal.lpm, "setWakeupSources")) {
                     return Hal.lpm.setWakeupSources(wupen0, wupen1);
                 }
-                const Abi = if (@hasDecl(Hal, "abi")) Hal.abi else Hal;
+                const Abi = Hal;
                 return Abi.ra8_lpm_set_wakeup_sources(wupen0, wupen1);
             }
         };
-        const Abi = if (@hasDecl(Hal, "abi")) Hal.abi else Hal;
+        const Abi = Hal;
         const has_deep = (@hasDecl(Hal, "lpm") and @hasDecl(Hal.lpm, "enterDeepStandby")) or
             @hasDecl(Abi, "ra8_lpm_enter_deep_standby");
         const has_wake = (@hasDecl(Hal, "lpm") and @hasDecl(Hal.lpm, "setWakeupSources")) or
@@ -938,16 +944,16 @@ test "Ra8LpmAdapter binds HAL sleep/deep-standby hooks into PowerGovernor" {
     try std.testing.expect(vetoed.vetoed);
 }
 
-test "MramOps.bindHal resolves ra8_hal.abi declarations cleanly" {
+test "MramOps.bindHal resolves ra8_hal declarations cleanly" {
     const FakeHal = struct {
         var buf: [512]u8 = @splat(0xFF);
-        pub const abi = struct {
-            pub fn ra8_flash_erase_block(addr: u32, _: u8) u16 {
+        pub const flash = struct {
+            pub fn eraseBlock(addr: u32, _: u8) u16 {
                 const off = addr - 0x020F_0000;
                 @memset(buf[off .. off + phrase_bytes], 0xFF);
                 return err_ok;
             }
-            pub fn ra8_flash_write_block(addr: u32, src: ?[*]const u8, len: u32, _: u8) u16 {
+            pub fn writeBlock(addr: u32, src: ?[*]const u8, len: u32, _: u8) u16 {
                 const off = addr - 0x020F_0000;
                 @memcpy(buf[off .. off + len], src.?[0..len]);
                 return err_ok;
@@ -957,7 +963,7 @@ test "MramOps.bindHal resolves ra8_hal.abi declarations cleanly" {
                 @memcpy(dst[0..len], buf[off .. off + len]);
                 return err_ok;
             }
-            pub fn ra8_flash_set_window(_: usize, _: usize) u16 {
+            pub fn setWindow(_: usize, _: usize) u16 {
                 return err_ok;
             }
         };

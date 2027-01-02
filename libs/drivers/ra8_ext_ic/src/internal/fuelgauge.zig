@@ -34,10 +34,10 @@ pub const BusOps = extern struct {
 };
 
 /// `ra8_fuelgauge_cfg_t`.
-pub const Cfg = extern struct { bus: BusOps, target_7b: u8 };
+pub const Cfg = extern struct { bus: BusOps = .{}, target_7b: u8 = 0 };
 
 /// `ra8_fuelgauge_state_t`.
-pub const State = extern struct { vcell_mv: u16, crate_raw: i16, soc_pct: u8, charging: bool };
+pub const State = extern struct { vcell_mv: u16 = 0, crate_raw: i16 = 0, soc_pct: u8 = 0, charging: bool = false };
 
 /// `ra8_fuelgauge_t`.
 pub const Handle = extern struct { bus: BusOps = .{}, target_7b: u8 = 0, opened: bool = false };

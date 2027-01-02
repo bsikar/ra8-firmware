@@ -203,11 +203,9 @@ fn scanDeclFns(text: []const u8, ctx: anytype, comptime onIdent: fn (@TypeOf(ctx
                 prev2 = "";
                 prev1 = "";
             } else if (std.mem.eql(u8, tok, "fn")) {
-                const is_exported = std.mem.eql(u8, prev1, "pub") or
-                    std.mem.eql(u8, prev1, "export") or
-                    (std.mem.eql(u8, prev1, "inline") and
-                        (std.mem.eql(u8, prev2, "pub") or std.mem.eql(u8, prev2, "export")));
-                expect_fn_name = is_exported;
+                const is_public = std.mem.eql(u8, prev1, "pub") or
+                    (std.mem.eql(u8, prev1, "inline") and std.mem.eql(u8, prev2, "pub"));
+                expect_fn_name = is_public;
                 prev2 = prev1;
                 prev1 = tok;
             } else {
@@ -466,7 +464,7 @@ const header_text =
     \\
     \\- **Src** -- `.zig` driver files in the family under `libs/hal/ra8_hal/src/`
     \\  (excluding infrastructure helpers and register maps).
-    \\- **API** -- distinct exported/public `fn` declarations (`export fn` / `pub fn`,
+    \\- **API** -- distinct public `fn` declarations (`pub fn`,
     \\  excluding `priv_*`), comments stripped first.
     \\- **Tests** -- `.zig` files under `tests/` calling at least one of the driver's
     \\  symbols. Matched by content rather than filename.
@@ -556,16 +554,16 @@ pub fn runSelftestOnRoot(alloc: std.mem.Allocator, io: std.Io, tmp_root: []const
     try std.Io.Dir.cwd().createDirPath(io, internal);
 
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo.zig"),
-        \\export fn ra8_foo_init() u16 { return 0; }
-        \\pub export fn ra8_foo_read(_: i32) u16 { return 0; }
-        \\export fn priv_ra8_foo_secret() void {}
+        \\pub fn ra8_foo_init() u16 { return 0; }
+        \\pub inline fn ra8_foo_read(_: i32) u16 { return 0; }
+        \\pub fn priv_ra8_foo_secret() void {}
         \\// pub fn ra8_foo_ghost() void {}
         \\
     );
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, internal, "foo.zig"), "pub fn helper() void {}\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_dma.zig"), "export fn ra8_foo_dma() void {}\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "fooa.zig"), "export fn ra8_fooa_init() void {}\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "bar.zig"), "export fn ra8_bar_init() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_dma.zig"), "pub fn ra8_foo_dma() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "fooa.zig"), "pub fn ra8_fooa_init() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "bar.zig"), "pub fn ra8_bar_init() void {}\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_regs.zig"), "pub const x: u32 = 1;\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "hal_common.zig"), "pub fn log() void {}\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "hal_root.zig"), "//! root\n");

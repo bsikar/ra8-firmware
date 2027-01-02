@@ -231,10 +231,10 @@ fn bootPrologue(sec: []u8) void {
 /// zeros and never a bare run of spaces: fsck.fat reads a blank BS_VolLab as a
 /// corrupt label and strips it on sight. A null or empty label therefore
 /// resolves to that sentinel before padding.
-pub fn fmt_label_field(dst: [*]u8, label: ?[*:0]const u8) void {
+pub fn fmt_label_field(dst: [*]u8, label: ?[]const u8) void {
     var eff: []const u8 = "NO NAME";
     if (label) |l| {
-        if (l[0] != 0) eff = std.mem.span(l);
+        if (l.len != 0) eff = l;
     }
     var past_end = false;
     var i: usize = 0;
@@ -265,7 +265,7 @@ fn writeTotals(sec: []u8, g: *const Geom) void {
 
 /// Build the FAT12/FAT16 boot sector: full BPB, extended boot signature with
 /// volume serial + label, the "FAT12 "/"FAT16 " type string, 0x55AA.
-fn buildBpbF16(sec: []u8, g: *const Geom, label: ?[*:0]const u8) void {
+fn buildBpbF16(sec: []u8, g: *const Geom, label: ?[]const u8) void {
     bootPrologue(sec);
     fs_prim.wr16(sec[bps_off..].ptr, @intCast(g.bytes_per_sector));
     sec[spc_off] = @intCast(g.sectors_per_cluster);
@@ -289,7 +289,7 @@ fn buildBpbF16(sec: []u8, g: *const Geom, label: ?[*:0]const u8) void {
 
 /// Build the FAT32 boot sector: zero root entries, 32-bit totals + FAT size,
 /// root cluster 2, FSInfo + backup-boot locations, signature + label.
-fn buildBpbF32(sec: []u8, g: *const Geom, label: ?[*:0]const u8) void {
+fn buildBpbF32(sec: []u8, g: *const Geom, label: ?[]const u8) void {
     bootPrologue(sec);
     fs_prim.wr16(sec[bps_off..].ptr, @intCast(g.bytes_per_sector));
     sec[spc_off] = @intCast(g.sectors_per_cluster);
@@ -417,7 +417,7 @@ pub fn fmt_spc_valid(spc: u8) bool {
 /// rounds into the reserved region cannot clobber what is written below), then
 /// write the boot sector, seed each FAT copy's first sector, and lay the
 /// FAT32 FSInfo + backup boot.
-pub fn fmt_emit_volume(backend: *const Backend, g: *const Geom, label: ?[*:0]const u8) u16 {
+pub fn fmt_emit_volume(backend: *const Backend, g: *const Geom, label: ?[]const u8) u16 {
     const boot: [*]u8 = fs_fat_bytes.sec_walk();
     @memset(boot[0..g.bytes_per_sector], 0);
     if (g.type == c.ra8_fs_type_fat32) {

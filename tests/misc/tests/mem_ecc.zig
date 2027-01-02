@@ -24,18 +24,8 @@ const Ra8SramSecurityCfg = extern struct {
     ecc_region_ns: bool = false,
     boundary_offset: [4]u32 = @splat(0),
 };
-const Ra8SramConfig = extern struct {
-    banks: [4]Ra8SramBankCfg = @splat(.{}),
-    security: Ra8SramSecurityCfg = .{},
-    apply_security: bool = false,
-};
-const Ra8SramStatus = extern struct {
-    raw_esr: u16 = 0,
-    one_bit_mask: u8 = 0,
-    two_bit_mask: u8 = 0,
-    addr_1bit: [4]usize = @splat(0),
-    addr_2bit: [4]usize = @splat(0),
-};
+const Ra8SramConfig = hal.sram.Config;
+const Ra8SramStatus = hal.sram.Status;
 const soc = @import("ra8_regs");
 
 const mecc_t_bank: u8 = 1;
@@ -54,9 +44,9 @@ fn meccTestCfg() Ra8SramConfig {
 
 test "mem_ecc: 1-bit injection decodes as correctable" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     const cfg = meccTestCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.sram.init(&cfg));
 
     const regs: *volatile soc.sram.RSramRegs = @ptrCast(soc.sram.ra8_sram_regs());
     regs.SRAMESR = @intCast(soc.sram.ra8_sram_err_bank1_1bit);
@@ -64,22 +54,22 @@ test "mem_ecc: 1-bit injection decodes as correctable" {
     var caught: bool = false;
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_sram_self_test(mecc_t_bank, mecc_t_probe, false, &caught),
+        hal.sram.selfTest(mecc_t_bank, mecc_t_probe, false, &caught),
     );
     try std.testing.expect(caught);
 
     var st: Ra8SramStatus = .{};
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sram_get_status(&st));
+    try std.testing.expectEqual(err.ok, hal.sram.getStatus(&st));
     try std.testing.expect((st.one_bit_mask & mecc_t_bank_bit) != 0);
     try std.testing.expect((st.two_bit_mask & mecc_t_bank_bit) == 0);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sram_clear_status(st.raw_esr));
+    try std.testing.expectEqual(err.ok, hal.sram.clearStatus(st.raw_esr));
 }
 
 test "mem_ecc: 2-bit injection decodes as uncorrectable" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     const cfg = meccTestCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sram_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.sram.init(&cfg));
 
     const regs: *volatile soc.sram.RSramRegs = @ptrCast(soc.sram.ra8_sram_regs());
     regs.SRAMESR = @intCast(soc.sram.ra8_sram_err_bank1_2bit);
@@ -87,13 +77,13 @@ test "mem_ecc: 2-bit injection decodes as uncorrectable" {
     var caught: bool = false;
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_sram_self_test(mecc_t_bank, mecc_t_probe, true, &caught),
+        hal.sram.selfTest(mecc_t_bank, mecc_t_probe, true, &caught),
     );
     try std.testing.expect(caught);
 
     var st: Ra8SramStatus = .{};
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sram_get_status(&st));
+    try std.testing.expectEqual(err.ok, hal.sram.getStatus(&st));
     try std.testing.expect((st.two_bit_mask & mecc_t_bank_bit) != 0);
     try std.testing.expect((st.one_bit_mask & mecc_t_bank_bit) == 0);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sram_clear_status(st.raw_esr));
+    try std.testing.expectEqual(err.ok, hal.sram.clearStatus(st.raw_esr));
 }

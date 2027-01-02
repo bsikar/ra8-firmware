@@ -118,10 +118,7 @@ pub const Ra8CameraInfo = extern struct {
     format: u8 = 0,
 };
 
-pub const Ra8CameraSource = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Ra8CameraSource = hal.camera.Source;
 
 pub const Ra8CameraCodec = extern struct {
     iface: ?*const anyopaque = null,
@@ -135,22 +132,15 @@ pub const Ra8CameraSourceCeuCfg = extern struct {
     poll_attempts: u32 = 0,
 };
 
-pub const Ra8CameraSourceCeuState = extern struct {
-    info: Ra8CameraInfo = .{},
-    capture_format: u8 = 0,
-    poll_interval_ms: u32 = 0,
-    poll_attempts: u32 = 0,
-    last_events: u32 = 0,
-    initialized: bool = false,
-};
+pub const Ra8CameraSourceCeuState = hal.camera.CeuState;
 
 pub fn cameraDelayMs(ctx: ?*anyopaque, milliseconds: u32) void {
     board.camera.delayMs(ctx, milliseconds);
 }
 
-// COMPAT(@w5a-integrator): expose `fw_camera_source_ceu_get_last_events` on `ra8_hal.direct`.
+// COMPAT(@w5a-integrator): expose `fw_camera_source_ceu_get_last_events` on `ra8_hal.camera`.
 pub fn fw_camera_source_ceu_get_last_events(state: *const Ra8CameraSourceCeuState, out_events: *u32) u16 {
-    return hal.abi.fw_camera_source_ceu_get_last_events(state, out_events);
+    return hal.camera.sourceCeuGetLastEvents(state, out_events);
 }
 
 pub fn c6_cam_puts(text: [*:0]const u8) void {

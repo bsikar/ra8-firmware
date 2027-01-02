@@ -20,15 +20,15 @@ pub const px_bpp_rgba8888: u8 = 4;
 const mve_lanes_16: usize = 8;
 
 pub const RectConv = extern struct {
-    src: ?[*]const u8,
-    dst: ?[*]u16,
-    src_stride_px: u16,
-    dst_stride_px: u16,
-    src_x: u16,
-    src_y: u16,
-    width_px: u16,
-    height_px: u16,
-    src_bpp: u8,
+    src: ?[*]const u8 = null,
+    dst: ?[*]u16 = null,
+    src_stride_px: u16 = 0,
+    dst_stride_px: u16 = 0,
+    src_x: u16 = 0,
+    src_y: u16 = 0,
+    width_px: u16 = 0,
+    height_px: u16 = 0,
+    src_bpp: u8 = 0,
 };
 
 pub fn isHardwareEnabled() bool {

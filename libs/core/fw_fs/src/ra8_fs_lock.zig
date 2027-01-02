@@ -13,7 +13,7 @@ pub const err_invalid_arg: u16 = 0x103;
 pub const LockFn = *const fn (ctx: ?*anyopaque) void;
 
 /// Mirror of ra8_fs_lock_t: acquire, release, ctx.
-pub const Lock = extern struct {
+pub const Lock = struct {
     acquire: ?LockFn,
     release: ?LockFn,
     ctx: ?*anyopaque,

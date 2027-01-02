@@ -62,7 +62,7 @@ fn harnessResetWorld() !void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
     fw_core.pin_validator.reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     test_fb = @splat(0);
     regs.spi.ra8_spi(0).?.*.SPSR = regs.spi.ra8_spsr_mask_sptef | regs.spi.ra8_spsr_mask_sprf;
     const spi_cfg = hal.spi.Cfg{
@@ -72,7 +72,7 @@ fn harnessResetWorld() !void {
         .lsb_first = false,
         .loopback = false,
     };
-    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_spi_init(0, &spi_cfg));
+    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.spi.init(0, &spi_cfg));
     try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&eink_bus), 0));
     try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), ra8_io.spi_bus.ra8_io_spi_bus_as_ops(&eink_bus, @ptrCast(&eink_panel_cfg.bus)));
     try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), ra8_io.spi_bus.ra8_io_spi_bus_as_ops(&eink_bus, @ptrCast(&eink_panel_cfg_bad.bus)));

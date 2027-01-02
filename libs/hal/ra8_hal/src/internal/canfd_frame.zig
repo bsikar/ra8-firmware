@@ -44,12 +44,12 @@ const tx_spin: u32 = 100_000;
 
 /// `ra8_canfd_frame_t`, 72 bytes.
 pub const Frame = extern struct {
-    id: u32,
-    dlc: u8,
-    is_extended: u8,
-    is_fd: u8,
-    is_brs: u8,
-    data: [data_bytes]u8,
+    id: u32 = 0,
+    dlc: u8 = 0,
+    is_extended: u8 = 0,
+    is_fd: u8 = 0,
+    is_brs: u8 = 0,
+    data: [data_bytes]u8 = @splat(0),
 };
 
 pub fn validate(f: *const Frame) u16 {

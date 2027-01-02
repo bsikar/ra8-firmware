@@ -26,25 +26,8 @@ pub const core = struct {
     pub const fillSamples = pdm_core.fillSamples;
 };
 
-/// `ra8_pdm_channel_cfg_t`: filter/mode registers for one channel.
-pub const PdmChannelCfg = extern struct {
-    sinc_order: u8 = 0,
-    clock_div: u8 = 0,
-    sinc_dec: u8 = 0,
-    sinc_range: u8 = 0,
-    data_shift: u8 = 0,
-    edge: u8 = 0,
-    hpf_shift: u8 = 0,
-    cf_shift: u8 = 0,
-    lpf_shift: u8 = 0,
-    rx_threshold: u8 = 0,
-    hpf_s0: u16 = 0,
-    hpf_k1: u16 = 0,
-    hpf_h: [2]u16 = @splat(0),
-    comp_h: [11]u16 = @splat(0),
-    lpf_h0: u16 = 0,
-    lpf_h1: [20]u16 = @splat(0),
-};
+const pdm_int = @import("internal/pdm.zig");
+pub const PdmChannelCfg = pdm_int.Config;
 
 /// `fw_audio_source_pdm_cfg_t`.
 pub const PdmCfg = extern struct {
@@ -117,7 +100,7 @@ comptime {
 }
 
 /// `ra8_pdm_data_callback_t`.
-pub const PdmDataCallback = *const fn (?*anyopaque, ?[*]const i32, u32) void;
+pub const PdmDataCallback = pdm_int.DataFn;
 
 pub const Hooks = struct {
     pdm_init: ?*const fn () u16 = null,
@@ -140,49 +123,35 @@ pub fn setHooks(next: Hooks) void {
 
 inline fn ra8_pdm_init() u16 {
     if (hooks.pdm_init) |cb| return cb();
-    const target = @import("pdm.zig").ra8_pdm_init;
-    return common.coerceRet(u16, target());
+    return @import("pdm.zig").ra8_pdm_init();
 }
 inline fn ra8_pdm_deinit() u16 {
     if (hooks.pdm_deinit) |cb| return cb();
-    const target = @import("pdm.zig").ra8_pdm_deinit;
-    return common.coerceRet(u16, target());
+    return @import("pdm.zig").ra8_pdm_deinit();
 }
 inline fn ra8_pdm_configure(_p0: u8, _p1: *const PdmChannelCfg) u16 {
     if (hooks.pdm_configure) |cb| return cb(_p0, _p1);
-    const target = @import("pdm.zig").ra8_pdm_configure;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+    return @import("pdm.zig").ra8_pdm_configure(_p0, _p1);
 }
 inline fn ra8_pdm_start(_p0: u8) u16 {
     if (hooks.pdm_start) |cb| return cb(_p0);
-    const target = @import("pdm.zig").ra8_pdm_start;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("pdm.zig").ra8_pdm_start(_p0);
 }
 inline fn ra8_pdm_read_enable(_p0: u8) u16 {
     if (hooks.pdm_read_enable) |cb| return cb(_p0);
-    const target = @import("pdm.zig").ra8_pdm_read_enable;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("pdm.zig").ra8_pdm_read_enable(_p0);
 }
 inline fn ra8_pdm_read(_p0: u8, _p1: [*]i32, _p2: u32, _p3: *u32) u16 {
     if (hooks.pdm_read) |cb| return cb(_p0, _p1, _p2, _p3);
-    const target = @import("pdm.zig").ra8_pdm_read;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+    return @import("pdm.zig").ra8_pdm_read(_p0, _p1, _p2, _p3);
 }
 inline fn ra8_pdm_stream_enable(_p0: u8, _p1: ?PdmDataCallback, _p2: ?*anyopaque, _p3: u8) u16 {
     if (hooks.pdm_stream_enable) |cb| return cb(_p0, _p1, _p2, _p3);
-    const target = @import("pdm.zig").ra8_pdm_stream_enable;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+    return @import("pdm.zig").ra8_pdm_stream_enable(_p0, _p1, _p2, _p3);
 }
 inline fn ra8_pdm_stop(_p0: u8) u16 {
     if (hooks.pdm_stop) |cb| return cb(_p0);
-    const target = @import("pdm.zig").ra8_pdm_stop;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("pdm.zig").ra8_pdm_stop(_p0);
 }
 inline fn ra8_time_ms() u32 {
     if (hooks.time_ms) |cb| return cb();
@@ -271,11 +240,11 @@ fn pdmCapture(
 
 /// FIFO span handler installed with the HAL. Runs in interrupt context and
 /// performs only bounded copies into the caller's assembly buffer.
-fn pdmStreamData(ctx: ?*anyopaque, samples: ?[*]const i32, count: u32) void {
+fn pdmStreamData(ctx: ?*anyopaque, samples: [*]const i32, count: u32) void {
     const context = ctx orelse return;
     const state = stateOf(context);
     if (!state.streaming) return;
-    const origin = samples orelse return;
+    const origin = samples;
     const assembly = state.stream_data orelse return;
     const publish = state.stream_callback orelse return;
     const destination: [*]i32 = @ptrCast(@alignCast(assembly));

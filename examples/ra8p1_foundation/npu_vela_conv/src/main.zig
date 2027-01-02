@@ -27,38 +27,30 @@ pub const pass_line = "npu_vela_conv: PASS\r\n";
 pub const fail_line = "npu_vela_conv: FAIL\r\n";
 
 /// Mirrors ra8_npu_job_t (libs/hal/ra8_hal/src/npu_abi.zig).
-pub const Job = extern struct {
-    cmd_stream: ?*const anyopaque = null,
-    cmd_stream_bytes: u32 = 0,
-    region_count: u8 = 0,
-    region_base: [region_slots]u64 = @splat(0),
-};
+pub const Job = hal.npu.NpuJob;
 
 /// Mirrors ra8_npu_arena_t (libs/hal/ra8_hal/src/npu_loader_abi.zig).
-pub const Arena = extern struct {
-    base: [*]u8,
-    bytes: u32,
-};
+pub const Arena = hal.npu.NpuArena;
 
 const ok: u16 = core.err.ok;
 const ra8_npu_event_irq: u16 = 0x067;
 const ra8_isr_prio_default: u8 = 8;
 
-const ra8_cgc_npuclk_init = hal.direct.ra8_cgc_npuclk_init;
+const ra8_cgc_npuclk_init = hal.cgc.npuclkInit;
 fn ra8_npu_arena_bytes(blob_ptr: *const anyopaque, blob_bytes: u32, out: *u32) u16 {
-    return hal.abi.ra8_npu_arena_bytes(blob_ptr, blob_bytes, out);
+    return hal.npu.arenaBytes(blob_ptr, blob_bytes, out);
 }
 fn ra8_npu_load(blob_ptr: *const anyopaque, blob_bytes: u32, arena: *const Arena, job: *Job) u16 {
-    return hal.abi.ra8_npu_load(blob_ptr, blob_bytes, arena, job);
+    return hal.npu.load(blob_ptr, blob_bytes, arena, job);
 }
 fn ra8_npu_irq_arm() u16 {
-    return hal.abi.ra8_npu_irq_arm();
+    return hal.npu.irqArm();
 }
 fn ra8_npu_irq_handler(ctx: ?*anyopaque) void {
-    hal.abi.ra8_npu_irq_handler(ctx);
+    hal.npu.irqHandler(ctx);
 }
 fn ra8_npu_wait_irq() u16 {
-    return hal.abi.ra8_npu_wait_irq();
+    return hal.npu.waitIrq();
 }
 
 const blob: [model.bytes.len]u8 align(16) = model.bytes;
@@ -90,9 +82,9 @@ fn load(job: *Job) bool {
 }
 
 fn execute(job: *const Job) bool {
-    if (hal.abi.ra8_npu_submit(job) != ok) return false;
+    if (hal.npu.submit(job) != ok) return false;
     if (ra8_npu_irq_arm() != ok) return false;
-    if (hal.abi.ra8_npu_run() != ok) return false;
+    if (hal.npu.run() != ok) return false;
     return ra8_npu_wait_irq() == ok;
 }
 
@@ -110,7 +102,7 @@ fn runModel() bool {
     const sckdivcr2 = hal.regs.system.ra8_sys_sckdivcr2().*;
     if (((sckdivcr2 >> 8) & 0xF) != 0x1) return false;
     if (hal.isr.init() != ok) return false;
-    if (hal.abi.ra8_npu_init() != ok) return false;
+    if (hal.npu.init() != ok) return false;
     if (hal.isr.register(ra8_npu_event_irq, @ptrCast(&ra8_npu_irq_handler), null, ra8_isr_prio_default, null) != ok) return false;
     hal.isr.enableGlobals();
     var job = Job{};
@@ -121,7 +113,7 @@ fn runModel() bool {
 }
 
 pub fn main() void {
-    if (hal.abi.ra8_cgc_init() != ok) park();
+    if (hal.cgc.init() != ok) park();
     if (board.console.init(baud) != ok) park();
     say(if (runModel()) pass_line else fail_line);
     park();

@@ -20,12 +20,12 @@ var scratch: [t_scratch_bytes]u8 align(16) = @splat(0);
 test "host empty request binds nothing" {
     var host: ra8_posix.Host = .{};
     const cfg: ra8_posix.HostCfg = .{};
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_open(&host, &cfg));
+    try std.testing.expectEqual(err.ok, ra8_posix.openHostRaw(&host, &cfg));
     try std.testing.expect(host.fs == null);
     try std.testing.expect(host.output == null);
     try std.testing.expect(host.diagnostic == null);
     try std.testing.expectEqual(@as(u32, 0), host.arena.size);
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_close(&host));
+    try std.testing.expectEqual(err.ok, ra8_posix.closeHostRaw(&host));
 }
 
 test "host binds the standard stream pair" {
@@ -33,11 +33,11 @@ test "host binds the standard stream pair" {
     const cfg: ra8_posix.HostCfg = .{
         .bind_streams = true,
     };
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_open(&host, &cfg));
+    try std.testing.expectEqual(err.ok, ra8_posix.openHostRaw(&host, &cfg));
     try std.testing.expect(host.output != null);
     try std.testing.expect(host.diagnostic != null);
     try std.testing.expect(host.fs == null);
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_close(&host));
+    try std.testing.expectEqual(err.ok, ra8_posix.closeHostRaw(&host));
     try std.testing.expect(host.output == null);
     try std.testing.expect(host.diagnostic == null);
     try std.testing.expectEqual(@as(usize, 0), std.os.linux.write(std.posix.STDERR_FILENO, "", 0));
@@ -49,14 +49,14 @@ test "host binds the caller scratch block" {
         .arena_base = &scratch,
         .arena_bytes = t_scratch_bytes,
     };
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_open(&host, &cfg));
+    try std.testing.expectEqual(err.ok, ra8_posix.openHostRaw(&host, &cfg));
     var remaining: u32 = 0;
     try std.testing.expectEqual(err.ok, arenaRemaining(&host.arena, &remaining));
     try std.testing.expectEqual(t_scratch_bytes, remaining);
     var block: ?*anyopaque = null;
     try std.testing.expectEqual(err.ok, fw_mem.arena.carve(&host.arena, 64, 8, &block).code());
     try std.testing.expect(block != null);
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_close(&host));
+    try std.testing.expectEqual(err.ok, ra8_posix.closeHostRaw(&host));
     try std.testing.expectEqual(@as(u32, 0), host.arena.size);
 }
 
@@ -66,9 +66,9 @@ test "host binds the root-confined filesystem" {
         .root_path = "/",
         .bind_filesystem = true,
     };
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_open(&host, &cfg));
+    try std.testing.expectEqual(err.ok, ra8_posix.openHostRaw(&host, &cfg));
     try std.testing.expect(host.fs != null);
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_close(&host));
+    try std.testing.expectEqual(err.ok, ra8_posix.closeHostRaw(&host));
     try std.testing.expect(host.fs == null);
 }
 
@@ -81,31 +81,31 @@ test "host composes filesystem, streams and scratch" {
         .bind_filesystem = true,
         .bind_streams = true,
     };
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_open(&host, &cfg));
+    try std.testing.expectEqual(err.ok, ra8_posix.openHostRaw(&host, &cfg));
     try std.testing.expect(host.fs != null);
     try std.testing.expect(host.output != null);
     try std.testing.expect(host.diagnostic != null);
     try std.testing.expectEqual(t_scratch_bytes, host.arena.size);
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_close(&host));
+    try std.testing.expectEqual(err.ok, ra8_posix.closeHostRaw(&host));
 }
 
 test "host refuses malformed requests" {
     var host: ra8_posix.Host = .{};
     const cfg: ra8_posix.HostCfg = .{};
-    try std.testing.expectEqual(err.null_ptr, ra8_posix.abi.ra8_host_open(null, &cfg));
-    try std.testing.expectEqual(err.null_ptr, ra8_posix.abi.ra8_host_open(&host, null));
-    try std.testing.expectEqual(err.null_ptr, ra8_posix.abi.ra8_host_close(null));
+    try std.testing.expectEqual(err.null_ptr, ra8_posix.openHostRaw(null, &cfg));
+    try std.testing.expectEqual(err.null_ptr, ra8_posix.openHostRaw(&host, null));
+    try std.testing.expectEqual(err.null_ptr, ra8_posix.closeHostRaw(null));
 
     const no_root: ra8_posix.HostCfg = .{
         .bind_filesystem = true,
     };
-    try std.testing.expectEqual(err.invalid_arg, ra8_posix.abi.ra8_host_open(&host, &no_root));
+    try std.testing.expectEqual(err.invalid_arg, ra8_posix.openHostRaw(&host, &no_root));
     try std.testing.expect(host.fs == null);
 
     const no_base: ra8_posix.HostCfg = .{
         .arena_bytes = t_scratch_bytes,
     };
-    try std.testing.expectEqual(err.invalid_arg, ra8_posix.abi.ra8_host_open(&host, &no_base));
+    try std.testing.expectEqual(err.invalid_arg, ra8_posix.openHostRaw(&host, &no_base));
     try std.testing.expectEqual(@as(u32, 0), host.arena.size);
 }
 
@@ -116,16 +116,16 @@ test "host unwinds an earlier binding on a later failure" {
         .arena_bytes = t_scratch_bytes,
         .bind_filesystem = true,
     };
-    try std.testing.expectEqual(err.invalid_arg, ra8_posix.abi.ra8_host_open(&host, &cfg));
+    try std.testing.expectEqual(err.invalid_arg, ra8_posix.openHostRaw(&host, &cfg));
     try std.testing.expect(host.fs == null);
 
     const good: ra8_posix.HostCfg = .{
         .root_path = "/",
         .bind_filesystem = true,
     };
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_open(&host, &good));
+    try std.testing.expectEqual(err.ok, ra8_posix.openHostRaw(&host, &good));
     try std.testing.expect(host.fs != null);
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_close(&host));
+    try std.testing.expectEqual(err.ok, ra8_posix.closeHostRaw(&host));
 }
 
 test "host guards duplicate open and repeated close" {
@@ -133,12 +133,12 @@ test "host guards duplicate open and repeated close" {
     const cfg: ra8_posix.HostCfg = .{
         .bind_streams = true,
     };
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_open(&host, &cfg));
-    try std.testing.expectEqual(err.exists, ra8_posix.abi.ra8_host_open(&host, &cfg));
+    try std.testing.expectEqual(err.ok, ra8_posix.openHostRaw(&host, &cfg));
+    try std.testing.expectEqual(err.exists, ra8_posix.openHostRaw(&host, &cfg));
     try std.testing.expect(host.output != null);
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_close(&host));
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_close(&host));
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_open(&host, &cfg));
+    try std.testing.expectEqual(err.ok, ra8_posix.closeHostRaw(&host));
+    try std.testing.expectEqual(err.ok, ra8_posix.closeHostRaw(&host));
+    try std.testing.expectEqual(err.ok, ra8_posix.openHostRaw(&host, &cfg));
     try std.testing.expect(host.output != null);
-    try std.testing.expectEqual(err.ok, ra8_posix.abi.ra8_host_close(&host));
+    try std.testing.expectEqual(err.ok, ra8_posix.closeHostRaw(&host));
 }

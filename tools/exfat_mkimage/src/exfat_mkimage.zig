@@ -248,9 +248,9 @@ fn populate(io: std.Io, mount: *fw_fs.Mount) err.Err {
     }
     for (entries) |entry| {
         const rc = if (entry.is_dir)
-            fw_fs.abi.ra8_fs_mkdir(mount, entry.path.ptr)
+            fw_fs.mkdir(mount, entry.path)
         else
-            fw_fs.abi.ra8_fs_write_file(mount, entry.path.ptr, &payload, mk_payload);
+            fw_fs.writeFile(mount, entry.path, payload[0..mk_payload]);
         if (rc != err.ok) {
             logText(io, stderr, "exfat_mkimage: cannot create ");
             logText(io, stderr, entry.meaning);
@@ -296,10 +296,10 @@ pub fn main(init: std.process.Init) !u8 {
         .label = "RA8IMAGE",
     };
     var mount: ?*fw_fs.Mount = null;
-    var rc = fw_fs.abi.ra8_fs_format(&backend, &options);
-    if (rc == err.ok) rc = fw_fs.abi.ra8_fs_mount(&backend, &mount);
+    var rc = fw_fs.format(&backend, &options);
+    if (rc == err.ok) rc = fw_fs.mount(&backend, &mount);
     if (rc == err.ok) rc = populate(io, mount.?);
-    if (mount != null and fw_fs.abi.ra8_fs_unmount(mount.?) != err.ok) rc = err.fail;
+    if (mount != null and fw_fs.unmount(mount.?) != err.ok) rc = err.fail;
 
     var ok = (rc == err.ok) and !disk.io_failed;
     if (ok) {

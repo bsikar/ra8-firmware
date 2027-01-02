@@ -94,13 +94,13 @@ fn convert(uyvy: [*]const u8) void {
 }
 
 fn cleanOutputs() u16 {
-    const e0 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_0, cam_rgb_frame_bytes);
+    const e0 = hal.system.cache.dcacheCleanByAddr(&g_cam_rgb_0, cam_rgb_frame_bytes);
     if (e0 != core.err.ok) return e0;
-    const e90 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_90, cam_rgb_frame_bytes);
+    const e90 = hal.system.cache.dcacheCleanByAddr(&g_cam_rgb_90, cam_rgb_frame_bytes);
     if (e90 != core.err.ok) return e90;
-    const e180 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_180, cam_rgb_frame_bytes);
+    const e180 = hal.system.cache.dcacheCleanByAddr(&g_cam_rgb_180, cam_rgb_frame_bytes);
     if (e180 != core.err.ok) return e180;
-    return hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_270, cam_rgb_frame_bytes);
+    return hal.system.cache.dcacheCleanByAddr(&g_cam_rgb_270, cam_rgb_frame_bytes);
 }
 
 pub fn cam_image_generate(uyvy_opt: ?[*]const u8, source_bytes: u32) u16 {

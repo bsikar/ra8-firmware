@@ -163,11 +163,11 @@ fn runUac2SelfTest(out_crc: *u32) u16 {
     const declared_len = std.mem.readInt(u16, uac2_config_desc[2..4], .little);
     if (declared_len != uac2_config_desc.len) return 0x501;
 
-    var rc = hal.abi.ra8_usb_paud_init(hal.usb.speed_hs);
+    var rc = hal.usb.paudInit(hal.usb.speed_hs);
     if (rc != ok) return rc;
-    defer _ = hal.abi.ra8_usb_paud_close();
+    defer _ = hal.usb.paudClose();
 
-    rc = hal.abi.ra8_usb_paud_set_descriptors(&uac2_config_desc, uac2_config_desc.len);
+    rc = hal.usb.paudSetDescriptors(&uac2_config_desc, uac2_config_desc.len);
     if (rc != ok) return rc;
 
     const want_fmt = PaudFormat{
@@ -175,25 +175,25 @@ fn runUac2SelfTest(out_crc: *u32) u16 {
         .channels = audio_channels,
         .bytes_per_sample = bytes_per_sample,
     };
-    rc = hal.abi.ra8_usb_paud_set_format(want_fmt);
+    rc = hal.usb.paudSetFormat(want_fmt);
     if (rc != ok) return rc;
 
     var got_fmt = PaudFormat{ .sample_rate_hz = 0, .channels = 0, .bytes_per_sample = 0 };
-    rc = hal.abi.ra8_usb_paud_get_format(&got_fmt);
+    rc = hal.usb.paudGetFormat(&got_fmt);
     if (rc != ok) return rc;
     if (got_fmt.sample_rate_hz != sample_rate_hz or got_fmt.channels != audio_channels or got_fmt.bytes_per_sample != bytes_per_sample) {
         return 0x501;
     }
 
-    rc = hal.abi.ra8_usb_paud_set_volume(default_vol_q8_8);
+    rc = hal.usb.paudSetVolume(default_vol_q8_8);
     if (rc != ok) return rc;
     var got_vol: i16 = 0;
-    rc = hal.abi.ra8_usb_paud_get_volume(&got_vol);
+    rc = hal.usb.paudGetVolume(&got_vol);
     if (rc != ok) return rc;
     if (got_vol != default_vol_q8_8) return 0x501;
 
     setup_hits = 0;
-    rc = hal.abi.ra8_usb_paud_attach_setup_handler(&uac2SetupHandler, null);
+    rc = hal.usb.paudAttachSetupHandler(&uac2SetupHandler, null);
     if (rc != ok) return rc;
 
     // UAC2 Clock Source GET CUR (0xA1, 0x01, CS_SAM_FREQ_CONTROL=0x0100, Entity=0x10)
@@ -204,7 +204,7 @@ fn runUac2SelfTest(out_crc: *u32) u16 {
         .w_index = 0x1000,
         .w_length = 4,
     };
-    rc = hal.abi.ra8_usb_paud_handle_setup(&get_rate);
+    rc = hal.usb.paudHandleSetup(&get_rate);
     if (rc != ok) return rc;
 
     // UAC2 Feature Unit SET CUR Volume (0x21, 0x01, FU_VOLUME_CONTROL=0x0200, Entity=0x02)
@@ -215,7 +215,7 @@ fn runUac2SelfTest(out_crc: *u32) u16 {
         .w_index = 0x0200,
         .w_length = 2,
     };
-    rc = hal.abi.ra8_usb_paud_handle_setup(&set_vol);
+    rc = hal.usb.paudHandleSetup(&set_vol);
     if (rc != ok) return rc;
     if (setup_hits != 2) return 0x501;
 

@@ -126,7 +126,7 @@ test "fw_fs label cov: scans walk into the second root sector" {
         name_buf[s.len] = 0;
         try std.testing.expectEqual(
             c.ok,
-            c.ra8_fs_write_file(mount, name_buf[0..s.len :0].ptr, &body, body.len),
+            c.ra8_fs_write_file(mount, name_buf[0..s.len], &body, body.len),
         );
     }
 

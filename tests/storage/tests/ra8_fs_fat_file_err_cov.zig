@@ -10,7 +10,7 @@ test "ra8_fs_fat_file cov: root directory full returns no_mem" {
     defer _ = c.ra8_fs_unmount(h);
 
     var tmp: ?*c.Ra8FsFile = null;
-    const names = [_][*:0]const u8{
+    const names = [_][]const u8{
         "F00.TXT", "F01.TXT", "F02.TXT", "F03.TXT",
         "F04.TXT", "F05.TXT", "F06.TXT", "F07.TXT",
         "F08.TXT", "F09.TXT", "F10.TXT", "F11.TXT",
@@ -31,7 +31,7 @@ test "ra8_fs_fat_file cov: create new file with full slot table" {
     defer _ = c.ra8_fs_unmount(h);
 
     var tmp: ?*c.Ra8FsFile = null;
-    for ([_][*:0]const u8{ "PA.TXT", "PB.TXT", "PC.TXT", "PD.TXT" }) |name| {
+    for ([_][]const u8{ "PA.TXT", "PB.TXT", "PC.TXT", "PD.TXT" }) |name| {
         try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name, c.ra8_fs_mode_write, &tmp));
         try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(tmp));
     }

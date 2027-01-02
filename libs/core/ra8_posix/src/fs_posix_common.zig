@@ -29,7 +29,7 @@ pub fn isLnk(mode: u32) bool {
     return (mode & std.posix.S.IFMT) == std.posix.S.IFLNK;
 }
 
-pub fn mapErrno(value: c_int) t.Ra8Err {
+pub fn mapErrno(value: i32) t.Ra8Err {
     const E = std.posix.E;
     if (value == 0) return t.ra8_ok;
     if (value == @backingInt(E.NOENT) or value == @backingInt(E.NOTDIR)) return t.ra8_err_not_found;
@@ -58,14 +58,14 @@ pub fn mapErrno(value: c_int) t.Ra8Err {
     return t.ra8_fail;
 }
 
-pub const CloseHook = *const fn (fd: c_int) c_int;
+pub const CloseHook = *const fn (fd: i32) i32;
 var s_close_hook: ?CloseHook = null;
 
 pub fn setCloseHook(hook: ?CloseHook) void {
     s_close_hook = hook;
 }
 
-pub fn closeFd(fd: *c_int) t.Ra8Err {
+pub fn closeFd(fd: *i32) t.Ra8Err {
     const value = fd.*;
     fd.* = -1;
     if (value < 0) return t.ra8_err_invalid_state;
@@ -74,19 +74,19 @@ pub fn closeFd(fd: *c_int) t.Ra8Err {
     return t.ra8_ok;
 }
 
-pub fn closeFdPreserve(fd: *c_int, primary: t.Ra8Err) t.Ra8Err {
+pub fn closeFdPreserve(fd: *i32, primary: t.Ra8Err) t.Ra8Err {
     const cleanup = closeFd(fd);
     return if (primary != t.ra8_ok) primary else cleanup;
 }
 
 pub fn rootAliasClassify(
-    component: [*:0]const u8,
+    component: []const u8,
     target: [*]const u8,
     target_bytes: usize,
     out_alias: *t.PosixRootAlias,
 ) t.Ra8Err {
     out_alias.* = t.posix_root_alias_none;
-    const comp = std.mem.span(component);
+    const comp = component;
     var expected: ?[]const u8 = null;
     var classified: t.PosixRootAlias = t.posix_root_alias_none;
     if (std.mem.eql(u8, comp, "tmp")) {
@@ -106,8 +106,8 @@ pub fn rootAliasClassify(
 }
 
 pub fn rootAliasVerify(
-    parent_fd: c_int,
-    component: [*:0]const u8,
+    parent_fd: i32,
+    component: []const u8,
     out_alias: *t.PosixRootAlias,
 ) t.Ra8Err {
     var parent_meta: sys.StatMeta = .{};
@@ -126,7 +126,7 @@ pub fn rootAliasVerify(
     return rootAliasClassify(component, &target, @intCast(target_bytes), out_alias);
 }
 
-pub fn rootAliasOpen(root_fd: c_int, alias: t.PosixRootAlias, out_fd: *c_int) t.Ra8Err {
+pub fn rootAliasOpen(root_fd: i32, alias: t.PosixRootAlias, out_fd: *i32) t.Ra8Err {
     out_fd.* = -1;
     const leaf: [*:0]const u8 = switch (alias) {
         t.posix_root_alias_tmp => "tmp",
@@ -166,15 +166,20 @@ pub fn setTestDirectoryReader(
 }
 
 fn directoryReadNative(
-    fd: c_int,
+    fd: i32,
     buffer: [*]u8,
     capacity: u32,
-    out_errno: *c_int,
+    out_errno: *i32,
 ) i64 {
     if (comptime builtin.os.tag == .linux) {
-        const res = sys.syscall(@as(c_long, @backingInt(std.posix.SYS.getdents64)), fd, buffer, @as(usize, capacity));
-        out_errno.* = if (res < 0) std.posix.system._errno().* else 0;
-        return @as(i64, res);
+        const res = std.os.linux.getdents64(fd, buffer, capacity);
+        const e = std.os.linux.errno(res);
+        if (e != .SUCCESS) {
+            out_errno.* = @intCast(@backingInt(e));
+            return -1;
+        }
+        out_errno.* = 0;
+        return @intCast(res);
     } else if (comptime builtin.os.tag.isDarwin()) {
         var position: i64 = 0;
         const res = sys.__getdirentries64(fd, buffer, @as(usize, capacity), &position);
@@ -186,7 +191,7 @@ fn directoryReadNative(
     }
 }
 
-fn directoryReadOnce(fd: c_int, buffer: [*]u8, capacity: u32, out_errno: *c_int) i64 {
+fn directoryReadOnce(fd: i32, buffer: [*]u8, capacity: u32, out_errno: *i32) i64 {
     if (comptime build_options.posix_test) {
         if (TestReaderState.reader) |rdr| {
             return rdr(TestReaderState.ctx, fd, buffer, capacity, out_errno);
@@ -195,10 +200,10 @@ fn directoryReadOnce(fd: c_int, buffer: [*]u8, capacity: u32, out_errno: *c_int)
     return directoryReadNative(fd, buffer, capacity, out_errno);
 }
 
-fn directoryFill(fd: c_int, buffer: [*]u8, capacity: u32, out_bytes: *u32) t.Ra8Err {
+fn directoryFill(fd: i32, buffer: [*]u8, capacity: u32, out_bytes: *u32) t.Ra8Err {
     var attempt: u16 = 0;
     while (attempt < t.posix_directory_read_retries) : (attempt += 1) {
-        var read_errno: c_int = 0;
+        var read_errno: i32 = 0;
         const result = directoryReadOnce(fd, buffer, capacity, &read_errno);
         if (result >= 0) {
             if (@as(u64, @intCast(result)) > capacity) return t.ra8_err_invalid_state;
@@ -228,7 +233,7 @@ fn directoryDecode(
         if (term == 0) return t.ra8_err_invalid_state;
         if (term >= t.posix_component_cap) return t.ra8_err_invalid_size;
         out.* = .{
-            .name = @ptrCast(name_slice.ptr),
+            .name = name_slice[0..term],
             .name_bytes = @intCast(term),
             .record_bytes = record_bytes,
         };
@@ -247,7 +252,7 @@ fn directoryDecode(
         if (name_slice[name_bytes] != 0) return t.ra8_err_invalid_state;
         if (std.mem.indexOfScalar(u8, name_slice[0..name_bytes], 0) != null) return t.ra8_err_invalid_state;
         out.* = .{
-            .name = @ptrCast(name_slice.ptr),
+            .name = name_slice[0..name_bytes],
             .name_bytes = name_bytes,
             .record_bytes = record_bytes,
         };
@@ -258,7 +263,7 @@ fn directoryDecode(
 }
 
 pub fn directoryNext(
-    fd: c_int,
+    fd: i32,
     reader_opt: ?*t.PosixDirectoryReader,
     out_opt: ?*t.PosixDirectoryRecord,
     out_end_opt: ?*bool,
@@ -294,7 +299,7 @@ pub fn directoryNext(
     return t.ra8_ok;
 }
 
-pub fn timestamp(seconds: std.posix.system.time_t, nanoseconds: c_long) t.FsTimestamp {
+pub fn timestamp(seconds: std.posix.system.time_t, nanoseconds: i64) t.FsTimestamp {
     var portable: t.FsTimestamp = .{};
     var utc: sys.Tm = .{};
     if (nanoseconds < 0 or nanoseconds > t.posix_nanosecond_max) return portable;
@@ -315,13 +320,11 @@ pub fn timestamp(seconds: std.posix.system.time_t, nanoseconds: c_long) t.FsTime
     return portable;
 }
 
-pub fn copyPath(out: [*]u8, path: [*]const u8) t.Ra8Err {
-    var i: u16 = 0;
-    while (i < t.fw_fs_path_cap) : (i += 1) {
-        out[i] = path[i];
-        if (path[i] == 0) return t.ra8_ok;
-    }
-    return t.ra8_err_invalid_size;
+pub fn copyPath(out: [*]u8, path: []const u8) t.Ra8Err {
+    if (path.len >= t.fw_fs_path_cap) return t.ra8_err_invalid_size;
+    @memcpy(out[0..path.len], path);
+    out[path.len] = 0;
+    return t.ra8_ok;
 }
 
 pub fn stagePath(destination: [*]const u8, id: u32, out: [*]u8) t.Ra8Err {
@@ -428,14 +431,14 @@ test "directoryDecode parses valid linux getdents64 records and rejects malforme
 test "Zig gmtime_r matches UTC calendar fields across epoch, leap, and negative dates" {
     const Case = struct {
         sec: i64,
-        year: c_int,
-        mon: c_int,
-        mday: c_int,
-        hour: c_int,
-        min: c_int,
-        tsec: c_int,
-        wday: c_int,
-        yday: c_int,
+        year: i32,
+        mon: i32,
+        mday: i32,
+        hour: i32,
+        min: i32,
+        tsec: i32,
+        wday: i32,
+        yday: i32,
     };
     const cases = [_]Case{
         // 1970-01-01 00:00:00 Thu
@@ -472,9 +475,9 @@ test "Zig gmtime_r matches UTC calendar fields across epoch, leap, and negative 
         try std.testing.expectEqual(c.tsec, out.tm_sec);
         try std.testing.expectEqual(c.wday, out.tm_wday);
         try std.testing.expectEqual(c.yday, out.tm_yday);
-        try std.testing.expectEqual(@as(c_int, 0), out.tm_isdst);
-        try std.testing.expectEqual(@as(c_long, 0), out.tm_gmtoff);
-        try std.testing.expectEqual(@as(?[*:0]const u8, null), out.tm_zone);
+        try std.testing.expectEqual(@as(i32, 0), out.tm_isdst);
+        try std.testing.expectEqual(@as(i64, 0), out.tm_gmtoff);
+        try std.testing.expectEqual(@as(?[]const u8, null), out.tm_zone);
     }
 
     if (@bitSizeOf(std.posix.system.time_t) >= 64) {

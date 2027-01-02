@@ -64,7 +64,6 @@ pub fn add(
     b: *std.Build,
     eil_step: *std.Build.Step,
     globals: build_type.Globals,
-    toolchain: cross_image.lld_toolchain.Toolchain,
     opt_override: cross_image.lld_toolchain.OptOverride,
     opts: Options,
 ) void {
@@ -153,7 +152,7 @@ pub fn add(
             )).step);
             return;
         }
-        cross_image.addCrossBuildSelected(b, &run_eil.step, globals, selected.items, toolchain, opt_override);
+        cross_image.addCrossBuildSelected(b, &run_eil.step, globals, selected.items, opt_override);
     }
 
     // 4. Build tools/eil_harness on demand only when no prebuilt ra8_eil exists.

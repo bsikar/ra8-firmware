@@ -22,17 +22,17 @@ pub const pal = @import("ra8_display_pal.zig");
 const tag = "ra8_display_pal_lcd";
 
 const fw_core = @import("fw_core");
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const ra8_log_emit_error = fw_core.log.emitError;
 const ra8_delay_ms = fw_core.time.delayMs;
 fn ra8_glcdc_init(cfg: *const GlcdcConfig) u16 {
-    return hal_abi.ra8_glcdc_init(cfg);
+    return hal_abi.glcdc.init(@ptrCast(cfg));
 }
-const ra8_glcdc_set_background_color = hal_abi.ra8_glcdc_set_background_color;
-const ra8_glcdc_start = hal_abi.ra8_glcdc_start;
-const ra8_glcdc_layer1_show = hal_abi.ra8_glcdc_layer1_show;
-const ra8_glcdc_deinit = hal_abi.ra8_glcdc_deinit;
-const ra8_cache_dcache_clean_by_addr = hal_abi.ra8_cache_dcache_clean_by_addr;
+const ra8_glcdc_set_background_color = hal_abi.glcdc.setBackgroundColor;
+const ra8_glcdc_start = hal_abi.glcdc.start;
+const ra8_glcdc_layer1_show = hal_abi.glcdc.layer1Show;
+const ra8_glcdc_deinit = hal_abi.glcdc.deinit;
+const ra8_cache_dcache_clean_by_addr = hal_abi.sys.cache.ra8_cache_dcache_clean_by_addr;
 
 /// Parallel-RGB888 bus format code (independent of the RGB565 framebuffer format).
 pub const board_glcdc_fmt_rgb888: u8 = 0;
@@ -471,12 +471,12 @@ const lcd_abi_tests = struct {
         test_fw_core.log.on_error = mockLogEmitError;
         test_fw_core.log.on_info = mockLogEmitInfo;
         test_fw_core.time.on_delay_ms = mockDelayMs;
-        test_ra8_hal.abi.on_glcdc_init = mockGlcdcInit;
-        test_ra8_hal.abi.on_glcdc_set_background_color = mockGlcdcSetBackgroundColor;
-        test_ra8_hal.abi.on_glcdc_start = mockGlcdcStart;
-        test_ra8_hal.abi.on_glcdc_layer1_show = mockGlcdcLayer1Show;
-        test_ra8_hal.abi.on_glcdc_deinit = mockGlcdcDeinit;
-        test_ra8_hal.abi.on_cache_dcache_clean_by_addr = mockCacheDcacheCleanByAddr;
+        test_ra8_hal.glcdc.on_init = mockGlcdcInit;
+        test_ra8_hal.glcdc.on_set_background_color = mockGlcdcSetBackgroundColor;
+        test_ra8_hal.glcdc.on_start = mockGlcdcStart;
+        test_ra8_hal.glcdc.on_layer1_show = mockGlcdcLayer1Show;
+        test_ra8_hal.glcdc.on_deinit = mockGlcdcDeinit;
+        test_ra8_hal.sys.cache.on_dcache_clean_by_addr = mockCacheDcacheCleanByAddr;
     }
 
     test "lcdFlush and lcdClear propagate ra8_cache_dcache_clean_by_addr failures" {

@@ -212,7 +212,7 @@ test "ra8_fs_check FAT32 walks a multi-cluster root directory" {
     for (0..@as(usize, chk_util.chk_many)) |i| {
         var name_buf: [chk_util.chk_name_cap]u8 = undefined;
         const name = try std.fmt.bufPrint(&name_buf, "F{d}.BIN\x00", .{i});
-        try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, @ptrCast(name.ptr), &payload, @intCast(chk_util.chk_small)));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, name, &payload, @intCast(chk_util.chk_small)));
     }
     var r: c.Ra8FsCheckReport = .{};
     try std.testing.expectEqual(c.ok, chk_util.chkRun(h, &r));

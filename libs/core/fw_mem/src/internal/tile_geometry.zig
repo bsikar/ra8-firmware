@@ -10,7 +10,7 @@
 const std = @import("std");
 
 /// An inclusive rectangle of tile coordinates.
-pub const Rect = extern struct {
+pub const Rect = struct {
     tx0: u16 = 0,
     ty0: u16 = 0,
     tx1: u16 = 0,
@@ -31,7 +31,7 @@ pub const PanDir = enum(u8) {
 
 /// What is visible, where it heads, how much of it
 /// may be warmed.
-pub const PrefetchReq = extern struct {
+pub const PrefetchReq = struct {
     image_id: u32 = 0,
     view: Rect = .{},
     tile_cols: u16 = 0,

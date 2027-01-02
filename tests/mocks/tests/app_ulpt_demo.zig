@@ -16,28 +16,28 @@ const test_ulpt_app_bad: u8 = 8;
 
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_ulpt_init();
+    _ = hal.ulpt.init();
 }
 
 // MC/DC: Decision `ra8_ulpt_start != ok` (golden vector).
 test "ulpt_demo: arm + status + stop + re-arm" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_start(test_ulpt_app_channel, test_ulpt_app_period));
+    try std.testing.expectEqual(err.ok, hal.ulpt.start(test_ulpt_app_channel, test_ulpt_app_period));
     var status: u8 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_get_status(test_ulpt_app_channel, &status));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_stop(test_ulpt_app_channel));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_start(test_ulpt_app_channel, test_ulpt_app_period_2));
+    try std.testing.expectEqual(err.ok, hal.ulpt.getStatus(test_ulpt_app_channel, &status));
+    try std.testing.expectEqual(err.ok, hal.ulpt.stop(test_ulpt_app_channel));
+    try std.testing.expectEqual(err.ok, hal.ulpt.start(test_ulpt_app_channel, test_ulpt_app_period_2));
 }
 
 // MC/DC: Decision `channel < ra8_ulpt_max_channel` (out-of-range vector).
 test "ulpt_demo: bad channel rejected" {
     resetWorld();
-    try std.testing.expect(hal.abi.ra8_ulpt_start(test_ulpt_app_bad, 0) != err.ok);
+    try std.testing.expect(hal.ulpt.start(test_ulpt_app_bad, 0) != err.ok);
 }
 
 // MC/DC: Decision `out_mask == nullptr` (NULL vector).
 test "ulpt_demo: status NULL rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_start(test_ulpt_app_channel, test_ulpt_app_period));
-    try std.testing.expect(hal.abi.ra8_ulpt_get_status(test_ulpt_app_channel, null) != err.ok);
+    try std.testing.expectEqual(err.ok, hal.ulpt.start(test_ulpt_app_channel, test_ulpt_app_period));
+    try std.testing.expect(hal.ulpt.getStatus(test_ulpt_app_channel, null) != err.ok);
 }

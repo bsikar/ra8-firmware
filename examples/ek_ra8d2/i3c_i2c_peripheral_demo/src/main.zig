@@ -20,15 +20,12 @@ const ra8_i3c_peripheral_status_tx_empty: u8 = 0x04;
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 
-const I3cPeripheralCfg = extern struct {
-    peripheral_addr_7b: u8 = 0,
-    general_call: u8 = 0,
-};
+const I3cPeripheralCfg = hal.i3c_i2c.PeripheralCfg;
 
-const ra8_i3c_peripheral_open = hal.direct.ra8_i3c_peripheral_open;
-const ra8_i3c_peripheral_status = hal.direct.ra8_i3c_peripheral_status;
-const ra8_i3c_peripheral_receive = hal.direct.ra8_i3c_peripheral_receive;
-const ra8_i3c_peripheral_send = hal.direct.ra8_i3c_peripheral_send;
+const ra8_i3c_peripheral_open = hal.i3c.peripheralOpen;
+const ra8_i3c_peripheral_status = hal.i3c.peripheralStatus;
+const ra8_i3c_peripheral_receive = hal.i3c.peripheralReceive;
+const ra8_i3c_peripheral_send = hal.i3c.peripheralSend;
 pub export var g_i3c_peripheral_poll: u32 = 0;
 pub export var g_i3c_peripheral_err: u32 = 0;
 

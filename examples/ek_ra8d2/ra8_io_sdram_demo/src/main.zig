@@ -2,6 +2,7 @@ const rt = @import("example_helpers").ra8_io_roundtrip;
 const if_api = @import("fw_if_api");
 const hal = @import("ra8_hal");
 const io = @import("ra8_io");
+const fs = @import("fw_fs");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 
@@ -26,19 +27,19 @@ const FwClockModule = extern struct { kind: u8, index: u8 };
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const Ra8SciCfg = extern struct { baud: u32, data_bits: u8, parity: u8, stop_bits: u8, pclk_hz: u32 };
-const Ra8IoBlockdev = extern struct { bytes: [8]u8 = @splat(0), _align: [0]u32 = .{} };
-const Ra8IoBlockdevRamState = extern struct { bytes: [12]u8 = @splat(0), _align: [0]u32 = .{} };
-const Ra8FsBackend = extern struct { bytes: [20]u8 = @splat(0), _align: [0]u32 = .{} };
-const Ra8IoStream = extern struct { bytes: [8]u8 = @splat(0), _align: [0]u32 = .{} };
-const Ra8IoStreamUartState = extern struct { bytes: [1]u8 = @splat(0) };
+const Ra8IoBlockdev = io.Blockdev;
+const Ra8IoBlockdevRamState = io.BlockdevRamState;
+const Ra8FsBackend = fs.Backend;
+const Ra8IoStream = io.Stream;
+const Ra8IoStreamUartState = io.StreamUartState;
 
 const ra8_log_init = core.log.init;
 const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u32 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_pfs_route_peripheral = hal.gpio.pfsRoutePeripheral;
+const ra8_sci_flush = hal.sci.flush;
 
 const tag: [:0]const u8 = "ra8_io_sdram_demo";
 const params = rt.RoundtripParams{
@@ -61,7 +62,7 @@ var uart = Ra8IoStream{};
 var ust = Ra8IoStreamUartState{};
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), msg.ptr);
+    _ = io.stream.puts(&uart, msg);
 }
 
 fn setupOrHalt() void {
@@ -83,13 +84,13 @@ fn setupOrHalt() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (hal.abi.ra8_sci_init(demo_uart_chan, @ptrCast(@alignCast(&scfg))) != ok) {
+    if (hal.sci.init(demo_uart_chan, @ptrCast(@alignCast(&scfg))) != ok) {
         while (true) {}
     }
 }
 
-fn demoRun(out_mount: *?*anyopaque) u32 {
-    var e = rt.check(io.abi.ra8_io_blockdev_sdram_init(@ptrCast(@alignCast(&bd_state)), &bstate, demo_disk_blocks), tag, "sdram blockdev init");
+fn demoRun(out_mount: *?*fs.Mount) u32 {
+    var e = rt.check(io.blockdev_sdram.init(&bd_state, &bstate, demo_disk_blocks), tag, "sdram blockdev init");
     if (e != ok) return e;
     e = rt.check(rt.roundtripMount(&bd_state, &params, &be, out_mount), tag, "mount");
     if (e != ok) return e;
@@ -99,11 +100,11 @@ fn demoRun(out_mount: *?*anyopaque) u32 {
 pub fn main() void {
     ra8_log_init();
     setupOrHalt();
-    _ = io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(&uart)), @ptrCast(@alignCast(&ust)), demo_uart_chan);
-    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
+    _ = io.stream_uart.init(&uart, &ust, demo_uart_chan);
+    _ = io.log.attach(&uart);
     demoPrint("ra8_io_sdram_demo: boot\r\n");
 
-    var mnt: ?*anyopaque = null;
+    var mnt: ?*fs.Mount = null;
     if (demoRun(&mnt) == ok) {
         demoPrint("ra8_io_sdram_demo: wrote/read 128 bytes dr:/HELLO.TXT PASS\r\n");
         if (rt.roundtripSubdirFile(&params) == ok) {

@@ -73,7 +73,6 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = logic })).step);
         if (comptime std.mem.eql(u8, unit.name, "dfu_decrypt")) {
             const abi_tests = b.addTest(.{ .root_module = abi });
-            abi_tests.root_module.linkLibrary(core_dep.artifact("fw_core"));
             test_step.dependOn(&b.addRunArtifact(abi_tests).step);
         }
     }

@@ -67,7 +67,7 @@ test "xspi_bounds lba + count > block_count" {
 
 test "xspi_read_chunked HAL error propagation" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_xspi_init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ospi.init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
     var bd: ra8_io.blockdev.Device = .{};
     var state: ra8_io.blockdev_xspi.State = undefined;
     try fixtureInitValid(&bd, &state);
@@ -104,7 +104,7 @@ test "xspi_write bounds overflow" {
 
 test "xspi_write HAL error propagation via write_one_sector" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_xspi_init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ospi.init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
     var bd: ra8_io.blockdev.Device = .{};
     var state: ra8_io.blockdev_xspi.State = undefined;
     try fixtureInitValid(&bd, &state);
@@ -117,7 +117,7 @@ test "xspi_write HAL error propagation via write_one_sector" {
 
 test "write_one_sector erase-leg error propagation" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_xspi_init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ospi.init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
     var bd: ra8_io.blockdev.Device = .{};
     var state: ra8_io.blockdev_xspi.State = undefined;
     try fixtureInitValid(&bd, &state);
@@ -130,7 +130,7 @@ test "write_one_sector erase-leg error propagation" {
 
 test "xspi_program_chunked program-leg error propagation" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_xspi_init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ospi.init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
     var bd: ra8_io.blockdev.Device = .{};
     var state: ra8_io.blockdev_xspi.State = undefined;
     try fixtureInitValid(&bd, &state);
@@ -187,7 +187,7 @@ test "xspi_erase bounds overflow" {
 
 test "xspi_erase HAL erase-sector failure propagation" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_xspi_init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ospi.init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
     var bd: ra8_io.blockdev.Device = .{};
     var state: ra8_io.blockdev_xspi.State = undefined;
     try fixtureInitValid(&bd, &state);

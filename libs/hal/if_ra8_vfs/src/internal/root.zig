@@ -5,6 +5,9 @@
 //! call that leaves this library.
 
 const std = @import("std");
+const fw_if_api = @import("fw_if_api");
+const fw_fs = @import("fw_fs");
+const ra8_io = @import("ra8_io");
 
 // ra8_err values used by this adapter, verbatim from ra8_err.
 
@@ -95,148 +98,37 @@ pub const cap_created_time: u32 = 1 << 16;
 pub const cap_modified_time: u32 = 1 << 17;
 pub const cap_accessed_time: u32 = 1 << 18;
 
-// Portable value types (fw_if_fs_types) mirrored for layout.
+// Portable value types aliased directly from `fw_if_api`, `fw_fs`, and `ra8_io`.
 
-/// ABI type `Datetime`.
-pub const Datetime = extern struct {
-    nanosecond: u32 = 0,
-    year: u16 = 0,
-    utc_offset_min: i16 = 0,
-    month: u8 = 0,
-    day: u8 = 0,
-    hour: u8 = 0,
-    minute: u8 = 0,
-    second: u8 = 0,
-};
+pub const Datetime = fw_if_api.fs.core.Datetime;
+pub const Timestamp = fw_if_api.fs.core.Timestamp;
+pub const Stat = fw_if_api.fs.core.Stat;
+pub const Dirent = fw_if_api.fs.core.Dirent;
+pub const DirentValue = fw_if_api.fs.core.DirentValue;
+pub const Space = fw_if_api.fs.core.Space;
+pub const Caps = fw_if_api.fs.core.Caps;
 
-/// ABI type `Timestamp`.
-pub const Timestamp = extern struct {
-    value: Datetime = .{},
-    valid: bool = false,
-    utc_offset_valid: bool = false,
-};
-
-/// fw_fs_stat. `kind` is the C member named `type`.
-pub const Stat = extern struct {
-    size_bytes: u64 = 0,
-    created: Timestamp = .{},
-    modified: Timestamp = .{},
-    accessed: Timestamp = .{},
-    kind: u8 = node_none,
-    exists: bool = false,
-};
-
-/// fw_fs_dirent, valid only for one callback invocation.
-pub const Dirent = extern struct {
-    name: ?[*:0]const u8 = null,
-    size_bytes: u64 = 0,
-    name_bytes: u16 = 0,
-    kind: u8 = node_none,
-};
-
-/// fw_fs_dirent_value, the stable caller-owned copy.
-pub const DirentValue = extern struct {
-    name: [fw_path_cap]u8 = @splat(0),
-    size_bytes: u64 = 0,
-    name_bytes: u16 = 0,
-    kind: u8 = 0,
-};
-
-/// ABI type `Space`.
-pub const Space = extern struct {
-    total_bytes: u64 = 0,
-    free_bytes: u64 = 0,
-    used_bytes: u64 = 0,
-};
-
-/// ABI type `Caps`.
-pub const Caps = extern struct {
-    max_file_bytes: u64 = 0,
-    flags: u32 = 0,
-    file_workspace_bytes: u32 = 0,
-    directory_workspace_bytes: u32 = 0,
-    transaction_workspace_bytes: u32 = 0,
-    path_max_bytes: u16 = 0,
-    name_max_bytes: u16 = 0,
-    max_open_files: u16 = 0,
-    max_open_directories: u16 = 0,
-    file_workspace_align: u8 = 0,
-    directory_workspace_align: u8 = 0,
-    transaction_workspace_align: u8 = 0,
-};
-
-// Native value types (ra8_fs_types / ra8_io_vfs) mirrored for layout.
-
-/// ABI type `NativeDatetime`.
-pub const NativeDatetime = extern struct {
-    year: u16 = 0,
-    utc_offset_min: i16 = 0,
-    month: u8 = 0,
-    day: u8 = 0,
-    hour: u8 = 0,
-    minute: u8 = 0,
-    second: u8 = 0,
-    centisecond: u8 = 0,
-};
-
-/// ABI type `NativeTimestamp`.
-pub const NativeTimestamp = extern struct {
-    value: NativeDatetime = .{},
-    valid: bool = false,
-    utc_offset_valid: bool = false,
-};
-
-/// ABI type `NativeStat`.
-pub const NativeStat = extern struct {
-    size_bytes: u64 = 0,
-    created: NativeTimestamp = .{},
-    modified: NativeTimestamp = .{},
-    accessed: NativeTimestamp = .{},
-    attr: u8 = 0,
-    is_directory: bool = false,
-    exists: bool = false,
-};
-
-/// ABI type `NativeDirent`.
-pub const NativeDirent = extern struct {
-    name: [fs_dir_name_cap]u8 = @splat(0),
-    size_bytes: u64 = 0,
-    attr: u8 = 0,
-};
-
-/// ra8_fs_space. Only the first three fields reach the portable shape.
-pub const NativeSpace = extern struct {
-    total_bytes: u64 = 0,
-    free_bytes: u64 = 0,
-    used_bytes: u64 = 0,
-    bytes_per_cluster: u32 = 0,
-    total_clusters: u32 = 0,
-    free_clusters: u32 = 0,
-    used_clusters: u32 = 0,
-};
-
-/// ra8_io_vfs_dir, the format-neutral cursor.
-pub const NativeDir = extern struct {
-    format: ?*const anyopaque = null,
-    state: ?*anyopaque = null,
-    state_bytes: u32 = 0,
-    is_open: bool = false,
-};
+pub const NativeDatetime = fw_fs.DateTime;
+pub const NativeTimestamp = fw_fs.Timestamp;
+pub const NativeStat = ra8_io.VfsStat;
+pub const NativeDirent = fw_fs.Dirent;
+pub const NativeSpace = fw_fs.Space;
+pub const NativeDir = ra8_io.VfsDir;
 
 // Backend state stored in caller-owned workspaces.
 
 /// Backend state in a caller's file workspace.
-pub const FileState = extern struct {
+pub const FileState = struct {
     native: ?*anyopaque = null,
 };
 
 /// Backend state in a caller's directory workspace.
-pub const DirectoryState = extern struct {
+pub const DirectoryState = struct {
     native: NativeDir = .{},
 };
 
 /// Backend state in a caller's transaction workspace.
-pub const TransactionState = extern struct {
+pub const TransactionState = struct {
     destination: [fw_path_cap]u8 = @splat(0),
     stage: [fw_path_cap]u8 = @splat(0),
     file_state: FileState = .{},
@@ -269,18 +161,18 @@ pub fn timestamp(native: *const NativeTimestamp) Timestamp {
     return portable;
 }
 
-/// Measure a string without reading past `cap`; returns `cap` when unterminated.
-pub fn len(text: [*]const u8, cap: u16) u16 {
+/// Measure a slice up to its first NUL without reading past `cap`.
+pub fn len(text: []const u8, cap: u16) u16 {
+    const limit: usize = @min(text.len, @as(usize, cap));
     var length: u16 = 0;
-    while (length < cap) {
+    while (length < limit) : (length += 1) {
         if (text[length] == 0) break;
-        length += 1;
     }
     return length;
 }
 
 /// Prefix one portable path with the bound mount name, writing `mount:/path`.
-pub fn fullPath(mount_name: *const [io_vfs_name_max]u8, path: [*]const u8, out: [*]u8) Err {
+pub fn fullPath(mount_name: *const [io_vfs_name_max]u8, path: []const u8, out: *[full_path_cap]u8) Err {
     const mount_len = len(mount_name, io_vfs_name_max);
     const path_len = len(path, fw_path_cap);
     if (mount_len >= io_vfs_name_max) return err_invalid_state;
@@ -294,10 +186,11 @@ pub fn fullPath(mount_name: *const [io_vfs_name_max]u8, path: [*]const u8, out: 
     out[cursor] = ':';
     cursor += 1;
     i = 0;
-    while (i <= path_len) : (i += 1) {
+    while (i < path_len) : (i += 1) {
         out[cursor] = path[i];
         cursor += 1;
     }
+    out[cursor] = 0;
     return ok;
 }
 
@@ -348,11 +241,11 @@ pub fn hex6(out: *[stage_hex_digits]u8, value: u32) void {
 }
 
 /// Build an 8.3-compatible sibling stage path `<dir>/TXxxxxxx.TMP`.
-pub fn stagePath(destination: [*]const u8, id: u32, out: [*]u8) Err {
+pub fn stagePath(destination: []const u8, id: u32, out: *[fw_path_cap]u8) Err {
     var last_slash: u16 = 0;
     var saw_slash = false;
     var length: u16 = 0;
-    while (length < fw_path_cap) {
+    while (length < fw_path_cap and length < destination.len) {
         const value = destination[length];
         if (value == 0) break;
         if (value == '/') {
@@ -372,7 +265,7 @@ pub fn stagePath(destination: [*]const u8, id: u32, out: [*]u8) Err {
     cursor += 1;
     out[cursor] = 'X';
     cursor += 1;
-    hex6(@ptrCast(out + cursor), id & transaction_id_mask);
+    hex6(out[cursor..][0..stage_hex_digits], id & transaction_id_mask);
     cursor += stage_hex_digits;
     out[cursor] = '.';
     cursor += 1;
@@ -387,19 +280,18 @@ pub fn stagePath(destination: [*]const u8, id: u32, out: [*]u8) Err {
 }
 
 /// Copy a portable path through its first NUL within the fixed path cap.
-pub fn copyPath(out: [*]u8, path: [*]const u8) Err {
-    var i: u16 = 0;
-    while (i < fw_path_cap) : (i += 1) {
-        out[i] = path[i];
-        if (path[i] == 0) return ok;
-    }
-    return err_invalid_size;
+pub fn copyPath(out: *[fw_path_cap]u8, path: []const u8) Err {
+    const length = len(path, fw_path_cap);
+    if (length >= fw_path_cap) return err_invalid_size;
+    @memcpy(out[0..length], path[0..length]);
+    out[length] = 0;
+    return ok;
 }
 
 /// Validate and copy a VFS mount name: non-empty, bounded, no `:` and no `/`.
-pub fn mountName(out: *[io_vfs_name_max]u8, name: [*]const u8) Err {
+pub fn mountName(out: *[io_vfs_name_max]u8, name: []const u8) Err {
     var length: u16 = 0;
-    while (length < io_vfs_name_max) {
+    while (length < io_vfs_name_max and length < name.len) {
         const value = name[length];
         if (value == 0) break;
         if (value == ':') return err_invalid_arg;
@@ -408,8 +300,8 @@ pub fn mountName(out: *[io_vfs_name_max]u8, name: [*]const u8) Err {
     }
     if (length == 0) return err_invalid_arg;
     if (length >= io_vfs_name_max) return err_invalid_arg;
-    var i: u16 = 0;
-    while (i <= length) : (i += 1) out[i] = name[i];
+    @memcpy(out[0..length], name[0..length]);
+    out[length] = 0;
     return ok;
 }
 
@@ -498,7 +390,7 @@ pub const ListState = struct {
     stopped: bool = false,
 
     /// Bound and classify one native entry, then forward it at most once.
-    pub fn entry(self: *ListState, name: [*:0]const u8, attr: u8, size: u64) void {
+    pub fn entry(self: *ListState, name: []const u8, attr: u8, size: u64) void {
         if (self.stopped) return;
         if (self.count >= self.max_entries) {
             self.stopped = true;
@@ -511,10 +403,10 @@ pub const ListState = struct {
             return;
         }
         const item = Dirent{
-            .name = name,
+            .name = name[0..length],
             .size_bytes = size,
             .name_bytes = length,
-            .kind = if ((attr & fs_attr_directory) != 0) node_directory else node_file,
+            .node_type = if ((attr & fs_attr_directory) != 0) node_directory else node_file,
         };
         var keep_going: bool = true;
         self.callback_error = self.callback(self.callback_ctx, &item, &keep_going);
@@ -523,45 +415,6 @@ pub const ListState = struct {
         if (!keep_going) self.stopped = true;
     }
 };
-
-// Layout assertions. These are the ABI, not implementation detail.
-
-comptime {
-    std.debug.assert(full_path_cap == 530);
-    std.debug.assert(@sizeOf(Datetime) == 16);
-    std.debug.assert(@offsetOf(Datetime, "year") == 4);
-    std.debug.assert(@offsetOf(Datetime, "utc_offset_min") == 6);
-    std.debug.assert(@offsetOf(Datetime, "second") == 12);
-    std.debug.assert(@sizeOf(Timestamp) == 20);
-    std.debug.assert(@offsetOf(Timestamp, "valid") == 16);
-    std.debug.assert(@sizeOf(Stat) == 72);
-    std.debug.assert(@offsetOf(Stat, "created") == 8);
-    std.debug.assert(@offsetOf(Stat, "modified") == 28);
-    std.debug.assert(@offsetOf(Stat, "accessed") == 48);
-    std.debug.assert(@offsetOf(Stat, "kind") == 68);
-    std.debug.assert(@offsetOf(Stat, "exists") == 69);
-    std.debug.assert(@sizeOf(DirentValue) == 528);
-    std.debug.assert(@offsetOf(DirentValue, "size_bytes") == 512);
-    std.debug.assert(@offsetOf(DirentValue, "name_bytes") == 520);
-    std.debug.assert(@sizeOf(Space) == 24);
-    std.debug.assert(@sizeOf(Caps) == 40);
-    std.debug.assert(@offsetOf(Caps, "flags") == 8);
-    std.debug.assert(@offsetOf(Caps, "path_max_bytes") == 24);
-    std.debug.assert(@offsetOf(Caps, "file_workspace_align") == 32);
-    std.debug.assert(@sizeOf(NativeTimestamp) == 12);
-    std.debug.assert(@sizeOf(NativeStat) == 48);
-    std.debug.assert(@offsetOf(NativeStat, "attr") == 44);
-    std.debug.assert(@sizeOf(NativeDirent) == 760);
-    std.debug.assert(@offsetOf(NativeDirent, "size_bytes") == 744);
-    std.debug.assert(@offsetOf(NativeDir, "state") == @sizeOf(usize));
-    std.debug.assert(@offsetOf(NativeDir, "state_bytes") == @sizeOf(usize) * 2);
-    std.debug.assert(@offsetOf(NativeDir, "is_open") == @sizeOf(usize) * 2 + 4);
-    std.debug.assert(@sizeOf(NativeDir) == @sizeOf(usize) * 2 + 8);
-    std.debug.assert(@sizeOf(FileState) == @sizeOf(usize));
-    std.debug.assert(@sizeOf(DirectoryState) == @sizeOf(NativeDir));
-    std.debug.assert(@offsetOf(TransactionState, "stage") == 512);
-    std.debug.assert(@offsetOf(TransactionState, "file_state") == 1024);
-}
 
 test "capabilities sets exFAT vs FAT limits and removable flag accurately" {
     const fat_caps = capabilities(false, false, 64, 8, 4);
@@ -972,7 +825,7 @@ const Collector = struct {
     fn callback(ctx: ?*anyopaque, entry: *const core.Dirent, out_continue: *bool) u16 {
         const self: *Collector = @ptrCast(@alignCast(ctx.?));
         self.seen += 1;
-        self.last_kind = entry.kind;
+        self.last_kind = entry.node_type;
         self.last_size = entry.size_bytes;
         self.last_name_bytes = entry.name_bytes;
         if (self.seen == self.fail_at) return core.err_invalid_state;

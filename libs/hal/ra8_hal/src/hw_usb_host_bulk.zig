@@ -36,11 +36,7 @@ const pipe_pid = usb_core.pipePid;
 const select_cfifo = usb_core.selectCfifo;
 const wait_frdy = usb_core.waitFrdy;
 const fifo_read = usb_core.fifoRead;
-inline fn ra8_usb_queue_in(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u16) u16 {
-    const target = @import("usb_xfer.zig").ra8_usb_queue_in;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
-}
+const ra8_usb_queue_in = @import("usb_xfer.zig").ra8_usb_queue_in;
 
 fn regs(base: usize) *anyopaque {
     return @ptrFromInt(base);

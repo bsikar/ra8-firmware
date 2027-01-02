@@ -177,12 +177,12 @@ pub fn forC(comptime C: type) type {
             @memset(disk.bytes[0..total], fmt_fill_unformatted);
         }
 
-        pub fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+        pub fn countCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
             _ = attr;
             _ = size;
             const lc: *ListCtx = @ptrCast(@alignCast(ctx orelse return));
             lc.count += 1;
-            const src = std.mem.sliceTo(name orelse return, 0);
+            const src = name;
             const copy_len = @min(src.len, lc.last.len - 1);
             @memcpy(lc.last[0..copy_len], src[0..copy_len]);
             lc.last[copy_len] = 0;

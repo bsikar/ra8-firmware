@@ -41,7 +41,7 @@ fn stubSsieCb(ctx: ?*anyopaque, channel: u8, events: u8, ssisr: u32) void {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     ssie_cb_count = 0;
     ssie_cb_last_ch = 0;
     ssie_cb_last_ssisr = 0;
@@ -74,12 +74,12 @@ test "ssie write_sample writes SSIFTDR" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_write_sample(p.ra8_ssie_test_ch0, p.ra8_ssie_test_sample_a),
+        hal.ssie.writeSample(p.ra8_ssie_test_ch0, p.ra8_ssie_test_sample_a),
     );
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     try std.testing.expectEqual(@as(u32, p.ra8_ssie_test_sample_a), reg.SSIFTDR);
 
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_write_sample(p.ra8_ssie_test_ch_bad, 0));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.writeSample(p.ra8_ssie_test_ch_bad, 0));
 }
 
 test "ssie read_sample reads SSIFRDR" {
@@ -89,11 +89,11 @@ test "ssie read_sample reads SSIFRDR" {
     reg.SSIFRDR = p.ra8_ssie_test_sample_b;
 
     var sample: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_read_sample(p.ra8_ssie_test_ch1, &sample));
+    try std.testing.expectEqual(err.ok, hal.ssie.readSample(p.ra8_ssie_test_ch1, &sample));
     try std.testing.expectEqual(@as(u32, p.ra8_ssie_test_sample_b), sample);
 
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_read_sample(p.ra8_ssie_test_ch1, null));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_read_sample(p.ra8_ssie_test_ch_bad, &sample));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.readSample(p.ra8_ssie_test_ch1, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.readSample(p.ra8_ssie_test_ch_bad, &sample));
 }
 
 test "ssie write_buffer pumps until FIFO full" {
@@ -108,13 +108,13 @@ test "ssie write_buffer pumps until FIFO full" {
     var written: u16 = 0;
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_write_buffer(p.ra8_ssie_test_ch0, &buf, 40, &written),
+        hal.ssie.writeBuffer(p.ra8_ssie_test_ch0, &buf, 40, &written),
     );
     try std.testing.expectEqual(@as(u16, 40), written);
 
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_write_buffer(p.ra8_ssie_test_ch0, null, 1, &written));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_write_buffer(p.ra8_ssie_test_ch0, &buf, 1, null));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_write_buffer(p.ra8_ssie_test_ch_bad, &buf, 1, &written));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.writeBuffer(p.ra8_ssie_test_ch0, null, 1, &written));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.writeBuffer(p.ra8_ssie_test_ch0, &buf, 1, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.writeBuffer(p.ra8_ssie_test_ch_bad, &buf, 1, &written));
 }
 
 test "ssie write_buffer stops when TDC reaches depth" {
@@ -123,7 +123,7 @@ test "ssie write_buffer stops when TDC reaches depth" {
     reg.SSIFSR = @as(u32, soc.ssie.ra8_ssie_fifo_depth) << @intCast(soc.ssie.ra8_ssie_shift_tdc);
     const buf = [4]u32{ 1, 2, 3, 4 };
     var written: u16 = ssie_io_lit_99;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_write_buffer(p.ra8_ssie_test_ch0, &buf, 4, &written));
+    try std.testing.expectEqual(err.ok, hal.ssie.writeBuffer(p.ra8_ssie_test_ch0, &buf, 4, &written));
     try std.testing.expectEqual(@as(u16, 0), written);
 }
 
@@ -135,15 +135,15 @@ test "ssie read_buffer pumps until FIFO empty" {
     reg.SSIFRDR = p.ra8_ssie_test_sample_b;
     var buf: [8]u32 = @splat(0);
     var read: u16 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_read_buffer(p.ra8_ssie_test_ch1, &buf, 8, &read));
+    try std.testing.expectEqual(err.ok, hal.ssie.readBuffer(p.ra8_ssie_test_ch1, &buf, 8, &read));
     try std.testing.expectEqual(@as(u16, 8), read);
     for (buf) |word| {
         try std.testing.expectEqual(@as(u32, p.ra8_ssie_test_sample_b), word);
     }
 
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_read_buffer(p.ra8_ssie_test_ch1, null, 1, &read));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_read_buffer(p.ra8_ssie_test_ch1, &buf, 1, null));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_read_buffer(p.ra8_ssie_test_ch_bad, &buf, 1, &read));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.readBuffer(p.ra8_ssie_test_ch1, null, 1, &read));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.readBuffer(p.ra8_ssie_test_ch1, &buf, 1, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.readBuffer(p.ra8_ssie_test_ch_bad, &buf, 1, &read));
 }
 
 test "ssie read_buffer returns 0 when RDC=0" {
@@ -152,7 +152,7 @@ test "ssie read_buffer returns 0 when RDC=0" {
     reg.SSIFSR = 0;
     var buf: [1]u32 = @splat(0);
     var read: u16 = ssie_io_lit_99;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_read_buffer(p.ra8_ssie_test_ch0, &buf, 1, &read));
+    try std.testing.expectEqual(err.ok, hal.ssie.readBuffer(p.ra8_ssie_test_ch0, &buf, 1, &read));
     try std.testing.expectEqual(@as(u16, 0), read);
 }
 
@@ -171,8 +171,8 @@ test "ssie attach_dma + detach_dma full duplex" {
         .tx_samples = 16,
         .rx_samples = 16,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &dma));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_detach_dma(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &dma));
+    try std.testing.expectEqual(err.ok, hal.ssie.detachDma(p.ra8_ssie_test_ch0));
 }
 
 test "ssie attach_dma TX-only path" {
@@ -185,13 +185,13 @@ test "ssie attach_dma TX-only path" {
         .tx_samples = 8,
         .rx_samples = 0,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &dma));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_detach_dma(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &dma));
+    try std.testing.expectEqual(err.ok, hal.ssie.detachDma(p.ra8_ssie_test_ch0));
 }
 
 test "ssie attach_dma rejects bad descriptors" {
     prep();
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, null));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.attachDma(p.ra8_ssie_test_ch0, null));
 
     var dma: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_io_cfg_tx_dma_channel,
@@ -201,19 +201,19 @@ test "ssie attach_dma rejects bad descriptors" {
         .tx_samples = 0,
         .rx_samples = 0,
     };
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &dma));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &dma));
 
     dma.tx_dma_channel = p.ra8_ssie_test_dma_tx;
     dma.tx_samples = 4;
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &dma));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &dma));
     dma.tx_buffer = &dma_bad_buf;
     dma.tx_samples = 0;
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &dma));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &dma));
 
     dma.tx_samples = 4;
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch_bad, &dma));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDma(p.ra8_ssie_test_ch_bad, &dma));
 
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_detach_dma(p.ra8_ssie_test_ch_bad));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.detachDma(p.ra8_ssie_test_ch_bad));
 }
 
 test "ssie get_status decodes RDC/TDC + flags" {
@@ -224,7 +224,7 @@ test "ssie get_status decodes RDC/TDC + flags" {
     reg.SSISR = @as(u32, soc.ssie.ra8_ssie_mask_iirq) | @as(u32, p.ra8_ssie_test_ssisr_err);
 
     var st: p.Ra8SsieStatus = .{};
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_get_status(p.ra8_ssie_test_ch0, &st));
+    try std.testing.expectEqual(err.ok, hal.ssie.getStatus(p.ra8_ssie_test_ch0, &st));
     try std.testing.expectEqual(@as(u8, 10), st.tx_count);
     try std.testing.expectEqual(@as(u8, 5), st.rx_count);
     try std.testing.expect(st.rx_full);
@@ -238,8 +238,8 @@ test "ssie get_status decodes RDC/TDC + flags" {
     try std.testing.expect((st.events & @as(u8, p.ra8_ssie_evt_tx_empty)) != 0);
     try std.testing.expect((st.events & @as(u8, p.ra8_ssie_evt_rx_full)) != 0);
 
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_get_status(p.ra8_ssie_test_ch0, null));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_get_status(p.ra8_ssie_test_ch_bad, &st));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.getStatus(p.ra8_ssie_test_ch0, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.getStatus(p.ra8_ssie_test_ch_bad, &st));
 }
 
 test "ssie clear_status only touches error bits" {
@@ -250,7 +250,7 @@ test "ssie clear_status only touches error bits" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_clear_status(
+        hal.ssie.clearStatus(
             p.ra8_ssie_test_ch0,
             @as(u32, soc.ssie.ra8_ssie_mask_roirq) | @as(u32, soc.ssie.ra8_ssie_mask_toirq) | 0x1,
         ),
@@ -261,41 +261,41 @@ test "ssie clear_status only touches error bits" {
         @as(u32, soc.ssie.ra8_ssie_mask_tuirq);
     try std.testing.expectEqual(expected, reg.SSISR);
 
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_clear_status(p.ra8_ssie_test_ch_bad, 0));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.clearStatus(p.ra8_ssie_test_ch_bad, 0));
 }
 
 test "ssie set_irq_enable updates SSICR IRQ mask" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_set_irq_enable(p.ra8_ssie_test_ch0, soc.ssie.ra8_ssie_mask_irq_all, true),
+        hal.ssie.setIrqEnable(p.ra8_ssie_test_ch0, soc.ssie.ra8_ssie_mask_irq_all, true),
     );
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     try std.testing.expectEqual(@as(u32, soc.ssie.ra8_ssie_mask_irq_all), reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_irq_all));
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_set_irq_enable(p.ra8_ssie_test_ch0, soc.ssie.ra8_ssie_mask_iien, false),
+        hal.ssie.setIrqEnable(p.ra8_ssie_test_ch0, soc.ssie.ra8_ssie_mask_iien, false),
     );
     try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_iien));
 
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_set_irq_enable(p.ra8_ssie_test_ch_bad, 0, true),
+        hal.ssie.setIrqEnable(p.ra8_ssie_test_ch_bad, 0, true),
     );
 }
 
 test "ssie attach + dispatch decodes events" {
     prep();
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_attach_handler(stubSsieCb, @ptrFromInt(0xA1B2)));
+    try std.testing.expectEqual(err.ok, hal.ssie.attachHandler(stubSsieCb, @ptrFromInt(0xA1B2)));
     const reg = ssieRegs(p.ra8_ssie_test_ch1);
     reg.SSISR = @as(u32, p.ra8_ssie_test_ssisr_err) | @as(u32, soc.ssie.ra8_ssie_mask_tuirq);
     reg.SSIFSR = soc.ssie.ra8_ssie_mask_tde;
 
-    hal.abi.ra8_ssie_dispatch(p.ra8_ssie_test_ch1);
+    hal.ssie.dispatch(p.ra8_ssie_test_ch1);
     try std.testing.expectEqual(@as(u32, 1), ssie_cb_count);
     try std.testing.expectEqual(@as(u8, p.ra8_ssie_test_ch1), ssie_cb_last_ch);
     try std.testing.expect((ssie_cb_last_events & @as(u8, p.ra8_ssie_evt_tx_over)) != 0);
@@ -303,11 +303,11 @@ test "ssie attach + dispatch decodes events" {
     try std.testing.expect((ssie_cb_last_events & @as(u8, p.ra8_ssie_evt_tx_under)) != 0);
     try std.testing.expect((ssie_cb_last_events & @as(u8, p.ra8_ssie_evt_tx_empty)) != 0);
 
-    hal.abi.ra8_ssie_dispatch(p.ra8_ssie_test_ch_bad);
+    hal.ssie.dispatch(p.ra8_ssie_test_ch_bad);
     try std.testing.expectEqual(@as(u32, 1), ssie_cb_count);
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_attach_handler(null, null));
-    hal.abi.ra8_ssie_dispatch(p.ra8_ssie_test_ch0);
+    try std.testing.expectEqual(err.ok, hal.ssie.attachHandler(null, null));
+    hal.ssie.dispatch(p.ra8_ssie_test_ch0);
     try std.testing.expectEqual(@as(u32, 1), ssie_cb_count);
 }
 
@@ -315,20 +315,20 @@ test "ssie power transition" {
     prep();
 
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_enter_stop(p.ra8_ssie_test_ch0));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_exit_stop(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.enterStop(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.ssie.exitStop(p.ra8_ssie_test_ch0));
 
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_enter_stop(p.ra8_ssie_test_ch_bad));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_exit_stop(p.ra8_ssie_test_ch_bad));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.enterStop(p.ra8_ssie_test_ch_bad));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.exitStop(p.ra8_ssie_test_ch_bad));
 }
 
 test "ssie set_fifo_threshold programmes SSISCR" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_set_fifo_threshold(p.ra8_ssie_test_ch0, 0x10, 0x05));
+    try std.testing.expectEqual(err.ok, hal.ssie.setFifoThreshold(p.ra8_ssie_test_ch0, 0x10, 0x05));
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     try std.testing.expect((reg.SSISCR & @as(u32, soc.ssie.ra8_ssie_mask_tdes)) != 0);
     try std.testing.expect((reg.SSISCR & @as(u32, soc.ssie.ra8_ssie_mask_rdfs)) != 0);
@@ -337,60 +337,60 @@ test "ssie set_fifo_threshold programmes SSISCR" {
 test "ssie set_fifo_threshold rejects bad arguments" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_set_fifo_threshold(p.ra8_ssie_test_ch0, 0x40, 0),
+        hal.ssie.setFifoThreshold(p.ra8_ssie_test_ch0, 0x40, 0),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_set_fifo_threshold(p.ra8_ssie_test_ch_bad, 0, 0),
+        hal.ssie.setFifoThreshold(p.ra8_ssie_test_ch_bad, 0, 0),
     );
 }
 
 test "ssie attach_dma_pair binds tx+rx ids" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_attach_dma_pair(
+        hal.ssie.attachDmaPair(
             p.ra8_ssie_test_ch0,
             p.ra8_ssie_test_dma_tx,
             p.ra8_ssie_test_dma_rx,
         ),
     );
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_detach_dma(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.ssie.detachDma(p.ra8_ssie_test_ch0));
 }
 
 test "ssie attach_dma_pair rejects all-unused / bad channel" {
     prep();
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma_pair(p.ra8_ssie_test_ch_bad, 0, 1));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma_pair(p.ra8_ssie_test_ch0, 0xFF, 0xFF));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDmaPair(p.ra8_ssie_test_ch_bad, 0, 1));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDmaPair(p.ra8_ssie_test_ch0, 0xFF, 0xFF));
 }
 
 test "ssie send_iso pushes all samples" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const buf = [4]u32{ 0xAA00, 0xBB11, 0xCC22, 0xDD33 };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_send_iso(p.ra8_ssie_test_ch0, &buf, 4));
+    try std.testing.expectEqual(err.ok, hal.ssie.sendIso(p.ra8_ssie_test_ch0, &buf, 4));
 }
 
 test "ssie send_iso rejects null buffer / bad channel" {
     prep();
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_send_iso(p.ra8_ssie_test_ch0, null, 1));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.sendIso(p.ra8_ssie_test_ch0, null, 1));
     const buf = [1]u32{0};
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_send_iso(p.ra8_ssie_test_ch_bad, &buf, 1));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.sendIso(p.ra8_ssie_test_ch_bad, &buf, 1));
 }
 
 test "ssie recv_iso drains rx FIFO" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     reg.SSIFSR = @as(u32, 1) << @intCast(soc.ssie.ra8_ssie_shift_rdc);
@@ -398,7 +398,7 @@ test "ssie recv_iso drains rx FIFO" {
 
     var out = [2]u32{ 0, 0 };
     var got: u16 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_recv_iso(p.ra8_ssie_test_ch0, &out, 2, &got));
+    try std.testing.expectEqual(err.ok, hal.ssie.recvIso(p.ra8_ssie_test_ch0, &out, 2, &got));
     try std.testing.expect(got <= 2);
 }
 
@@ -406,7 +406,7 @@ test "ssie recv_iso rejects null + bad channel" {
     prep();
     var out: u32 = 0;
     var got: u16 = 0;
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_recv_iso(p.ra8_ssie_test_ch0, null, 1, &got));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_recv_iso(p.ra8_ssie_test_ch0, @ptrCast(&out), 1, null));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_recv_iso(p.ra8_ssie_test_ch_bad, @ptrCast(&out), 1, &got));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.recvIso(p.ra8_ssie_test_ch0, null, 1, &got));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.recvIso(p.ra8_ssie_test_ch0, @ptrCast(&out), 1, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.recvIso(p.ra8_ssie_test_ch_bad, @ptrCast(&out), 1, &got));
 }

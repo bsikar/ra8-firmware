@@ -18,25 +18,25 @@ fn writeAndVerify(h: *c.Ra8FsMount, path: [:0]const u8) !void {
     fillPayload(&payload);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path.ptr, c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path, c.ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &payload, lfn_util.lw_payload));
     try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
     var back: [lfn_util.lw_payload]u8 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path, c.ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &back, lfn_util.lw_payload, &got));
     try std.testing.expectEqual(@as(u32, lfn_util.lw_payload), got);
     try std.testing.expectEqualSlices(u8, &payload, &back);
     try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
-fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn collectCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     const list: *lfn_util.NameList = @ptrCast(@alignCast(ctx orelse return));
     if (list.count < lfn_util.lw_names_cap) {
-        const src = std.mem.sliceTo(name.?, 0);
+        const src = name;
         const dst = &list.name[list.count];
         @memset(dst, 0);
         const copy_len = @min(src.len, lfn_util.lw_name_cap - 1);
@@ -52,7 +52,7 @@ fn listNameAt(l: *const lfn_util.NameList, idx: usize) []const u8 {
 
 fn listdirIsExactly(h: *c.Ra8FsMount, path: [:0]const u8, want: []const u8) !bool {
     var l: lfn_util.NameList = .{};
-    if (c.ra8_fs_listdir(h, path.ptr, collectCb, &l) != c.ok) {
+    if (c.ra8_fs_listdir(h, path, collectCb, &l) != c.ok) {
         return false;
     }
     if (l.count != 1) {
@@ -73,7 +73,7 @@ fn createEmptyFiles(h: *c.Ra8FsMount, dir_path: []const u8, count: u32) !void {
         var f: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(
             c.ok,
-            c.ra8_fs_open(h, name_buf[0..s.len :0].ptr, c.ra8_fs_mode_write, &f),
+            c.ra8_fs_open(h, name_buf[0..s.len], c.ra8_fs_mode_write, &f),
         );
         try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     }
@@ -292,7 +292,7 @@ test "lfn write: unstorable names are refused" {
 
     try std.testing.expectEqual(
         c.invalid_arg,
-        c.ra8_fs_open(mount, toolong[0 .. lead + lfn_util.lw_max_name + 1 :0].ptr, c.ra8_fs_mode_write, &f),
+        c.ra8_fs_open(mount, toolong[0 .. lead + lfn_util.lw_max_name + 1], c.ra8_fs_mode_write, &f),
     );
 
     toolong[lead + lfn_util.lw_max_name] = 0;
@@ -300,7 +300,7 @@ test "lfn write: unstorable names are refused" {
     try std.testing.expectEqual(@as(usize, lfn_util.lw_max_name), leaf.len);
     try std.testing.expectEqual(
         c.ok,
-        c.ra8_fs_open(mount, toolong[0 .. lead + lfn_util.lw_max_name :0].ptr, c.ra8_fs_mode_write, &f),
+        c.ra8_fs_open(mount, toolong[0 .. lead + lfn_util.lw_max_name], c.ra8_fs_mode_write, &f),
     );
     try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     try std.testing.expect(try listdirIsExactly(mount, "/D", leaf));

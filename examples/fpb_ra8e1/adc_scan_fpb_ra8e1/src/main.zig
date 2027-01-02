@@ -45,7 +45,7 @@ pub fn main() void {
     if (board.bringup.run(&bcfg, &rates) != ok) failHalt("adc_scan_fpb_ra8e1: FAIL bringup\r\n");
     hal.isr.enableGlobals();
 
-    if (hal.abi.ra8_mstp_enable(mstp_adc120) != ok) failHalt("adc_scan_fpb_ra8e1: FAIL mstp\r\n");
+    if (hal.mstp.enable(mstp_adc120) != ok) failHalt("adc_scan_fpb_ra8e1: FAIL mstp\r\n");
 
     var hw = Adc12Hw{};
     if (hal.adc12.init(&hw, .{ .channel_mask = 1 << 0 }) != ok) {

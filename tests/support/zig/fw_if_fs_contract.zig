@@ -33,7 +33,7 @@ fn assertEq(expected: anytype, actual: anytype, msg: []const u8) void {
     }
 }
 
-fn internalContractStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *fs_core.Stat) err_mod.Err {
+fn internalContractStat(ctx: ?*anyopaque, path: []const u8, out: *fs_core.Stat) err_mod.Err {
     _ = path;
     const results: *const ContractResults = @ptrCast(@alignCast(ctx.?));
     out.* = results.stat;
@@ -42,7 +42,7 @@ fn internalContractStat(ctx: ?*anyopaque, path: [*:0]const u8, out: *fs_core.Sta
 
 fn internalContractList(
     ctx: ?*anyopaque,
-    path: [*:0]const u8,
+    path: []const u8,
     max_entries: u32,
     callback: fs_core.ListFn,
     callback_ctx: ?*anyopaque,

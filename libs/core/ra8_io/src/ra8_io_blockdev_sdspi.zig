@@ -151,14 +151,14 @@ const unit_tests = struct {
         return io_status;
     }
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
     // The archive root also emits the log unit; satisfy its imports.
     fn ra8_log_set_byte_sink(_: ?log.ByteSink, _: ?*anyopaque) void {}
 
-    fn ut_ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, value: u32) void {
+    fn ut_ra8_log_emit_error_val(_: []const u8, _: []const u8, value: u32) void {
         error_value = value;
     }
 
@@ -288,3 +288,5 @@ const unit_tests = struct {
         io.hooks.log.emit_error_val = ut_ra8_log_emit_error_val;
     }
 };
+
+pub const init = ra8_io_blockdev_sdspi_init;

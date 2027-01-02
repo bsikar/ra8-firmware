@@ -3,6 +3,7 @@
 
 //! Shared Zig VIN ABI types and fixture helpers for the `test_ra8_vin_*` suites.
 
+const hal = @import("ra8_hal");
 const vin_regs = @import("ra8_regs").vin;
 
 pub const sdram_base: u32 = 0x68000000;
@@ -29,93 +30,25 @@ pub const ra8_vin_capture_single: Ra8VinCaptureMode = 0;
 pub const ra8_vin_capture_continuous: Ra8VinCaptureMode = 1;
 pub const ra8_vin_capture_continuous_field_skip: Ra8VinCaptureMode = 2;
 
-pub const Ra8VinConfig = extern struct {
-    input_fmt: Ra8VinInputFmt = 0,
-    bypass_csc: bool = false,
-    big_endian: bool = false,
-    interlace_mode: u8 = 0,
-    pixel_clip_mode: u8 = 0,
-    image_stride_px: u16 = 0,
-    framebuffer_addr_1: u32 = 0,
-    framebuffer_addr_2: u32 = 0,
-    framebuffer_addr_3: u32 = 0,
-    interrupt_enable: u32 = 0,
-    scanline_compare: u16 = 0,
-};
+pub const Ra8VinConfig = hal.vin.Config;
 
-pub const Ra8VinPreclip = extern struct {
-    line_start: u16 = 0,
-    line_end: u16 = 0,
-    pixel_start: u16 = 0,
-    pixel_end: u16 = 0,
-};
+pub const Ra8VinPreclip = hal.vin.Preclip;
 
-pub const Ra8VinUdsScale = extern struct {
-    v_mantissa: u8 = 0,
-    v_fraction: u16 = 0,
-    h_mantissa: u8 = 0,
-    h_fraction: u16 = 0,
-};
+pub const Ra8VinUdsScale = hal.vin.UdsScale;
 
-pub const Ra8VinUdsCtrl = extern struct {
-    b_cb_nearest: bool = false,
-    g_y_nearest: bool = false,
-    r_cr_nearest: bool = false,
-    multitap: bool = false,
-    advanced_bl: bool = false,
-    advanced_amd: bool = false,
-};
+pub const Ra8VinUdsCtrl = hal.vin.UdsCtrl;
 
-pub const Ra8VinYcToRgb = extern struct {
-    y_multiplier: u16 = 0,
-    enable_round: bool = false,
-    y_sub: u16 = 0,
-    cbcr_sub: u16 = 0,
-    cr_mul_lo: u16 = 0,
-    cr_mul_hi: u16 = 0,
-    cb_mul_lo: u16 = 0,
-    cb_mul_hi: u16 = 0,
-};
+pub const Ra8VinYcToRgb = hal.vin.YcToRgb;
 
-pub const Ra8VinRgbToYcChan = extern struct {
-    r_coeff: u16 = 0,
-    g_coeff: u16 = 0,
-    b_coeff: u16 = 0,
-    add_offset: u16 = 0,
-    enable_hen: bool = false,
-    shift_down: u8 = 0,
-};
+pub const Ra8VinRgbToYcChan = hal.vin.RgbToYcChan;
 
-pub const Ra8VinDataMode = extern struct {
-    conv_mode: u8 = 0,
-    alpha_bit: bool = false,
-    byte_swap: bool = false,
-    extend_rgb: bool = false,
-    yc_through: bool = false,
-    y_mode: u8 = 0,
-    alpha_byte: u8 = 0,
-};
+pub const Ra8VinDataMode = hal.vin.DataMode;
 
-pub const Ra8VinCsiInput = extern struct {
-    virtual_channel: u8 = 0,
-    data_type: u8 = 0,
-    zero_extend: bool = false,
-};
+pub const Ra8VinCsiInput = hal.vin.CsiInput;
 
-pub const Ra8VinFieldDetect = extern struct {
-    enable: bool = false,
-    even_field_sel: bool = false,
-    even_field_num: u8 = 0,
-};
+pub const Ra8VinFieldDetect = hal.vin.FieldDetect;
 
-pub const Ra8VinModuleStatus = extern struct {
-    capture_active: bool = false,
-    active_video: bool = false,
-    even_field: bool = false,
-    frame_buffer_id: u8 = 0,
-    memory_active: bool = false,
-    latest_frame_buffer: u8 = 0,
-};
+pub const Ra8VinModuleStatus = hal.vin.ModuleStatus;
 
 pub fn makeCfg() Ra8VinConfig {
     return .{

@@ -39,44 +39,34 @@ pub const rtos_helpers = struct {
 
 /// Direct Zig USB HMSC and host bulk HAL helpers (zero `extern fn`).
 pub const usb_host_compat = struct {
-    pub const HmscDevice = extern struct {
-        device_address: u8 = 0,
-        bulk_in_ep: u8 = 0,
-        bulk_out_ep: u8 = 0,
-        max_lun: u8 = 0,
-        interface_number: u8 = 0,
-        bulk_in_max_packet: u16 = 0,
-        bulk_out_max_packet: u16 = 0,
-        vendor_id: u16 = 0,
-        product_id: u16 = 0,
-    };
+    pub const HmscDevice = hal.usb.HmscDevice;
 
     pub fn ra8_usb_host_pipe_setup(speed: u8, pipe_num: u8, dev_addr: u8, ep_num: u8, d2h: bool, mps: u16) u16 {
-        return hal.abi.ra8_usb_host_pipe_setup(speed, pipe_num, dev_addr, ep_num, d2h, mps);
+        return hal.usb.hostPipeSetup(speed, pipe_num, dev_addr, ep_num, d2h, mps);
     }
     pub fn ra8_usb_host_bulk_in(speed: u8, pipe_num: u8, buf: [*]u8, max_len: u16, out_rx: *u16) u16 {
-        return hal.abi.ra8_usb_host_bulk_in(speed, pipe_num, @ptrCast(buf), max_len, out_rx);
+        return hal.usb.hostBulkIn(speed, pipe_num, @ptrCast(buf), max_len, out_rx);
     }
     pub fn ra8_usb_host_bulk_out(speed: u8, pipe_num: u8, buf: [*]const u8, len: u16) u16 {
-        return hal.abi.ra8_usb_host_bulk_out(speed, pipe_num, @ptrCast(buf), len);
+        return hal.usb.hostBulkOut(speed, pipe_num, @ptrCast(buf), len);
     }
     pub fn ra8_usb_hmsc_init(speed: u8) u16 {
-        return hal.abi.ra8_usb_hmsc_init(speed);
+        return hal.usb.hmscInit(speed);
     }
     pub fn ra8_usb_hmsc_close() u16 {
-        return hal.abi.ra8_usb_hmsc_close();
+        return hal.usb.hmscClose();
     }
     pub fn ra8_usb_hmsc_enumerate(out_dev: *HmscDevice) u16 {
-        return hal.abi.ra8_usb_hmsc_enumerate(out_dev);
+        return hal.usb.hmscEnumerate(out_dev);
     }
     pub fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out_buf: [*]u8) u16 {
-        return hal.abi.ra8_usb_hmsc_read10(lun, lba, count, @ptrCast(out_buf));
+        return hal.usb.hmscRead10(lun, lba, count, @ptrCast(out_buf));
     }
     pub fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, in_buf: [*]const u8) u16 {
-        return hal.abi.ra8_usb_hmsc_write10(lun, lba, count, @ptrCast(in_buf));
+        return hal.usb.hmscWrite10(lun, lba, count, @ptrCast(in_buf));
     }
     pub fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) u16 {
-        return hal.abi.ra8_usb_hmsc_read_capacity(lun, block_count, block_size);
+        return hal.usb.hmscReadCapacity(lun, block_count, block_size);
     }
 };
 
@@ -141,11 +131,12 @@ pub const usb_selftest = struct {
     pub const hid_pipe_in: u8 = 1;
     pub const hid_mps: u16 = 64;
     pub const hid_no_mismatch: u32 = 0xFFFFFFFF;
-    pub const fs_type_unknown: u8 = 0;
-    pub const fs_type_fat12_val: u8 = 12;
-    pub const fs_type_fat16_val: u8 = 16;
-    pub const fs_type_fat32: u8 = 32;
-    pub const fs_type_exfat: u8 = 64;
+    pub const FsType = fs.FsType;
+    pub const fs_type_unknown: FsType = .unknown;
+    pub const fs_type_fat12_val: FsType = .fat12;
+    pub const fs_type_fat16_val: FsType = .fat16;
+    pub const fs_type_fat32: FsType = .fat32;
+    pub const fs_type_exfat: FsType = .exfat;
     pub const thread_stack_val: u32 = 4096;
     pub const host_stack_val: u32 = 8192;
     pub const usb_pool_bytes: u32 = 32768;
@@ -184,7 +175,7 @@ pub const usb_selftest = struct {
 
     pub const BringupCfg = board.bringup.Cfg;
     pub const BringupOut = board.bringup.Rates;
-    pub const UsbSetup = extern struct { bm_request_type: u8 = 0, b_request: u8 = 0, w_value: u16 = 0, w_index: u16 = 0, w_length: u16 = 0 };
+    pub const UsbSetup = hal.usb.Setup;
     pub const DescDevice = extern struct {
         vid: u16 = 0,
         pid: u16 = 0,
@@ -236,16 +227,10 @@ pub const usb_selftest = struct {
     pub const StorageLun = usb_rt.types.StorageLunConfig;
     pub const StorageParam = usb_rt.types.StorageConfig;
     pub const HmscDevice = usb_host_compat.HmscDevice;
-    pub const BlockDev = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-    pub const BlockDevUsbState = extern struct { lun: u8 = 0 };
-    pub const FsBackend = extern struct {
-        read_block: ?*const anyopaque = null,
-        write_block: ?*const anyopaque = null,
-        get_capacity: ?*const anyopaque = null,
-        erase_blocks: ?*const anyopaque = null,
-        ctx: ?*anyopaque = null,
-    };
-    pub const FsMountHeader = extern struct { backend: FsBackend = .{}, type: u8 = 0 };
+    pub const BlockDev = io.Blockdev;
+    pub const BlockDevUsbState = io.BlockdevUsbmscState;
+    pub const FsBackend = fs.Backend;
+    pub const FsMountHeader = fs.Mount;
     pub const CdcAcmParam = usb_rt.types.CdcAcmConfig;
     pub const DfuParam = usb_rt.types.DfuConfig;
     pub const FwClockModule = extern struct { kind: u8 = 0, index: u8 = 0 };
@@ -273,20 +258,20 @@ pub const usb_selftest = struct {
     pub const ra8_board_usb_port_init = board.usb.portInit;
     pub const ra8_board_io_expander_set_usbhs_host_mode = board.io_expander.setUsbhsHostMode;
     pub const ra8_board_usbhs_pwr_set = board.usb.hsPowerSet;
-    pub const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-    pub const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
-    pub const ra8_cgc_usbhs_pll_enable = hal.abi.ra8_cgc_usbhs_pll_enable;
+    pub const ra8_pfs_route_peripheral = hal.gpio.pfsRoutePeripheral;
+    pub const ra8_cgc_usbfs_clock_enable = hal.cgc.usbfsClockEnable;
+    pub const ra8_cgc_usbhs_pll_enable = hal.cgc.usbhsPllEnable;
     pub const ra8_isr_globals_enable = hal.isr.enableGlobals;
     pub const ra8_time_ms = core.time.ms;
     pub const ra8_time_on_tick = core.time.onTick;
     pub const ra8_delay_ms = core.time.delayMs;
-    pub const ra8_usb_host_init = hal.abi.ra8_usb_host_init;
-    pub const ra8_usb_host_deinit = hal.abi.ra8_usb_host_deinit;
-    pub const ra8_usb_host_bus_reset = hal.abi.ra8_usb_host_bus_reset;
-    pub const ra8_usb_host_set_uact = hal.abi.ra8_usb_host_set_uact;
-    pub const ra8_usb_host_control_xfer = hal.abi.ra8_usb_host_control_xfer;
-    pub const ra8_usb_host_line_state = hal.abi.ra8_usb_host_line_state;
-    pub const ra8_usb_host_set_target = hal.abi.ra8_usb_host_set_target;
+    pub const ra8_usb_host_init = hal.usb.hostInit;
+    pub const ra8_usb_host_deinit = hal.usb.hostDeinit;
+    pub const ra8_usb_host_bus_reset = hal.usb.hostBusReset;
+    pub const ra8_usb_host_set_uact = hal.usb.hostSetUact;
+    pub const ra8_usb_host_control_xfer = hal.usb.hostControlXfer;
+    pub const ra8_usb_host_line_state = hal.usb.hostLineState;
+    pub const ra8_usb_host_set_target = hal.usb.hostSetTarget;
     pub const ra8_usb_host_pipe_setup = usb_host_compat.ra8_usb_host_pipe_setup;
     pub const ra8_usb_host_bulk_in = usb_host_compat.ra8_usb_host_bulk_in;
     pub const ra8_usb_host_bulk_out = usb_host_compat.ra8_usb_host_bulk_out;
@@ -298,7 +283,7 @@ pub const usb_selftest = struct {
     pub const ra8_usb_hmsc_read_capacity = usb_host_compat.ra8_usb_hmsc_read_capacity;
     pub const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
     pub const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
-    pub const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
+    pub const ra8_usb_device_attach = hal.usb.device.attach;
     pub const usb_dcd_init = usb_dcd.ra8UsbDcdInit;
     pub const usb_dcd_irq_reenable = usb_dcd.ra8UsbDcdIrqReenable;
     pub inline fn usb_device_port_stack_ops() *const anyopaque {
@@ -317,15 +302,15 @@ pub const usb_selftest = struct {
         return usb_rt.cdc_hid.cdcAcmWrite(@ptrCast(@alignCast(cdc)), buf, req_len, @ptrCast(actual));
     }
     pub inline fn ra8_io_blockdev_usbmsc_init(bd: *BlockDev, st: *BlockDevUsbState, lun: u8) u32 {
-        return io.abi.ra8_io_blockdev_usbmsc_init(@ptrCast(@alignCast(bd)), st, lun);
+        return io.blockdev_usbmsc.init(bd, st, lun);
     }
     pub inline fn ra8_io_blockdev_as_fs_backend(bd: *const BlockDev, out: *FsBackend) u32 {
-        return io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(bd)), out);
+        return io.blockdev.asFsBackend(bd, out);
     }
     pub inline fn ra8_fs_mount(backend: *const FsBackend, out_mount: *?*FsMountHeader) u32 {
-        return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_mount)));
+        return fs.mount(backend, out_mount);
     }
-    pub const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
+    pub const ra8_fs_unmount = fs.unmount;
     pub const ra8_board_clock = board.clock.handle;
     pub inline fn fw_clock_rate_for(clk: *const anyopaque, m: FwClockModule, out_hz: *u32) u16 {
         return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = m.kind, .index = m.index }, out_hz);
@@ -333,20 +318,20 @@ pub const usb_selftest = struct {
     pub const ra8_board_pmod2_spi_bus_init = board.pins.pmod2SpiInit;
     pub const ra8_board_pmod2_spi_cs_set = board.pins.pmod2SpiCsSet;
     pub inline fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) u16 {
-        return hal.abi.ra8_sci_spi_init(channel, @ptrCast(@alignCast(cfg)));
+        return hal.sci_spi.initRaw(channel, @ptrCast(@alignCast(cfg)));
     }
-    pub const ra8_sci_spi_set_clock = hal.abi.ra8_sci_spi_set_clock;
-    pub const ra8_sci_spi_xfer = hal.abi.ra8_sci_spi_xfer;
+    pub const ra8_sci_spi_set_clock = hal.sci_spi.setClock;
+    pub const ra8_sci_spi_xfer = hal.sci_spi.xfer;
     pub const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
     pub const ra8_sdmmc_spi_get_capacity = sdmmc.abi.ra8_sdmmc_spi_get_capacity;
     pub const ra8_sdmmc_spi_read_block = sdmmc.abi.ra8_sdmmc_spi_read_block;
     pub const ra8_board_io_expander_set_octospi_active = board.io_expander.setOctospiActive;
     pub const ra8_board_xspi_pins_init = board.pins.xspiInit;
-    pub const ra8_xspi_init = hal.abi.ra8_xspi_init;
-    pub const ra8_xspi_flash_read = hal.abi.ra8_xspi_flash_read;
-    pub const ra8_xspi_flash_program = hal.abi.ra8_xspi_flash_program;
-    pub const ra8_xspi_flash_erase_sector = hal.abi.ra8_xspi_flash_erase_sector;
-    pub const ra8_xspi_flash_read_id = hal.abi.ra8_xspi_flash_read_id;
+    pub const ra8_xspi_init = hal.ospi.init;
+    pub const ra8_xspi_flash_read = hal.ospi.flashRead;
+    pub const ra8_xspi_flash_program = hal.ospi.flashProgram;
+    pub const ra8_xspi_flash_erase_sector = hal.ospi.flashEraseSector;
+    pub const ra8_xspi_flash_read_id = hal.ospi.flashReadId;
 
     pub fn markDeviceConfigured() void {
         if (usb_rt.system.deviceSystem()) |dev_sys| {

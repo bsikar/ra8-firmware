@@ -44,12 +44,12 @@ fn mpuBootWfiForever() noreturn {
 }
 
 fn mpuBootTestEnabled() bool {
-    return mpu.abi.ra8_mpu_is_enabled() != 0;
+    return mpu.isEnabled() != 0;
 }
 
 fn mpuBootTestMap() bool {
     var count: u8 = 0;
-    const map = mpu.abi.ra8_mpu_boot_map(&count) orelse return false;
+    const map = mpu.bootMap(&count) orelse return false;
     if (count != ra8_mpu_boot_region_count) return false;
     const shram = &map[mpu_boot_idx_shram];
     if (shram.base != mpu_boot_shram_base) return false;

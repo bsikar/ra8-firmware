@@ -19,113 +19,54 @@ pub const null_ptr = err.null_ptr;
 
 pub const ra8_board_sdram_base: usize = 0x68000000;
 pub const ra8_fake_mmap_reset = mocks.ra8_fake_mmap_reset;
-pub const ra8_mstp_init = hal.abi.ra8_mstp_init;
+pub const ra8_mstp_init = hal.mstp.init;
 
 // ---- ra8_drw -------------------------------------------------------------
-pub const Ra8DrwConfig = extern struct {
-    framebuffer_addr: usize = 0,
-    pitch_px: u16 = 0,
-    format: soc.drw.Ra8DrwWriteformat = 0,
-    enable_caches: bool = false,
-    enable_buffered_writes: bool = false,
-};
+pub const Ra8DrwConfig = hal.drw.Config;
 
-pub const Ra8DrwRect = extern struct {
-    x: i16 = 0,
-    y: i16 = 0,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    color_argb8888: u32 = 0,
-};
+pub const Ra8DrwRect = hal.drw.Rect;
 
-pub const Ra8DrwBlend = extern struct {
-    use_alpha_channel: bool = false,
-    src_factor: bool = false,
-    dst_factor: bool = false,
-    src_invert: bool = false,
-    dst_invert: bool = false,
-    src_factor_alpha: bool = false,
-    dst_factor_alpha: bool = false,
-    src_invert_alpha: bool = false,
-    dst_invert_alpha: bool = false,
-    use_color2_dst: bool = false,
-    global_alpha: u8 = 0,
-};
+pub const Ra8DrwBlend = hal.drw.Blend;
 
-pub const Ra8DrwTexture = extern struct {
-    base_addr: usize = 0,
-    pitch_px: u16 = 0,
-    u_mask: u16 = 0,
-    v_mask: u32 = 0,
-    format: soc.drw.Ra8DrwReadformat = 0,
-    clamp_x: bool = false,
-    clamp_y: bool = false,
-    filter_x: bool = false,
-    filter_y: bool = false,
-    enable_clut: bool = false,
-    clut_565: bool = false,
-    enable_color_key: bool = false,
-    color_key_rgb: u32 = 0,
-    enable_rle: bool = false,
-    rle_pixel_width: soc.drw.Ra8DrwRlepixel = 0,
-    clut_offset: u8 = 0,
-};
+pub const Ra8DrwTexture = hal.drw.Texture;
 
-pub const Ra8DrwLine = extern struct {
-    x0: i16 = 0,
-    y0: i16 = 0,
-    x1: i16 = 0,
-    y1: i16 = 0,
-    width_px: u16 = 0,
-    color_argb8888: u32 = 0,
-};
+pub const Ra8DrwLine = hal.drw.Line;
 
-pub const Ra8DrwTriangle = extern struct {
-    x0: i16 = 0,
-    y0: i16 = 0,
-    x1: i16 = 0,
-    y1: i16 = 0,
-    x2: i16 = 0,
-    y2: i16 = 0,
-    color_argb8888: u32 = 0,
-};
+pub const Ra8DrwTriangle = hal.drw.Triangle;
 
-pub const Ra8DrwGradient = extern struct {
-    color1_argb8888: u32 = 0,
-    color2_argb8888: u32 = 0,
-};
+pub const Ra8DrwGradient = hal.drw.Gradient;
 
 pub const Ra8DrwEventFn = ?*const fn (?*anyopaque, u32) void;
 
 // DFU, Decompression Limits, Comic, EPUB, and DEFLATE
 
-pub const ra8_drw_attach_handler = hal.abi.ra8_drw_attach_handler;
-pub const ra8_drw_blit_textured_rect = hal.abi.ra8_drw_blit_textured_rect;
-pub const ra8_drw_blit_textured_subrect = hal.abi.ra8_drw_blit_textured_subrect;
-pub const ra8_drw_cache_flush = hal.abi.ra8_drw_cache_flush;
-pub const ra8_drw_clear_status = hal.abi.ra8_drw_clear_status;
-pub const ra8_drw_clear_texture = hal.abi.ra8_drw_clear_texture;
-pub const ra8_drw_deinit = hal.abi.ra8_drw_deinit;
-pub const ra8_drw_dispatch = hal.abi.ra8_drw_dispatch;
-pub const ra8_drw_draw_line = hal.abi.ra8_drw_draw_line;
-pub const ra8_drw_draw_triangle = hal.abi.ra8_drw_draw_triangle;
-pub const ra8_drw_enter_stop = hal.abi.ra8_drw_enter_stop;
-pub const ra8_drw_exit_stop = hal.abi.ra8_drw_exit_stop;
-pub const ra8_drw_fill_rect = hal.abi.ra8_drw_fill_rect;
-pub const ra8_drw_get_hwrevision = hal.abi.ra8_drw_get_hwrevision;
-pub const ra8_drw_get_status = hal.abi.ra8_drw_get_status;
-pub const ra8_drw_init = hal.abi.ra8_drw_init;
-pub const ra8_drw_load_clut = hal.abi.ra8_drw_load_clut;
-pub const ra8_drw_perf_arm = hal.abi.ra8_drw_perf_arm;
-pub const ra8_drw_perf_read = hal.abi.ra8_drw_perf_read;
-pub const ra8_drw_perf_reset = hal.abi.ra8_drw_perf_reset;
-pub const ra8_drw_reset = hal.abi.ra8_drw_reset;
-pub const ra8_drw_run_dlist = hal.abi.ra8_drw_run_dlist;
-pub const ra8_drw_set_blend = hal.abi.ra8_drw_set_blend;
-pub const ra8_drw_set_color_key = hal.abi.ra8_drw_set_color_key;
-pub const ra8_drw_set_gradient = hal.abi.ra8_drw_set_gradient;
-pub const ra8_drw_set_irq_enables = hal.abi.ra8_drw_set_irq_enables;
-pub const ra8_drw_set_pattern = hal.abi.ra8_drw_set_pattern;
-pub const ra8_drw_set_pattern_enable = hal.abi.ra8_drw_set_pattern_enable;
-pub const ra8_drw_set_texture = hal.abi.ra8_drw_set_texture;
-pub const ra8_drw_wait_idle = hal.abi.ra8_drw_wait_idle;
+pub const ra8_drw_attach_handler = hal.drw.attachHandler;
+pub const ra8_drw_blit_textured_rect = hal.drw.blitTexturedRect;
+pub const ra8_drw_blit_textured_subrect = hal.drw.blitTexturedSubrect;
+pub const ra8_drw_cache_flush = hal.drw.cacheFlush;
+pub const ra8_drw_clear_status = hal.drw.clearStatus;
+pub const ra8_drw_clear_texture = hal.drw.clearTexture;
+pub const ra8_drw_deinit = hal.drw.deinit;
+pub const ra8_drw_dispatch = hal.drw.dispatch;
+pub const ra8_drw_draw_line = hal.drw.drawLine;
+pub const ra8_drw_draw_triangle = hal.drw.drawTriangle;
+pub const ra8_drw_enter_stop = hal.drw.enterStop;
+pub const ra8_drw_exit_stop = hal.drw.exitStop;
+pub const ra8_drw_fill_rect = hal.drw.fillRect;
+pub const ra8_drw_get_hwrevision = hal.drw.getHwRevision;
+pub const ra8_drw_get_status = hal.drw.getStatus;
+pub const ra8_drw_init = hal.drw.init;
+pub const ra8_drw_load_clut = hal.drw.loadClut;
+pub const ra8_drw_perf_arm = hal.drw.perfArm;
+pub const ra8_drw_perf_read = hal.drw.perfRead;
+pub const ra8_drw_perf_reset = hal.drw.perfReset;
+pub const ra8_drw_reset = hal.drw.reset;
+pub const ra8_drw_run_dlist = hal.drw.runDlist;
+pub const ra8_drw_set_blend = hal.drw.setBlend;
+pub const ra8_drw_set_color_key = hal.drw.setColorKey;
+pub const ra8_drw_set_gradient = hal.drw.setGradient;
+pub const ra8_drw_set_irq_enables = hal.drw.setIrqEnables;
+pub const ra8_drw_set_pattern = hal.drw.setPattern;
+pub const ra8_drw_set_pattern_enable = hal.drw.setPatternEnable;
+pub const ra8_drw_set_texture = hal.drw.setTexture;
+pub const ra8_drw_wait_idle = hal.drw.waitIdle;

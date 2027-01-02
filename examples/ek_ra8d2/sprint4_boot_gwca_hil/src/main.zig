@@ -40,11 +40,11 @@ pub fn main() void {
 
     all_ok = logStep("mpu_boot_active", mpu.isEnabled() != 0) and all_ok;
 
-    const sau_regions = hal.direct.ra8_sau_region_count();
+    const sau_regions = hal.sau.regionCount();
     all_ok = logStep("sau_present", sau_regions <= 16) and all_ok;
 
-    var flash_st: u32 = 0;
-    const flash_ok = hal.abi.ra8_flash_get_status(&flash_st) == ok;
+    var flash_st: u8 = 0;
+    const flash_ok = hal.flash.getStatus(&flash_st) == ok;
     all_ok = logStep("mram_flash", flash_ok) and all_ok;
 
     const ring_aligned = (@intFromPtr(&g_gwca_ring) & 31) == 0 and (@intFromPtr(&g_gwca_pool) & 31) == 0;

@@ -61,7 +61,7 @@ fn verifyMountFileCycle(be: *const c.Ra8FsBackend, fs_type: c.Ra8FsType) !void {
     try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
-fn formatMountCycle(blocks: u32, fs_type: c.Ra8FsType, label: ?[*:0]const u8) !void {
+fn formatMountCycle(blocks: u32, fs_type: c.Ra8FsType, label: ?[]const u8) !void {
     defer fmt_fix.freeVolume();
     fmt_fix.allocGarbageCard(blocks);
     var opts: c.Ra8FsFormatOpts = .{};

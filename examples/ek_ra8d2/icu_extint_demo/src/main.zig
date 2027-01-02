@@ -25,14 +25,10 @@ const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-const IrqCfg = extern struct {
-    sense: u8 = 0,
-    filter_div: u8 = 0,
-    filter_en: bool = false,
-};
+const IrqCfg = hal.icu.Cfg;
 
-const ra8_icu_init = hal.direct.ra8_icu_init;
-const ra8_icu_read_irqcr = hal.direct.ra8_icu_read_irqcr;
+const ra8_icu_init = hal.icu.init;
+const ra8_icu_read_irqcr = hal.icu.readIrqcr;
 fn panicHalt() noreturn {
     while (true) asm volatile ("wfi");
 }
@@ -53,7 +49,7 @@ fn arm() u16 {
         .filter_div = ra8_icu_fclksel_pclkb_64,
         .filter_en = true,
     };
-    return hal.abi.ra8_icu_configure_irq_pin(icu_extint_demo_irq_num, &cfg);
+    return hal.icu.configureIrqPin(icu_extint_demo_irq_num, &cfg);
 }
 
 pub fn main() void {

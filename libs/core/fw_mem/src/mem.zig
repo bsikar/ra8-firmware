@@ -1,43 +1,42 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Static archive root for `fw_mem`. Production logic lives in `fw_mem.zig`
-//! and `internal/*.zig`; legacy C-ABI wrappers are isolated in
-//! `compat_exports.zig` (to be deleted in W5C).
+//! Facade smoke tests for `fw_mem` typed `Arena`, `Slab`, and `std.mem.Allocator`.
 
 const std = @import("std");
 const fw_mem = @import("fw_mem.zig");
 
-test "fw_mem Zig arena and slab entry points enforce nulls and lifecycle" {
+test "fw_mem typed Arena, Slab, and std.mem.Allocator lifecycle" {
     const testing = std.testing;
     const Err = fw_mem.Err;
     var backing: [256]u8 align(16) = @splat(0);
-    var a: fw_mem.arena.Arena = undefined;
-    try testing.expectEqual(Err.null_ptr.code(), fw_mem.abi.fw_arena_init(null, &backing, backing.len));
-    try testing.expectEqual(Err.ok.code(), fw_mem.abi.fw_arena_init(&a, &backing, backing.len));
 
-    var rem: u32 = 0;
-    try testing.expectEqual(Err.ok.code(), fw_mem.abi.fw_arena_remaining(&a, &rem));
-    try testing.expectEqual(@as(u32, 256), rem);
+    var a: fw_mem.Arena = .{};
+    try testing.expectEqual(Err.ok, a.init(&backing, backing.len));
+    try testing.expectEqual(@as(u32, 256), a.remaining());
 
     var ptr: ?*anyopaque = null;
-    try testing.expectEqual(Err.ok.code(), fw_mem.abi.fw_arena_carve(&a, 32, 8, &ptr));
+    try testing.expectEqual(Err.ok, a.carve(32, 8, &ptr));
     try testing.expect(ptr != null);
+    try testing.expect(a.highWater() >= 32);
 
-    var hw: u32 = 0;
-    try testing.expectEqual(Err.ok.code(), fw_mem.abi.fw_arena_high_water(&a, &hw));
-    try testing.expect(hw >= 32);
-    try testing.expectEqual(Err.ok.code(), fw_mem.abi.fw_arena_reset(&a));
+    const alloc = a.allocator();
+    const slice = try alloc.alloc(u32, 4);
+    @memset(slice, 0xA5A5_5A5A);
+    try testing.expectEqual(@as(u32, 0xA5A5_5A5A), slice[3]);
+    alloc.free(slice);
 
-    var s: fw_mem.slab.Slab = undefined;
-    try testing.expectEqual(Err.null_ptr.code(), fw_mem.abi.ra8_slab_init(null, &backing, backing.len, 32));
-    try testing.expectEqual(Err.ok.code(), fw_mem.abi.ra8_slab_init(&s, &backing, backing.len, 32));
+    a.reset();
+    try testing.expectEqual(@as(u32, 256), a.remaining());
+
+    var s: fw_mem.Slab = .{};
+    try testing.expectEqual(Err.ok, s.init(&backing, backing.len, 32));
     var cell: ?*anyopaque = null;
-    try testing.expectEqual(Err.ok.code(), fw_mem.abi.ra8_slab_alloc(&s, &cell));
+    try testing.expectEqual(Err.ok, s.alloc(&cell));
     try testing.expect(cell != null);
     var free_cnt: u32 = 0;
     var total_cnt: u32 = 0;
-    try testing.expectEqual(Err.ok.code(), fw_mem.abi.ra8_slab_stats(&s, &free_cnt, &total_cnt));
+    try testing.expectEqual(Err.ok, s.stats(&free_cnt, &total_cnt));
     try testing.expectEqual(total_cnt - 1, free_cnt);
-    try testing.expectEqual(Err.ok.code(), fw_mem.abi.ra8_slab_free(&s, cell));
+    try testing.expectEqual(Err.ok, s.free(cell.?));
 }

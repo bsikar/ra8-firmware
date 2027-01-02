@@ -8,8 +8,6 @@ const std = @import("std");
 const workspace = @import("../../build/workspace/all.zig");
 
 pub const ZigArchives = struct {
-    /// Empty slice retained for caller compatibility (zero `.a` archives).
-    standard: []const *std.Build.Step.Compile = &.{},
     ra8_posix_mod: *std.Build.Module,
     ra8_posix_test_mod: *std.Build.Module,
     ra8_board_ra8p1_mod: *std.Build.Module,
@@ -17,7 +15,6 @@ pub const ZigArchives = struct {
     fw_update_bundle: *std.Build.Module,
     fw_update_pipeline: *std.Build.Module,
     fw_core_mod: *std.Build.Module,
-    ra8_freestanding_prefixed_mod: *std.Build.Module,
     ra8_board_ek_ra8d2_mod: *std.Build.Module,
     compress_mod: *std.Build.Module,
     deflate_mod: *std.Build.Module,
@@ -83,7 +80,6 @@ pub const ZigArchives = struct {
             .fw_update_bundle = fw_update_dep.module("bundle"),
             .fw_update_pipeline = fw_update_dep.module("pipeline"),
             .fw_core_mod = fw_core_dep.module("fw_core"),
-            .ra8_freestanding_prefixed_mod = fw_core_dep.module("ra8_freestanding"),
             .ra8_board_ek_ra8d2_mod = workspace.dependency(b, "ra8_board_ek_ra8d2", dep_opts).module("ra8_board_ek_ra8d2"),
             .compress_mod = workspace.dependency(b, "fw_compress", dep_opts).module("fw_compress"),
             .deflate_mod = fw_deflate_mod,
@@ -140,7 +136,4 @@ pub const ZigArchives = struct {
         mod.addImport("fw_mem", self.fw_mem_mod);
         mod.addImport("fw_fs", self.fw_fs_mod);
     }
-
-    pub fn linkAll(_: ZigArchives, _: *std.Build.Module) void {}
-    pub fn linkAllReflowV2(_: ZigArchives, _: *std.Build.Module) void {}
 };

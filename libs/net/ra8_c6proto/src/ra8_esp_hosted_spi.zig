@@ -348,7 +348,7 @@ const Ra8SpiCfgAbi = extern struct {
 };
 
 /// Concrete RA8 `SPI_B` + `GPIO` HAL implementing `BusHal` for any valid board pinout.
-/// Uses `ra8_hal.abi` when built in the workspace platform (`has_platform`), or
+/// Uses `ra8_hal` when built in the workspace platform (`has_platform`), or
 /// `ra8_regs` directly on standalone `thumb-freestanding` targets.
 pub const Ra8SpiBHal = struct {
     cfg: SpiBConfig,
@@ -367,53 +367,53 @@ pub const Ra8SpiBHal = struct {
         try self.cfg.validate();
 
         if (comptime c6proto_opts.has_platform) {
-            const hal = @import("ra8_hal").abi;
-            if (hal.ra8_pfs_route_peripheral(self.cfg.pins.sck, self.cfg.pins.spi_psel, owner_tag.ptr) != abi.ok) {
+            const hal = @import("ra8_hal");
+            if (hal.gpio.pfsRoutePeripheral(self.cfg.pins.sck, self.cfg.pins.spi_psel, owner_tag.ptr) != abi.ok) {
                 return error.PinConfigFailed;
             }
-            errdefer _ = hal.ra8_gpio_release(self.cfg.pins.sck);
+            errdefer _ = hal.gpio.release(self.cfg.pins.sck);
 
-            if (hal.ra8_pfs_route_peripheral(self.cfg.pins.copi, self.cfg.pins.spi_psel, owner_tag.ptr) != abi.ok) {
+            if (hal.gpio.pfsRoutePeripheral(self.cfg.pins.copi, self.cfg.pins.spi_psel, owner_tag.ptr) != abi.ok) {
                 return error.PinConfigFailed;
             }
-            errdefer _ = hal.ra8_gpio_release(self.cfg.pins.copi);
+            errdefer _ = hal.gpio.release(self.cfg.pins.copi);
 
-            if (hal.ra8_pfs_route_peripheral(self.cfg.pins.cipo, self.cfg.pins.spi_psel, owner_tag.ptr) != abi.ok) {
+            if (hal.gpio.pfsRoutePeripheral(self.cfg.pins.cipo, self.cfg.pins.spi_psel, owner_tag.ptr) != abi.ok) {
                 return error.PinConfigFailed;
             }
-            errdefer _ = hal.ra8_gpio_release(self.cfg.pins.cipo);
+            errdefer _ = hal.gpio.release(self.cfg.pins.cipo);
 
-            if (hal.ra8_gpio_output_init(self.cfg.pins.cs, self.cfg.pins.csLevel(false)) != abi.ok) {
+            if (hal.gpio.outputInit(self.cfg.pins.cs, self.cfg.pins.csLevel(false)) != abi.ok) {
                 return error.PinConfigFailed;
             }
-            errdefer _ = hal.ra8_gpio_release(self.cfg.pins.cs);
+            errdefer _ = hal.gpio.release(self.cfg.pins.cs);
 
-            if (hal.ra8_gpio_input_init(self.cfg.pins.handshake, abi.ra8_pull_none) != abi.ok) {
+            if (hal.gpio.inputInit(self.cfg.pins.handshake, abi.ra8_pull_none) != abi.ok) {
                 return error.PinConfigFailed;
             }
-            errdefer _ = hal.ra8_gpio_release(self.cfg.pins.handshake);
+            errdefer _ = hal.gpio.release(self.cfg.pins.handshake);
 
-            if (hal.ra8_gpio_input_init(self.cfg.pins.data_ready, abi.ra8_pull_none) != abi.ok) {
+            if (hal.gpio.inputInit(self.cfg.pins.data_ready, abi.ra8_pull_none) != abi.ok) {
                 return error.PinConfigFailed;
             }
-            errdefer _ = hal.ra8_gpio_release(self.cfg.pins.data_ready);
+            errdefer _ = hal.gpio.release(self.cfg.pins.data_ready);
 
             if (self.cfg.pins.reset) |pin| {
-                if (hal.ra8_gpio_output_init(pin, self.cfg.pins.resetLevel(false)) != abi.ok) {
+                if (hal.gpio.outputInit(pin, self.cfg.pins.resetLevel(false)) != abi.ok) {
                     return error.PinConfigFailed;
                 }
             }
             errdefer if (self.cfg.pins.reset) |pin| {
-                _ = hal.ra8_gpio_release(pin);
+                _ = hal.gpio.release(pin);
             };
 
             if (self.cfg.pins.boot) |pin| {
-                if (hal.ra8_gpio_output_init(pin, self.cfg.pins.bootLevel(false)) != abi.ok) {
+                if (hal.gpio.outputInit(pin, self.cfg.pins.bootLevel(false)) != abi.ok) {
                     return error.PinConfigFailed;
                 }
             }
             errdefer if (self.cfg.pins.boot) |pin| {
-                _ = hal.ra8_gpio_release(pin);
+                _ = hal.gpio.release(pin);
             };
 
             const spi_cfg: Ra8SpiCfgAbi = .{
@@ -423,7 +423,7 @@ pub const Ra8SpiBHal = struct {
                 .lsb_first = self.cfg.lsb_first,
                 .loopback = self.cfg.loopback,
             };
-            if (hal.ra8_spi_init(self.cfg.channel, @ptrCast(&spi_cfg)) != abi.ok) {
+            if (hal.spi.init(self.cfg.channel, @ptrCast(&spi_cfg)) != abi.ok) {
                 return error.SpiInitFailed;
             }
         } else if (comptime builtin.os.tag == .freestanding) {
@@ -436,16 +436,16 @@ pub const Ra8SpiBHal = struct {
     pub fn close(self: *Ra8SpiBHal) void {
         if (!self.initialized) return;
         if (comptime c6proto_opts.has_platform) {
-            const hal = @import("ra8_hal").abi;
-            _ = hal.ra8_spi_deinit(self.cfg.channel);
-            _ = hal.ra8_gpio_release(self.cfg.pins.sck);
-            _ = hal.ra8_gpio_release(self.cfg.pins.copi);
-            _ = hal.ra8_gpio_release(self.cfg.pins.cipo);
-            _ = hal.ra8_gpio_release(self.cfg.pins.cs);
-            _ = hal.ra8_gpio_release(self.cfg.pins.handshake);
-            _ = hal.ra8_gpio_release(self.cfg.pins.data_ready);
-            if (self.cfg.pins.reset) |pin| _ = hal.ra8_gpio_release(pin);
-            if (self.cfg.pins.boot) |pin| _ = hal.ra8_gpio_release(pin);
+            const hal = @import("ra8_hal");
+            _ = hal.spi.deinit(self.cfg.channel);
+            _ = hal.gpio.release(self.cfg.pins.sck);
+            _ = hal.gpio.release(self.cfg.pins.copi);
+            _ = hal.gpio.release(self.cfg.pins.cipo);
+            _ = hal.gpio.release(self.cfg.pins.cs);
+            _ = hal.gpio.release(self.cfg.pins.handshake);
+            _ = hal.gpio.release(self.cfg.pins.data_ready);
+            if (self.cfg.pins.reset) |pin| _ = hal.gpio.release(pin);
+            if (self.cfg.pins.boot) |pin| _ = hal.gpio.release(pin);
         } else if (comptime builtin.os.tag == .freestanding) {
             if (ra8_regs.spi.ra8_spi(self.cfg.channel)) |regs| {
                 regs.SPCR = 0;
@@ -537,7 +537,7 @@ pub const Ra8SpiBHal = struct {
     fn readPinLevel(pin_code: u16) bool {
         if (comptime c6proto_opts.has_platform) {
             var level: u8 = 0;
-            if (@import("ra8_hal").abi.ra8_gpio_read(pin_code, &level) != abi.ok) return false;
+            if (@import("ra8_hal").gpio.read(pin_code, &level) != abi.ok) return false;
             return level != 0;
         } else if (comptime builtin.os.tag == .freestanding) {
             const port_idx: u8 = @intCast((pin_code >> 8) & 0xFF);
@@ -551,7 +551,7 @@ pub const Ra8SpiBHal = struct {
 
     fn writePinLevel(pin_code: u16, level: u8) void {
         if (comptime c6proto_opts.has_platform) {
-            _ = @import("ra8_hal").abi.ra8_gpio_write(pin_code, level);
+            _ = @import("ra8_hal").gpio.write(pin_code, level);
         } else if (comptime builtin.os.tag == .freestanding) {
             const port_idx: u8 = @intCast((pin_code >> 8) & 0xFF);
             const pin_idx: u5 = @intCast(pin_code & 0x0F);
@@ -605,7 +605,7 @@ pub const Ra8SpiBHal = struct {
         if (tx.len == 0) return;
 
         if (comptime c6proto_opts.has_platform) {
-            const err = @import("ra8_hal").abi.ra8_spi_write_read(
+            const err = @import("ra8_hal").spi.writeRead(
                 self.cfg.channel,
                 @ptrCast(tx.ptr),
                 @ptrCast(rx.ptr),

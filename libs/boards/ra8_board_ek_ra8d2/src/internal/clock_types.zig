@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Layout mirrors of the `fw_if_clock` vocabulary the board clock profile
-//! implements. Kept apart from the profile itself so the seam declarations and
-//! the wiring table can both name them without importing each other.
+//! Typed aliases of the `fw_if_clock` vocabulary the board clock profile
+//! implements.
 
-/// `fw_clock_module_kind_t`.
+const fw_clock = @import("fw_if_api").clock;
+
 pub const Kind = struct {
     pub const none: u8 = 0;
     pub const core: u8 = 1;
@@ -30,25 +30,7 @@ pub const Kind = struct {
     pub const count: usize = 20;
 };
 
-/// `fw_clock_module_t`: which kind of block, and which instance of it.
-pub const Module = extern struct {
-    kind: u8,
-    index: u8,
-};
-
-/// `ra8_err_t`, which is `enum : uint16_t`.
 pub const ErrCode = u16;
-
-/// `fw_clock_iface_t`: the three ops a binding supplies.
-pub const FwClockIface = extern struct {
-    rate_for: ?*const fn (ctx: ?*anyopaque, module: Module, out_hz: *u32) ErrCode,
-    set_gate: ?*const fn (ctx: ?*anyopaque, module: Module, on: bool) ErrCode,
-    has_module: ?*const fn (ctx: ?*anyopaque, module: Module, out_present: *bool) ErrCode,
-};
-
-/// `fw_clock_t`: the caller-allocated handle `fw_clock_bind` fills.
-pub const FwClock = extern struct {
-    iface: ?*const FwClockIface = null,
-    ctx: ?*anyopaque = null,
-    bound: bool = false,
-};
+pub const Module = fw_clock.Module;
+pub const FwClockIface = fw_clock.Iface;
+pub const FwClock = fw_clock.Clock;

@@ -137,8 +137,8 @@ comptime {
     if (@sizeOf(Ra8UsbDeviceFrameworks) != 36) @compileError("usb fw size mismatch");
 }
 
-const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
-const ra8_cgc_usbhs_pll_enable = hal.abi.ra8_cgc_usbhs_pll_enable;
+const ra8_cgc_usbfs_clock_enable = hal.cgc.usbfsClockEnable;
+const ra8_cgc_usbhs_pll_enable = hal.cgc.usbhsPllEnable;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;

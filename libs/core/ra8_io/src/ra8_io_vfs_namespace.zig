@@ -10,8 +10,10 @@
 //! mount table and its resolve/split/find/streq helpers live in
 //! ra8_io_vfs.zig and are reached as externs.
 
+const std = @import("std");
 const io_vfs = @import("ra8_io_vfs.zig");
 const io_err = @import("err.zig");
+const fw_fs = @import("fw_fs");
 const io_log = @import("log.zig");
 
 const tag = "ra8_io_vfs_namespace";
@@ -29,10 +31,10 @@ pub const err_null_ptr: u16 = io_err.null_ptr;
 /// ra8_io_vfs_name_max (ra8_io_vfs): mount name bytes incl NUL.
 pub const name_max: usize = 16;
 /// sizeof(ra8_fs_dirent_t); this unit only zeroes it.
-pub const dirent_bytes: usize = 760;
+pub const dirent_bytes: usize = @sizeOf(fw_fs.Dirent);
 
 /// Mirror of ra8_io_fsfmt_caps_t.
-pub const Caps = extern struct {
+pub const Caps = struct {
     directory_workspace_bytes: u32 = 0,
     max_name_len: u16 = 0,
     max_open_directories: u16 = 0,
@@ -51,28 +53,11 @@ pub const Caps = extern struct {
     case_sensitive: bool = false,
 };
 
-/// Mirror of ra8_fs_timestamp_t: a civil datetime plus two validity flags.
-pub const Timestamp = extern struct {
-    year: u16 = 0,
-    utc_offset_min: i16 = 0,
-    fields: [6]u8 = @splat(0),
-    valid: bool = false,
-    utc_offset_valid: bool = false,
-};
-
-/// Mirror of ra8_fs_stat_t (fields this unit reads, padded to full size).
-pub const FsStat = extern struct {
-    size_bytes: u64 = 0,
-    first_cluster: u32 = 0,
-    created: Timestamp = .{},
-    modified: Timestamp = .{},
-    accessed: Timestamp = .{},
-    attr: u8 = 0,
-    is_directory: bool = false,
-};
+pub const Timestamp = fw_fs.Timestamp;
+pub const FsStat = fw_fs.Stat;
 
 /// Mirror of ra8_io_vfs_stat_t.
-pub const VfsStat = extern struct {
+pub const VfsStat = struct {
     size_bytes: u64 = 0,
     created: Timestamp = .{},
     modified: Timestamp = .{},
@@ -82,18 +67,18 @@ pub const VfsStat = extern struct {
     exists: bool = false,
 };
 
-pub const ListdirCb = *const fn (?[*:0]const u8, u8, u64, ?*anyopaque) void;
+pub const ListdirCb = *const fn ([]const u8, u8, u64, ?*anyopaque) void;
 const Opaque = ?*const anyopaque;
-pub const StatFn = *const fn (?*anyopaque, [*:0]const u8, *FsStat) u16;
-pub const ListdirFn = *const fn (?*anyopaque, [*:0]const u8, ListdirCb, ?*anyopaque) u16;
-pub const DirOpenFn = *const fn (?*anyopaque, [*:0]const u8, *anyopaque, u32) u16;
+pub const StatFn = *const fn (?*anyopaque, []const u8, *FsStat) u16;
+pub const ListdirFn = *const fn (?*anyopaque, []const u8, ListdirCb, ?*anyopaque) u16;
+pub const DirOpenFn = *const fn (?*anyopaque, []const u8, *anyopaque, u32) u16;
 pub const DirNextFn = *const fn (?*anyopaque, *anyopaque, *bool) u16;
 pub const DirCloseFn = *const fn (?*anyopaque) u16;
-pub const PathFn = *const fn (?*anyopaque, [*:0]const u8) u16;
-pub const RenameFn = *const fn (?*anyopaque, [*:0]const u8, [*:0]const u8) u16;
+pub const PathFn = *const fn (?*anyopaque, []const u8) u16;
+pub const RenameFn = *const fn (?*anyopaque, []const u8, []const u8) u16;
 
 /// Mirror of ra8_io_fsfmt_ops_t, in header order.
-pub const Ops = extern struct {
+pub const Ops = struct {
     probe: Opaque = null,
     mount: Opaque = null,
     unmount: Opaque = null,
@@ -118,15 +103,15 @@ pub const Ops = extern struct {
 };
 
 /// Mirror of ra8_io_fsfmt_t.
-pub const Format = extern struct {
-    name: ?[*:0]const u8 = null,
+pub const Format = struct {
+    name: ?[]const u8 = null,
     caps: Caps = .{},
     ops: *const Ops,
 };
 
 /// Mirror of vfs_slot_t (ra8_io_vfs_internal). A free slot in the zeroed
 /// table holds a NULL format, so the pointer is optional here as it is in C.
-pub const Slot = extern struct {
+pub const Slot = struct {
     name: [name_max]u8 = @splat(0),
     format: ?*const Format = null,
     mount_ctx: ?*anyopaque = null,
@@ -136,38 +121,27 @@ pub const Slot = extern struct {
 };
 
 /// Mirror of ra8_io_vfs_dir_t.
-pub const Dir = extern struct {
+pub const Dir = struct {
     format: ?*const Format = null,
     state: ?*anyopaque = null,
     state_bytes: u32 = 0,
     is_open: bool = false,
 };
 
-comptime {
-    if (@sizeOf(Caps) != 24 or @offsetOf(Caps, "supports_dir_cursor") != 15) @compileError("Caps layout");
-    if (@sizeOf(Timestamp) != 12 or @sizeOf(FsStat) != 56 or @offsetOf(FsStat, "attr") != 48) @compileError("FsStat layout");
-    if (@sizeOf(VfsStat) != 48 or @offsetOf(VfsStat, "exists") != 46) @compileError("VfsStat layout");
-    const p = @sizeOf(usize);
-    if (@offsetOf(Format, "caps") != p or @offsetOf(Format, "ops") != p + 24) @compileError("Format layout");
-    if (@offsetOf(Ops, "stat") != 11 * p or @offsetOf(Ops, "unlink") != 16 * p) @compileError("Ops layout");
-    if (@offsetOf(Slot, "mount_ctx") != 16 + p or @offsetOf(Slot, "in_use") != 18 + 2 * p) @compileError("Slot layout");
-    if (@offsetOf(Dir, "is_open") != 2 * p + 4) @compileError("Dir layout");
-}
-
 /// RA8_RETURN_ON_ERROR's log: the message, then the code.
-fn logged(rc: u16, message: [*:0]const u8) u16 {
+fn logged(rc: u16, message: []const u8) u16 {
     io_log.emitError(tag, message);
     io_log.emitErrorVal(tag, "Error", @as(u32, rc));
     return rc;
 }
 
 /// A resolved path: the mount slot and the sub-path inside it.
-const Target = struct { slot: *Slot, sub: [*:0]const u8 };
+const Target = struct { slot: *Slot, sub: []const u8 };
 
 /// Resolve, logging like RA8_RETURN_ON_ERROR when `log` is set.
-fn resolve(path: [*:0]const u8, out: *Target, log: bool) u16 {
+fn resolve(path: []const u8, out: *Target, log: bool) u16 {
     var slot: ?*Slot = null;
-    var sub: ?[*:0]const u8 = null;
+    var sub: ?[]const u8 = null;
     const rc = io_vfs.vfsResolve(path, &slot, null, &sub);
     if (rc != ok) return if (log) logged(rc, "resolve") else rc;
     const resolved_slot = slot orelse return err_invalid_state;
@@ -178,7 +152,7 @@ fn resolve(path: [*:0]const u8, out: *Target, log: bool) u16 {
 
 /// Shared path for unlink/mkdir/rmdir: refuse read-only mounts, a missing
 /// capability, or a missing op, then dispatch.
-fn mutatePath(path: ?[*:0]const u8, comptime op: []const u8, comptime cap: ?[]const u8) u16 {
+fn mutatePath(path: ?[]const u8, comptime op: []const u8, comptime cap: ?[]const u8) u16 {
     const p = path orelse return io_log.nullPtr(tag, "path must not be nullptr");
     var t: Target = undefined;
     const rc = resolve(p, &t, true);
@@ -190,32 +164,33 @@ fn mutatePath(path: ?[*:0]const u8, comptime op: []const u8, comptime cap: ?[]co
     return f(t.slot.mount_ctx, t.sub);
 }
 
-pub fn ra8_io_vfs_unlink(path: ?[*:0]const u8) u16 {
+pub fn ra8_io_vfs_unlink(path: ?[]const u8) u16 {
     return mutatePath(path, "unlink", null);
 }
 
-pub fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) u16 {
+pub fn ra8_io_vfs_mkdir(path: ?[]const u8) u16 {
     return mutatePath(path, "mkdir", "supports_mkdir");
 }
 
-pub fn ra8_io_vfs_rmdir(path: ?[*:0]const u8) u16 {
+pub fn ra8_io_vfs_rmdir(path: ?[]const u8) u16 {
     return mutatePath(path, "rmdir", "supports_rmdir");
 }
 
-pub fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) u16 {
+pub fn ra8_io_vfs_rename(old_path: ?[]const u8, new_path: ?[]const u8) u16 {
     const old = old_path orelse return io_log.nullPtr(tag, "old_path must not be nullptr");
     const new = new_path orelse return io_log.nullPtr(tag, "new_path must not be nullptr");
     var old_name: [name_max]u8 = undefined;
     var new_name: [name_max]u8 = undefined;
-    var old_sub: ?[*:0]const u8 = null;
-    var new_sub: ?[*:0]const u8 = null;
+    var old_sub: ?[]const u8 = null;
+    var new_sub: ?[]const u8 = null;
     var rc = io_vfs.vfsSplit(old, &old_name, &old_sub);
     if (rc != ok) return logged(rc, "old path");
     rc = io_vfs.vfsSplit(new, &new_name, &new_sub);
     if (rc != ok) return logged(rc, "new path");
-    const old_z: [*:0]const u8 = @ptrCast(&old_name);
-    if (!io_vfs.vfsStreq(old_z, @ptrCast(&new_name))) return err_invalid_arg;
-    const slot = io_vfs.vfsFind(old_z, null) orelse return err_not_found;
+    const old_s = std.mem.sliceTo(&old_name, 0);
+    const new_s = std.mem.sliceTo(&new_name, 0);
+    if (!io_vfs.vfsStreq(old_s, new_s)) return err_invalid_arg;
+    const slot = io_vfs.vfsFind(old_s, null) orelse return err_not_found;
     const fmt = slot.format orelse return err_invalid_state;
     if (fmt.caps.read_only) return err_not_supported;
     const f = fmt.ops.rename orelse return err_not_supported;
@@ -224,7 +199,7 @@ pub fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) u16
     return f(slot.mount_ctx, osub, nsub);
 }
 
-pub fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) u16 {
+pub fn ra8_io_vfs_stat(path: ?[]const u8, out: ?*VfsStat) u16 {
     const p = path orelse return io_log.nullPtr(tag, "path must not be nullptr");
     const o = out orelse return io_log.nullPtr(tag, "out must not be nullptr");
     o.* = .{};
@@ -249,7 +224,7 @@ pub fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) u16 {
     return ok;
 }
 
-pub fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) u16 {
+pub fn ra8_io_vfs_listdir(path: ?[]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) u16 {
     const p = path orelse return io_log.nullPtr(tag, "path must not be nullptr");
     const callback = cb orelse return io_log.nullPtr(tag, "cb must not be nullptr");
     var t: Target = undefined;
@@ -261,7 +236,7 @@ pub fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque
 }
 
 pub fn ra8_io_vfs_dir_requirements(
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     out_bytes: ?*u32,
     out_align: ?*u8,
     out_max_open: ?*u16,
@@ -286,7 +261,7 @@ pub fn ra8_io_vfs_dir_requirements(
 }
 
 pub fn ra8_io_vfs_dir_open(
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     directory: ?*Dir,
     workspace: ?*anyopaque,
     workspace_bytes: u32,
@@ -347,7 +322,6 @@ const unit_tests = struct {
     // refusals, same-mount rename, stat translation, and the directory cursor
     // lifecycle.
 
-    const std = @import("std");
     const io = @import("test_root.zig");
     const ns = io.vfs_namespace;
     const Stream = io.log.Stream;
@@ -360,38 +334,38 @@ const unit_tests = struct {
     var stat_rc: u16 = 0;
     var fake_ctx: u8 = 0;
 
-    fn remember(dst: *[32]u8, s: [*:0]const u8) void {
-        const n = std.mem.len(s);
+    fn remember(dst: *[32]u8, s: []const u8) void {
+        const n = @min(s.len, dst.len);
         @memset(dst, 0);
         @memcpy(dst[0..n], s[0..n]);
     }
-    fn path_op(ctx: ?*anyopaque, sub: [*:0]const u8) u16 {
+    fn path_op(ctx: ?*anyopaque, sub: []const u8) u16 {
         std.debug.assert(ctx == @as(?*anyopaque, &fake_ctx));
         calls += 1;
         remember(&last_sub, sub);
         return 0;
     }
-    fn rename_op(_: ?*anyopaque, old: [*:0]const u8, new: [*:0]const u8) u16 {
+    fn rename_op(_: ?*anyopaque, old: []const u8, new: []const u8) u16 {
         calls += 1;
         remember(&last_sub, old);
         remember(&last_new, new);
         return 0;
     }
-    fn stat_op(_: ?*anyopaque, sub: [*:0]const u8, out: *ns.FsStat) u16 {
+    fn stat_op(_: ?*anyopaque, sub: []const u8, out: *ns.FsStat) u16 {
         remember(&last_sub, sub);
         if (stat_rc != 0) return stat_rc;
         out.size_bytes = 1234;
         out.first_cluster = 7;
-        out.modified = .{ .year = 2026, .valid = true };
+        out.modified = .{ .value = .{ .year = 2026 }, .valid = true };
         out.attr = 0x20;
         out.is_directory = false;
         return 0;
     }
-    fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, cb: ns.ListdirCb, ctx: ?*anyopaque) u16 {
+    fn listdir_op(_: ?*anyopaque, _: []const u8, cb: ns.ListdirCb, ctx: ?*anyopaque) u16 {
         cb("a.txt", 0x20, 5, ctx);
         return 0;
     }
-    fn dir_open_op(_: ?*anyopaque, _: [*:0]const u8, _: *anyopaque, _: u32) u16 {
+    fn dir_open_op(_: ?*anyopaque, _: []const u8, _: *anyopaque, _: u32) u16 {
         calls += 1;
         return 0;
     }
@@ -457,7 +431,7 @@ const unit_tests = struct {
     }
     var backend: [5]usize = @splat(0);
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
     fn resetFakes() void {
@@ -532,7 +506,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(ns.ok, ns.ra8_io_vfs_stat("sd:/a.txt", &st));
         try std.testing.expect(st.exists);
         try std.testing.expectEqual(@as(u64, 1234), st.size_bytes);
-        try std.testing.expectEqual(@as(u16, 2026), st.modified.year);
+        try std.testing.expectEqual(@as(u16, 2026), st.modified.value.year);
         try std.testing.expect(st.modified.valid);
         try std.testing.expectEqual(@as(u8, 0x20), st.attr);
         stat_rc = ns.err_not_found;
@@ -545,7 +519,7 @@ const unit_tests = struct {
     }
 
     var listed: u32 = 0;
-    fn onEntry(_: ?[*:0]const u8, _: u8, size: u64, ctx: ?*anyopaque) void {
+    fn onEntry(_: []const u8, _: u8, size: u64, ctx: ?*anyopaque) void {
         std.debug.assert(ctx == @as(?*anyopaque, &listed));
         listed += @intCast(size);
     }
@@ -609,7 +583,7 @@ const unit_tests = struct {
 
     // The other units in the same archive need these to link; unused here.
     fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-    fn ut_ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
+    fn ut_ra8_log_emit_error_val(_: []const u8, _: []const u8, _: u32) void {}
     test "vfs namespace returns err_not_supported instead of trapping when optional ops are null" {
         installTestHooks();
         resetFakes();
@@ -623,7 +597,7 @@ const unit_tests = struct {
         var st_out: ns.VfsStat = .{};
         try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_stat("sd:/a", &st_out));
         const noop_cb = struct {
-            fn cb(_: ?[*:0]const u8, _: u8, _: u64, _: ?*anyopaque) void {}
+            fn cb(_: []const u8, _: u8, _: u64, _: ?*anyopaque) void {}
         }.cb;
         try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_listdir("sd:/", noop_cb, null));
 

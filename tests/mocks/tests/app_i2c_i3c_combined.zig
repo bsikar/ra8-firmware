@@ -21,7 +21,7 @@ const combo_test_probe: u8 = 0x43;
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn makeI2cCfg() defs.Ra8I2cCfg {
@@ -43,18 +43,18 @@ fn makeI3cCfg() defs.Ra8I3cCfg {
 test "i2c_i3c_combined: RIIC ch1 + I3C ch0 init ok" {
     resetWorld();
     const i2c_cfg = makeI2cCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_init(combo_test_i2c_ch, &i2c_cfg));
+    try std.testing.expectEqual(err.ok, hal.i2c.init(combo_test_i2c_ch, &i2c_cfg));
     const i3c_cfg = makeI3cCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i3c_init(combo_test_i3c_ch, &i3c_cfg));
+    try std.testing.expectEqual(err.ok, hal.i3c.init(combo_test_i3c_ch, &i3c_cfg));
 }
 
 // MC/DC: Decision `out_acked == nullptr` in each scan.
 test "i2c_i3c_combined: both scans reject NULL out_acked" {
     resetWorld();
     const i2c_cfg = makeI2cCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_init(combo_test_i2c_ch, &i2c_cfg));
-    try std.testing.expect(hal.abi.ra8_i2c_scan(combo_test_i2c_ch, combo_test_probe, null) != err.ok);
+    try std.testing.expectEqual(err.ok, hal.i2c.init(combo_test_i2c_ch, &i2c_cfg));
+    try std.testing.expect(hal.i2c.scan(combo_test_i2c_ch, combo_test_probe, null) != err.ok);
     const i3c_cfg = makeI3cCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i3c_init(combo_test_i3c_ch, &i3c_cfg));
-    try std.testing.expect(hal.direct.ra8_i3c_scan(combo_test_i3c_ch, combo_test_probe, null) != err.ok);
+    try std.testing.expectEqual(err.ok, hal.i3c.init(combo_test_i3c_ch, &i3c_cfg));
+    try std.testing.expect(hal.i3c.scanRaw(combo_test_i3c_ch, combo_test_probe, null) != err.ok);
 }

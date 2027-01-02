@@ -25,8 +25,8 @@ const ra8_cnecc_cov_ecc_flip: u32 = 0x000000FF;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_isr_init();
+    _ = hal.mstp.init();
+    _ = hal.isr.init();
 }
 
 fn makeDefaultCfg() hal.cnecc.Config {
@@ -143,18 +143,18 @@ test "cnecc attach_isr rolls back CAN0 when CAN1 registration fails" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_isr_register(soc.elc.ra8_elc_event_can1_mram_eri, covDummyIsr, null, ra8_cnecc_cov_prio, null),
+        hal.isr.register(soc.elc.ra8_elc_event_can1_mram_eri, covDummyIsr, null, ra8_cnecc_cov_prio, null),
     );
 
     try std.testing.expectEqual(err.exists, hal.cnecc.ra8_cnecc_attach_isr(ra8_cnecc_cov_prio));
 
     var slot_can0: u16 = @as(u16, 0xFFFF);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_lookup_slot(soc.elc.ra8_elc_event_can0_mram_eri, &slot_can0));
+    try std.testing.expectEqual(err.ok, hal.isr.lookupSlot(soc.elc.ra8_elc_event_can0_mram_eri, &slot_can0));
     try std.testing.expectEqual(@as(u16, 0xFFFF), slot_can0);
 
     var slot_can1: u16 = @as(u16, 0xFFFF);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_lookup_slot(soc.elc.ra8_elc_event_can1_mram_eri, &slot_can1));
+    try std.testing.expectEqual(err.ok, hal.isr.lookupSlot(soc.elc.ra8_elc_event_can1_mram_eri, &slot_can1));
     try std.testing.expect(slot_can1 != @as(u16, 0xFFFF));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_unregister(soc.elc.ra8_elc_event_can1_mram_eri));
+    try std.testing.expectEqual(err.ok, hal.isr.unregister(soc.elc.ra8_elc_event_can1_mram_eri));
 }

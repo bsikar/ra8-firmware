@@ -41,7 +41,7 @@ pub const RenderFn = *const fn (
 ) u16;
 
 /// Caller-owned storage, policy and renderer.
-pub const Cfg = extern struct {
+pub const Cfg = struct {
     cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
     cell_count: u32 = 0,
@@ -66,7 +66,7 @@ pub const Cfg = extern struct {
 /// The six recency words C spells loose on this struct (`pb_head`, `pb_tail`,
 /// `pt_head`, `pt_tail`, `protected_count`, `protected_cap`) are grouped into
 /// `sets`; the bytes are identical and the asserts below pin that down.
-pub const State = extern struct {
+pub const State = struct {
     cfg: Cfg = .{},
     sets: policy.Sets = .{},
     hits: u32 = 0,
@@ -104,7 +104,7 @@ pub const State = extern struct {
 
 /// A pinned view of a cell, valid until the matching
 /// `put`.
-pub const View = extern struct {
+pub const View = struct {
     data: ?[*]u8 = null,
     user: ?*anyopaque = null,
 };
@@ -265,38 +265,6 @@ pub fn stats(
     if (out_misses) |m| m.* = self.misses;
     if (out_evictions) |e| e.* = self.evictions;
     return .ok;
-}
-
-comptime {
-    const ptr = @sizeOf(usize);
-
-    // `fw_keycache_cfg` is 9 pointers, 5 u32 and 2 u8 in the
-    // header's order. The offsets are spelled out per pointer width rather
-    // than derived, because a derivation would happily agree with a reordered
-    // header; these numbers only hold for the order C declares.
-    std.debug.assert(ptr == 8 or ptr == 4);
-    std.debug.assert(@offsetOf(Cfg, "cell_mem") == 0);
-    std.debug.assert(@offsetOf(Cfg, "cell_bytes") == ptr);
-    std.debug.assert(@offsetOf(Cfg, "cell_count") == ptr + @sizeOf(u32));
-    std.debug.assert(@offsetOf(Cfg, "render") == if (ptr == 8) 72 else 40);
-    std.debug.assert(@offsetOf(Cfg, "render_ctx") == if (ptr == 8) 80 else 44);
-    std.debug.assert(@offsetOf(Cfg, "hash") == if (ptr == 8) 96 else 52);
-    std.debug.assert(@sizeOf(Cfg) == if (ptr == 8) 112 else 60);
-
-    // The grouped `sets` has to land exactly where C's four list words and two
-    // protected counters did, and the facade's own fields sit after all of it.
-    std.debug.assert(@offsetOf(State, "cfg") == 0);
-    std.debug.assert(@offsetOf(State, "sets") == @sizeOf(Cfg));
-    std.debug.assert(@offsetOf(State, "hits") == @sizeOf(Cfg) + 24);
-    // Nine u32 of payload follow `cfg` (six recency words in `sets`, then the
-    // three counters). On LP64 the struct is pointer-aligned, so it carries one
-    // word of tail padding and measures ten u32 past `cfg`; on 32-bit ARM the
-    // alignment is already 4 and there is no tail padding. Spelling both out
-    // rather than the host's number, which is what hid this until fw_mem was
-    // first cross-compiled for cortex-m85.
-    std.debug.assert(@sizeOf(State) == @sizeOf(Cfg) + (if (ptr == 8) 10 else 9) * @sizeOf(u32));
-
-    std.debug.assert(@sizeOf(View) == 2 * ptr);
 }
 
 test {
@@ -817,12 +785,6 @@ const unit_tests = struct {
         var evictions: u32 = 0;
         try std.testing.expectEqual(Err.ok, keycache.stats(&fx.state, null, null, &evictions));
         try std.testing.expectEqual(@as(u32, 3), evictions);
-    }
-
-    test "the state is the layout a facade embeds" {
-        try std.testing.expectEqual(@as(usize, 0), @offsetOf(State, "cfg"));
-        try std.testing.expectEqual(@sizeOf(Cfg), @offsetOf(State, "sets"));
-        try std.testing.expectEqual(@sizeOf(Cfg) + 10 * @sizeOf(u32), @sizeOf(State));
     }
 
     test "get and prefetch reject mismatched key length without panicking" {

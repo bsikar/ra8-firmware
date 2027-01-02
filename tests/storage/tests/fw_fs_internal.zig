@@ -152,12 +152,12 @@ pub fn toUpper(ch: u8) u8 {
     return fw_fs.lfn.to_upper(ch);
 }
 
-pub fn pathTo83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
+pub fn pathTo83(path: ?[]const u8, out11: ?[*]u8) u8 {
     return fw_fs.lfn.path_to_83(path, out11);
 }
 
 pub fn nameClassify(
-    leaf: ?[*:0]const u8,
+    leaf: ?[]const u8,
     out_units: ?[*]u16,
     out_nunits: ?*u32,
     out83: ?[*]u8,
@@ -177,7 +177,7 @@ pub fn sfn83ToStr(in11: ?[*]const u8, ntres: u8, out13: ?[*]u8) void {
 pub fn dirFindLong(
     m: ?*const c.Ra8FsMount,
     loc: ?*const c.DirLoc,
-    want: ?[*:0]const u8,
+    want: ?[]const u8,
     out_lba: ?*u64,
     out_entry_off: ?*u32,
     out_entry: ?[*]u8,
@@ -193,7 +193,7 @@ pub fn exfatUpcaseChecksum() u32 {
     return fw_fs.upcase.exfat_upcase_checksum();
 }
 
-pub fn utf8ToUtf16(in: ?[*:0]const u8, out: ?[*]u16, cap: u32, out_units: ?*u32) c.Ra8Err {
+pub fn utf8ToUtf16(in: ?[]const u8, out: ?[*]u16, cap: u32, out_units: ?*u32) c.Ra8Err {
     return fw_fs.utf.utf8_to_utf16(in, out, cap, out_units);
 }
 

@@ -185,23 +185,23 @@ test "boot/system_init MemoryMap and buildMpuRegionsFor cover all 4 MCUs and CPU
 }
 
 test "all 8 orphaned SoC drivers expose DefaultHw and direct wrappers on ra8_hal" {
-    try std.testing.expect(@hasDecl(ra8_hal.faci, "DefaultHw") and @hasDecl(ra8_hal.direct, "ra8_faci_erase_block"));
-    try std.testing.expect(@hasDecl(ra8_hal.sci_classic, "DefaultHw") and @hasDecl(ra8_hal.direct, "ra8_sci_classic_init"));
-    try std.testing.expect(@hasDecl(ra8_hal.adc12, "DefaultHw") and @hasDecl(ra8_hal.direct, "ra8_adc12_init"));
-    try std.testing.expect(@hasDecl(ra8_hal.etherc0, "DefaultHw") and @hasDecl(ra8_hal.direct, "ra8_etherc0_init"));
-    try std.testing.expect(@hasDecl(ra8_hal.tfu, "DefaultHw") and @hasDecl(ra8_hal.direct, "ra8_tfu_sincos"));
-    try std.testing.expect(@hasDecl(ra8_hal.fcache, "DefaultHw") and @hasDecl(ra8_hal.direct, "ra8_fcache_enable"));
-    try std.testing.expect(@hasDecl(ra8_hal.bus, "DefaultHw") and @hasDecl(ra8_hal.direct, "ra8_bus_configure_cs"));
-    try std.testing.expect(@hasDecl(ra8_hal.cpu_ocd, "DefaultHw") and @hasDecl(ra8_hal.direct, "ra8_cpu_ocd_unlock"));
+    try std.testing.expect(@hasDecl(ra8_hal.faci, "DefaultHw") and @hasDecl(ra8_hal.soc.faci, "ra8_faci_erase_block"));
+    try std.testing.expect(@hasDecl(ra8_hal.sci_classic, "DefaultHw") and @hasDecl(ra8_hal.soc.sci_classic, "ra8_sci_classic_init"));
+    try std.testing.expect(@hasDecl(ra8_hal.adc12, "DefaultHw") and @hasDecl(ra8_hal.soc.adc12, "ra8_adc12_init"));
+    try std.testing.expect(@hasDecl(ra8_hal.etherc0, "DefaultHw") and @hasDecl(ra8_hal.soc.etherc0, "ra8_etherc0_init"));
+    try std.testing.expect(@hasDecl(ra8_hal.tfu, "DefaultHw") and @hasDecl(ra8_hal.soc.tfu, "ra8_tfu_sincos"));
+    try std.testing.expect(@hasDecl(ra8_hal.fcache, "DefaultHw") and @hasDecl(ra8_hal.soc.fcache, "ra8_fcache_enable"));
+    try std.testing.expect(@hasDecl(ra8_hal.bus, "DefaultHw") and @hasDecl(ra8_hal.soc.bus, "ra8_bus_configure_cs"));
+    try std.testing.expect(@hasDecl(ra8_hal.cpu_ocd, "DefaultHw") and @hasDecl(ra8_hal.soc.cpu_ocd, "ra8_cpu_ocd_unlock"));
 }
 
 test "all 8 direct/* SoC wrapper inline unit tests run and pass" {
-    std.testing.refAllDecls(ra8_hal.direct.faci);
-    std.testing.refAllDecls(ra8_hal.direct.sci_classic);
-    std.testing.refAllDecls(ra8_hal.direct.adc12);
-    std.testing.refAllDecls(ra8_hal.direct.etherc0);
-    std.testing.refAllDecls(ra8_hal.direct.tfu);
-    std.testing.refAllDecls(ra8_hal.direct.fcache);
-    std.testing.refAllDecls(ra8_hal.direct.bus);
-    std.testing.refAllDecls(ra8_hal.direct.cpu_ocd);
+    std.testing.refAllDecls(ra8_hal.soc.faci);
+    std.testing.refAllDecls(ra8_hal.soc.sci_classic);
+    std.testing.refAllDecls(ra8_hal.soc.adc12);
+    std.testing.refAllDecls(ra8_hal.soc.etherc0);
+    std.testing.refAllDecls(ra8_hal.soc.tfu);
+    std.testing.refAllDecls(ra8_hal.soc.fcache);
+    std.testing.refAllDecls(ra8_hal.soc.bus);
+    std.testing.refAllDecls(ra8_hal.soc.cpu_ocd);
 }

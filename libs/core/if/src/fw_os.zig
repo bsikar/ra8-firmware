@@ -35,19 +35,19 @@ pub const Priority = enum(u8) {
     high = priorityHigh,
 };
 
-pub const Thread = extern struct {
+pub const Thread = struct {
     storage: [threadStorageWords]u64 = @splat(0),
 };
 
-pub const Mutex = extern struct {
+pub const Mutex = struct {
     storage: [mutexStorageWords]u64 = @splat(0),
 };
 
-pub const Sem = extern struct {
+pub const Sem = struct {
     storage: [semStorageWords]u64 = @splat(0),
 };
 
-pub const Queue = extern struct {
+pub const Queue = struct {
     storage: [queueStorageWords]u64 = @splat(0),
 };
 

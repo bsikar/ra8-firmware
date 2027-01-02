@@ -75,7 +75,7 @@ fn setupVolume() ?*c.Ra8FsMount {
     return mnt;
 }
 
-fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn countCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;
@@ -105,7 +105,7 @@ fn mockUnmount(mount_ctx: ?*anyopaque) c.Ra8Err {
     return mock.unmount_status;
 }
 
-fn mockOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) c.Ra8Err {
+fn mockOpen(mount_ctx: ?*anyopaque, path: []const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) c.Ra8Err {
     _ = path;
     mock_stream.opens += 1;
     if (mount_ctx != @as(?*anyopaque, &mock)) return c.invalid_state;
@@ -160,7 +160,7 @@ fn mockSync(file_ctx: ?*anyopaque) c.Ra8Err {
     return c.ok;
 }
 
-fn mockStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namespace.FsStat) c.Ra8Err {
+fn mockStat(mount_ctx: ?*anyopaque, path: []const u8, out: *ra8_io.vfs_namespace.FsStat) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &mock)) return c.invalid_state;
     out.* = .{};
     if (std.mem.eql(u8, std.mem.sliceTo(path, 0), "/")) {
@@ -171,7 +171,7 @@ fn mockStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namesp
     return c.not_found;
 }
 
-fn mockListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) c.Ra8Err {
+fn mockListdir(mount_ctx: ?*anyopaque, path: []const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) c.Ra8Err {
     _ = cb;
     _ = cb_ctx;
     if (mount_ctx != @as(?*anyopaque, &mock)) return c.invalid_state;
@@ -179,7 +179,7 @@ fn mockListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_names
     return c.ok;
 }
 
-fn mockDirOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, dir_state: *anyopaque, state_bytes: u32) c.Ra8Err {
+fn mockDirOpen(mount_ctx: ?*anyopaque, path: []const u8, dir_state: *anyopaque, state_bytes: u32) c.Ra8Err {
     _ = path;
     if (mount_ctx != @as(?*anyopaque, &mock)) return c.invalid_state;
     if (state_bytes < t_mock_cursor_bytes) return c.invalid_size;
@@ -322,7 +322,7 @@ test "vfs stat" {
     try std.testing.expect(st.created.valid);
     try std.testing.expect(st.modified.valid);
     try std.testing.expect(st.accessed.valid);
-    try std.testing.expectEqual(@as(u16, 1980), st.created.year);
+    try std.testing.expectEqual(@as(u16, 1980), st.created.value.year);
 
     var dir: ra8_io.vfs_namespace.VfsStat = .{};
     try std.testing.expectEqual(c.ok, ra8_io.vfs_namespace.ra8_io_vfs_stat("sd:/BOOKS", &dir));

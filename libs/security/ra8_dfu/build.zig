@@ -164,31 +164,6 @@ pub fn build(b: *std.Build) void {
     boot_state_abi_module.addImport("mram_port", mram_port_module);
     boot_state_abi_module.addImport("dfu_pipeline", dfu_pipeline_module);
 
-    const root_module = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    root_module.addImport("dfu_host", abi_module);
-    root_module.addImport("dfu_boot", boot_abi_module);
-    root_module.addImport("launch", launch_abi_module);
-    root_module.addImport("program", program_abi_module);
-    root_module.addImport("boot_state", boot_state_abi_module);
-
-    const library = b.addLibrary(.{
-        .name = "ra8_dfu",
-        .linkage = .static,
-        .root_module = root_module,
-    });
-    // Bundle compiler_rt on hosted builds so standalone host test binaries
-    // have Zig runtime helpers without shadowing newlib on Cortex-M.
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    b.installArtifact(library);
-
     // The boot logic on its own, for links that cannot resolve the host
     // driver's `ra8_usb_host_*` seam. See src/boot_root.zig.
     dfu_facade.addImport("dfu_boot", boot_abi_module);
@@ -196,25 +171,6 @@ pub fn build(b: *std.Build) void {
     dfu_facade.addImport("launch", launch_abi_module);
     dfu_facade.addImport("program", program_abi_module);
     dfu_facade.addImport("boot_state", boot_state_abi_module);
-
-    const boot_root_module = b.createModule(.{
-        .root_source_file = b.path("src/boot_root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    boot_root_module.addImport("dfu_boot", boot_abi_module);
-    boot_root_module.addImport("launch", launch_abi_module);
-    boot_root_module.addImport("program", program_abi_module);
-    boot_root_module.addImport("boot_state", boot_state_abi_module);
-    const boot_library = b.addLibrary(.{
-        .name = "ra8_dfu_boot",
-        .linkage = .static,
-        .root_module = boot_root_module,
-    });
-    boot_library.bundle_compiler_rt = boot_library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    boot_library.link_function_sections = true;
-    boot_library.link_data_sections = true;
-    b.installArtifact(boot_library);
 
     const test_step = b.step("test", "Run Zig ra8_dfu tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = modules.get("session").? })).step);

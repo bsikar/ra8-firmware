@@ -80,7 +80,7 @@ pub fn main() noreturn {
     zero_bg(bg);
 
     core.log.emitInfo("M85", "releasing Cortex-M33 secondary core ...");
-    const err = hal.abi.ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
+    const err = hal.dual_core.release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
     core.log.emitInfoVal("M85", "ra8_cpu1_release rc (0 = ok)", err);
     if (err != core.err.ok) {
         core.log.emitInfo("M85", "release FAILED -- halting");

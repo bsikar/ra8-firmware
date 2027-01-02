@@ -31,7 +31,7 @@ const Err = vocab.Err;
 const Cfg = vmem.Cfg;
 const Vmem = vmem.State;
 /// `fw_vmem_stream`, field for field.
-pub const Stream = extern struct {
+pub const Stream = struct {
     vm: ?*Vmem = null,
     object_id: u32 = 0,
     frame_bytes: u32 = 0,
@@ -51,14 +51,6 @@ pub const Read = struct {
     copied: u32 = 0,
     err: Err = .ok,
 };
-
-comptime {
-    std.debug.assert(@offsetOf(Stream, "object_id") == @sizeOf(usize));
-    std.debug.assert(@offsetOf(Stream, "frame_bytes") == @sizeOf(usize) + 4);
-    // `size` is 8-aligned on both widths, which lands it at 16 either way.
-    std.debug.assert(@offsetOf(Stream, "size") == 16);
-    std.debug.assert(@offsetOf(Cfg, "frame_bytes") == @sizeOf(usize));
-}
 
 pub fn init(stream: *Stream, vm: *Vmem, object_id: u32, size: u64) Err {
     if (size == 0) return .invalid_size;

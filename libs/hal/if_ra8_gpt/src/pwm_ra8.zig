@@ -56,9 +56,9 @@ pub fn compareFor(period: u32, duty: u32) u32 {
 fn applyDuty(ch: Ch) u16 {
     const out = outs[ch.index];
     const compare = compareFor(out.period, out.duty);
-    const err = hal.abi.ra8_gpt_duty_cycle_set(ch.index, hal.gpt.Pin.a, compare);
+    const err = hal.gpt.dutyCycleSet(ch.index, hal.gpt.Pin.a, compare);
     if (err != Err.ok or out.running) return err;
-    return hal.abi.ra8_gpt_set_duty(ch.index, hal.gpt.Ccr.a, compare);
+    return hal.gpt.setDuty(ch.index, hal.gpt.Ccr.a, compare);
 }
 
 fn configurePin(ch: Ch, polarity: u8) u16 {
@@ -69,7 +69,7 @@ fn configurePin(ch: Ch, polarity: u8) u16 {
         .stop_level = if (low) hal.gpt.StopLevel.high else hal.gpt.StopLevel.low,
         .disable_on_fault = hal.gpt.Disable.none,
     };
-    return hal.abi.ra8_gpt_pwm_pin_configure(ch.index, hal.gpt.Pin.a, &pin);
+    return hal.gpt.pwmPinConfigure(ch.index, hal.gpt.Pin.a, &pin);
 }
 
 fn getCaps(_: ?*anyopaque, out: ?*Caps) u16 {
@@ -89,11 +89,11 @@ fn open(_: ?*anyopaque, ch: Ch, period: u32, polarity: u8) u16 {
 
     outs[ch.index] = .{ .period = period };
     const cfg = hal.gpt.sawCfg(hal.gpt.Mode.saw_pwm, period);
-    var err = hal.abi.ra8_gpt_init(ch.index, &cfg);
+    var err = hal.gpt.init(ch.index, &cfg);
     if (err == Err.ok) err = configurePin(ch, polarity);
     if (err == Err.ok) err = applyDuty(ch);
     if (err != Err.ok) {
-        _ = hal.abi.ra8_gpt_deinit(ch.index);
+        _ = hal.gpt.deinit(ch.index);
         claim.release(ch.index, .pwm);
     }
     return err;
@@ -103,26 +103,26 @@ fn close(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
     claim.release(ch.index, .pwm);
     outs[ch.index].running = false;
-    return hal.abi.ra8_gpt_deinit(ch.index);
+    return hal.gpt.deinit(ch.index);
 }
 
 fn start(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    const err = hal.abi.ra8_gpt_start(ch.index);
+    const err = hal.gpt.start(ch.index);
     if (err == Err.ok) outs[ch.index].running = true;
     return err;
 }
 
 fn stop(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    const err = hal.abi.ra8_gpt_stop(ch.index);
+    const err = hal.gpt.stop(ch.index);
     if (err == Err.ok) outs[ch.index].running = false;
     return err;
 }
 
 fn setPeriod(_: ?*anyopaque, ch: Ch, period: u32) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    const err = hal.abi.ra8_gpt_period_set(ch.index, period);
+    const err = hal.gpt.periodSet(ch.index, period);
     if (err != Err.ok) return err;
     outs[ch.index].period = period;
     return applyDuty(ch);

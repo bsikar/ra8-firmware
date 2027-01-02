@@ -28,20 +28,14 @@ const class_envelopes = [_]u8{ 0xA1, 0x21, 0xA2, 0x22 };
 const class_requests = [_]u8{ 0x01, 0x81, 0x02, 0x82, 0x03, 0x83, 0x04, 0x84, 0xFF };
 
 pub const Format = extern struct {
-    sample_rate_hz: u32,
-    channels: u8,
-    bytes_per_sample: u8,
+    sample_rate_hz: u32 = 0,
+    channels: u8 = 0,
+    bytes_per_sample: u8 = 0,
 };
 
 const default_format = Format{ .sample_rate_hz = 48000, .channels = 2, .bytes_per_sample = 2 };
 
-pub const Setup = extern struct {
-    bm_request_type: u8,
-    b_request: u8,
-    w_value: u16,
-    w_index: u16,
-    w_length: u16,
-};
+pub const Setup = @import("usb_core.zig").SetupPacket;
 
 pub const SetupFn = *const fn (ctx: ?*anyopaque, setup: *const Setup) u16;
 

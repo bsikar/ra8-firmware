@@ -14,7 +14,7 @@ pub const off_eaeis0: usize = 0x500; // block n at +0x10*n
 pub const mask_ops: u32 = 0x3;
 
 /// `ra8_etha_status_t`.
-pub const Status = extern struct { ops: u8, eaeis0: u32, eaeis1: u32, eaeis2: u32, tas_cycle: u32 };
+pub const Status = extern struct { ops: u8 = 0, eaeis0: u32 = 0, eaeis1: u32 = 0, eaeis2: u32 = 0, tas_cycle: u32 = 0 };
 
 pub fn blockOk(block: u8) bool {
     return block < block_count;

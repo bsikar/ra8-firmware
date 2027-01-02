@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Root of the `ra8_io` archive. Production units are Zig; temporary
-//! C-ABI compatibility exports are isolated in `compat_exports.zig` (W5C).
+//! Umbrella module referencing all `ra8_io` Zig units.
 
 const std = @import("std");
 const fw_if = @import("fw_if");
@@ -41,10 +41,4 @@ pub const drv_bus_adapters = @import("drv_bus_adapters.zig");
 
 comptime {
     hooks.assertPlatformReady();
-    std.debug.assert(@sizeOf(types.stream.Stream) == @sizeOf(fw_if.stream.Stream));
-    std.debug.assert(@sizeOf(types.stream.Iface) == @sizeOf(fw_if.stream.Iface));
-    std.debug.assert(@sizeOf(types.blockdev.Device) == @sizeOf(fw_if.blockdev.Device));
-    std.debug.assert(@sizeOf(types.blockdev.Caps) == @sizeOf(fw_if.blockdev.Caps));
-    std.debug.assert(@sizeOf(types.i2c.BusOps) == @sizeOf(fw_if.i2c_bus_ops.BusOps));
-    std.debug.assert(@sizeOf(types.spi.BusOps) == @sizeOf(fw_if.spi_bus_ops.BusOps));
 }

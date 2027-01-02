@@ -24,10 +24,6 @@ const specs = [_]SuiteSpec{
         .root_source = "hal/tests/ra8_sau.zig",
     },
     .{
-        .name = "test_ra8_sbrk_trap_cov",
-        .root_source = "hal/tests/ra8_sbrk_trap_cov.zig",
-    },
-    .{
         .name = "test_ra8_scb",
         .root_source = "hal/tests/ra8_scb.zig",
     },

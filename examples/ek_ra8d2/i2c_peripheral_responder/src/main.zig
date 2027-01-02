@@ -22,13 +22,7 @@ const ra8_i2c_peripheral_event_read: u8 = 2;
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 
-const I2cPeripheralCfg = extern struct {
-    own_addr_7b: u8 = 0,
-    slot: u8 = 0,
-    general_call: bool = false,
-    clock_stretch: bool = false,
-    irq_enable: bool = false,
-};
+const I2cPeripheralCfg = hal.i2c.PeripheralCfg;
 
 const EventFn = ?*const fn (ctx: ?*anyopaque, event: u8) void;
 
@@ -39,19 +33,19 @@ const RiicTargetCtx = struct {
 };
 
 fn ra8_i2c_peripheral_attach_handler(channel: u8, func: EventFn, ctx: ?*anyopaque) u16 {
-    return hal.abi.ra8_i2c_peripheral_attach_handler(channel, @ptrCast(func), ctx);
+    return hal.i2c.peripheralAttachHandler(channel, @ptrCast(func), ctx);
 }
 fn ra8_i2c_peripheral_init(channel: u8, cfg: *const I2cPeripheralCfg) u16 {
-    return hal.abi.ra8_i2c_peripheral_init(channel, cfg);
+    return hal.i2c.peripheralInit(channel, cfg);
 }
 fn ra8_i2c_peripheral_receive(channel: u8, buf: [*]u8, capacity: u32, out_received: *u32) u16 {
-    return hal.abi.ra8_i2c_peripheral_receive(channel, @ptrCast(buf), capacity, out_received);
+    return hal.i2c.peripheralReceive(channel, @ptrCast(buf), capacity, out_received);
 }
 fn ra8_i2c_peripheral_transmit(channel: u8, data: [*]const u8, len: u32, out_sent: *u32) u16 {
-    return hal.abi.ra8_i2c_peripheral_transmit(channel, @ptrCast(data), len, out_sent);
+    return hal.i2c.peripheralTransmit(channel, @ptrCast(data), len, out_sent);
 }
 fn ra8_i2c_peripheral_dispatch(channel: u8) void {
-    hal.abi.ra8_i2c_peripheral_dispatch(channel);
+    hal.i2c.peripheralDispatch(channel);
 }
 
 const msg_armed = "riic-target: armed 0x42 poll-dispatch\r\n";

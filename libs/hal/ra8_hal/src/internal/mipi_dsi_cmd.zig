@@ -37,16 +37,16 @@ pub const bta_read: u8 = 2;
 
 /// Mirrors ra8_mipi_dsi_command_t.
 pub const Command = extern struct {
-    cmd_id: u8,
-    virtual_channel: u8,
-    bta: u8,
-    low_power: bool,
-    ack_request: bool,
-    aux_operation: bool,
-    action_code: u8,
-    tx_len: u16,
-    p_tx_buffer: ?[*]const u8,
-    p_rx_buffer: ?[*]u8,
+    cmd_id: u8 = 0,
+    virtual_channel: u8 = 0,
+    bta: u8 = 0,
+    low_power: bool = false,
+    ack_request: bool = false,
+    aux_operation: bool = false,
+    action_code: u8 = 0,
+    tx_len: u16 = 0,
+    p_tx_buffer: ?[*]const u8 = null,
+    p_rx_buffer: ?[*]u8 = null,
 };
 
 /// Data types whose low nibble is above 8 are long packets.

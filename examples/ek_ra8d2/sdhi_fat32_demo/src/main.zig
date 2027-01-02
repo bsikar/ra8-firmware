@@ -7,6 +7,7 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const fs = @import("fw_fs");
 
 const ok: u16 = 0;
@@ -84,17 +85,17 @@ fn crc32Ieee(data: []const u8) u32 {
 
 fn sdhiReadBlocks(_: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) u16 {
     if (lba > std.math.maxInt(u32)) return 520;
-    return hal.abi.ra8_sdcard_read_blocks(@intCast(lba), buf, count);
+    return ext_ic.abi.ra8_sdcard_read_blocks(@intCast(lba), buf, count);
 }
 
 fn sdhiWriteBlocks(_: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) u16 {
     if (lba > std.math.maxInt(u32)) return 520;
-    return hal.abi.ra8_sdcard_write_blocks(@intCast(lba), buf, count);
+    return ext_ic.abi.ra8_sdcard_write_blocks(@intCast(lba), buf, count);
 }
 
 fn sdhiGetCapacity(_: ?*anyopaque, out_count: *u64, out_size: *u32) u16 {
     var blocks: u32 = 0;
-    const rc = hal.abi.ra8_sdcard_get_capacity(&blocks);
+    const rc = ext_ic.abi.ra8_sdcard_get_capacity(&blocks);
     if (rc != ok) return rc;
     out_count.* = blocks;
     out_size.* = sector_bytes;
@@ -122,43 +123,44 @@ fn runFat32RoundTrip(expected_crc: u32) u16 {
     };
 
     var probed: fs.FsType = .unknown;
-    const probe_rc = fs.abi.ra8_fs_probe(&backend, &probed);
+    const probe_rc = fs.probe(&backend, &probed);
     if (probe_rc != ok or probed != .fat32) {
         const fmt = fs.FormatOpts{
-            .type = @backingInt(fs.FsType.fat32),
+            .type = .fat32,
             .label = "RA8D2SD",
             .sectors_per_cluster = 0,
         };
-        const fmt_rc = fs.abi.ra8_fs_format(&backend, &fmt);
+        const fmt_rc = fs.format(&backend, &fmt);
         if (fmt_rc != ok) return fmt_rc;
     }
 
     var vol: ?*fs.Mount = null;
-    var rc = fs.abi.ra8_fs_mount(&backend, &vol);
+    var rc = fs.mount(&backend, &vol);
     if (rc != ok) return rc;
     const v = vol orelse return 1284;
-    defer _ = fs.abi.ra8_fs_unmount(v);
+    defer _ = fs.unmount(v);
 
-    if (v.fs_type != @backingInt(fs.FsType.fat32)) return 1281;
+    if (v.type != .fat32) return 1281;
 
-    const mk_rc = fs.abi.ra8_fs_mkdir(v, "DATA");
+    const mk_rc = fs.mkdir(v, "DATA");
     if (mk_rc != ok and mk_rc != err_exists) return mk_rc;
 
-    rc = fs.abi.ra8_fs_write_file(v, "DATA/SDHI32.BIN", &tx_payload, payload_bytes);
+    rc = fs.writeFile(v, "DATA/SDHI32.BIN", &tx_payload);
     if (rc != ok) return rc;
 
     var st: fs.Stat = .{};
-    rc = fs.abi.ra8_fs_stat(v, "DATA/SDHI32.BIN", &st);
+    rc = fs.stat(v, "DATA/SDHI32.BIN", &st);
     if (rc != ok) return rc;
     if (st.size_bytes != payload_bytes) return err_invalid_size;
 
     var fh: ?*fs.File = null;
-    rc = fs.abi.ra8_fs_open(v, "DATA/SDHI32.BIN", fs.mode_read, &fh);
+    rc = fs.open(v, "DATA/SDHI32.BIN", .read, &fh);
     if (rc != ok) return rc;
+    const f = fh orelse return 1284;
     @memset(&rx_payload, 0);
     var got: u32 = 0;
-    const r_rc = fs.abi.ra8_fs_read(fh, &rx_payload, payload_bytes, &got);
-    const c_rc = fs.abi.ra8_fs_close(fh);
+    const r_rc = fs.read(f, &rx_payload, &got);
+    const c_rc = fs.close(f);
     if (r_rc != ok) return r_rc;
     if (c_rc != ok) return c_rc;
     if (got != payload_bytes) return err_invalid_size;
@@ -167,7 +169,7 @@ fn runFat32RoundTrip(expected_crc: u32) u16 {
     const rx_crc = crc32Ieee(rx_payload[0..crc_offset]);
     if (rx_crc != expected_crc) return err_checksum_mismatch;
 
-    return fs.abi.ra8_fs_unlink(v, "DATA/SDHI32.BIN");
+    return fs.unlink(v, "DATA/SDHI32.BIN");
 }
 
 pub fn main() void {
@@ -187,7 +189,7 @@ pub fn main() void {
         .instance = sdhi_instance,
         .bus_width = sdhi_bus_width_4bit,
     };
-    const init_rc = hal.abi.ra8_sdcard_init(&sd_cfg);
+    const init_rc = ext_ic.abi.ra8_sdcard_init(&sd_cfg);
     if (init_rc != ok) {
         _ = board.leds.on(board.leds.led2);
         writeStr("sdhi_fat32_demo: FAIL sdcard_init rc=");
@@ -197,11 +199,11 @@ pub fn main() void {
     }
 
     var sectors: u32 = 0;
-    _ = hal.abi.ra8_sdcard_get_capacity(&sectors);
+    _ = ext_ic.abi.ra8_sdcard_get_capacity(&sectors);
     @as(*volatile u32, &g_sdhi_fat32_sectors).* = sectors;
 
     var sdhi_sts: u32 = 0;
-    if (hal.direct.ra8_sdhi_get_status(sdhi_instance, &sdhi_sts) == ok) {
+    if (hal.sdhi.getStatus(sdhi_instance, &sdhi_sts) == ok) {
         @as(*volatile u32, &g_sdhi_fat32_status).* = sdhi_sts;
     }
 

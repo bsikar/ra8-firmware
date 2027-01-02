@@ -32,46 +32,19 @@ const drw_blend_fg_xy: i16 = 4;
 const drw_blend_fg_wh: u16 = 16;
 const drw_blend_full_org: i16 = 0;
 
-const Ra8DrwConfig = extern struct {
-    framebuffer_addr: usize,
-    pitch_px: u16,
-    format: u8,
-    enable_caches: bool,
-    enable_buffered_writes: bool,
-};
+const Ra8DrwConfig = hal.drw.Config;
 
-const Ra8DrwRect = extern struct {
-    x: i16,
-    y: i16,
-    width_px: u16,
-    height_px: u16,
-    color_argb8888: u32,
-};
+const Ra8DrwRect = hal.drw.Rect;
 
-const Ra8DrwGradient = extern struct {
-    color1_argb8888: u32,
-    color2_argb8888: u32,
-};
+const Ra8DrwGradient = hal.drw.Gradient;
 
-const Ra8DrwBlend = extern struct {
-    use_alpha_channel: bool,
-    src_factor: bool,
-    dst_factor: bool,
-    src_invert: bool,
-    dst_invert: bool,
-    src_factor_alpha: bool,
-    dst_factor_alpha: bool,
-    src_invert_alpha: bool,
-    dst_invert_alpha: bool,
-    use_color2_dst: bool,
-    global_alpha: u8,
-};
+const Ra8DrwBlend = hal.drw.Blend;
 
 fn ra8_drw_set_gradient(grad: *const Ra8DrwGradient) Ra8Err {
-    return hal.abi.ra8_drw_set_gradient(grad);
+    return hal.drw.setGradient(grad);
 }
 fn ra8_drw_set_blend(blend: *const Ra8DrwBlend) Ra8Err {
-    return hal.abi.ra8_drw_set_blend(blend);
+    return hal.drw.setBlend(blend);
 }
 
 const drw_blend_pass_pfx = "drw: blit+blend crc=";
@@ -108,7 +81,7 @@ fn drw_blend_configure() Ra8Err {
         .enable_caches = false,
         .enable_buffered_writes = false,
     };
-    return hal.abi.ra8_drw_init(&cfg);
+    return hal.drw.init(&cfg);
 }
 
 fn drw_blend_fill(x: i16, y: i16, w: u16, h: u16, argb: u32) Ra8Err {
@@ -119,11 +92,11 @@ fn drw_blend_fill(x: i16, y: i16, w: u16, h: u16, argb: u32) Ra8Err {
         .height_px = h,
         .color_argb8888 = argb,
     };
-    const ferr = hal.abi.ra8_drw_fill_rect(&rect);
+    const ferr = hal.drw.fillRect(&rect);
     if (ferr != core.err.ok) {
         return ferr;
     }
-    return hal.abi.ra8_drw_wait_idle(drw_blend_idle_budget);
+    return hal.drw.waitIdle(drw_blend_idle_budget);
 }
 
 fn drw_blend_arm() Ra8Err {

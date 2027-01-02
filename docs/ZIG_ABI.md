@@ -2,12 +2,20 @@
 
 ## Scope
 
-This contract governs every `export fn ... callconv(.c)` boundary in the
-Zig build (`build.zig` + `build.zig.zon`, 0 `.c`/`.h` files).
-Internal Zig packages compose via direct `@import`; this ABI contract applies
-only at linker, ISR, TrustZone NSC, and cross-unit `callconv(.c)` boundaries.
-Native Zig slices, error unions, optionals, and allocators never cross this
-boundary.
+This contract governs the minimal hardware, linker, ISR, and ARMv8-M TrustZone
+CMSE Non-Secure Callable (NSC) `callconv(.c)` boundaries in the 100% Zig
+firmware tree (`build.zig` + `build.zig.zon`, 0 `.c`/`.h` files, zero C-ABI
+static library archives).
+
+Internal Zig packages compose exclusively via direct `@import` with native Zig
+slices, error unions, and optionals. `export fn ... callconv(.c)` is restricted
+strictly to:
+
+- Cortex-M vector table entries (`Reset_Handler`, exception/ISR handlers,
+  `ra8_exception_report*`).
+- Linker-script boundary symbols and compiler-required freestanding runtime
+  intrinsics (`memcpy`, `memmove`, `memset`, `memcmp`, `__aeabi_*`).
+- ARMv8-M TrustZone CMSE NSC `sg` gateway veneers in `libs/security/ra8_nsc`.
 
 ## Error and Output Contract
 

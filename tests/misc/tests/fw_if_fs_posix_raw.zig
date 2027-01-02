@@ -188,8 +188,9 @@ fn captureHelper(
     }
     const index: usize = capture.count;
     capture.count += 1;
-    const copy_len: usize = @as(usize, entry.?.*.name_bytes) + 1;
+    const copy_len: usize = @as(usize, entry.?.*.name_bytes);
     @memcpy(capture.names[index][0..copy_len], entry.?.*.name.?[0..copy_len]);
+    capture.names[index][copy_len] = 0;
     capture.types[index] = entry.?.*.node_type;
     capture.sizes[index] = entry.?.*.size_bytes;
     out_continue.?.* = (capture.stop_after == 0) or (capture.count < capture.stop_after);

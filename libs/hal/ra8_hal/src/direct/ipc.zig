@@ -19,16 +19,8 @@ pub fn WithNs(comptime periph_ns_alias: bool) type {
         var state: ipc.DispatcherState = .{};
 
         const IsrHandler = *const fn (ctx: ?*anyopaque) void;
-        inline fn ra8_isr_register(_p0: u16, _p1: ?IsrHandler, _p2: ?*anyopaque, _p3: u8, _p4: ?*u16) u16 {
-            const target = @import("../isr.zig").ra8_isr_register;
-            const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-            return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
-        }
-        inline fn ra8_isr_unregister(_p0: u16) u16 {
-            const target = @import("../isr.zig").ra8_isr_unregister;
-            const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-            return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-        }
+        const ra8_isr_register = @import("../isr.zig").ra8_isr_register;
+        const ra8_isr_unregister = @import("../isr.zig").ra8_isr_unregister;
 
         const Hw = struct {
             pub const read32 = common.AbsMmio.read32;

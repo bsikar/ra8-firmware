@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Cross toolchain discovery (`arm-none-eabi-*` or `-Dtoolchain=zigcc`) and
-//! sub-target context construction for middleware and Non-Secure images.
+//! Zig + LLD cross toolchain initialization and sub-target context construction
+//! for middleware and Non-Secure images.
 
 const builtin = @import("builtin");
 const std = @import("std");
@@ -15,35 +15,16 @@ const cross_sources = @import("cross_sources.zig");
 const CrossApp = cross_sources.CrossApp;
 
 pub const Tools = struct {
-    gcc: []const u8,
-    objcopy: []const u8,
-    size: []const u8,
-    ar: []const u8,
-    zigcc: ?lld_toolchain.Config = null,
+    lld: lld_toolchain.Config,
 };
 
-pub fn findToolsWithOptionsAndToolchain(
+pub fn initTools(
     b: *std.Build,
-    toolchain: lld_toolchain.Toolchain,
     opt_override: lld_toolchain.OptOverride,
-) ?Tools {
-    if (toolchain == .gcc) return findTools(b);
-    const gcc = findProgram(b, "arm-none-eabi-gcc");
+) Tools {
     return .{
-        .gcc = gcc orelse "",
-        .objcopy = "",
-        .size = "",
-        .ar = "",
-        .zigcc = lld_toolchain.init(b, gcc, opt_override),
+        .lld = lld_toolchain.init(b, opt_override),
     };
-}
-
-pub fn findTools(b: *std.Build) ?Tools {
-    const gcc = findProgram(b, "arm-none-eabi-gcc") orelse return null;
-    const objcopy = findProgram(b, "arm-none-eabi-objcopy") orelse return null;
-    const size = findProgram(b, "arm-none-eabi-size") orelse return null;
-    const ar = findProgram(b, "arm-none-eabi-ar") orelse return null;
-    return .{ .gcc = gcc, .objcopy = objcopy, .size = size, .ar = ar };
 }
 
 pub fn findProgram(b: *std.Build, name: []const u8) ?[]const u8 {
@@ -181,10 +162,6 @@ fn findProgramWindows(b: *std.Build, name: []const u8) ?[]const u8 {
     return null;
 }
 
-pub fn middlewareToolchain(tools: Tools) middleware.Toolchain {
-    return .{ .gcc = tools.gcc, .ar = tools.ar, .zigcc = tools.zigcc };
-}
-
 pub fn nsContext(
     b: *std.Build,
     tools: Tools,
@@ -198,9 +175,6 @@ pub fn nsContext(
     else
         middleware.Middleware{ .name = "" };
     return .{
-        .gcc = tools.gcc,
-        .objcopy = tools.objcopy,
-        .size = tools.size,
         .app_name = app.name,
         .app_dir = app.dir,
         .image = image,
@@ -209,7 +183,7 @@ pub fn nsContext(
         .global_link_flags = arm.link_flags,
         .zig_target = b.resolveTargetQuery(cross_sources.zig_target_query),
         .zig_optimize = arm.configuration.zig_optimize,
-        .zigcc = tools.zigcc,
+        .lld = tools.lld,
     };
 }
 

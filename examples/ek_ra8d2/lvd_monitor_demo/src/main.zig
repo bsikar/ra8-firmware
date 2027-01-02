@@ -29,22 +29,8 @@ const lvd_demo_stab_ms: u32 = 1;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
-const Ra8LvdCfg = extern struct {
-    threshold: u8,
-    edge: u8,
-    irq_type: u8,
-    response: u8,
-    negate: u8,
-    hysteresis: u8,
-    filter_div: u8,
-    filter_en: bool,
-    irq_enable: bool,
-    clear_status: bool,
-};
-const Ra8LvdStatus = extern struct {
-    crossed: bool = false,
-    above: bool = false,
-};
+const Ra8LvdCfg = hal.lvd.Cfg;
+const Ra8LvdStatus = hal.lvd.Status;
 
 comptime {
     if (@sizeOf(Ra8LvdCfg) != 10) @compileError("Ra8LvdCfg size mismatch");
@@ -52,13 +38,13 @@ comptime {
 }
 
 fn ra8_lvd_channel_init(channel: u8, cfg: *const Ra8LvdCfg) Ra8Err {
-    return hal.abi.ra8_lvd_channel_init(channel, cfg);
+    return hal.lvd.channelInit(channel, cfg);
 }
 fn ra8_lvd_get_status(channel: u8, out_status: *Ra8LvdStatus) Ra8Err {
-    return hal.abi.ra8_lvd_get_status(channel, out_status);
+    return hal.lvd.getStatus(channel, out_status);
 }
 fn ra8_lvd_clear_status(channel: u8) Ra8Err {
-    return hal.abi.ra8_lvd_clear_status(channel);
+    return hal.lvd.clearStatus(channel);
 }
 
 pub export var g_lvd_ok: u32 = 0;

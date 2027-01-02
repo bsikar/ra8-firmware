@@ -44,9 +44,9 @@ const tasc_tascc: u32 = 1 << 1;
 const tasc_tasci: u32 = 1 << 2;
 
 /// `ra8_etha_tas_entry_t`.
-pub const Entry = extern struct { gate_time_ns: u32, gate_open: bool };
+pub const Entry = extern struct { gate_time_ns: u32 = 0, gate_open: bool = false };
 /// `ra8_etha_tas_queue_t`.
-pub const Queue = extern struct { entries: ?[*]const Entry, count: u16 };
+pub const Queue = extern struct { entries: ?[*]const Entry = null, count: u16 = 0 };
 pub const Queues = [tc_count]Queue;
 
 pub fn portBase(port: u8) ?usize {

@@ -34,7 +34,7 @@ fn testHkbdOnAttach(ctx: ?*anyopaque, device: ?*const defs.Ra8UsbHhidDevice) voi
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    _ = hal.abi.ra8_usb_hhid_close();
+    _ = hal.usb.hhidClose();
     test_hkbd_attach_ctx = 0;
     test_hkbd_attach_device = .{};
 }
@@ -42,8 +42,8 @@ fn resetWorld() void {
 // MC/DC: Both TXD + RXD PFS routes ok vector.
 test "usb_host_keyboard: PFS routes SCI8 TXD8 + RXD8" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_hkbd_pin_txd, defs.ra8_psel_sci_async, "test.txd8"));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_hkbd_pin_rxd, defs.ra8_psel_sci_async, "test.rxd8"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_hkbd_pin_txd, defs.ra8_psel_sci_async, "test.txd8"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_hkbd_pin_rxd, defs.ra8_psel_sci_async, "test.rxd8"));
 }
 
 // MC/DC: Decision `ra8_sci_init() != ra8_ok` (ok vector).
@@ -56,54 +56,54 @@ test "usb_host_keyboard: SCI8 init 115200 8N1" {
         .stop_bits = defs.ra8_sci_stop_1,
         .pclk_hz = test_hkbd_pclk_hz,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_sci_init(test_hkbd_sci_channel, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.sci.init(test_hkbd_sci_channel, &cfg));
 }
 
 // MC/DC: Chain of `hhid_init != ok` and `hhid_attach_callback != ok` (all-ok vector).
 test "usb_host_keyboard: hhid_init HS + attach_callback" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(usb_pal.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(usb_pal.speed_hs));
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_hhid_attach_callback(testHkbdOnAttach, @ptrFromInt(test_hkbd_ctx_token)),
+        hal.usb.hhidAttachCallback(testHkbdOnAttach, @ptrFromInt(test_hkbd_ctx_token)),
     );
 }
 
 // MC/DC: Chained `set_protocol != ok || set_idle != ok` call-shape.
 test "usb_host_keyboard: set_protocol + set_idle call-shape" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(usb_pal.speed_hs));
-    const e1 = hal.abi.ra8_usb_hhid_set_protocol(defs.ra8_hhid_proto_boot);
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(usb_pal.speed_hs));
+    const e1 = hal.usb.hhidSetProtocol(defs.ra8_hhid_proto_boot);
     try std.testing.expect(e1 != fw_err.invalid_arg);
-    const e2 = hal.abi.ra8_usb_hhid_set_idle(0, 0);
+    const e2 = hal.usb.hhidSetIdle(0, 0);
     try std.testing.expect(e2 != fw_err.invalid_arg);
 }
 
 // MC/DC: Decision `get_input_report != ok` call-shape.
 test "usb_host_keyboard: get_input_report call-shape" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(usb_pal.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(usb_pal.speed_hs));
     var report: [test_hkbd_report_bytes]u8 = @splat(0);
     var got: u16 = 0;
-    const err = hal.abi.ra8_usb_hhid_get_input_report(&report, test_hkbd_report_bytes, &got);
+    const err = hal.usb.hhidGetInputReport(&report, test_hkbd_report_bytes, &got);
     try std.testing.expect(err != fw_err.invalid_arg);
 }
 
 // MC/DC: Failure vector for speed validation in hhid_init.
 test "usb_host_keyboard: hhid_init rejects bogus speed" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_hhid_init(test_hkbd_bogus_speed));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.hhidInit(test_hkbd_bogus_speed));
 }
 
 // MC/DC: Failure side of `initialized == true` invariant in set_protocol.
 test "usb_host_keyboard: set_protocol before init rejected" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_set_protocol(defs.ra8_hhid_proto_boot));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidSetProtocol(defs.ra8_hhid_proto_boot));
 }
 
 // MC/DC: Failure-side vector for `ra8_pfs_route_peripheral != ok`.
 test "usb_host_keyboard: PFS rejects out-of-range port" {
     resetWorld();
     const bad_pin: defs.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, defs.ra8_pin_0);
-    try std.testing.expect(hal.abi.ra8_pfs_route_peripheral(bad_pin, defs.ra8_psel_sci_async, "test.bad") != fw_err.ok);
+    try std.testing.expect(hal.gpio.pfsRoutePeripheral(bad_pin, defs.ra8_psel_sci_async, "test.bad") != fw_err.ok);
 }

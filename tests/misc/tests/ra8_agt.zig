@@ -46,7 +46,7 @@ fn prepW43() void {
     mocks.ra8_fake_mmap_reset();
     _ = hal.sys.agt.ra8_agt_deinit(ra8_agt_test_channel_valid);
     _ = hal.sys.agt.ra8_agt_deinit(ra8_agt_test_channel_last);
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     agt_cb_count = 0;
     agt_cb_last_ch = 0;
 }
@@ -61,20 +61,20 @@ test "agt cascade propagates AGT0 and AGT1 MSTP failures" {
 
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_nth_wait(&soc.mstp.ra8_mstp().*.MSTPCRD, 0));
     try std.testing.expectEqual(err.hw_timeout, hal.sys.agt.ra8_agt_start_cascade(&cfg));
 
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_nth_wait(&soc.mstp.ra8_mstp().*.MSTPCRD, 1));
     try std.testing.expectEqual(err.hw_timeout, hal.sys.agt.ra8_agt_start_cascade(&cfg));
     try std.testing.expectEqual(err.ok, hal.sys.agt.ra8_agt_deinit(ra8_agt_cascade_lo_channel));
 
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
     try std.testing.expectEqual(err.ok, hal.sys.agt.ra8_agt_start_cascade(&cfg));
     try std.testing.expectEqual(err.ok, hal.sys.agt.ra8_agt_deinit(ra8_agt_cascade_lo_channel));
     try std.testing.expectEqual(err.ok, hal.sys.agt.ra8_agt_deinit(ra8_agt_cascade_hi_channel));

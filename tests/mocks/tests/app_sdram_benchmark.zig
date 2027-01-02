@@ -25,22 +25,22 @@ fn appMbps(bytes: u32, ms: u32) u32 {
 // MC/DC: Decision `ra8_sdramc_init != ok` (ok vector).
 test "sdram_benchmark: init ok" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sdramc_init());
+    try std.testing.expectEqual(err.ok, hal.sdramc.init());
 }
 
 // MC/DC: Decision `out_enabled == nullptr` (NULL vector).
 test "sdram_benchmark: get_status NULL rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sdramc_init());
-    try std.testing.expect(hal.direct.ra8_sdramc_get_status(null) != err.ok);
+    try std.testing.expectEqual(err.ok, hal.sdramc.init());
+    try std.testing.expect(hal.sdramc.getStatus(null) != err.ok);
 }
 
 // MC/DC: Decision `out_enabled == nullptr` (non-NULL vector).
 test "sdram_benchmark: get_status ok" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sdramc_init());
+    try std.testing.expectEqual(err.ok, hal.sdramc.init());
     var enabled: u8 = 0;
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_sdramc_get_status(&enabled));
+    try std.testing.expectEqual(err.ok, hal.sdramc.getStatus(&enabled));
 }
 
 // MC/DC: Decision `ms == 0` (clamped + non-zero vectors).

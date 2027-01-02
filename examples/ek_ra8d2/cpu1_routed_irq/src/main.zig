@@ -26,7 +26,7 @@ const gpt0: u8 = 0;
 
 const ok: u16 = core.err.ok;
 const ok_err: u16 = core.err.ok;
-const ra8_gpt_start_free_run = hal.direct.ra8_gpt_start_free_run;
+const ra8_gpt_start_free_run = hal.gpt.startFreeRun;
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
@@ -51,12 +51,12 @@ fn park() noreturn {
 fn fire() bool {
     shared.routeEventToCpu1();
     const cfg = GptCfg{ .mode = saw_pwm, .prescaler = div_1, .period = period, .duty_a = 0, .duty_b = 0, .auto_start = false };
-    if (hal.abi.ra8_gpt_init(gpt0, &cfg) != ok_err) return false;
+    if (hal.gpt.init(gpt0, &cfg) != ok_err) return false;
     return ra8_gpt_start_free_run(gpt0, period) == ok_err;
 }
 
 fn run(block: *volatile shared.Block) bool {
-    if (hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) return false;
+    if (hal.dual_core.release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) return false;
     if (!waitSet(&block.armed)) return false;
     if (!fire()) return false;
     return waitSet(&block.irq_count);
@@ -66,7 +66,7 @@ pub fn main() void {
     const block = shared.block();
     block.* = .{ .armed = 0, .irq_count = 0 };
     asm volatile ("dsb" ::: .{ .memory = true });
-    if (hal.abi.ra8_cgc_init() != ok) park();
+    if (hal.cgc.init() != ok) park();
     const console = board.console.init(baud) == ok;
     const passed = run(block);
     if (console) say(if (passed) pass_line else fail_line);

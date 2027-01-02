@@ -15,7 +15,7 @@
 //!   zig build test -Dsuite=security -Dfilter=psa
 //!   zig build test -Dsuite=all -Dshard=1/4
 //!   zig build test -Dchanged=libs/core/fw_box/src/box.zig
-//!   zig build fuzz | bench | unit-tests | list | build-only | check-core-hal
+//!   zig build fuzz | bench | unit-tests | list | build-only
 //!   zig build select-affected -Dchanged=libs/core/fw_box/src/box.zig
 
 const std = @import("std");
@@ -35,7 +35,6 @@ const forwards = [_]Forward{
     .{ .step = "select-affected", .root_step = "host-select-affected", .description = "Print JSON affected-test selection plan for -Dchanged=..." },
     .{ .step = "list", .root_step = "host-list", .description = "Print selected host unit test names" },
     .{ .step = "mocks-support", .root_step = "host-mocks-support", .description = "Build and install Zig mock/support archives and fake_mmap objects" },
-    .{ .step = "check-core-hal", .root_step = "host-check-core-hal", .description = "Build ra8_fake_mmap.o and all Zig archives" },
 };
 
 pub fn build(b: *std.Build) void {

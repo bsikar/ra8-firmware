@@ -20,9 +20,9 @@ var sem_hook_release_at: u32 = 0;
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_isr_init();
-    _ = hal.direct.ra8_ipc_attach_handler(null, null);
-    _ = hal.direct.ra8_ipc_attach_nmi_handler(null, null);
+    _ = hal.isr.init();
+    _ = hal.ipc.attachHandler(null, null);
+    _ = hal.ipc.attachNmiHandler(null, null);
 }
 
 fn hookReleaseSemAtNthPoll() void {
@@ -53,26 +53,26 @@ test "ipc sem try_take / release" {
     const sem = soc.ipc.ra8_ipc_sem(3);
     try std.testing.expect(sem != null);
     sem.?.* = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_sem_try_take(3));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.semTryTake(3));
     try std.testing.expect((sem.?.* & @as(u32, soc.ipc.ra8_ipc_sem_mask_lock)) != 0);
-    try std.testing.expectEqual(fw_core.err.busy, hal.direct.ra8_ipc_sem_try_take(3));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_sem_release(3));
+    try std.testing.expectEqual(fw_core.err.busy, hal.ipc.semTryTake(3));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.semRelease(3));
     try std.testing.expect((sem.?.* & @as(u32, soc.ipc.ra8_ipc_sem_mask_lock)) == 0);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_sem_try_take(3));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_sem_release(3));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.semTryTake(3));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.semRelease(3));
 
     sem.?.* = soc.ipc.ra8_ipc_sem_mask_lock;
-    try std.testing.expectEqual(fw_core.err.busy, hal.direct.ra8_ipc_sem_try_take(3));
+    try std.testing.expectEqual(fw_core.err.busy, hal.ipc.semTryTake(3));
 
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_sem_try_take(ra8_ipc_test_sem_bad));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_sem_release(ra8_ipc_test_sem_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.semTryTake(ra8_ipc_test_sem_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.semRelease(ra8_ipc_test_sem_bad));
 }
 
 test "ipc sem take_timeout succeeds" {
     prep();
     const sem = soc.ipc.ra8_ipc_sem(ipc_sem_test_idx_b);
     sem.?.* = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_sem_take_timeout(7, 16));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.semTakeTimeout(7, 16));
 }
 
 test "ipc sem take_timeout spins then acquires" {
@@ -84,7 +84,7 @@ test "ipc sem take_timeout spins then acquires" {
     sem_hook_target = sem;
     sem_hook_release_at = 3;
     mocks.ra8_fake_mmio_set_poll_hook(hookReleaseSemAtNthPoll);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_sem_take_timeout(5, 8));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.semTakeTimeout(5, 8));
     mocks.ra8_fake_mmio_set_poll_hook(null);
     sem_hook_target = null;
     try std.testing.expectEqual(@as(u32, 3), sem_hook_polls);
@@ -95,9 +95,9 @@ test "ipc sem take_timeout fails" {
     prep();
     const sem = soc.ipc.ra8_ipc_sem(8);
     sem.?.* = soc.ipc.ra8_ipc_sem_mask_lock;
-    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.direct.ra8_ipc_sem_take_timeout(8, 4));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_sem_take_timeout(8, 0));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_sem_take_timeout(ra8_ipc_test_sem_bad, 4));
+    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.ipc.semTakeTimeout(8, 4));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.semTakeTimeout(8, 0));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.semTakeTimeout(ra8_ipc_test_sem_bad, 4));
 }
 
 test "ipc sem is_locked" {
@@ -105,14 +105,14 @@ test "ipc sem is_locked" {
     const sem = soc.ipc.ra8_ipc_sem(1);
     sem.?.* = 0;
     var locked: bool = true;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_sem_is_locked(1, &locked));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.semIsLocked(1, &locked));
     try std.testing.expect(!locked);
     try std.testing.expectEqual(@as(u32, 0), sem.?.*);
 
     sem.?.* = soc.ipc.ra8_ipc_sem_mask_lock;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_sem_is_locked(1, &locked));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.semIsLocked(1, &locked));
     try std.testing.expect(locked);
 
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_sem_is_locked(1, null));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_sem_is_locked(ra8_ipc_test_sem_bad, &locked));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.semIsLocked(1, null));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.semIsLocked(ra8_ipc_test_sem_bad, &locked));
 }

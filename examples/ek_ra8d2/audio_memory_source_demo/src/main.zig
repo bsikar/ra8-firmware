@@ -66,7 +66,7 @@ var uart: io.Stream = .{ .iface = null, .ctx = null };
 var callback_fired: bool = false;
 
 fn print(text: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&uart, text.ptr);
+    _ = io.stream.puts(&uart, text);
 }
 
 fn fail(what: [:0]const u8) void {
@@ -251,12 +251,12 @@ pub fn main() void {
     const bringup_cfg: board.bringup.Cfg = .{ .console_baud = console_baud_val };
     var bringup_out: board.bringup.Rates = .{};
     const bringup_err = board.bringup.run(&bringup_cfg, &bringup_out);
-    _ = board.console_stream.open(@ptrCast(&uart));
-    _ = io.abi.ra8_io_log_attach(&uart);
+    _ = board.console_stream.open(&uart);
+    _ = io.log.attach(&uart);
     print("audio_memory_source_demo: boot\r\n");
     if (bringup_err != core.err.ok) {
         print("audio_memory_source_demo: bringup FAIL\r\n");
-        _ = hal.abi.ra8_sci_flush(uart_chan);
+        _ = hal.sci.flush(uart_chan);
         while (true) {}
     }
 
@@ -266,6 +266,6 @@ pub fn main() void {
         print("audio_memory_source_demo: memory source FAIL\r\n");
     }
 
-    _ = hal.abi.ra8_sci_flush(uart_chan);
+    _ = hal.sci.flush(uart_chan);
     while (true) {}
 }

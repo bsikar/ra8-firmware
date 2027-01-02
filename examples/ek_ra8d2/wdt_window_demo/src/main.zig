@@ -37,20 +37,13 @@ const BringupOut = extern struct {
     cpuclk0_hz: u32 = 0,
     pclka_hz: u32 = 0,
 };
-const WdtCfg = extern struct {
-    timeout: u8 = 0,
-    clock_div: u8 = 0,
-    window_start: u8 = 0,
-    window_end: u8 = 0,
-    on_expiry: u8 = 0,
-    stop_in_sleep: u8 = 0,
-};
+const WdtCfg = hal.wdt.Cfg;
 
 const ra8_board_led_toggle = board.leds.toggle;
-const ra8_wdt_init = hal.abi.ra8_wdt_init;
-const ra8_wdt_get_counter = hal.direct.ra8_wdt_get_counter;
-const ra8_wdt_refresh_for = hal.abi.ra8_wdt_refresh_for;
-const ra8_wdt_clear_status = hal.direct.ra8_wdt_clear_status;
+const ra8_wdt_init = hal.wdt.init;
+const ra8_wdt_get_counter = hal.wdt.getCounter;
+const ra8_wdt_refresh_for = hal.wdt.refreshFor;
+const ra8_wdt_clear_status = hal.wdt.clearStatus;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 

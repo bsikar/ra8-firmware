@@ -11,18 +11,9 @@ const mocks = @import("ra8_test_mocks");
 const fw_err = fw_core.err;
 const rmac_regs = ra8_regs.rmac;
 
-const RmacStatus = extern struct {
-    err_status: u32 = 0,
-    mon_status: [3]u32 = @splat(0),
-    phy_monitor: u32 = 0,
-    mrmac0: u32 = 0,
-    mrmac1: u32 = 0,
-};
+const RmacStatus = hal.rmac.Status;
 
-const RmacPhyLink = extern struct {
-    up: bool = false,
-    speed: u8 = 0,
-};
+const RmacPhyLink = hal.rmac.PhyLink;
 
 const t_mon0_irq_all: u32 = 0x00001FFF;
 const t_mon1_irq_all: u32 = 0x0000000F;
@@ -89,7 +80,7 @@ fn prep() void {
     mdio_response_count = 0;
     mdio_response_index = 0;
     mdio_response_repeat = false;
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn defaultCfg() hal.eth.RmacConfig {
@@ -108,24 +99,24 @@ fn defaultCfg() hal.eth.RmacConfig {
 test "rmac_get_status rejects out-of-range port" {
     prep();
     var snap: RmacStatus = .{};
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_rmac_get_status(rmac_regs.ra8_rmac_port_count, &snap));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.rmac.getStatus(rmac_regs.ra8_rmac_port_count, &snap));
 }
 
 test "rmac_clear_status rejects out-of-range port" {
     prep();
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_rmac_clear_status(rmac_regs.ra8_rmac_port_count, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF),
+        hal.rmac.clearStatus(rmac_regs.ra8_rmac_port_count, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF),
     );
 }
 
 test "rmac_phy_auto_neg_wait clamps wrapped poll budget to 1" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_init(rmac_regs.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.init(rmac_regs.ra8_rmac_port_0, &cfg));
 
     var link: RmacPhyLink = .{};
-    const r = hal.abi.ra8_rmac_phy_auto_neg_wait(rmac_regs.ra8_rmac_port_0, test_phy_addr, test_cap_wrap_ms, &link);
+    const r = hal.rmac.phy.autoNegWait(rmac_regs.ra8_rmac_port_0, test_phy_addr, test_cap_wrap_ms, &link);
     try std.testing.expectEqual(fw_err.hw_timeout, r);
     try std.testing.expect(!link.up);
     try std.testing.expectEqual(@as(u8, 0), link.speed);
@@ -134,30 +125,30 @@ test "rmac_phy_auto_neg_wait clamps wrapped poll budget to 1" {
 test "rmac_phy_reset surfaces the BMCR write- and read-error legs" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_init(rmac_regs.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.init(rmac_regs.ra8_rmac_port_0, &cfg));
     const mpsm: *volatile u32 = &@as(*volatile rmac_regs.RRmacRegs, @ptrCast(rmac_regs.ra8_rmac(rmac_regs.ra8_rmac_port_0))).MPSM;
 
     // Write leg: BMCR write's drain (wait-loop 0) times out.
     try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_nth_wait(mpsm, 0));
-    try std.testing.expectEqual(fw_err.hw_timeout, hal.abi.ra8_rmac_phy_reset(rmac_regs.ra8_rmac_port_0, test_phy_addr));
+    try std.testing.expectEqual(fw_err.hw_timeout, hal.rmac.phy.reset(rmac_regs.ra8_rmac_port_0, test_phy_addr));
 
     // Read leg: write completes (loops 0-1), first BMCR read's drain (wait-loop 2) times out.
     try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_nth_wait(mpsm, 2));
-    try std.testing.expectEqual(fw_err.hw_timeout, hal.abi.ra8_rmac_phy_reset(rmac_regs.ra8_rmac_port_0, test_phy_addr));
+    try std.testing.expectEqual(fw_err.hw_timeout, hal.rmac.phy.reset(rmac_regs.ra8_rmac_port_0, test_phy_addr));
 }
 
 test "rmac_phy_reset times out while BMCR.RESET remains asserted" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_init(rmac_regs.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.init(rmac_regs.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{test_bmcr_reset}, true);
-    try std.testing.expectEqual(fw_err.hw_timeout, hal.abi.ra8_rmac_phy_reset(rmac_regs.ra8_rmac_port_0, test_phy_addr));
+    try std.testing.expectEqual(fw_err.hw_timeout, hal.rmac.phy.reset(rmac_regs.ra8_rmac_port_0, test_phy_addr));
 }
 
 test "rmac_phy_auto_neg_wait propagates an MDIO read error" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_init(rmac_regs.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.init(rmac_regs.ra8_rmac_port_0, &cfg));
     const rmac0: *volatile rmac_regs.RRmacRegs = @ptrCast(rmac_regs.ra8_rmac(rmac_regs.ra8_rmac_port_0));
 
     try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_wait(&rmac0.MPSM));
@@ -167,7 +158,7 @@ test "rmac_phy_auto_neg_wait propagates an MDIO read error" {
     };
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_rmac_phy_auto_neg_wait(rmac_regs.ra8_rmac_port_0, test_phy_addr, 1, &link),
+        hal.rmac.phy.autoNegWait(rmac_regs.ra8_rmac_port_0, test_phy_addr, 1, &link),
     );
     try std.testing.expect(!link.up);
     try std.testing.expectEqual(@as(u8, 0), link.speed);
@@ -176,12 +167,12 @@ test "rmac_phy_auto_neg_wait propagates an MDIO read error" {
 test "rmac_phy_auto_neg_wait decodes scripted BMSR and ANLPAR" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_init(rmac_regs.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.init(rmac_regs.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{ test_bmsr_ready, test_anlpar_100_fd }, false);
     var link: RmacPhyLink = .{};
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_rmac_phy_auto_neg_wait(rmac_regs.ra8_rmac_port_0, test_phy_addr, 1, &link),
+        hal.rmac.phy.autoNegWait(rmac_regs.ra8_rmac_port_0, test_phy_addr, 1, &link),
     );
     try std.testing.expect(link.up);
     try std.testing.expectEqual(@as(u8, 4), link.speed);
@@ -190,21 +181,21 @@ test "rmac_phy_auto_neg_wait decodes scripted BMSR and ANLPAR" {
 test "rmac_phy_auto_neg_wait propagates the ANLPAR MDIO error" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_init(rmac_regs.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.init(rmac_regs.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{test_bmsr_ready}, false);
     const rmac0: *volatile rmac_regs.RRmacRegs = @ptrCast(rmac_regs.ra8_rmac(rmac_regs.ra8_rmac_port_0));
     try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_nth_wait(&rmac0.MPSM, 2));
     var link: RmacPhyLink = .{};
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_rmac_phy_auto_neg_wait(rmac_regs.ra8_rmac_port_0, test_phy_addr, 1, &link),
+        hal.rmac.phy.autoNegWait(rmac_regs.ra8_rmac_port_0, test_phy_addr, 1, &link),
     );
 }
 
 test "rmac_phy_link_status propagates an MDIO read error" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_init(rmac_regs.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.init(rmac_regs.ra8_rmac_port_0, &cfg));
     const rmac0: *volatile rmac_regs.RRmacRegs = @ptrCast(rmac_regs.ra8_rmac(rmac_regs.ra8_rmac_port_0));
 
     try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_wait(&rmac0.MPSM));
@@ -214,7 +205,7 @@ test "rmac_phy_link_status propagates an MDIO read error" {
     };
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_rmac_phy_link_status(rmac_regs.ra8_rmac_port_0, test_phy_addr, &link),
+        hal.rmac.phy.linkStatus(rmac_regs.ra8_rmac_port_0, test_phy_addr, &link),
     );
     try std.testing.expect(!link.up);
     try std.testing.expectEqual(@as(u8, 0), link.speed);
@@ -226,10 +217,10 @@ test "rmac_phy_link_status propagates an MDIO read error" {
 test "rmac_phy_link_status decodes scripted BMSR and ANLPAR" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_init(rmac_regs.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.init(rmac_regs.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{ test_bmsr_ready, test_anlpar_100_fd }, false);
     var link: RmacPhyLink = .{};
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status(rmac_regs.ra8_rmac_port_0, test_phy_addr, &link));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.phy.linkStatus(rmac_regs.ra8_rmac_port_0, test_phy_addr, &link));
     try std.testing.expect(link.up);
     try std.testing.expectEqual(@as(u8, 4), link.speed);
 }
@@ -237,14 +228,14 @@ test "rmac_phy_link_status decodes scripted BMSR and ANLPAR" {
 test "rmac_phy_link_status propagates the ANLPAR MDIO error" {
     prep();
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_init(rmac_regs.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.rmac.init(rmac_regs.ra8_rmac_port_0, &cfg));
     try installMdioResponses(&.{test_bmsr_ready}, false);
     const rmac0: *volatile rmac_regs.RRmacRegs = @ptrCast(rmac_regs.ra8_rmac(rmac_regs.ra8_rmac_port_0));
     try std.testing.expectEqual(fw_err.ok, mocks.ra8_fake_mmio_fail_nth_wait(&rmac0.MPSM, 2));
     var link: RmacPhyLink = .{};
     try std.testing.expectEqual(
         fw_err.hw_timeout,
-        hal.abi.ra8_rmac_phy_link_status(rmac_regs.ra8_rmac_port_0, test_phy_addr, &link),
+        hal.rmac.phy.linkStatus(rmac_regs.ra8_rmac_port_0, test_phy_addr, &link),
     );
     try std.testing.expect(link.up);
     try std.testing.expectEqual(@as(u8, 0), link.speed);

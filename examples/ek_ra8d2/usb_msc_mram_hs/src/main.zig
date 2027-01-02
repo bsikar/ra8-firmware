@@ -372,7 +372,7 @@ fn demoUsbOpen() u16 {
 fn demoWorker(arg: usize) void {
     _ = arg;
     if (demoUsbOpen() != ok) return;
-    if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_hs, true) != ok) return;
+    if (hal.usb.device.attach(ra8_usb_speed_hs, true) != ok) return;
     while (true) {
         if (usb_rt.system.deviceSystem()) |slave| {
             @as(*volatile u32, &dbg_dev_state).* = @intCast(slave.device.state);
@@ -402,7 +402,7 @@ fn demoPanicHalt() noreturn {
 }
 
 fn demoPinsInit() u16 {
-    const err = hal.abi.ra8_pfs_route_peripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "usb_msc_mram_hs.vbus");
+    const err = hal.gpio.pfsRoutePeripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "usb_msc_mram_hs.vbus");
     if (err != ok) return err;
     return board.usb.hsPowerSet(false);
 }
@@ -411,7 +411,7 @@ pub fn main() void {
     const bringup_cfg = board.bringup.Cfg{ .leds_mask = ra8_board_bringup_led1 };
     var bringup_out = board.bringup.Rates{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) demoPanicHalt();
-    if (hal.abi.ra8_cgc_usbhs_pll_enable() != ok) demoPanicHalt();
+    if (hal.cgc.usbhsPllEnable() != ok) demoPanicHalt();
     if (demoPinsInit() != ok) demoPanicHalt();
     hal.isr.enableGlobals();
     rtos_rt.setAppDefine(&appDefine);

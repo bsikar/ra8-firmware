@@ -80,15 +80,11 @@ pub fn setHooks(next: Hooks) void {
 
 inline fn ra8_cache_dcache_clean_invalidate_by_addr(_p0: ?*const anyopaque, _p1: u32) u16 {
     if (hooks.dcache_clean_invalidate) |cb| return cb(_p0, _p1);
-    const target = @import("direct/cache.zig").ra8_cache_dcache_clean_invalidate_by_addr;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+    return @import("direct/cache.zig").ra8_cache_dcache_clean_invalidate_by_addr(_p0, _p1);
 }
 inline fn ra8_cache_dcache_invalidate_by_addr(_p0: ?*const anyopaque, _p1: u32) u16 {
     if (hooks.dcache_invalidate) |cb| return cb(_p0, _p1);
-    const target = @import("direct/cache.zig").ra8_cache_dcache_invalidate_by_addr;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+    return @import("direct/cache.zig").ra8_cache_dcache_invalidate_by_addr(_p0, _p1);
 }
 inline fn ra8_delay_ms(ms: u32) void {
     if (hooks.delay_ms) |cb| {

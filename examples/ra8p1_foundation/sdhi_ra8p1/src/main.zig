@@ -31,11 +31,11 @@ pub fn main() void {
     hal.isr.enableGlobals();
 
     const pins_ok = board.pins.sdhiInit() == core.err.ok;
-    const init_ok = hal.direct.ra8_sdhi_init(board.pins.Sdhi.instance) == core.err.ok;
-    const width_ok = hal.direct.ra8_sdhi_set_bus_width(board.pins.Sdhi.instance, sdhi_bus_width_4bit) == core.err.ok;
+    const init_ok = hal.sdhi.init(board.pins.Sdhi.instance) == core.err.ok;
+    const width_ok = hal.sdhi.setBusWidth(board.pins.Sdhi.instance, sdhi_bus_width_4bit) == core.err.ok;
 
     var status: u32 = 0;
-    const stat_ok = hal.direct.ra8_sdhi_get_status(board.pins.Sdhi.instance, &status) == core.err.ok;
+    const stat_ok = hal.sdhi.getStatus(board.pins.Sdhi.instance, &status) == core.err.ok;
     @as(*volatile u32, &g_sdhi_ra8p1_status).* = status;
 
     if (pins_ok and init_ok and width_ok and stat_ok) {

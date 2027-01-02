@@ -203,7 +203,7 @@ fn TargetCryptoAdapter(comptime Externs: type) type {
 /// so host builds never emit unresolved freestanding symbols.
 const FreestandingExterns = struct {
     const tls_crypto = @import("fw_tls").crypto_api;
-    const ra8_rsip_sha256 = @import("ra8_hal").abi.ra8_rsip_sha256;
+    const ra8_rsip_sha256 = @import("ra8_hal").rsip.sha256Raw;
     const p256_success: i32 = 0;
     const p256_invalid_pubkey: i32 = -2;
     const p256_invalid_privkey: i32 = -3;

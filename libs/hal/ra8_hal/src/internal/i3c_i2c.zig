@@ -58,8 +58,8 @@ const msk_ntst_rdbff0: u32 = 1 << 1;
 const msk_bcst_bfref: u32 = 1 << 0;
 
 pub const Cfg = extern struct {
-    bus_hz: u32,
-    pclka_hz: u32,
+    bus_hz: u32 = 0,
+    pclka_hz: u32 = 0,
 };
 
 pub const State = extern struct {

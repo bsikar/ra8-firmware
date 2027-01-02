@@ -63,12 +63,13 @@ fn wellFormed(cp: u32, len: u32) bool {
 }
 
 /// Decodes the code point at `pos.*` and advances past it.
-fn utf8Next(in: [*:0]const u8, pos: *u32) ?u32 {
+fn utf8Next(in: []const u8, pos: *u32) ?u32 {
     const p = pos.*;
+    if (p >= in.len) return null;
     const l = lead(in[p]) orelse return null;
+    if (p + l.len > in.len) return null;
     var cp = l.cp;
     var k: u32 = 1;
-    // A NUL is not a continuation byte, so this never reads past the string.
     while (k < l.len) : (k += 1) {
         const b: u32 = in[p + k];
         if (b & 0xC0 != 0x80) return null;
@@ -94,8 +95,8 @@ fn utf16Put(cp: u32, out: [*]u16, cap: u32, n: *u32) u16 {
     return ok;
 }
 
-/// UTF-8 (NUL-terminated) to UTF-16LE; `out_units` gets the unit count.
-pub fn utf8_to_utf16(in: ?[*:0]const u8, out: ?[*]u16, cap: u32, out_units: ?*u32) u16 {
+/// UTF-8 slice to UTF-16LE; `out_units` gets the unit count.
+pub fn utf8_to_utf16(in: ?[]const u8, out: ?[*]u16, cap: u32, out_units: ?*u32) u16 {
     const s = in orelse return err_null_ptr;
     const o = out orelse return err_null_ptr;
     const units = out_units orelse return err_null_ptr;
@@ -103,7 +104,7 @@ pub fn utf8_to_utf16(in: ?[*:0]const u8, out: ?[*]u16, cap: u32, out_units: ?*u3
     var pos: u32 = 0;
     var n: u32 = 0;
     while (n <= cap) {
-        if (s[pos] == 0) {
+        if (pos >= s.len or s[pos] == 0) {
             units.* = n;
             return ok;
         }
@@ -205,7 +206,7 @@ const unit_tests = struct {
 
     fn toUtf16(s: [:0]const u8, out: []u16) !u32 {
         var n: u32 = 0;
-        const err = utf.utf8_to_utf16(s.ptr, out.ptr, @intCast(out.len), &n);
+        const err = utf.utf8_to_utf16(s, out.ptr, @intCast(out.len), &n);
         if (err != utf.ok) return error.Codec;
         return n;
     }
@@ -229,7 +230,7 @@ const unit_tests = struct {
         for (bad) |s| {
             var out: [8]u16 = undefined;
             var n: u32 = 99;
-            try std.testing.expectEqual(utf.err_invalid_arg, utf.utf8_to_utf16(s.ptr, &out, out.len, &n));
+            try std.testing.expectEqual(utf.err_invalid_arg, utf.utf8_to_utf16(s, &out, out.len, &n));
             try std.testing.expectEqual(@as(u32, 0), n);
         }
     }

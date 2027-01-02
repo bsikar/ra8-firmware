@@ -55,17 +55,17 @@ pub const ra8_fs_type_fat12: FsType = .fat12;
 pub const ra8_fs_type_fat16: FsType = .fat16;
 pub const ra8_fs_type_fat32: FsType = .fat32;
 pub const ra8_fs_type_exfat: FsType = .exfat;
-pub const FsFormatOpts = extern struct {
+pub const FsFormatOpts = struct {
     type: FsType = .unknown,
-    label: ?[*:0]const u8 = null,
+    label: ?[]const u8 = null,
     sectors_per_cluster: u8 = 0,
 };
-pub const FsDirent = extern struct {
+pub const FsDirent = struct {
     name: [742]u8 = @splat(0),
     size_bytes: u64 = 0,
     attr: u8 = 0,
 };
-pub const FsDateTime = extern struct {
+pub const FsDateTime = struct {
     year: u16 = 0,
     utc_offset_min: i16 = 0,
     month: u8 = 0,
@@ -75,12 +75,12 @@ pub const FsDateTime = extern struct {
     second: u8 = 0,
     centisecond: u8 = 0,
 };
-pub const FsTimestamp = extern struct {
+pub const FsTimestamp = struct {
     value: FsDateTime = .{},
     valid: bool = false,
     utc_offset_valid: bool = false,
 };
-pub const FsStat = extern struct {
+pub const FsStat = struct {
     size_bytes: u64 = 0,
     first_cluster: u32 = 0,
     created: FsTimestamp = .{},
@@ -89,7 +89,7 @@ pub const FsStat = extern struct {
     attr: u8 = 0,
     is_directory: bool = false,
 };
-pub const FsListDirCb = ?*const fn (name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void;
+pub const FsListDirCb = ?*const fn (name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void;
 pub const ra8_fs_partition_auto: u8 = 255;
 pub const fs_free_unknown: u32 = 4294967295;
 pub const fs_alloc_slots: u32 = 2;
@@ -339,7 +339,7 @@ pub const word_mask: u16 = 65535;
 pub const max_8_3_name: u16 = 11;
 pub const filename_base_len: u16 = 8;
 pub const filename_ext_len: u16 = 3;
-pub const DirWalk = extern struct {
+pub const DirWalk = struct {
     is_root_fixed: bool = false,
     fixed_remaining: u32 = 0,
     cluster: u32 = 0,
@@ -348,7 +348,7 @@ pub const DirWalk = extern struct {
     entry_idx: u32 = 0,
     cluster_hops: u32 = 0,
 };
-pub const DirLoc = extern struct {
+pub const DirLoc = struct {
     is_root: u8 = 0,
     cluster: u32 = 0,
 };
@@ -371,7 +371,7 @@ pub const DirPos = struct {
     lba: u64 = 0,
     off: u32 = 0,
 };
-pub const DirSlot = extern struct {
+pub const DirSlot = struct {
     w: DirWalk = .{},
     ent: u32 = 0,
 };
@@ -389,7 +389,7 @@ pub const DirInsert = struct {
     ntres: u8 = 0,
     lfn_entries: u8 = 0,
 };
-pub const ExfatCursor = extern struct {
+pub const ExfatCursor = struct {
     cluster: u32 = 0,
     entry_in_cluster: u32 = 0,
     scanned: u32 = 0,
@@ -443,7 +443,7 @@ pub const fs_utc_span_min: i16 = -720;
 pub const fs_utc_span_max: i16 = 840;
 pub const utf_byte_mask: u32 = 255;
 pub const utf_byte_shift: u32 = 8;
-pub const FsSpace = extern struct {
+pub const FsSpace = struct {
     total_bytes: u64 = 0,
     free_bytes: u64 = 0,
     used_bytes: u64 = 0,
@@ -465,13 +465,13 @@ pub const ra8_fs_check_fault_bitmap_ref_unset: u8 = 8;
 pub const ra8_fs_check_fault_free_count_bad: u8 = 9;
 pub const ra8_fs_check_fault_scan_truncated: u8 = 10;
 pub const FsCheckFaultKind = u8;
-pub const FsCheckFault = extern struct {
+pub const FsCheckFault = struct {
     kind: FsCheckFaultKind = 0,
     cluster: u32 = 0,
     lba: u64 = 0,
     entry_off: u32 = 0,
 };
-pub const FsCheckReport = extern struct {
+pub const FsCheckReport = struct {
     type: FsType = .unknown,
     referenced_scan: bool = false,
     clusters_total: u32 = 0,
@@ -499,14 +499,14 @@ pub const ra8_fs_attr_hidden: u8 = 0x02;
 pub const ra8_fs_attr_system: u8 = 0x04;
 pub const fs_time_epoch_fat_date: u16 = 0x0021;
 
-pub const FsBackend = extern struct {
+pub const FsBackend = struct {
     read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) Ra8Err = null,
     write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) Ra8Err = null,
     get_capacity: ?*const fn (ctx: ?*anyopaque, block_count: *u64, block_size: *u32) Ra8Err = null,
     erase_blocks: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u64) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
-pub const FsMount = extern struct {
+pub const FsMount = struct {
     backend: FsBackend = .{},
     type: FsType = .unknown,
     bytes_per_sector: u32 = 0,
@@ -525,11 +525,11 @@ pub const FsMount = extern struct {
     in_use: u8 = 0,
     exfat_upcase_ok: u8 = 0,
 };
-pub const FsDir = extern struct {
+pub const FsDir = struct {
     state: [640]u8 align(8) = @splat(0),
     is_open: bool = false,
 };
-pub const FsFile = extern struct {
+pub const FsFile = struct {
     mount: ?*FsMount = null,
     first_cluster: u32 = 0,
     cur_cluster: u32 = 0,
@@ -550,11 +550,11 @@ pub const FsFile = extern struct {
     no_fat_chain: u8 = 0,
     dirty: bool = false,
 };
-pub const FsClock = extern struct {
+pub const FsClock = struct {
     now: ?*const fn (ctx: ?*anyopaque, out: *FsDateTime) Ra8Err = null,
     ctx: ?*anyopaque = null,
 };
-pub const LfnState = extern struct {
+pub const LfnState = struct {
     units: [247]u16 = @splat(0),
     checksum: u8 = 0,
     have: u8 = 0,
@@ -570,7 +570,7 @@ pub const ExfatDirStack = struct {
     top: u32 = 0,
     truncated: bool = false,
 };
-pub const FsFmtGeom = extern struct {
+pub const FsFmtGeom = struct {
     type: FsType = .unknown,
     total_sectors: u64 = 0,
     bytes_per_sector: u32 = 0,

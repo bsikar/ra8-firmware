@@ -86,8 +86,8 @@ fn runChain(out_crc: *u32) bool {
     if (hal.sys.elc.ra8_elc_link(elc_slot, gpt0_ovf_elc_event) != ok) return false;
     defer _ = hal.sys.elc.ra8_elc_unlink(elc_slot);
 
-    if (hal.abi.ra8_dma_init() != ok) return false;
-    defer _ = hal.abi.ra8_dma_deinit();
+    if (hal.dmac.dmaInit() != ok) return false;
+    defer _ = hal.dmac.dmaDeinit();
 
     const gpt_cfg = hal.gpt.Cfg{
         .mode = hal.gpt.Mode.saw_pwm,
@@ -97,8 +97,8 @@ fn runChain(out_crc: *u32) bool {
         .duty_b = 0,
         .auto_start = false,
     };
-    if (hal.abi.ra8_gpt_init(gpt0_channel, &gpt_cfg) != ok) return false;
-    defer _ = hal.abi.ra8_gpt_deinit(gpt0_channel);
+    if (hal.gpt.init(gpt0_channel, &gpt_cfg) != ok) return false;
+    defer _ = hal.gpt.deinit(gpt0_channel);
 
     var running_crc: u32 = fnv_offset;
     var stage: u32 = 0;
@@ -107,8 +107,8 @@ fn runChain(out_crc: *u32) bool {
             src_block[i] = 0xD4AC_0000 +% (stage *% 0x1000) +% @as(u32, @intCast(i * 17 + 3));
             dst_block[i] = 0;
         }
-        _ = hal.abi.ra8_cache_dcache_clean_by_addr(&src_block, @sizeOf(@TypeOf(src_block)));
-        _ = hal.abi.ra8_cache_dcache_clean_invalidate_by_addr(&dst_block, @sizeOf(@TypeOf(dst_block)));
+        _ = hal.sys.cache.ra8_cache_dcache_clean_by_addr(&src_block, @sizeOf(@TypeOf(src_block)));
+        _ = hal.sys.cache.ra8_cache_dcache_clean_invalidate_by_addr(&dst_block, @sizeOf(@TypeOf(dst_block)));
         asm volatile ("dsb" ::: .{ .memory = true });
 
         const dmac_cfg = hal.dmac.Config{
@@ -124,12 +124,12 @@ fn runChain(out_crc: *u32) bool {
             .irq_each = false,
             .enable_dtie = false,
         };
-        if (hal.direct.dmac.ra8_dmac_start_triggered(dmac_channel, &dmac_cfg, gpt0_ovf_elc_event) != ok) {
+        if (hal.dmac.dmac0.startTriggered(dmac_channel, &dmac_cfg, gpt0_ovf_elc_event) != ok) {
             return false;
         }
 
-        if (hal.direct.ra8_gpt_start_free_run(gpt0_channel, gpt_period_ticks) != ok) {
-            _ = hal.abi.ra8_dmac_stop(dmac_channel);
+        if (hal.gpt.startFreeRun(gpt0_channel, gpt_period_ticks) != ok) {
+            _ = hal.dmac.dmac0.stop(dmac_channel);
             return false;
         }
 
@@ -137,14 +137,14 @@ fn runChain(out_crc: *u32) bool {
         const expected_tail = src_block[block_words - 1];
         var spin: u32 = 0;
         while (spin < wait_budget) : (spin += 1) {
-            _ = hal.abi.ra8_cache_dcache_invalidate_by_addr(&dst_block, @sizeOf(@TypeOf(dst_block)));
+            _ = hal.sys.cache.ra8_cache_dcache_invalidate_by_addr(&dst_block, @sizeOf(@TypeOf(dst_block)));
             if (dst_tail.* == expected_tail) break;
             asm volatile ("nop");
         }
 
-        _ = hal.abi.ra8_gpt_stop(gpt0_channel);
-        _ = hal.abi.ra8_dmac_wait_idle(dmac_channel, 10_000);
-        _ = hal.abi.ra8_dmac_stop(dmac_channel);
+        _ = hal.gpt.stop(gpt0_channel);
+        _ = hal.dmac.dmac0.waitIdle(dmac_channel, 10_000);
+        _ = hal.dmac.dmac0.stop(dmac_channel);
 
         asm volatile ("dsb" ::: .{ .memory = true });
         if (!std.mem.eql(u32, &src_block, &dst_block)) return false;

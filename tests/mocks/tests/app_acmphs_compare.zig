@@ -24,7 +24,7 @@ fn resetWorld() void {
 // both-ok (this), null-cfg (below), bad-channel (below).
 test "acmphs_compare: bring-up ok" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_init());
+    try std.testing.expectEqual(err.ok, hal.acmphs.init());
     const cfg: defs.Ra8AcmphsCfg = .{
         .ivpsel = 0,
         .ivrefsel = 0,
@@ -32,14 +32,14 @@ test "acmphs_compare: bring-up ok" {
         .filter_en = false,
         .invert_out = false,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_channel_init(test_acmphs_app_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.acmphs.channelInit(test_acmphs_app_channel, &cfg));
 }
 
 // read_output returns one of the legal levels.
 // MC/DC: `lv == ra8_level_high` (1 condition x 2 vectors -- HIGH path LED1 and LOW path LED2).
 test "acmphs_compare: read_output returns legal value" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_init());
+    try std.testing.expectEqual(err.ok, hal.acmphs.init());
     const cfg: defs.Ra8AcmphsCfg = .{
         .ivpsel = 0,
         .ivrefsel = 0,
@@ -47,9 +47,9 @@ test "acmphs_compare: read_output returns legal value" {
         .filter_en = false,
         .invert_out = false,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_channel_init(test_acmphs_app_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.acmphs.channelInit(test_acmphs_app_channel, &cfg));
     var lv: defs.Ra8Level = defs.ra8_level_low;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_read_output(test_acmphs_app_channel, &lv));
+    try std.testing.expectEqual(err.ok, hal.acmphs.readOutput(test_acmphs_app_channel, &lv));
     try std.testing.expect(lv == defs.ra8_level_low or lv == defs.ra8_level_high);
 }
 
@@ -57,15 +57,15 @@ test "acmphs_compare: read_output returns legal value" {
 // MC/DC: `cfg == nullptr` (1 condition x 2 vectors -- non-NULL golden + this NULL).
 test "acmphs_compare: null cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_init());
-    try std.testing.expect(hal.abi.ra8_acmphs_channel_init(test_acmphs_app_channel, null) != err.ok);
+    try std.testing.expectEqual(err.ok, hal.acmphs.init());
+    try std.testing.expect(hal.acmphs.channelInit(test_acmphs_app_channel, null) != err.ok);
 }
 
 // Out-of-range channel rejected by read_output.
 // MC/DC: `channel < 6` (1 condition x 2 vectors -- in-range golden + this out-of-range).
 test "acmphs_compare: bad channel rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_acmphs_init());
+    try std.testing.expectEqual(err.ok, hal.acmphs.init());
     var lv: defs.Ra8Level = defs.ra8_level_low;
-    try std.testing.expect(hal.abi.ra8_acmphs_read_output(test_acmphs_app_bad_ch, &lv) != err.ok);
+    try std.testing.expect(hal.acmphs.readOutput(test_acmphs_app_bad_ch, &lv) != err.ok);
 }

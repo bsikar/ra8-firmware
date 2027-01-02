@@ -10,11 +10,11 @@ pub const invalid_arg: u16 = 0x103;
 
 /// Mirrors ra8_canfd_afl_rule_t (12 bytes).
 pub const Rule = extern struct {
-    id: u32,
-    mask: u32,
-    extended: bool,
-    rtr: bool,
-    target_rx: u8,
+    id: u32 = 0,
+    mask: u32 = 0,
+    extended: bool = false,
+    rtr: bool = false,
+    target_rx: u8 = 0,
 };
 
 pub const rule_capacity: u8 = 16;

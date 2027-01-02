@@ -151,7 +151,7 @@ fn findFreeRoot(m: *const Mount, out_lba: *u64, out_off: *u32) u16 {
 /// Write the boot sector's `BS_VolLab` field: a read-modify-write of sector 0
 /// through `fmt_label_field`, which writes the padded label (or the
 /// `"NO NAME "` sentinel when `label` is null or empty) and nothing else.
-fn bootSetLabel(m: *const Mount, label: ?[*:0]const u8) u16 {
+fn bootSetLabel(m: *const Mount, label: ?[]const u8) u16 {
     const boot = fs_fat_bytes.sec_walk();
     const err = fs_prim.read_sector(m, 0, boot);
     if (err != ok) return err;
@@ -173,7 +173,7 @@ fn delEntry(m: *const Mount, lba: u64, off: u32) u16 {
 /// is zeroed first and stamped with a create time; an existing entry keeps its
 /// create fields and gets a write-time stamp. Either way the 11-byte name
 /// becomes the padded label and the attribute byte becomes ATTR_VOLUME_ID.
-fn putVolId(m: *const Mount, lba: u64, off: u32, label: ?[*:0]const u8, fresh: bool) u16 {
+fn putVolId(m: *const Mount, lba: u64, off: u32, label: ?[]const u8, fresh: bool) u16 {
     const sec = fs_fat_bytes.sec_walk();
     const err = fs_prim.read_sector(m, lba, sec);
     if (err != ok) return err;
@@ -215,8 +215,8 @@ fn getLabelFat(m: *const Mount, out: [*]u8, out_len: u32) u16 {
 /// the root-directory entry reconciled against it -- a real label rewrites the
 /// existing entry or creates one in a free slot; clearing deletes it. Keeping
 /// the two copies in step is what keeps `fsck.fat` quiet.
-fn setLabelFat(m: *const Mount, label: ?[*:0]const u8) u16 {
-    const clearing = label == null or label.?[0] == 0;
+fn setLabelFat(m: *const Mount, label: ?[]const u8) u16 {
+    const clearing = label == null or label.?.len == 0;
     var err = bootSetLabel(m, label);
     if (err != ok) return err;
     var lba: u64 = 0;
@@ -244,7 +244,7 @@ fn getLabelLocked(handle: *const Mount, out: ?[*]u8, out_len: u32) u16 {
 
 /// Set the volume label -- the guarded body of `ra8_fs_set_label()`,
 /// rejecting a label longer than the 11-byte field.
-fn setLabelLocked(handle: *const Mount, label: ?[*:0]const u8) u16 {
+fn setLabelLocked(handle: *const Mount, label: ?[]const u8) u16 {
     if (handle.in_use == 0) return err_invalid_state;
     if (label != null and fs_exfat_read.strlen(label.?) > label_len) return err_invalid_arg;
     if (handle.type == type_exfat) return fs_exfat_label.exfat_set_label(handle, label);
@@ -258,7 +258,7 @@ pub fn ra8_fs_get_label(handle: ?*const Mount, out: ?[*]u8, out_len: u32) u16 {
     return getLabelLocked(handle.?, out.?, out_len);
 }
 
-pub fn ra8_fs_set_label(handle: ?*const Mount, label: ?[*:0]const u8) u16 {
+pub fn ra8_fs_set_label(handle: ?*const Mount, label: ?[]const u8) u16 {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     if (handle == null) return err_null_ptr;

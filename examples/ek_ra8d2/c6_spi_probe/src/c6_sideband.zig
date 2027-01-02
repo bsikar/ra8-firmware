@@ -59,7 +59,7 @@ const c6_wire_label = [c6_wire_count + 1][]const u8{
 };
 
 pub fn c6_probe_sideband_init() u16 {
-    const pins = hal.abi.ra8_pin_interface_default();
+    const pins = hal.gpio.pinInterfaceDefault();
     for (c6_sideband_pin) |p| {
         const err = pins.input_init.?(pins.ctx, p, ra8_pull_none);
         if (err != ok) return err;
@@ -69,7 +69,7 @@ pub fn c6_probe_sideband_init() u16 {
 
 pub fn c6_probe_sample_sideband(out_opt: ?*C6SidebandSample) void {
     const out = out_opt orelse return;
-    const pins = hal.abi.ra8_pin_interface_default();
+    const pins = hal.gpio.pinInterfaceDefault();
     for (c6_sideband_pin, 0..) |p, i| {
         var level: u8 = ra8_level_low;
         if (pins.read.?(pins.ctx, p, &level) != ok) level = ra8_level_low;
@@ -154,7 +154,7 @@ fn pullRead(pins: *const Ra8PinInterface, pin: u16, out_low: *u8) u16 {
 
 pub fn c6_probe_pull_contest(st_opt: ?*C6ProbeStats) u16 {
     const st = st_opt orelse return null_ptr;
-    const pins = hal.abi.ra8_pin_interface_default();
+    const pins = hal.gpio.pinInterfaceDefault();
     for (0..c6_sb_count) |i| {
         var low: u8 = 0;
         const err = pullRead(pins, c6_sideband_pin[i], &low);
@@ -229,7 +229,7 @@ pub fn c6_probe_wire_test() void {
         "high-side(pull-up or driven high)",
         "inconsistent",
     };
-    const pins = hal.abi.ra8_pin_interface_default();
+    const pins = hal.gpio.pinInterfaceDefault();
     for (0..c6_wire_count) |i| {
         var after_high: u8 = 0;
         var after_low: u8 = 0;
@@ -252,7 +252,7 @@ pub fn c6_probe_wire_test() void {
 }
 
 fn csTry(idx: usize, st: *C6ProbeStats) bool {
-    const pins = hal.abi.ra8_pin_interface_default();
+    const pins = hal.gpio.pinInterfaceDefault();
     const pin = c6_wire_pin[idx];
     if (pins.output_init.?(pins.ctx, pin, ra8_level_high) != ok) return false;
     core.time.delayMs(c6_probe_settle_ms);

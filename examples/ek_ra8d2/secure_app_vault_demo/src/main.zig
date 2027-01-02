@@ -32,7 +32,7 @@ const ra8_ota_bank_config_allowed: u32 = 3;
 const Ra8Err = u16;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const Ra8IoStream = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
+const Ra8IoStream = io.Stream;
 
 const core = @import("fw_core");
 const board = @import("ra8_board");
@@ -41,7 +41,7 @@ const io = @import("ra8_io");
 const sec_app = @import("fw_secure_app");
 
 const ra8_log_init = core.log.init;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_sci_flush = hal.sci.flush;
 const fw_key_vault_init = sec_app.abi.fw_key_vault_init;
 const fw_key_vault_store = sec_app.abi.fw_key_vault_store;
 const fw_key_vault_sha256_xor_challenge = sec_app.abi.fw_key_vault_sha256_xor_challenge;
@@ -56,7 +56,7 @@ const fw_ota_commit_get_bank_config = sec_app.abi.fw_ota_commit_get_bank_config;
 var uart: Ra8IoStream = .{};
 
 fn printStr(text: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(@ptrCast(&uart), text.ptr);
+    _ = io.stream.puts(&uart, text);
 }
 
 fn bytesEqual(a: []const u8, b: []const u8) bool {
@@ -182,8 +182,8 @@ pub fn main() void {
     const bcfg = Ra8BoardBringupCfg{ .console_baud = console_baud_val };
     var bout = Ra8BoardBringupOut{};
     const bringup_err = board.bringup.run(@ptrCast(&bcfg), @ptrCast(&bout));
-    _ = board.console_stream.open(@ptrCast(&uart));
-    _ = io.abi.ra8_io_log_attach(@ptrCast(&uart));
+    _ = board.console_stream.open(&uart);
+    _ = io.log.attach(&uart);
     printStr("secure_app_vault_demo: boot\r\n");
     if (bringup_err != ok) {
         printStr("secure_app_vault_demo: bringup FAIL\r\n");

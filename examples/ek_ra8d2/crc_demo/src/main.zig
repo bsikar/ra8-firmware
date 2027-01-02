@@ -22,7 +22,7 @@ const ok_tag = " match=Y\r\n";
 const bad_tag = " match=N\r\n";
 const pass_msg = "crc: selftest PASS\r\n";
 
-const ra8_crc_reset = hal.direct.ra8_crc_reset;
+const ra8_crc_reset = hal.crc.reset;
 fn panicHalt() noreturn {
     while (true) {
         asm volatile ("wfi");
@@ -66,13 +66,13 @@ fn setupOrHalt() void {
     };
     var bringup_out: board.bringup.Rates = .{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
-    if (hal.abi.ra8_crc_init(ra8_crc_poly_32_ieee802_3) != core.err.ok) panicHalt();
+    if (hal.crc.init(ra8_crc_poly_32_ieee802_3) != core.err.ok) panicHalt();
 }
 
 fn oneIter(out_match: *bool) u16 {
     var hw: u32 = 0;
     ra8_crc_reset();
-    if (hal.abi.ra8_crc_compute(&payload, payload.len, &hw) != core.err.ok) return hw_error;
+    if (hal.crc.compute(&payload, payload.len, &hw) != core.err.ok) return hw_error;
     const sw = swCrc32(&payload);
 
     var hwhex: [8]u8 = undefined;

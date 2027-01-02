@@ -403,11 +403,11 @@ pub fn dcpPushChunk(io: anytype, ops: anytype, is_hs: bool, p: ?[*]const u8, n: 
 }
 
 pub const SetupPacket = extern struct {
-    bm_request_type: u8,
-    b_request: u8,
-    w_value: u16,
-    w_index: u16,
-    w_length: u16,
+    bm_request_type: u8 = 0,
+    b_request: u8 = 0,
+    w_value: u16 = 0,
+    w_index: u16 = 0,
+    w_length: u16 = 0,
 };
 
 const std = @import("std");

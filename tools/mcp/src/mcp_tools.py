@@ -160,8 +160,8 @@ def tool_repo_overview(_args: dict[str, Any]) -> str:
     """Summarise the target hardware, key commands, and repo layout."""
     apps = discover_apps()
     return (
-        "ra8-firmware -- bare-metal RA8D2 firmware (hand-written HAL, Zig + "
-        "arm-none-eabi-gcc).\n\n"
+        "ra8-firmware -- bare-metal RA8D2 firmware (hand-written HAL, pure Zig + "
+        "LLD).\n\n"
         "TARGET: Renesas R7KA8D2KFLCAC -- Cortex-M85 @ 1 GHz (+ Helium) primary, "
         "Cortex-M33 @ 250 MHz secondary; 1 MB MRAM, 2 MB SRAM (ECC); EK-RA8D2 board.\n\n"
         f"APPS: {len(apps)} firmware apps under examples/. "

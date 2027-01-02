@@ -68,12 +68,12 @@ test "gpt_capture: falling edge V3 (released->released = false)" {
 test "gpt_capture: ra8_gpt_init free-run config ok" {
     resetWorld();
     const cfg = makeCaptureCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_gpt_init(test_gpt_capture_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.gpt.init(test_gpt_capture_channel, &cfg));
 }
 
 // MC/DC: Decision `ra8_gpt_init(bad_channel) != ok` failure vector.
 test "gpt_capture: ra8_gpt_init rejects bad channel" {
     resetWorld();
     const cfg = makeCaptureCfg();
-    try std.testing.expect(hal.abi.ra8_gpt_init(test_gpt_capture_bad_chan, &cfg) != err.ok);
+    try std.testing.expect(hal.gpt.init(test_gpt_capture_bad_chan, &cfg) != err.ok);
 }

@@ -38,23 +38,23 @@ test "gpt_pwm_demo: arm + duty sweep" {
     _ = test_gpt_pwm_step_pct;
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_gpt_init(test_gpt_pwm_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.gpt.init(test_gpt_pwm_channel, &cfg));
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_gpt_set_duty(test_gpt_pwm_channel, defs.ra8_gpt_ccr_a, test_gpt_pwm_mid_duty),
+        hal.gpt.setDuty(test_gpt_pwm_channel, defs.ra8_gpt_ccr_a, test_gpt_pwm_mid_duty),
     );
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_gpt_stop(test_gpt_pwm_channel));
+    try std.testing.expectEqual(err.ok, hal.gpt.stop(test_gpt_pwm_channel));
 }
 
 // NULL cfg rejected by `ra8_gpt_init`.
 test "gpt_pwm_demo: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(hal.abi.ra8_gpt_init(test_gpt_pwm_channel, null) != err.ok);
+    try std.testing.expect(hal.gpt.init(test_gpt_pwm_channel, null) != err.ok);
 }
 
 // Bad channel rejected by `ra8_gpt_init`.
 test "gpt_pwm_demo: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expect(hal.abi.ra8_gpt_init(test_gpt_pwm_channel_bad, &cfg) != err.ok);
+    try std.testing.expect(hal.gpt.init(test_gpt_pwm_channel_bad, &cfg) != err.ok);
 }

@@ -147,11 +147,11 @@ fn setupOrHalt() void {
 }
 
 fn initForwardingPath() u16 {
-    var err = hal.abi.ra8_cgc_eswclk_init();
+    var err = hal.cgc.eswclkInit();
     if (err != ok) return err;
-    err = hal.abi.ra8_mstp_enable(mstp_eswm);
+    err = hal.mstp.enable(mstp_eswm);
     if (err != ok) return err;
-    err = hal.abi.ra8_eth_coma_bringup();
+    err = hal.eth.coma.ra8_eth_coma_bringup();
     if (err != ok) return err;
     err = hal.eth.mfwd.ra8_eth_mfwd_init();
     if (err != ok) return err;
@@ -163,7 +163,7 @@ fn initForwardingPath() u16 {
         .num_rx_descriptors = 8,
         .buffer_size = 1536,
     };
-    err = hal.abi.ra8_eth_open(&eth_cfg);
+    err = hal.ether.open(&eth_cfg);
     if (err != ok) return err;
 
     const masks = [3]u8{ l3_fwd_mask_all, l3_fwd_mask_all, l3_fwd_mask_all };
@@ -172,11 +172,11 @@ fn initForwardingPath() u16 {
     err = hal.eth.mfwd.ra8_eth_mfwd_route_queue(l3_src_port, l3_rx_queue);
     if (err != ok) return err;
 
-    err = hal.abi.ra8_rmac_set_link(l3_src_port, rmac_iface_gmii, rmac_speed_1000m, rmac_duplex_full);
+    err = hal.rmac.setLink(l3_src_port, rmac_iface_gmii, rmac_speed_1000m, rmac_duplex_full);
     if (err != ok) return err;
-    err = hal.abi.ra8_rmac_set_rx_filter(l3_src_port, rmac_filter_promisc);
+    err = hal.rmac.setRxFilter(l3_src_port, rmac_filter_promisc);
     if (err != ok) return err;
-    return hal.abi.ra8_rmac_set_loopback(l3_src_port, true);
+    return hal.rmac.setLoopback(l3_src_port, true);
 }
 
 fn forwardAndVerifyFrame(seq: u32, out_crc: *u32, out_mfwd_sts: *u32) u16 {
@@ -184,14 +184,14 @@ fn forwardAndVerifyFrame(seq: u32, out_crc: *u32, out_mfwd_sts: *u32) u16 {
     var rx_frame: [frame_bytes + 64]u8 = @splat(0);
     const expected_crc = buildIpv4Frame(&tx_frame, seq);
 
-    var err = hal.abi.ra8_eth_write(&tx_frame, frame_bytes);
+    var err = hal.ether.write(&tx_frame, frame_bytes);
     if (err != ok) return err;
 
     var got_len: u32 = 0;
     var poll: u32 = 0;
     var rx_err: u16 = err_no_data;
     while (poll < rx_poll_budget) : (poll += 1) {
-        rx_err = hal.abi.ra8_eth_read(&rx_frame, rx_frame.len, &got_len);
+        rx_err = hal.ether.read(&rx_frame, rx_frame.len, &got_len);
         if (rx_err != err_no_data) break;
     }
     if (rx_err != ok) return if (rx_err == err_no_data) err_hw_timeout else rx_err;

@@ -22,7 +22,7 @@ pub const none: i32 = -1;
 /// cell. `prev`/`next` are this file's; `hash_next` belongs to the bucket
 /// chain and `seg`/`pin_count`/`valid` to the engine, but C publishes them in
 /// one record and the layout is part of the ABI, so they ride together.
-pub const Cell = extern struct {
+pub const Cell = struct {
     prev: i32 = none,
     next: i32 = none,
     hash_next: i32 = none,
@@ -36,7 +36,7 @@ pub const Cell = extern struct {
 /// how a caller ends up passing the probationary head beside the protected
 /// tail. Grouping them into a pair costs no bytes (two `i32` in the same
 /// order) and makes that call impossible to write.
-pub const Segment = extern struct {
+pub const Segment = struct {
     /// Most recently used cell, or `none`.
     head: i32 = none,
     /// Least recently used cell, or `none`.
@@ -255,11 +255,5 @@ const unit_tests = struct {
         var buf: [3]u32 = undefined;
         try std.testing.expectEqualSlices(u32, &.{ 0, 2, 1 }, order(seg, &meta, &buf));
         try std.testing.expectEqual(@as(i32, 1), seg.tail);
-    }
-
-    test "the cell record is the layout the C header publishes" {
-        try std.testing.expectEqual(@as(usize, 16), @sizeOf(Cell));
-        try std.testing.expectEqual(@as(usize, 12), @offsetOf(Cell, "pin_count"));
-        try std.testing.expectEqual(@as(usize, 8), @sizeOf(Segment));
     }
 };

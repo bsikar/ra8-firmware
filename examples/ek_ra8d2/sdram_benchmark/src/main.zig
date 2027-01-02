@@ -23,7 +23,7 @@ const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_on = board.leds.on;
 const ra8_board_led_toggle = board.leds.toggle;
-const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
+const ra8_sdramc_init = hal.sdramc.init;
 const ra8_time_ms = core.time.ms;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;

@@ -26,20 +26,14 @@ const sb_mrefreq_mhz: u8 = 125;
 const sb_tamper_bit: u8 = 0x01;
 
 const FwClockModule = extern struct { kind: u8 = 0, index: u8 = 0 };
-const FlashCfg = extern struct {
-    mrcfreq_mhz: u16 = 0,
-    mrefreq_mhz: u8 = 0,
-    prefetch_en: bool = false,
-    ecc_encoder_enable: bool = false,
-    ecc_decoder_enable: bool = false,
-};
+const FlashCfg = hal.flash.Cfg;
 
 comptime {
     if (@sizeOf(FwClockModule) != 2) @compileError("FwClockModule size mismatch");
     if (@sizeOf(FlashCfg) != 6) @compileError("FlashCfg size mismatch");
 }
 
-const ra8_cgc_init = hal.abi.ra8_cgc_init;
+const ra8_cgc_init = hal.cgc.init;
 const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) u16 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
@@ -48,7 +42,7 @@ const ra8_time_init = core.time.init;
 const ra8_board_uart_console_init = board.console.init;
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
-const ra8_flash_init = hal.abi.ra8_flash_init;
+const ra8_flash_init = hal.flash.init;
 fn fw_tls_mem_init(buf: [*]u8, len: usize) void {
     tls.crypto_api.setExternalRandom(psa_kat.fw_tls_external_get_random);
     tls.crypto_api.fw_tls_mem_init(buf, len);

@@ -58,12 +58,12 @@ const format_raw8: u8 = 0x2A;
 const format_raw10: u8 = 0x2B;
 
 /// Mirrors ra8_mipi_csi_error_report_t.
-const ErrorReport = extern struct {
-    vc: u8,
-    ecc_corrected: bool,
-    ecc_two_bit_error: bool,
-    crc_error: bool,
-    raw_vcst: u32,
+pub const ErrorReport = extern struct {
+    vc: u8 = 0,
+    ecc_corrected: bool = false,
+    ecc_two_bit_error: bool = false,
+    crc_error: bool = false,
+    raw_vcst: u32 = 0,
 };
 
 pub const EventFn = ?*const fn (ctx: ?*anyopaque, rxst: u32) void;

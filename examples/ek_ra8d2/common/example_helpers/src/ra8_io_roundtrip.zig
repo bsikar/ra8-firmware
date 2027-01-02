@@ -28,17 +28,13 @@ pub const RoundtripParams = struct {
     subdir_bytes: u32,
 };
 
-pub const Ra8FsFormatOpts = extern struct {
-    type: u8 = 0,
-    label: ?[*:0]const u8 = null,
-    sectors_per_cluster: u8 = 0,
-};
+pub const Ra8FsFormatOpts = fs.FormatOpts;
 
 const ra8_log_emit_error_val = core.log.emitErrorVal;
-const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;
-const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
-const ra8_io_vfs_mkdir = io.abi.ra8_io_vfs_mkdir;
-const ra8_io_vfs_open = io.abi.ra8_io_vfs_open;
+const ra8_io_vfs_mount = io.vfs.mount;
+const ra8_fs_write_file = fs.writeFile;
+const ra8_io_vfs_mkdir = io.vfs.mkdir;
+const ra8_io_vfs_open = io.vfs.open;
 
 var payload: [max_payload]u8 = @splat(0);
 var readback: [max_payload]u8 = @splat(0);
@@ -60,54 +56,57 @@ fn fillAlpha(len: u32) void {
     }
 }
 
-fn readVerify(path: [:0]const u8, len: u32, tag: [:0]const u8) u32 {
+fn readVerify(path: []const u8, len: u32, tag: [:0]const u8) u32 {
     var rf: ?*anyopaque = null;
-    const e = check(ra8_io_vfs_open(path.ptr, ra8_fs_mode_read, &rf), tag, "open r");
+    const e = check(ra8_io_vfs_open(path, ra8_fs_mode_read, &rf), tag, "open r");
     if (e != ok) return e;
+    const fp: *fs.File = @ptrCast(@alignCast(rf orelse return invalid_size));
     readback = @splat(0);
     var got: u32 = 0;
-    const err = fs.abi.ra8_fs_read(if (rf) |fp| @ptrCast(@alignCast(fp)) else null, &readback, len, &got);
-    _ = fs.abi.ra8_fs_close(if (rf) |fp| @ptrCast(@alignCast(fp)) else null);
+    const err = fs.read(fp, readback[0..len], &got);
+    _ = fs.close(fp);
     if (err != ok) return err;
     if (got != len) return invalid_size;
     if (!std.mem.eql(u8, payload[0..len], readback[0..len])) return checksum_mismatch;
     return ok;
 }
 
-pub fn roundtripMount(bd: *anyopaque, p: *const RoundtripParams, be: *anyopaque, out_mount: *?*anyopaque) u32 {
+pub fn roundtripMount(bd: *const io.Blockdev, p: *const RoundtripParams, be: *fs.Backend, out_mount: *?*fs.Mount) u32 {
     out_mount.* = null;
-    var e = check(io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(bd)), be), p.log_tag, "fs bridge");
+    var e = check(io.blockdev.asFsBackend(bd, be), p.log_tag, "fs bridge");
     if (e != ok) return e;
-    const opts = Ra8FsFormatOpts{ .type = p.fat_type, .label = p.volume_label.ptr };
-    e = check(fs.abi.ra8_fs_format(@ptrCast(@alignCast(be)), @ptrCast(@alignCast(&opts))), p.log_tag, "format");
+    const opts = fs.FormatOpts{ .type = @fromBackingInt(p.fat_type), .label = p.volume_label };
+    e = check(fs.format(be, &opts), p.log_tag, "format");
     if (e != ok) return e;
-    var mnt: ?*anyopaque = null;
-    e = check(fs.abi.ra8_fs_mount(@ptrCast(@alignCast(be)), @ptrCast(@alignCast(&mnt))), p.log_tag, "mount");
+    var mnt: ?*fs.Mount = null;
+    e = check(fs.mount(be, &mnt), p.log_tag, "mount");
     if (e != ok) return e;
-    e = check(ra8_io_vfs_mount(p.vfs_prefix.ptr, mnt), p.log_tag, "vfs mount");
+    e = check(ra8_io_vfs_mount(p.vfs_prefix, mnt), p.log_tag, "vfs mount");
     if (e != ok) return e;
     out_mount.* = mnt;
     return ok;
 }
 
-pub fn roundtripRootFile(mnt: ?*anyopaque, p: *const RoundtripParams) u32 {
+pub fn roundtripRootFile(mnt: ?*fs.Mount, p: *const RoundtripParams) u32 {
     if (p.root_bytes > max_payload) return invalid_size;
+    const m = mnt orelse return invalid_size;
     fillLinear(p.root_bytes);
-    const e = check(ra8_fs_write_file(mnt, p.root_file, &payload, p.root_bytes), p.log_tag, "write");
+    const e = check(ra8_fs_write_file(m, p.root_file, payload[0..p.root_bytes]), p.log_tag, "write");
     if (e != ok) return e;
     return readVerify(p.root_path, p.root_bytes, p.log_tag);
 }
 
 pub fn roundtripSubdirFile(p: *const RoundtripParams) u32 {
     if (p.subdir_bytes > max_payload) return invalid_size;
-    var e = check(ra8_io_vfs_mkdir(p.subdir_path.ptr), p.log_tag, "mkdir");
+    var e = check(ra8_io_vfs_mkdir(p.subdir_path), p.log_tag, "mkdir");
     if (e != ok) return e;
     fillAlpha(p.subdir_bytes);
     var wf: ?*anyopaque = null;
-    e = check(ra8_io_vfs_open(p.subdir_file.ptr, ra8_fs_mode_write, &wf), p.log_tag, "open w");
+    e = check(ra8_io_vfs_open(p.subdir_file, ra8_fs_mode_write, &wf), p.log_tag, "open w");
     if (e != ok) return e;
-    const werr = fs.abi.ra8_fs_write(if (wf) |fp| @ptrCast(@alignCast(fp)) else null, &payload, p.subdir_bytes);
-    e = check(fs.abi.ra8_fs_close(if (wf) |fp| @ptrCast(@alignCast(fp)) else null), p.log_tag, "close w");
+    const fp: *fs.File = @ptrCast(@alignCast(wf orelse return invalid_size));
+    const werr = fs.write(fp, payload[0..p.subdir_bytes]);
+    e = check(fs.close(fp), p.log_tag, "close w");
     if (e != ok) return e;
     e = check(werr, p.log_tag, "write");
     if (e != ok) return e;

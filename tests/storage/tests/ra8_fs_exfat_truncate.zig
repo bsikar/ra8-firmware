@@ -38,7 +38,7 @@ fn expectSpanX(buf: []const u8, pos: u32, pat_end: u32, seed: u8) !void {
 
 fn expectPatThenZero(h: *c.Ra8FsMount, name: [:0]const u8, total: u32, pat_end: u32, seed: u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name, c.ra8_fs_mode_read, &f));
     var size: u64 = 0;
     try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_size(f, &size));
     try std.testing.expectEqual(@as(u64, total), size);
@@ -59,14 +59,14 @@ fn expectPatThenZero(h: *c.Ra8FsMount, name: [:0]const u8, total: u32, pat_end: 
 
 fn makeFile(h: *c.Ra8FsMount, name: [:0]const u8, len: u32, seed: u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name, c.ra8_fs_mode_write, &f));
     stream_util.streamWritePattern(f, len, @intCast(stream_util.xs_chunk), 0, seed);
     try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }
 
 fn truncateNamed(h: *c.Ra8FsMount, name: [:0]const u8, size: u32) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name, c.ra8_fs_mode_append, &f));
     try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_truncate(f, size));
     try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(f));
 }

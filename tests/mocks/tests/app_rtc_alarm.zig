@@ -28,7 +28,7 @@ fn resetWorld() void {
 // MC/DC: Compound decision `set_alarm != ok || set_irq_enable != ok` (both ok vector).
 test "rtc_alarm: arm +5 s alarm" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_init());
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.init());
     const seed: defs.Ra8RtcDatetime = .{
         .year = 2000 + @as(u16, test_rtc_app_seed_year_lo),
         .month = test_rtc_app_seed_month,
@@ -38,7 +38,7 @@ test "rtc_alarm: arm +5 s alarm" {
         .minute = 0,
         .second = 0,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_set(&seed));
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.set(&seed));
     const alarm: defs.Ra8RtcDatetime = .{
         .year = seed.year,
         .month = seed.month,
@@ -48,8 +48,8 @@ test "rtc_alarm: arm +5 s alarm" {
         .minute = 0,
         .second = test_rtc_app_alarm_offset,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_set_alarm(&alarm));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_set_irq_enable(@intCast(defs.ra8_rtc_irq_alarm)));
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.setAlarm(&alarm));
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.setIrqEnable(@intCast(defs.ra8_rtc_irq_alarm)));
     // RSECAR low nibble holds 5 in BCD; bit 7 is the ENB flag.
     const rsecar = soc.rtc.ra8_rtc().*.RSECAR;
     try std.testing.expect((rsecar & test_rtc_app_alarm_enb) != 0);
@@ -59,14 +59,14 @@ test "rtc_alarm: arm +5 s alarm" {
 // MC/DC: Decision `alarm == nullptr` (NULL vector).
 test "rtc_alarm: NULL alarm rejected" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_init());
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_rtc_set_alarm(null));
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.init());
+    try std.testing.expectEqual(fw_err.null_ptr, hal.rtc.setAlarm(null));
 }
 
 // MC/DC: Compound decision `hour > 23 || minute > 59 || second > 59` (Vectors B, C, D).
 test "rtc_alarm: out-of-range fields rejected" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_init());
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.init());
     var a: defs.Ra8RtcDatetime = .{
         .year = rtc_alarm_year,
         .month = 1,
@@ -76,24 +76,24 @@ test "rtc_alarm: out-of-range fields rejected" {
         .minute = 0,
         .second = 0,
     };
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_rtc_set_alarm(&a));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.rtc.setAlarm(&a));
     a.hour = 0;
     a.minute = test_rtc_app_bad_min;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_rtc_set_alarm(&a));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.rtc.setAlarm(&a));
     a.minute = 0;
     a.second = test_rtc_app_bad_sec;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_rtc_set_alarm(&a));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.rtc.setAlarm(&a));
 }
 
 // MC/DC: Decision `(status & ra8_rtc_irq_alarm) == 0` (bit set + bit clear vectors).
 test "rtc_alarm: status set + clear" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_init());
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_set_irq_enable(@intCast(defs.ra8_rtc_irq_alarm)));
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.init());
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.setIrqEnable(@intCast(defs.ra8_rtc_irq_alarm)));
     var status: u8 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_get_status(&status));
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.getStatus(&status));
     try std.testing.expect((status & @as(u8, @intCast(defs.ra8_rtc_irq_alarm))) != 0);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_clear_status(@intCast(defs.ra8_rtc_irq_alarm)));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rtc_get_status(&status));
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.clearStatus(@intCast(defs.ra8_rtc_irq_alarm)));
+    try std.testing.expectEqual(fw_err.ok, hal.rtc.getStatus(&status));
     try std.testing.expect((status & @as(u8, @intCast(defs.ra8_rtc_irq_alarm))) == 0);
 }

@@ -32,30 +32,30 @@ fn makeCfg() defs.Ra8IcuIrqCfg {
 // Golden bring-up: icu_init + sw_init + configure_irq_pin.
 test "kint_demo: arm SW1 falling-edge IRQ" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_icu_init());
+    try std.testing.expectEqual(err.ok, hal.icu.init());
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_sw_init(defs.ra8_board_sw1));
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_icu_configure_irq_pin(test_kint_app_irq_chan, &cfg));
+    try std.testing.expectEqual(err.ok, hal.icu.configureIrqPin(test_kint_app_irq_chan, &cfg));
 }
 
 // NULL cfg rejected by ra8_icu_configure_irq_pin.
 test "kint_demo: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_icu_init());
+    try std.testing.expectEqual(err.ok, hal.icu.init());
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_icu_configure_irq_pin(test_kint_app_irq_chan, null),
+        hal.icu.configureIrqPin(test_kint_app_irq_chan, null),
     );
 }
 
 // Out-of-range IRQ channel rejected.
 test "kint_demo: bad IRQ chan rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_icu_init());
+    try std.testing.expectEqual(err.ok, hal.icu.init());
     const cfg = makeCfg();
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_icu_configure_irq_pin(test_kint_app_irq_chan_bad, &cfg),
+        hal.icu.configureIrqPin(test_kint_app_irq_chan_bad, &cfg),
     );
 }
 

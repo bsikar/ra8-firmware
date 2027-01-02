@@ -147,23 +147,18 @@ fn enter(m: *const Mount, cur: *const c.ExfatDir, comp: []const u8, out: *c.Exfa
 }
 
 /// See `ra8_fs_fat_exfat_dir_internal` for the documented contract.
-pub fn exfat_resolve_parent(m: *const c.FsMount, path: [*:0]const u8, out_parent: *c.ExfatDir, out_leaf: *?[*:0]const u8) u16 {
+pub fn exfat_resolve_parent(m: *const c.FsMount, path: []const u8, out_parent: *c.ExfatDir, out_leaf: *?[]const u8) u16 {
     var p = path;
-    while (p[0] == '/') p += 1;
+    while (p.len > 0 and p[0] == '/') p = p[1..];
     var cur: c.ExfatDir = .{};
     fs_exfat_read.exfat_dir_root(m, &cur);
     var depth: u32 = 0;
     while (depth < path_depth) : (depth += 1) {
-        var end = p;
-        var nlen: u32 = 0;
-        while (end[0] != 0) {
-            if (end[0] == '/') break;
-            end += 1;
-            nlen += 1;
-        }
-        if (end[0] == 0) {
+        var nlen: usize = 0;
+        while (nlen < p.len and p[nlen] != 0 and p[nlen] != '/') : (nlen += 1) {}
+        if (nlen >= p.len or p[nlen] == 0) {
             out_parent.* = cur;
-            out_leaf.* = p;
+            out_leaf.* = p[0..nlen];
             return ok;
         }
         var next: c.ExfatDir = .{};
@@ -172,39 +167,38 @@ pub fn exfat_resolve_parent(m: *const c.FsMount, path: [*:0]const u8, out_parent
             return e;
         }
         cur = next;
-        p = end;
-        while (p[0] == '/') p += 1;
+        p = p[nlen..];
+        while (p.len > 0 and p[0] == '/') p = p[1..];
     }
-    return err_invalid_arg; // deeper than exfat_path_depth
+    return err_invalid_arg;
 }
 
 /// See `ra8_fs_fat_exfat_dir_internal` for the documented contract.
-pub fn exfat_resolve_dir(m: *const c.FsMount, path: [*:0]const u8, out: *c.ExfatDir) u16 {
+pub fn exfat_resolve_dir(m: *const c.FsMount, path: []const u8, out: *c.ExfatDir) u16 {
     var p = path;
-    while (p[0] == '/') p += 1;
-    if (p[0] == 0) {
+    while (p.len > 0 and p[0] == '/') p = p[1..];
+    if (p.len == 0 or p[0] == 0) {
         fs_exfat_read.exfat_dir_root(m, out);
         return ok;
     }
     var parent: c.ExfatDir = .{};
-    var leaf: ?[*:0]const u8 = null;
+    var leaf: ?[]const u8 = null;
     const e = exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
         return e;
     }
-    const leaf_ptr = leaf orelse return err_invalid_arg;
-    const len = fs_exfat_read.strlen(leaf_ptr);
-    if (len == 0) {
-        out.* = parent; // trailing slash: the parent IS the directory
+    const leaf_slice = leaf orelse return err_invalid_arg;
+    if (leaf_slice.len == 0) {
+        out.* = parent;
         return ok;
     }
-    return enter(m, &parent, leaf_ptr[0..len], out);
+    return enter(m, &parent, leaf_slice, out);
 }
 
 /// See `ra8_fs_fat_exfat_dir_internal` for the documented contract.
-pub fn exfat_lookup(m: *const c.FsMount, path: [*:0]const u8, out_strm: ?[*]u8, out_attr: ?*u8) u16 {
+pub fn exfat_lookup(m: *const c.FsMount, path: []const u8, out_strm: ?[*]u8, out_attr: ?*u8) u16 {
     var parent: c.ExfatDir = .{};
-    var leaf: ?[*:0]const u8 = null;
+    var leaf: ?[]const u8 = null;
     const e = exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
         return e;
@@ -346,7 +340,7 @@ fn dirAlloc(m: *const Mount, out_clus: *u32, out_bmp: *u64) u16 {
 /// Decide whether `leaf` may be created in `parent`: length first, then the
 /// name lookup. Split out of `exfat_mkdir` so that function stays inside
 /// the function-size gate.
-fn mkdirCheck(m: *const Mount, parent: *const c.ExfatDir, leaf: [*:0]const u8, nlen: u32) u16 {
+fn mkdirCheck(m: *const Mount, parent: *const c.ExfatDir, leaf: []const u8, nlen: u32) u16 {
     if (nlen == 0) {
         return err_invalid_arg; // "/" or a trailing slash: the root itself
     }
@@ -377,9 +371,9 @@ fn mkdirCheck(m: *const Mount, parent: *const c.ExfatDir, leaf: [*:0]const u8, n
 /// Create a directory: resolve the parent, prove the leaf is free, reserve
 /// the parent's slot run, allocate and zero the directory's cluster, then
 /// link the entry set.
-pub fn exfat_mkdir(m: *const c.FsMount, path: [*:0]const u8) u16 {
+pub fn exfat_mkdir(m: *const c.FsMount, path: []const u8) u16 {
     var parent: c.ExfatDir = .{};
-    var leaf: ?[*:0]const u8 = null;
+    var leaf: ?[]const u8 = null;
     var e = exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
         return e;
@@ -494,9 +488,9 @@ fn dirIsEmpty(m: *const Mount, dir: *const c.ExfatDir, out_empty: *u8) u16 {
 /// per-entry positions, and require it to carry the Directory attribute and
 /// to name a real heap cluster. Split out of `exfat_rmdir` so both stay
 /// inside the function-size gate.
-fn rmdirLocate(m: *const Mount, path: [*:0]const u8, pos: [*]c.ExfatSetPos, out_count: *u32, strm: *[entry_bytes]u8, out_dir: *c.ExfatDir) u16 {
+fn rmdirLocate(m: *const Mount, path: []const u8, pos: [*]c.ExfatSetPos, out_count: *u32, strm: *[entry_bytes]u8, out_dir: *c.ExfatDir) u16 {
     var parent: c.ExfatDir = .{};
-    var leaf: ?[*:0]const u8 = null;
+    var leaf: ?[]const u8 = null;
     var e = exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
         return e;
@@ -525,7 +519,7 @@ fn rmdirLocate(m: *const Mount, path: [*:0]const u8, pos: [*]c.ExfatSetPos, out_
 /// used with nothing pointing at them, which a host `fsck` reports and
 /// repairs; the reverse order would leave a live entry set pointing at free
 /// space, which it cannot.
-pub fn exfat_rmdir(m: *const c.FsMount, path: [*:0]const u8) u16 {
+pub fn exfat_rmdir(m: *const c.FsMount, path: []const u8) u16 {
     var pos: [set_max]c.ExfatSetPos = @splat(c.ExfatSetPos{});
     var count: u32 = 0;
     var strm: [entry_bytes]u8 = @splat(0);
@@ -794,24 +788,24 @@ const unit_tests = struct {
         addSlot(root_cluster, "a", ut_attr_directory, 5, true);
         addSlot(5, "b", ut_attr_directory, 6, true);
         var parent: c.ExfatDir = undefined;
-        var leaf: ?[*:0]const u8 = null;
+        var leaf: ?[]const u8 = null;
         try std.testing.expectEqual(ut_ok, dir_abi.exfat_resolve_parent(&m0, "/a/b/leaf.txt", &parent, &leaf));
         try std.testing.expectEqual(@as(u32, 6), parent.cluster);
-        try std.testing.expectEqualStrings("leaf.txt", std.mem.span(@as([*:0]const u8, @ptrCast(leaf))));
+        try std.testing.expectEqualStrings("leaf.txt", leaf.?);
     }
 
     test "resolve_parent refuses a file as an intermediate component" {
         resetFs();
         addSlot(root_cluster, "f", 0x20, 5, true);
         var parent: c.ExfatDir = undefined;
-        var leaf: ?[*:0]const u8 = null;
+        var leaf: ?[]const u8 = null;
         try std.testing.expectEqual(ut_err_invalid_arg, dir_abi.exfat_resolve_parent(&m0, "/f/x", &parent, &leaf));
     }
 
     test "resolve_parent reports a missing component and a too-deep path" {
         resetFs();
         var parent: c.ExfatDir = undefined;
-        var leaf: ?[*:0]const u8 = null;
+        var leaf: ?[]const u8 = null;
         try std.testing.expectEqual(ut_err_not_found, dir_abi.exfat_resolve_parent(&m0, "/nope/x", &parent, &leaf));
         // Too deep: one component past the path-depth cap. The chain is laid
         // out in full so the walk fails on depth, not on a missing entry.
@@ -857,7 +851,7 @@ const unit_tests = struct {
             break :blk path_buf[0..pl.len :0];
         };
         var parent: c.ExfatDir = undefined;
-        var leaf: ?[*:0]const u8 = null;
+        var leaf: ?[]const u8 = null;
         try std.testing.expectEqual(ut_err_invalid_arg, dir_abi.exfat_resolve_parent(&m0, path, &parent, &leaf));
     }
 

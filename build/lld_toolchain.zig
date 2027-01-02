@@ -1,19 +1,17 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Linker (`zig ld.lld` / `arm-none-eabi-gcc`), archiver (`zig ar`), and
-//! Zig `elf_tool` helpers for ARM Cortex-M85 / Cortex-M33 firmware builds.
+//! Pure Zig + LLD linker (`zig ld.lld`), archiver (`zig ar`), `compiler_rt`,
+//! and Zig `elf_tool` helpers for ARM Cortex-M85 / Cortex-M33 firmware builds.
 
 const std = @import("std");
 
-pub const Toolchain = enum { gcc, zigcc };
 pub const OptOverride = enum { default, og, os, oz };
 pub const Cpu = enum { cortex_m85, cortex_m33 };
 
 pub const Config = struct {
     compiler_rt_m85: std.Build.LazyPath,
     compiler_rt_m33: std.Build.LazyPath,
-    libm_path: []const u8 = "",
     elf_tool: *std.Build.Step.Compile,
     opt_override: OptOverride = .default,
 
@@ -60,21 +58,7 @@ fn buildCompilerRt(b: *std.Build, cpu: Cpu) std.Build.LazyPath {
     return run.addPrefixedOutputFileArg("-femit-bin=", b.fmt("libcompiler_rt_{s}.a", .{@tagName(cpu)}));
 }
 
-pub fn init(b: *std.Build, gcc_path: ?[]const u8, opt_override: OptOverride) Config {
-    var libm_path: []const u8 = "";
-    if (gcc_path) |gcc| {
-        var libm_code: u8 = 0;
-        const raw_libm = b.runAllowFail(&.{
-            gcc,
-            "-mcpu=cortex-m85",
-            "-mthumb",
-            "-mfloat-abi=hard",
-            "-mfpu=fpv5-sp-d16",
-            "-print-file-name=libm.a",
-        }, &libm_code, .ignore) catch "";
-        const trimmed = std.mem.trim(u8, raw_libm, " \r\n");
-        if (std.fs.path.isAbsolute(trimmed)) libm_path = trimmed;
-    }
+pub fn init(b: *std.Build, opt_override: OptOverride) Config {
     const elf_tool = b.addExecutable(.{
         .name = "elf_tool",
         .root_module = b.createModule(.{
@@ -86,20 +70,17 @@ pub fn init(b: *std.Build, gcc_path: ?[]const u8, opt_override: OptOverride) Con
     return .{
         .compiler_rt_m85 = buildCompilerRt(b, .cortex_m85),
         .compiler_rt_m33 = buildCompilerRt(b, .cortex_m33),
-        .libm_path = libm_path,
         .elf_tool = elf_tool,
         .opt_override = opt_override,
     };
 }
 
-pub fn startAr(b: *std.Build, zigcc: ?Config, ar_fallback: []const u8) *std.Build.Step.Run {
-    if (zigcc != null or ar_fallback.len == 0) return b.addSystemCommand(&.{ b.graph.zig_exe, "ar", "rcs" });
-    return b.addSystemCommand(&.{ ar_fallback, "rcs" });
+pub fn startAr(b: *std.Build) *std.Build.Step.Run {
+    return b.addSystemCommand(&.{ b.graph.zig_exe, "ar", "rcs" });
 }
 
-pub fn startLink(b: *std.Build, zigcc: ?Config, gcc_fallback: []const u8) *std.Build.Step.Run {
-    if (zigcc != null) return b.addSystemCommand(&.{ b.graph.zig_exe, "ld.lld" });
-    return b.addSystemCommand(&.{gcc_fallback});
+pub fn startLink(b: *std.Build) *std.Build.Step.Run {
+    return b.addSystemCommand(&.{ b.graph.zig_exe, "ld.lld" });
 }
 
 pub fn skipDriverFlagOnLld(arg: []const u8) bool {
@@ -114,18 +95,13 @@ pub fn skipDriverFlagOnLld(arg: []const u8) bool {
         std.mem.startsWith(u8, arg, "-D") or
         std.mem.eql(u8, arg, "-nostdlib") or
         std.mem.eql(u8, arg, "-nostartfiles") or
-        std.mem.eql(u8, arg, "-lgcc") or
         std.mem.eql(u8, arg, "-mcmse") or
         std.mem.eql(u8, arg, "-ffreestanding") or
         std.mem.eql(u8, arg, "-fno-builtin") or
         std.mem.eql(u8, arg, "-fshort-enums");
 }
 
-pub fn addLinkArgs(run: *std.Build.Step.Run, zigcc: ?Config, args: []const []const u8) void {
-    const cfg = zigcc orelse {
-        run.addArgs(args);
-        return;
-    };
+pub fn addLinkArgs(run: *std.Build.Step.Run, args: []const []const u8) void {
     for (args) |arg| {
         if (std.mem.startsWith(u8, arg, "-Wl,")) {
             var it = std.mem.splitScalar(u8, arg[4..], ',');
@@ -134,35 +110,29 @@ pub fn addLinkArgs(run: *std.Build.Step.Run, zigcc: ?Config, args: []const []con
             }
             continue;
         }
-        if (std.mem.eql(u8, arg, "-lm") and cfg.libm_path.len != 0) {
-            run.addArg(cfg.libm_path);
-            run.addFileArg(cfg.compiler_rt_m85);
-            continue;
-        }
         if (skipDriverFlagOnLld(arg)) continue;
         run.addArg(arg);
     }
 }
 
-pub fn mapPrefix(zigcc: ?Config) []const u8 {
-    return if (zigcc != null) "--Map=" else "-Wl,--Map=";
+pub fn mapPrefix() []const u8 {
+    return "--Map=";
 }
 
-pub fn outImplibPrefix(zigcc: ?Config) []const u8 {
-    return if (zigcc != null) "--out-implib=" else "-Wl,--out-implib=";
+pub fn outImplibPrefix() []const u8 {
+    return "--out-implib=";
 }
 
-pub fn addRuntimeLib(run: *std.Build.Step.Run, zigcc: ?Config, cpu: Cpu) void {
-    if (zigcc) |cfg| run.addFileArg(cfg.compilerRt(cpu));
+pub fn addRuntimeLib(run: *std.Build.Step.Run, cfg: Config, cpu: Cpu) void {
+    run.addFileArg(cfg.compilerRt(cpu));
 }
 
 pub fn finalizeElf(
     b: *std.Build,
-    zigcc: ?Config,
+    cfg: Config,
     raw_elf: std.Build.LazyPath,
     output_name: []const u8,
 ) std.Build.LazyPath {
-    const cfg = zigcc orelse return raw_elf;
     const run = b.addRunArtifact(cfg.elf_tool);
     run.addArg("strip-empty-opt");
     run.addFileArg(raw_elf);
@@ -171,69 +141,41 @@ pub fn finalizeElf(
 
 pub fn objcopyTo(
     b: *std.Build,
-    zigcc: ?Config,
-    objcopy_fallback: []const u8,
+    cfg: Config,
     format: []const u8,
     remove_sections: []const []const u8,
     elf: std.Build.LazyPath,
     output_name: []const u8,
 ) std.Build.LazyPath {
-    if (zigcc) |cfg| {
-        const sub = if (std.mem.eql(u8, format, "ihex")) "ihex" else "bin";
-        const run = b.addRunArtifact(cfg.elf_tool);
-        run.addArg(sub);
-        for (remove_sections) |pat| run.addArg(b.fmt("--remove-section={s}", .{pat}));
-        run.addFileArg(elf);
-        return run.addOutputFileArg(output_name);
-    }
-    const run = b.addSystemCommand(&.{objcopy_fallback});
+    const sub = if (std.mem.eql(u8, format, "ihex")) "ihex" else "bin";
+    const run = b.addRunArtifact(cfg.elf_tool);
+    run.addArg(sub);
     for (remove_sections) |pat| run.addArg(b.fmt("--remove-section={s}", .{pat}));
-    run.addArgs(&.{ "-O", format });
     run.addFileArg(elf);
     return run.addOutputFileArg(output_name);
 }
 
 pub fn packBinaryObject(
     b: *std.Build,
-    zigcc: ?Config,
-    objcopy_fallback: []const u8,
+    cfg: Config,
     section_name: []const u8,
     bin: std.Build.LazyPath,
     output_name: []const u8,
 ) std.Build.LazyPath {
-    if (zigcc) |cfg| {
-        const run = b.addRunArtifact(cfg.elf_tool);
-        run.addArgs(&.{ "pack", b.fmt("--section={s}", .{section_name}) });
-        run.addFileArg(bin);
-        return run.addOutputFileArg(output_name);
-    }
-    const run = b.addSystemCommand(&.{
-        objcopy_fallback,
-        "-I",
-        "binary",
-        "-O",
-        "elf32-littlearm",
-        "-B",
-        "arm",
-        "--rename-section",
-        b.fmt(".data={s},alloc,load,readonly,contents", .{section_name}),
-    });
+    const run = b.addRunArtifact(cfg.elf_tool);
+    run.addArgs(&.{ "pack", b.fmt("--section={s}", .{section_name}) });
     run.addFileArg(bin);
     return run.addOutputFileArg(output_name);
 }
 
 pub fn reportSize(
     b: *std.Build,
-    zigcc: ?Config,
-    size_fallback: []const u8,
+    cfg: Config,
     step: *std.Build.Step,
     elf: std.Build.LazyPath,
 ) void {
-    const run = if (zigcc) |cfg| blk: {
-        const r = b.addRunArtifact(cfg.elf_tool);
-        r.addArg("size");
-        break :blk r;
-    } else b.addSystemCommand(&.{size_fallback});
+    const run = b.addRunArtifact(cfg.elf_tool);
+    run.addArg("size");
     run.addFileArg(elf);
     step.dependOn(&run.step);
 }

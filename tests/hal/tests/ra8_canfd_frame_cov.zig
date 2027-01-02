@@ -55,7 +55,7 @@ test "receive: RFEMP set returns no_data without a pop" {
     reg.?.*.CFDRFSTS[0] = soc.canfd.ra8_rfsts_bit_empty;
 
     var out: ht.Ra8CanfdFrame = .{};
-    try std.testing.expectEqual(fw_core.err.no_data, hal.direct.ra8_canfd_receive(rx_ch0, &out));
+    try std.testing.expectEqual(fw_core.err.no_data, hal.canfd.receive(rx_ch0, &out));
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDRFPCTR[0]);
 }
 
@@ -76,7 +76,7 @@ test "receive: 64-byte extended FD frame decodes + acks" {
     );
 
     var out: ht.Ra8CanfdFrame = .{};
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_canfd_receive(rx_ch0, &out));
+    try std.testing.expectEqual(fw_core.err.ok, hal.canfd.receive(rx_ch0, &out));
 
     try std.testing.expectEqual(@as(u8, 1), out.is_extended);
     try std.testing.expectEqual(rx_ext_id, out.id);
@@ -110,7 +110,7 @@ test "receive: standard classic frame on channel 1" {
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDRFSTS[0] & soc.canfd.ra8_rfsts_bit_empty);
 
     var out: ht.Ra8CanfdFrame = .{};
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_canfd_receive(rx_ch1, &out));
+    try std.testing.expectEqual(fw_core.err.ok, hal.canfd.receive(rx_ch1, &out));
 
     try std.testing.expectEqual(rx_std_id, out.id);
     try std.testing.expectEqual(@as(u8, 0), out.is_extended);

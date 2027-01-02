@@ -32,16 +32,16 @@ fn makeCfg() defs.Ra8AdcCfg {
 test "adc_b_demo: configure + read channel" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(err.ok, hal.adc.initConfigured(&cfg));
     var raw: u16 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_adc_read_channel(test_adc_b_channel, &raw));
+    try std.testing.expectEqual(err.ok, hal.adc.readChannel(test_adc_b_channel, &raw));
 }
 
 // NULL cfg rejected by `ra8_adc_init_configured`.
 // MC/DC: `cfg == NULL` (1 condition x 2 vectors -- non-NULL above + NULL here).
 test "adc_b_demo: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(hal.direct.ra8_adc_init_configured(null) != err.ok);
+    try std.testing.expect(hal.adc.initConfigured(null) != err.ok);
 }
 
 // NULL `out_raw` rejected by `ra8_adc_read_channel`.
@@ -49,8 +49,8 @@ test "adc_b_demo: NULL cfg rejected" {
 test "adc_b_demo: NULL out_raw rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_adc_init_configured(&cfg));
-    try std.testing.expect(hal.abi.ra8_adc_read_channel(test_adc_b_channel, null) != err.ok);
+    try std.testing.expectEqual(err.ok, hal.adc.initConfigured(&cfg));
+    try std.testing.expect(hal.adc.readChannel(test_adc_b_channel, null) != err.ok);
 }
 
 // Out-of-range channel rejected by `ra8_adc_read_channel`.
@@ -58,7 +58,7 @@ test "adc_b_demo: NULL out_raw rejected" {
 test "adc_b_demo: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_adc_init_configured(&cfg));
+    try std.testing.expectEqual(err.ok, hal.adc.initConfigured(&cfg));
     var raw: u16 = 0;
-    try std.testing.expect(hal.abi.ra8_adc_read_channel(test_adc_b_channel_oor, &raw) != err.ok);
+    try std.testing.expect(hal.adc.readChannel(test_adc_b_channel_oor, &raw) != err.ok);
 }

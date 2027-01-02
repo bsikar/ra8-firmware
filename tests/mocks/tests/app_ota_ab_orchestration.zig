@@ -86,15 +86,15 @@ fn tNetClose(ctx: ?*anyopaque) fw_err.Err {
 }
 
 fn tShaInit(ctx: ?*anyopaque) fw_err.Err {
-    return hal.abi.ra8_rsip_sha256_init(@ptrCast(@alignCast(ctx.?)));
+    return hal.rsip.sha256InitRaw(@ptrCast(@alignCast(ctx.?)));
 }
 
 fn tShaUpdate(ctx: ?*anyopaque, data: ?[*]const u8, len: u32) fw_err.Err {
-    return hal.abi.ra8_rsip_sha256_update(@ptrCast(@alignCast(ctx.?)), data, len);
+    return hal.rsip.sha256UpdateRaw(@ptrCast(@alignCast(ctx.?)), data, len);
 }
 
 fn tShaFinal(ctx: ?*anyopaque, out: ?[*]u8) fw_err.Err {
-    return hal.abi.ra8_rsip_sha256_final(@ptrCast(@alignCast(ctx.?)), out);
+    return hal.rsip.sha256FinalRaw(@ptrCast(@alignCast(ctx.?)), out);
 }
 
 fn tEcdsa(
@@ -187,7 +187,7 @@ fn tPrepImages() !void {
     image_bad[0] = image_good[0] ^ t_byte_all_ones;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_rsip_sha256(@ptrCast(&image_good[0]), t_image_bytes, @ptrCast(&good_digest)),
+        hal.rsip.sha256Raw(@ptrCast(&image_good[0]), t_image_bytes, @ptrCast(&good_digest)),
     );
 }
 

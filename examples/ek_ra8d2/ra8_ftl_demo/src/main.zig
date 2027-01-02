@@ -87,24 +87,11 @@ const SciCfg = extern struct {
     pclk_hz: u32 = 0,
 };
 
-const FlashCfg = extern struct {
-    mrcfreq_mhz: u16 = 0,
-    mrefreq_mhz: u8 = 0,
-    prefetch_en: bool = false,
-    ecc_encoder_enable: bool = false,
-    ecc_decoder_enable: bool = false,
-};
+const FlashCfg = hal.flash.Cfg;
 
-const IoBlockdev = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoBlockdev = io.Blockdev;
 
-const IoBlockdevMramState = extern struct {
-    base: usize = 0,
-    block_count: u32 = 0,
-    read_only: bool = false,
-};
+const IoBlockdevMramState = io.BlockdevMramState;
 
 const FtlPblock = extern struct {
     erase_count: u32 = 0,
@@ -136,14 +123,9 @@ const FtlCfg = extern struct {
     reserved_tail_blocks: u32 = 0,
 };
 
-const IoStream = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoStream = io.Stream;
 
-const IoStreamUartState = extern struct {
-    channel: u8 = 0,
-};
+const IoStreamUartState = io.StreamUartState;
 
 extern const g_ra8_ls_etext: u8;
 extern const g_ra8_ls_sdata: u8;
@@ -155,10 +137,10 @@ const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(tree: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u16 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(tree)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
-const ra8_flash_init = hal.abi.ra8_flash_init;
-const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
+const ra8_pfs_route_peripheral = hal.gpio.pfsRoutePeripheral;
+const ra8_sci_flush = hal.sci.flush;
+const ra8_flash_init = hal.flash.init;
+const ra8_flash_set_window = hal.flash.setWindow;
 
 var bd_val: IoBlockdev = .{};
 var mstate: IoBlockdevMramState = .{};
@@ -183,14 +165,14 @@ const demo_ftl_cfg = FtlCfg{
 };
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), msg.ptr);
+    _ = io.stream.puts(&uart, msg);
 }
 
 fn demoReportMap(lbn: u32, phys: u16) void {
     demoPrint("ra8_ftl_demo: logical ");
-    _ = io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(&uart)), lbn);
+    _ = io.stream.putU32(&uart, lbn);
     demoPrint(" now at physical ");
-    _ = io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(&uart)), phys);
+    _ = io.stream.putU32(&uart, phys);
     demoPrint("\r\n");
 }
 
@@ -224,7 +206,7 @@ fn demoSetupOrHalt() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (hal.abi.ra8_sci_init(demo_uart_chan, @ptrCast(@alignCast(&sci_cfg))) != ok) {
+    if (hal.sci.init(demo_uart_chan, @ptrCast(@alignCast(&sci_cfg))) != ok) {
         while (true) {}
     }
 }
@@ -249,9 +231,9 @@ fn demoOpen() u16 {
     if (err != ok) return err;
     err = ra8_flash_set_window(demo_mram_base, demo_mram_base + demo_mram_window_bytes);
     if (err != ok) return err;
-    err = io.abi.ra8_io_blockdev_mram_init(@ptrCast(@alignCast(&bd_val)), &mstate, demo_mram_base, @intCast(demo_total_blocks), false);
+    err = io.blockdev_mram.init(@ptrCast(@alignCast(&bd_val)), &mstate, demo_mram_base, @intCast(demo_total_blocks), false);
     if (err != ok) return err;
-    return io.abi.ra8_io_blockdev_erase(@ptrCast(@alignCast(&bd_val)), 0, @intCast(demo_total_blocks));
+    return io.blockdev.erase(@ptrCast(@alignCast(&bd_val)), 0, @intCast(demo_total_blocks));
 }
 
 fn bytesEqual(a: []const u8, b: []const u8) bool {
@@ -267,10 +249,10 @@ fn demoWriteVerify(lbn: u32, tag: u32, out_phys: *u16) u16 {
     for (0..demo_block) |i| {
         blk[i] = @truncate((@as(u32, @intCast(i)) *% demo_seed_mul) +% (lbn *% demo_lbn_mul) +% tag);
     }
-    var err = io.abi.ra8_io_blockdev_write(@ptrCast(@alignCast(&present)), lbn, demo_one_block, &blk);
+    var err = io.blockdev.write(@ptrCast(@alignCast(&present)), lbn, demo_one_block, &blk);
     if (err != ok) return err;
     var got: [demo_block]u8 = @splat(0);
-    err = io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(&present)), lbn, demo_one_block, &got);
+    err = io.blockdev.read(@ptrCast(@alignCast(&present)), lbn, demo_one_block, &got);
     if (err != ok) return err;
     if (!bytesEqual(&got, &blk)) return checksum_mismatch;
     return ftl.fw_ftl_phys_of(@ptrCast(&ftl_val), lbn, out_phys);
@@ -317,7 +299,7 @@ fn demoReopenNaive() u16 {
     err = ftl.fw_ftl_as_blockdev(@ptrCast(&ftl_val), @ptrCast(&present));
     if (err != ok) return err;
     var got: [demo_block]u8 = @splat(0);
-    err = io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(&present)), demo_test_lbn, demo_one_block, &got);
+    err = io.blockdev.read(@ptrCast(@alignCast(&present)), demo_test_lbn, demo_one_block, &got);
     if (err != ok) return err;
     for (got) |b| {
         if (b != ra8_io_erase_value_ones) return invalid_state;
@@ -343,7 +325,7 @@ fn demoRestore(want_tag: u32, want_phys: u16) u16 {
         want[i] = @truncate((@as(u32, @intCast(i)) *% demo_seed_mul) +% (demo_test_lbn *% demo_lbn_mul) +% want_tag);
     }
     var got: [demo_block]u8 = @splat(0);
-    err = io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(&present)), demo_test_lbn, demo_one_block, &got);
+    err = io.blockdev.read(@ptrCast(@alignCast(&present)), demo_test_lbn, demo_one_block, &got);
     if (err != ok) return err;
     if (!bytesEqual(&got, &want)) return checksum_mismatch;
 
@@ -362,9 +344,9 @@ fn demoReportWear() void {
         return;
     }
     demoPrint("ra8_ftl_demo: wear erase-count max ");
-    _ = io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(&uart)), hi);
+    _ = io.stream.putU32(&uart, hi);
     demoPrint(" min ");
-    _ = io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(&uart)), lo);
+    _ = io.stream.putU32(&uart, lo);
     demoPrint("\r\n");
 }
 
@@ -391,8 +373,8 @@ fn demoRun() u16 {
 pub fn main() void {
     ra8_log_init();
     demoSetupOrHalt();
-    _ = io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(&uart)), @ptrCast(@alignCast(&ust)), demo_uart_chan);
-    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
+    _ = io.stream_uart.init(&uart, &ust, demo_uart_chan);
+    _ = io.log.attach(&uart);
     demoPrint("ra8_ftl_demo: boot\r\n");
 
     var e = demoOpen();

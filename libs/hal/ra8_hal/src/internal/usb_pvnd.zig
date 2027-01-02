@@ -28,13 +28,7 @@ pub const max_packet_fs: u16 = 64;
 pub const max_packet_hs: u16 = 512;
 
 /// Mirrors ra8_usb_setup_t (8 bytes).
-pub const Setup = extern struct {
-    bm_request_type: u8,
-    b_request: u8,
-    w_value: u16,
-    w_index: u16,
-    w_length: u16,
-};
+pub const Setup = @import("usb_core.zig").SetupPacket;
 
 pub const SetupFn = *const fn (?*anyopaque, *const Setup) u16;
 

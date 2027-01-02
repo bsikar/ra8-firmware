@@ -187,7 +187,7 @@ fn init_new_file(f: *File, handle: *Mount, mode: Mode, free_lba: u64, free_off: 
 /// static pool, commits an empty archive entry, and initialises the handle to
 /// the empty-file state. The reservation runs before anything is written, so
 /// a directory with no room leaves the volume untouched.
-fn create_new(handle: *const Mount, parent: *const DirLoc, leaf: [*:0]const u8, mode: Mode, out_file: *?*File) u16 {
+fn create_new(handle: *const Mount, parent: *const DirLoc, leaf: []const u8, mode: Mode, out_file: *?*File) u16 {
     var plan: DirInsert = .{};
     var err = fs_dir_write.dir_reserve(handle, parent, leaf, &plan);
     if (err != ok) {
@@ -217,7 +217,7 @@ fn create_new(handle: *const Mount, parent: *const DirLoc, leaf: [*:0]const u8, 
 /// Open path, under the caller's lock: dispatch to exFAT when the volume is
 /// one, otherwise resolve the parent and either open the existing entry or
 /// create a new file (write/append modes only).
-pub fn open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: ?*?*File) u16 {
+pub fn open_locked(handle: ?*Mount, path: ?[]const u8, mode: Mode, out_file: ?*?*File) u16 {
     const m = handle orelse return err_null_ptr;
     const p = path orelse return err_null_ptr;
     const out = out_file orelse return err_null_ptr;
@@ -228,7 +228,7 @@ pub fn open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: 
         return fs_exfat_read.exfat_open(m, p, mode, out);
     }
     var parent: DirLoc = .{};
-    var leaf: [*:0]const u8 = undefined;
+    var leaf: []const u8 = undefined;
     const rerr = fs_resolve.resolve_parent(m, p, &parent, &leaf);
     if (rerr != ok) {
         return rerr;
@@ -300,7 +300,7 @@ pub fn close_locked(file: ?*File) u16 {
 }
 
 /// Public entry point: open with the lock brackets.
-pub fn ra8_fs_open(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_file: ?*?*File) u16 {
+pub fn ra8_fs_open(handle: ?*Mount, path: ?[]const u8, mode: Mode, out_file: ?*?*File) u16 {
     fs_lock.lock_acquire();
     const err = open_locked(handle, path, mode, out_file);
     fs_lock.lock_release();

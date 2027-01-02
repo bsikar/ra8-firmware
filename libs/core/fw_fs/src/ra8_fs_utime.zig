@@ -47,9 +47,9 @@ const Stamps = struct {
     access: ?*const DateTime,
 };
 
-fn utimeFat(m: *const Mount, path: [*:0]const u8, s: Stamps) u16 {
+fn utimeFat(m: *const Mount, path: []const u8, s: Stamps) u16 {
     var parent: c.DirLoc = .{};
-    var leaf: [*:0]const u8 = undefined;
+    var leaf: []const u8 = undefined;
     const rerr = fs_resolve.resolve_parent(m, path, &parent, &leaf);
     if (rerr != ok) return rerr;
     var name83: [name83_len]u8 = @splat(0);
@@ -68,7 +68,7 @@ fn utimeFat(m: *const Mount, path: [*:0]const u8, s: Stamps) u16 {
     return fs_prim.write_sector(m, lba, sec);
 }
 
-fn utimeExfat(m: *const Mount, path: [*:0]const u8, s: Stamps) u16 {
+fn utimeExfat(m: *const Mount, path: []const u8, s: Stamps) u16 {
     var root: c.ExfatDir = .{};
     fs_exfat_read.exfat_dir_root(m, &root);
     var pos: [set_max]c.ExfatSetPos = @splat(.{});
@@ -95,20 +95,20 @@ fn utimeExfat(m: *const Mount, path: [*:0]const u8, s: Stamps) u16 {
     return fs_exfat_write.exfat_write_dir_set(m, pos[0].cluster, pos[0].index, &set, entry_len);
 }
 
-fn utimeLocked(handle: ?*const Mount, path: ?[*:0]const u8, s: Stamps) u16 {
+fn utimeLocked(handle: ?*const Mount, path: ?[]const u8, s: Stamps) u16 {
     const m = handle orelse return err_null_ptr;
     const p = path orelse return err_null_ptr;
     if (m.in_use == 0) return err_invalid_state;
     var i: usize = 0;
-    while (p[i] == '/') i += 1;
-    if (p[i] == 0) return err_invalid_arg; // the volume root has no entry to stamp
+    while (i < p.len and p[i] == '/') i += 1;
+    if (i >= p.len) return err_invalid_arg; // the volume root has no entry to stamp
     if (m.type == c.ra8_fs_type_exfat) return utimeExfat(m, p, s);
     return utimeFat(m, p, s);
 }
 
 pub fn ra8_fs_utime(
     handle: ?*const Mount,
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     create: ?*const DateTime,
     modify: ?*const DateTime,
     access: ?*const DateTime,
@@ -166,7 +166,7 @@ const unit_tests = struct {
         return t;
     }
 
-    fn utime(path: ?[*:0]const u8, create: ?*const ut.DateTime, modify: ?*const ut.DateTime) u16 {
+    fn utime(path: ?[]const u8, create: ?*const ut.DateTime, modify: ?*const ut.DateTime) u16 {
         return ut.ra8_fs_utime(fake.mount(), path, create, modify, null);
     }
 

@@ -112,7 +112,7 @@ fn bringupDisplay() void {
         .panel_timing = @ptrCast(&panel_timing_val),
     };
     core.time.delayMs(tone_settle_ms);
-    _ = hal.abi.ra8_sdramc_init();
+    _ = hal.sdramc.init();
     display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
         board.abi.ra8_board_lcd_panel_power_on,
         board.abi.ra8_board_glcdc_init,

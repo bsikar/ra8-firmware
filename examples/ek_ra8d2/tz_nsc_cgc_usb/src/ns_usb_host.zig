@@ -44,21 +44,15 @@ const ns_pat_bias: u32 = 0x5A;
 const ns_boot_wait_tk: u32 = 500;
 const ns_retry_tk: u32 = 1000;
 
-const Ra8UsbSetup = extern struct {
-    bm_request_type: u8,
-    b_request: u8,
-    w_value: u16,
-    w_index: u16,
-    w_length: u16,
-};
+const Ra8UsbSetup = hal.usb.Setup;
 
 comptime {
     if (@sizeOf(Ra8UsbSetup) != 8) @compileError("Ra8UsbSetup size mismatch");
 }
 
-const ra8_usb_host_pipe_setup = hal.abi.ra8_usb_host_pipe_setup;
-const ra8_usb_host_bulk_out = hal.abi.ra8_usb_host_bulk_out;
-const ra8_usb_host_bulk_in = hal.abi.ra8_usb_host_bulk_in;
+const ra8_usb_host_pipe_setup = hal.usb.hostPipeSetup;
+const ra8_usb_host_bulk_out = hal.usb.hostBulkOut;
+const ra8_usb_host_bulk_in = hal.usb.hostBulkIn;
 
 pub export var g_tz_usb_host_phase: u32 = 0;
 pub export var g_tz_usb_host_pid: u32 = 0;
@@ -88,7 +82,7 @@ fn nsHostGetDevDesc(desc: *[ns_dev_desc_len]u8) u16 {
         .w_length = ns_dev_desc_len,
     };
     var rx: u16 = 0;
-    const err = hal.abi.ra8_usb_host_control_xfer(ra8_usb_speed_hs, &setup, desc, ns_dev_desc_len, &rx);
+    const err = hal.usb.hostControlXfer(ra8_usb_speed_hs, &setup, desc, ns_dev_desc_len, &rx);
     if (err != core.err.ok) return err;
     return if (rx == ns_dev_desc_len) core.err.ok else hw_error;
 }
@@ -98,19 +92,19 @@ fn nsHostEnumHunt(desc: *[ns_dev_desc_len]u8) u16 {
     const t0 = core.time.ms();
     var spin: u32 = 0;
     while (spin < ns_attach_spin) : (spin += 1) {
-        if (hal.abi.ra8_usb_host_line_state(ra8_usb_speed_hs) != 0) break;
+        if (hal.usb.hostLineState(ra8_usb_speed_hs) != 0) break;
         if ((core.time.ms() -% t0) > ns_attach_to_ms) break;
     }
     core.time.delayMs(ns_debounce_ms);
     var err: u16 = hw_timeout;
     var attempt: u8 = 0;
     while (attempt < ns_enum_tries) : (attempt += 1) {
-        _ = hal.abi.ra8_usb_host_bus_reset(ra8_usb_speed_hs, true);
+        _ = hal.usb.hostBusReset(ra8_usb_speed_hs, true);
         core.time.delayMs(ns_reset_hold_ms);
-        _ = hal.abi.ra8_usb_host_bus_reset(ra8_usb_speed_hs, false);
-        _ = hal.abi.ra8_usb_host_set_uact(ra8_usb_speed_hs, true);
+        _ = hal.usb.hostBusReset(ra8_usb_speed_hs, false);
+        _ = hal.usb.hostSetUact(ra8_usb_speed_hs, true);
         core.time.delayMs(ns_recovery_ms);
-        _ = hal.abi.ra8_usb_host_set_target(ra8_usb_speed_hs, 0);
+        _ = hal.usb.hostSetTarget(ra8_usb_speed_hs, 0);
         err = nsHostGetDevDesc(desc);
         if (err == core.err.ok) return core.err.ok;
     }
@@ -125,10 +119,10 @@ fn nsHostSetAddress() u16 {
         .w_index = 0,
         .w_length = 0,
     };
-    const err = hal.abi.ra8_usb_host_control_xfer(ra8_usb_speed_hs, &setup, null, 0, null);
+    const err = hal.usb.hostControlXfer(ra8_usb_speed_hs, &setup, null, 0, null);
     if (err != core.err.ok) return err;
     core.time.delayMs(ns_addr_settle_ms);
-    return hal.abi.ra8_usb_host_set_target(ra8_usb_speed_hs, ns_dev_addr);
+    return hal.usb.hostSetTarget(ra8_usb_speed_hs, ns_dev_addr);
 }
 
 fn nsHostSetConfig() u16 {
@@ -139,7 +133,7 @@ fn nsHostSetConfig() u16 {
         .w_index = 0,
         .w_length = 0,
     };
-    return hal.abi.ra8_usb_host_control_xfer(ra8_usb_speed_hs, &setup, null, 0, null);
+    return hal.usb.hostControlXfer(ra8_usb_speed_hs, &setup, null, 0, null);
 }
 
 fn nsHostOpenPipes() u16 {
@@ -201,7 +195,7 @@ pub fn ns_host_worker(arg: usize) void {
     var pid: u32 = 0;
     while (true) {
         phase_p.* = 1;
-        var err = hal.abi.ra8_usb_host_init(ra8_usb_speed_hs);
+        var err = hal.usb.hostInit(ra8_usb_speed_hs);
         if (err != core.err.ok) {
             err_p.* = err;
             _ = usb_types.threadSleep(ns_retry_tk);
@@ -211,7 +205,7 @@ pub fn ns_host_worker(arg: usize) void {
         err = nsHostEnumerate(&pid);
         if (err != core.err.ok) {
             err_p.* = err;
-            _ = hal.abi.ra8_usb_host_deinit(ra8_usb_speed_hs);
+            _ = hal.usb.hostDeinit(ra8_usb_speed_hs);
             _ = usb_types.threadSleep(ns_retry_tk);
             continue;
         }

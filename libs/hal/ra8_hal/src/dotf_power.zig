@@ -9,14 +9,8 @@ const power = @import("internal/dotf_power.zig");
 
 const tag = "DOTF";
 
-inline fn ra8_dotf_init() u16 {
-    const target = @import("dotf_life.zig").ra8_dotf_init;
-    return common.coerceRet(u16, target());
-}
-inline fn ra8_dotf_deinit() u16 {
-    const target = @import("dotf_life.zig").ra8_dotf_deinit;
-    return common.coerceRet(u16, target());
-}
+const ra8_dotf_init = @import("dotf_life.zig").ra8_dotf_init;
+const ra8_dotf_deinit = @import("dotf_life.zig").ra8_dotf_deinit;
 const dotf_ctrl = @import("dotf_ctrl.zig");
 const dotf_key = @import("dotf_key.zig");
 const dotf_region = @import("dotf_region.zig");

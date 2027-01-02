@@ -37,17 +37,7 @@ pub const State = extern struct {
 };
 
 /// `ra8_dma_request_t`.
-pub const DmaRequest = extern struct {
-    src_addr: usize,
-    dst_addr: usize,
-    count: u16,
-    width: u8,
-    src_inc: bool,
-    dst_inc: bool,
-    trigger: u16,
-    on_complete: ?DoneFn,
-    ctx: ?*anyopaque,
-};
+pub const DmaRequest = @import("dma.zig").Request;
 
 /// Software-start byte-stream request; ELC trigger routing is a later task.
 pub fn makeRequest(src: usize, dst: usize, len: u16, src_inc: bool, dst_inc: bool, done: ?DoneFn, ctx: ?*anyopaque) DmaRequest {

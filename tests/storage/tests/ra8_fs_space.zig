@@ -86,7 +86,7 @@ fn checkInvariants(h: *const c.Ra8FsMount, sp: *const c.Ra8FsSpace) !void {
     try std.testing.expectEqual(sp.used_clusters * sp.bytes_per_cluster, sp.used_bytes);
 }
 
-fn spaceCycle(blocks: u32, fs_type: c.Ra8FsType, label: [*:0]const u8) !void {
+fn spaceCycle(blocks: u32, fs_type: c.Ra8FsType, label: []const u8) !void {
     fmt_fix.allocGarbageCard(blocks);
     defer fmt_fix.freeVolume();
 

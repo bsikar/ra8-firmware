@@ -56,7 +56,7 @@ var event_count: u32 = 0;
 var event_ctx: ?*anyopaque = null;
 
 fn print(text: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&uart, text.ptr);
+    _ = io.stream.puts(&uart, text);
 }
 
 fn pattern(dst: [*]u8, len: u16, seed: u8) void {
@@ -274,8 +274,8 @@ fn setup() u16 {
 pub fn main() void {
     core.log.init();
     const setup_err = setup();
-    _ = board.console_stream.open(@ptrCast(&uart));
-    _ = io.abi.ra8_io_log_attach(&uart);
+    _ = board.console_stream.open(&uart);
+    _ = io.log.attach(&uart);
     print("net_pal_frame_demo: boot\r\n");
 
     var pass = true;
@@ -296,6 +296,6 @@ pub fn main() void {
     }
 
     print(if (pass) "net_pal_frame_demo: ALL PASS\r\n" else "net_pal_frame_demo: ALL FAIL\r\n");
-    _ = hal.abi.ra8_sci_flush(npf_uart_chan);
+    _ = hal.sci.flush(npf_uart_chan);
     while (true) {}
 }

@@ -56,18 +56,18 @@ pub const Io = extern struct {
 
 /// `ra8_ether_phy_cfg_t`.
 pub const Cfg = extern struct {
-    io: Io,
-    phy_address: u8,
-    mii_type: u8,
-    reset_wait_us: u16,
+    io: Io = .{},
+    phy_address: u8 = 0,
+    mii_type: u8 = 0,
+    reset_wait_us: u16 = 0,
 };
 
 /// `ra8_ether_phy_link_t`.
 pub const Link = extern struct {
-    link_up: u8,
-    auto_neg_done: u8,
-    speed: u8,
-    bmsr: u16,
+    link_up: u8 = 0,
+    auto_neg_done: u8 = 0,
+    speed: u8 = 0,
+    bmsr: u16 = 0,
 };
 
 comptime {

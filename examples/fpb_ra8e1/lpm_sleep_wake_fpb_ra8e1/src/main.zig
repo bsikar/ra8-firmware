@@ -14,13 +14,7 @@ const lpm_ss2lp_default: u8 = 0;
 const sleep_mode_sleep: u8 = 0;
 const required_wakes: u32 = 3;
 
-const LpmCfg = extern struct {
-    io_port_keep: bool,
-    opa_bus_keep: bool,
-    sscr_fast_return: bool,
-    dcdc_softstart: u8,
-    sscr_low_power: u8,
-};
+const LpmCfg = hal.lpm.Config;
 
 export var g_lpm_wakes: u32 = 0;
 export var g_lpm_fail: u32 = 0;
@@ -47,18 +41,18 @@ pub fn main() void {
         .dcdc_softstart = lpm_dcssmode_128us,
         .sscr_low_power = lpm_ss2lp_default,
     };
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL unlock\r\n");
-    const init_err = hal.abi.ra8_lpm_init(&lpm_cfg);
-    if (hal.abi.ra8_lpm_prcr_relock() != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL relock\r\n");
+    if (hal.lpm.prcrUnlock() != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL unlock\r\n");
+    const init_err = hal.lpm.initRaw(&lpm_cfg);
+    if (hal.lpm.prcrRelock() != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL relock\r\n");
     if (init_err != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL init\r\n");
 
     hal.isr.enableGlobals();
 
     var wakes: u32 = 0;
     while (wakes < required_wakes) : (wakes += 1) {
-        if (hal.abi.ra8_lpm_prcr_unlock() != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL unlock2\r\n");
-        const sleep_err = hal.abi.ra8_lpm_enter_sleep(sleep_mode_sleep);
-        if (hal.abi.ra8_lpm_prcr_relock() != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL relock2\r\n");
+        if (hal.lpm.prcrUnlock() != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL unlock2\r\n");
+        const sleep_err = hal.lpm.enterSleep(sleep_mode_sleep);
+        if (hal.lpm.prcrRelock() != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL relock2\r\n");
         if (sleep_err != ok) failHalt("lpm_sleep_wake_fpb_ra8e1: FAIL sleep\r\n");
 
         core.time.delayMs(10);

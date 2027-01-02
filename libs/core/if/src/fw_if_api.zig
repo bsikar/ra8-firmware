@@ -21,22 +21,6 @@ pub const timer = @import("internal/timer.zig");
 pub const uart = @import("internal/uart.zig");
 pub const fs = @import("internal/fs.zig");
 
-/// Direct Zig bindings preserving the `fw_if_api.abi.*` surface
-/// without any `extern fn` link-time bindings.
-pub const abi = struct {
-    pub fn fw_clock_bind(clk: ?*anyopaque, iface: ?*const anyopaque, ctx: ?*anyopaque) u16 {
-        return clock.bind(@ptrCast(@alignCast(clk)), @ptrCast(@alignCast(iface)), ctx);
-    }
-
-    pub fn fw_timer_bind(tmr: ?*anyopaque, iface: ?*const anyopaque, ctx: ?*anyopaque) u16 {
-        return timer.bind(@ptrCast(@alignCast(tmr)), @ptrCast(@alignCast(iface)), ctx);
-    }
-
-    pub fn fw_pwm_bind(p: ?*anyopaque, iface: ?*const anyopaque, ctx: ?*anyopaque) u16 {
-        return pwm.bind(@ptrCast(@alignCast(p)), @ptrCast(@alignCast(iface)), ctx);
-    }
-};
-
 test "fw_if_api default filesystem vtables initialize all function pointers to null" {
     const testing = @import("std").testing;
     const ns: fs.NamespaceIface = .{};

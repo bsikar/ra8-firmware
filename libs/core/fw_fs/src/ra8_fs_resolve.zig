@@ -41,19 +41,14 @@ const path_max_depth: u32 = 32;
 /// limit lives in `name_classify`, and bounding bytes by the unit cap
 /// would refuse a perfectly storable name three characters into a Cyrillic
 /// directory.
-fn enterSubdir(m: *const Mount, cur: *const DirLoc, comp: [*:0]const u8, len: u32, out: *DirLoc) u16 {
-    if (len >= lfn_cap) {
+fn enterSubdir(m: *const Mount, cur: *const DirLoc, comp: []const u8, out: *DirLoc) u16 {
+    if (comp.len >= lfn_cap) {
         return err_invalid_arg;
     }
-    // Sized for a long name, not an 8.3 one: once `mkdir` can create
-    // `/Reading List`, every path THROUGH it has to resolve as well, and a
-    // 13-byte buffer would have refused the component before the lookup.
-    var namebuf: [lfn_cap]u8 = @splat(0);
-    @memcpy(namebuf[0..len], comp[0..len]);
     var lba: u64 = 0;
     var off: u32 = 0;
     var entry: [entry_bytes]u8 = @splat(0);
-    const err = fs_lfn_find.dir_lookup_any(m, cur, @ptrCast(&namebuf), &lba, &off, &entry);
+    const err = fs_lfn_find.dir_lookup_any(m, cur, comp, &lba, &off, &entry);
     if (err != ok) {
         return err;
     }
@@ -69,53 +64,51 @@ fn enterSubdir(m: *const Mount, cur: *const DirLoc, comp: [*:0]const u8, len: u3
     return ok;
 }
 
-pub fn resolve_parent(m: *const Mount, path: [*:0]const u8, out_parent: *DirLoc, out_leaf: *[*:0]const u8) u16 {
+pub fn resolve_parent(m: *const Mount, path: []const u8, out_parent: *DirLoc, out_leaf: *[]const u8) u16 {
     var i: usize = 0;
-    while (path[i] == '/') i += 1;
+    while (i < path.len and path[i] == '/') i += 1;
     var cur: DirLoc = .{};
     cur.is_root = 1;
     var depth: u32 = 0;
     while (depth < path_max_depth) : (depth += 1) {
         var elen: usize = 0;
-        while (path[i + elen] != 0 and path[i + elen] != '/') elen += 1;
-        if (path[i + elen] == 0) {
+        while (i + elen < path.len and path[i + elen] != 0 and path[i + elen] != '/') elen += 1;
+        if (i + elen >= path.len or path[i + elen] == 0) {
             out_parent.* = cur;
-            out_leaf.* = path + i;
+            out_leaf.* = path[i .. i + elen];
             return ok;
         }
         var next: DirLoc = .{};
-        const err = enterSubdir(m, &cur, path + i, @intCast(elen), &next);
+        const err = enterSubdir(m, &cur, path[i .. i + elen], &next);
         if (err != ok) {
             return err;
         }
         cur = next;
         i += elen;
-        while (path[i] == '/') i += 1;
+        while (i < path.len and path[i] == '/') i += 1;
     }
-    return err_invalid_arg; // deeper than path_max_depth
+    return err_invalid_arg;
 }
 
-pub fn resolve_dir(m: *const Mount, path: [*:0]const u8, out: *DirLoc) u16 {
+pub fn resolve_dir(m: *const Mount, path: []const u8, out: *DirLoc) u16 {
     var i: usize = 0;
-    while (path[i] == '/') i += 1;
-    if (path[i] == 0) {
+    while (i < path.len and path[i] == '/') i += 1;
+    if (i >= path.len or path[i] == 0) {
         out.is_root = 1;
         out.cluster = 0;
         return ok;
     }
     var parent: DirLoc = .{};
-    var leaf: [*:0]const u8 = undefined;
+    var leaf: []const u8 = &.{};
     const err = resolve_parent(m, path, &parent, &leaf);
     if (err != ok) {
         return err;
     }
-    var len: u32 = 0;
-    while (leaf[len] != 0) len += 1;
-    if (len == 0) {
-        out.* = parent; // trailing slash: the parent is the directory
+    if (leaf.len == 0) {
+        out.* = parent;
         return ok;
     }
-    return enterSubdir(m, &parent, leaf, len, out);
+    return enterSubdir(m, &parent, leaf, out);
 }
 
 test {
@@ -158,31 +151,31 @@ const unit_tests = struct {
         setup();
         const m = fake.mount();
         var parent: c.DirLoc = undefined;
-        var leaf: [*:0]const u8 = undefined;
+        var leaf: []const u8 = &.{};
         try std.testing.expectEqual(ut_ok, resolve.resolve_parent(m, "a.txt", &parent, &leaf));
         try std.testing.expectEqual(@as(u8, 1), parent.is_root);
-        try std.testing.expectEqualStrings("a.txt", std.mem.span(leaf));
+        try std.testing.expectEqualStrings("a.txt", leaf);
     }
 
     test "leading slashes are skipped" {
         setup();
         const m = fake.mount();
         var parent: c.DirLoc = undefined;
-        var leaf: [*:0]const u8 = undefined;
+        var leaf: []const u8 = &.{};
         try std.testing.expectEqual(ut_ok, resolve.resolve_parent(m, "//a.txt", &parent, &leaf));
         try std.testing.expectEqual(@as(u8, 1), parent.is_root);
-        try std.testing.expectEqualStrings("a.txt", std.mem.span(leaf));
+        try std.testing.expectEqualStrings("a.txt", leaf);
     }
 
     test "a nested path descends through the directory lookup" {
         setup();
         const m = fake.mount();
         var parent: c.DirLoc = undefined;
-        var leaf: [*:0]const u8 = undefined;
+        var leaf: []const u8 = &.{};
         try std.testing.expectEqual(ut_ok, resolve.resolve_parent(m, "/d/f.txt", &parent, &leaf));
         try std.testing.expectEqual(@as(u8, 0), parent.is_root);
         try std.testing.expectEqual(@as(u32, 0x21), parent.cluster);
-        try std.testing.expectEqualStrings("f.txt", std.mem.span(leaf));
+        try std.testing.expectEqualStrings("f.txt", leaf);
     }
 
     test "a non-directory component is refused" {
@@ -190,7 +183,7 @@ const unit_tests = struct {
         fake.lay83(0, &d11, attr_archive, 0x21);
         const m = fake.mount();
         var parent: c.DirLoc = undefined;
-        var leaf: [*:0]const u8 = undefined;
+        var leaf: []const u8 = &.{};
         try std.testing.expectEqual(ut_err_invalid_arg, resolve.resolve_parent(m, "/d/f.txt", &parent, &leaf));
     }
 
@@ -199,7 +192,7 @@ const unit_tests = struct {
         fake.lay83(0, &d11, ut_attr_directory, 0);
         const m = fake.mount();
         var parent: c.DirLoc = undefined;
-        var leaf: [*:0]const u8 = undefined;
+        var leaf: []const u8 = &.{};
         try std.testing.expectEqual(ut_err_protocol_error, resolve.resolve_parent(m, "/d/f.txt", &parent, &leaf));
     }
 
@@ -208,7 +201,7 @@ const unit_tests = struct {
         @memset(fake.sector, 0); // no entry for "d": the lookup misses
         const m = fake.mount();
         var parent: c.DirLoc = undefined;
-        var leaf: [*:0]const u8 = undefined;
+        var leaf: []const u8 = &.{};
         try std.testing.expectEqual(err_not_found, resolve.resolve_parent(m, "/d/f.txt", &parent, &leaf));
     }
 
@@ -219,7 +212,7 @@ const unit_tests = struct {
         fake.lay83(0, "A\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20", ut_attr_directory, 0x21);
         const m = fake.mount();
         var parent: c.DirLoc = undefined;
-        var leaf: [*:0]const u8 = undefined;
+        var leaf: []const u8 = &.{};
         var deep_buf: [80]u8 = undefined;
         for (0..32) |i| {
             deep_buf[i * 2] = 'a';
@@ -227,7 +220,7 @@ const unit_tests = struct {
         }
         @memcpy(deep_buf[64..69], "z.txt");
         deep_buf[69] = 0;
-        const deep: [*:0]const u8 = @ptrCast(&deep_buf);
+        const deep: []const u8 = std.mem.sliceTo(&deep_buf, 0);
         try std.testing.expectEqual(ut_err_invalid_arg, resolve.resolve_parent(m, deep, &parent, &leaf));
     }
 
@@ -235,12 +228,12 @@ const unit_tests = struct {
         setup();
         const m = fake.mount();
         var parent: c.DirLoc = undefined;
-        var leaf: [*:0]const u8 = undefined;
+        var leaf: []const u8 = &.{};
         var long_buf: [750]u8 = undefined;
         @memset(long_buf[0..742], 'x');
         @memcpy(long_buf[742..748], "/f.txt");
         long_buf[748] = 0;
-        const long: [*:0]const u8 = @ptrCast(&long_buf);
+        const long: []const u8 = std.mem.sliceTo(&long_buf, 0);
         try std.testing.expectEqual(ut_err_invalid_arg, resolve.resolve_parent(m, long, &parent, &leaf));
     }
 

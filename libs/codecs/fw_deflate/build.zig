@@ -20,20 +20,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const lib_mod = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    const lib = b.addLibrary(.{
-        .name = "fw_deflate",
-        .linkage = .static,
-        .root_module = lib_mod,
-    });
-    lib.bundle_compiler_rt = lib.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(lib);
-
     // Freestanding Cortex-M85 compilation check verifying zero OS/libc/heap deps.
     const cortex_m85 = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
@@ -46,14 +32,12 @@ pub fn build(b: *std.Build) void {
         .target = cortex_m85,
         .optimize = .ReleaseSmall,
     });
-    const probe_lib = b.addLibrary(.{
+    const probe_obj = b.addObject(.{
         .name = "fw_deflate_freestanding_probe",
-        .linkage = .static,
         .root_module = probe_mod,
     });
-    probe_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step("freestanding-check", "Compile fw_deflate for Cortex-M85 thumb-freestanding-eabihf");
-    freestanding_step.dependOn(&probe_lib.step);
+    freestanding_step.dependOn(&probe_obj.step);
 
     const test_step = b.step("test", "Run fw_deflate unit, property, and fuzz tests");
 

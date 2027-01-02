@@ -11,12 +11,12 @@ const Callback = *const fn (?*const anyopaque) void;
 
 /// ra8_flash_runtime_t.
 pub const Runtime = extern struct {
-    cb: ?Callback,
-    user_ctx: ?*anyopaque,
-    initialized: bool,
-    prefetch_on: bool,
-    win_low: usize,
-    win_high: usize,
+    cb: ?Callback = null,
+    user_ctx: ?*anyopaque = null,
+    initialized: bool = false,
+    prefetch_on: bool = false,
+    win_low: usize = 0,
+    win_high: usize = 0,
 };
 
 comptime {

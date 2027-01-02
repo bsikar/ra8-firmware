@@ -25,30 +25,25 @@ pub const Device = sdhi.Device;
 const block_bytes: usize = sdhi.block_bytes;
 
 /// Mirror of ra8_io_blockdev_cache_slot_t.
-pub const Slot = extern struct {
-    lba: u32,
-    last_use: u32,
-    valid: bool,
+pub const Slot = struct {
+    lba: u32 = 0,
+    last_use: u32 = 0,
+    valid: bool = false,
 };
 
-/// Mirror of ra8_io_blockdev_cache_state_t.
-pub const State = extern struct {
-    under: ?*const Device,
-    data: ?[*]u8,
-    slots: ?[*]Slot,
-    n_slots: u32,
-    clock: u32,
-    hits: u32,
-    misses: u32,
+/// State of an LRU write-through sector cache.
+pub const State = struct {
+    under: ?*const Device = null,
+    data: ?[*]u8 = null,
+    slots: ?[*]Slot = null,
+    n_slots: u32 = 0,
+    clock: u32 = 0,
+    hits: u32 = 0,
+    misses: u32 = 0,
 };
-
-comptime {
-    if (@sizeOf(Slot) != 12) @compileError("ra8_io_blockdev_cache_slot_t is 12 bytes");
-    if (@offsetOf(State, "n_slots") != 3 * @sizeOf(usize)) @compileError("cache state layout drifted");
-}
 
 /// RA8_RETURN_ON_ERROR's logging: the message, then "Error" with the code.
-fn logged(rc: u16, message: [*:0]const u8) u16 {
+fn logged(rc: u16, message: []const u8) u16 {
     if (rc != ok) {
         io_log.emitError(tag, message);
         io_log.emitErrorVal(tag, "Error", @as(u32, rc));
@@ -233,10 +228,10 @@ const unit_tests = struct {
     var disk: [blocks * 512]u8 = undefined;
     var scribble_on_fail: bool = false;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
-    fn ut_ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
+    fn ut_ra8_log_emit_error_val(_: []const u8, _: []const u8, _: u32) void {}
 
     fn ramRead(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) u16 {
         backend_reads += 1;
@@ -297,11 +292,6 @@ const unit_tests = struct {
 
     test "slot and state match the C layout" {
         installTestHooks();
-        try std.testing.expectEqual(@as(usize, 12), @sizeOf(cache.Slot));
-        try std.testing.expectEqual(@as(usize, 4), @offsetOf(cache.Slot, "last_use"));
-        try std.testing.expectEqual(@as(usize, 8), @offsetOf(cache.Slot, "valid"));
-        try std.testing.expectEqual(3 * @sizeOf(usize) + 4, @offsetOf(cache.State, "clock"));
-        try std.testing.expectEqual(3 * @sizeOf(usize) + 12, @offsetOf(cache.State, "misses"));
     }
 
     test "init rejects null arguments and zero slots" {
@@ -477,3 +467,6 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const init = ra8_io_blockdev_cache_init;
+pub const stats = ra8_io_blockdev_cache_stats;

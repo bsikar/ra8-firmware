@@ -23,9 +23,9 @@ const test_canfd_bad_channel: u8 = 99;
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    _ = hal.abi.ra8_canfd_deinit(test_canfd_channel);
+    _ = hal.canfd.deinit(test_canfd_channel);
     soc.system.ra8_sys_oscsf().* = sys_oscsf_all_ready;
-    _ = hal.abi.ra8_cgc_init();
+    _ = hal.cgc.init();
 }
 
 fn makeHeartbeatFrame() defs.Ra8CanfdFrame {
@@ -44,8 +44,8 @@ fn makeHeartbeatFrame() defs.Ra8CanfdFrame {
 
 test "canfd_demo: init(0) + set_bitrate(500k/2M)" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_canfd_init(test_canfd_channel));
-    const err = hal.direct.ra8_canfd_set_bitrate(
+    try std.testing.expectEqual(fw_err.ok, hal.canfd.init(test_canfd_channel));
+    const err = hal.canfd.setBitrate(
         test_canfd_channel,
         test_canfd_nominal_bps,
         test_canfd_data_bps,
@@ -56,9 +56,9 @@ test "canfd_demo: init(0) + set_bitrate(500k/2M)" {
 // MC/DC: Compound decision `frame == NULL || frame->dlc > 15 || channel >= ra8_canfd_channel_count` (valid vector).
 test "canfd_demo: transmit heartbeat" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_canfd_init(test_canfd_channel));
+    try std.testing.expectEqual(fw_err.ok, hal.canfd.init(test_canfd_channel));
     const f = makeHeartbeatFrame();
-    const err = hal.direct.ra8_canfd_transmit(test_canfd_channel, &f);
+    const err = hal.canfd.transmit(test_canfd_channel, &f);
     try std.testing.expect(
         err == fw_err.ok or err == fw_err.hw_not_ready or err == fw_err.not_initialized,
     );
@@ -67,9 +67,9 @@ test "canfd_demo: transmit heartbeat" {
 // MC/DC: Empty-FIFO branch in ra8_canfd_receive.
 test "canfd_demo: receive on empty FIFO returns no-data" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_canfd_init(test_canfd_channel));
+    try std.testing.expectEqual(fw_err.ok, hal.canfd.init(test_canfd_channel));
     var out: defs.Ra8CanfdFrame = .{};
-    const err = hal.direct.ra8_canfd_receive(test_canfd_channel, &out);
+    const err = hal.canfd.receive(test_canfd_channel, &out);
     try std.testing.expect(
         err == fw_err.no_data or err == fw_err.ok or err == fw_err.not_initialized,
     );
@@ -84,12 +84,12 @@ test "canfd_demo: LED2 init + toggle (RX visual beacon)" {
 // MC/DC: Decision `channel >= ra8_canfd_channel_count` (bad channel vector).
 test "canfd_demo: init rejects channel 99" {
     resetWorld();
-    try std.testing.expect(hal.abi.ra8_canfd_init(test_canfd_bad_channel) != fw_err.ok);
+    try std.testing.expect(hal.canfd.init(test_canfd_bad_channel) != fw_err.ok);
 }
 
 // MC/DC: Decision `frame == NULL` (NULL frame vector).
 test "canfd_demo: transmit rejects NULL frame" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_canfd_init(test_canfd_channel));
-    try std.testing.expect(hal.direct.ra8_canfd_transmit(test_canfd_channel, null) != fw_err.ok);
+    try std.testing.expectEqual(fw_err.ok, hal.canfd.init(test_canfd_channel));
+    try std.testing.expect(hal.canfd.transmit(test_canfd_channel, null) != fw_err.ok);
 }

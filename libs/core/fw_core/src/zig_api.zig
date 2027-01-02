@@ -131,12 +131,6 @@ pub const pin_validator = struct {
     }
 };
 
-pub const sbrk = struct {
-    pub inline fn trap(incr: isize) ?*anyopaque {
-        return runtime.sbrk.trap(incr);
-    }
-};
-
 pub const time_interface = struct {
     pub const TimeInterface = runtime.time_interface.TimeInterface;
 

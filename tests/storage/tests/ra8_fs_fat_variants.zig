@@ -126,12 +126,12 @@ fn buildFat32Volume() !void {
     writeFat32EntryRaw(2, fat32_eoc);
 }
 
-fn listCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn listCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     const lc: *ListCtx = @ptrCast(@alignCast(ctx.?));
     lc.count += 1;
     lc.total_size += size;
-    const span = std.mem.sliceTo(name.?, 0);
+    const span = name;
     const n = @min(span.len, lc.last_name.len - 1);
     @memset(&lc.last_name, 0);
     @memcpy(lc.last_name[0..n], span[0..n]);
@@ -212,7 +212,7 @@ test "fw_fs FAT16: short-name packing boundaries" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&backend, &h));
 
-    for ([_][*:0]const u8{ "/ABCDEFGH.TXT", "NOEXT", "ABCDEFGHI.TXT", "A.TOOL" }) |nm| {
+    for ([_][]const u8{ "/ABCDEFGH.TXT", "NOEXT", "ABCDEFGHI.TXT", "A.TOOL" }) |nm| {
         var f: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, nm, c.ra8_fs_mode_write, &f));
         try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));

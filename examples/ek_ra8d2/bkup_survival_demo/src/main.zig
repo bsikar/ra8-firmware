@@ -36,11 +36,7 @@ comptime {
     }
 }
 
-const Ra8ResetRaw = extern struct {
-    rstsr0: u32 = 0,
-    rstsr1: u32 = 0,
-    rstsr2: u32 = 0,
-};
+const Ra8ResetRaw = hal.reset.Raw;
 
 comptime {
     if (@sizeOf(Ra8ResetRaw) != 12 or @offsetOf(Ra8ResetRaw, "rstsr1") != 4) @compileError("Ra8ResetRaw");
@@ -51,9 +47,9 @@ pub export var g_bkup_survived: u32 = 0;
 pub export var g_bkup_boot_count: u32 = 0;
 pub export var g_bkup_heartbeat: u32 = 0;
 
-const ra8_reset_get_raw = hal.direct.ra8_reset_get_raw;
-const ra8_reset_clear_cause = hal.direct.ra8_reset_clear_cause;
-const ra8_reset_software_reset = hal.direct.ra8_reset_software_reset;
+const ra8_reset_get_raw = hal.reset.getRaw;
+const ra8_reset_clear_cause = hal.reset.clearCause;
+const ra8_reset_software_reset = hal.reset.softwareReset;
 fn panicHalt() noreturn {
     while (true) {
         asm volatile ("wfi");
@@ -176,7 +172,7 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
 
-    if (hal.abi.ra8_reset_init() != core.err.ok) panicHalt();
+    if (hal.reset.init() != core.err.ok) panicHalt();
     var raw = Ra8ResetRaw{};
     if (ra8_reset_get_raw(&raw) != core.err.ok) panicHalt();
     if (ra8_reset_clear_cause(bkup_demo_rstsr_all_mask) != core.err.ok) panicHalt();

@@ -41,7 +41,7 @@ pub const Key = extern struct {
 };
 
 /// `fw_vmem_cfg`, field for field.
-pub const Cfg = extern struct {
+pub const Cfg = struct {
     frame_mem: ?[*]u8 = null,
     frame_bytes: u32 = 0,
     frame_count: u32 = 0,
@@ -56,7 +56,7 @@ pub const Cfg = extern struct {
 
 /// `fw_vmem`. Caller-allocated on the C side, so the engine state between
 /// `cfg` and `protected_cap` has to be exactly the width C gives it.
-pub const State = extern struct {
+pub const State = struct {
     cfg: Cfg = .{},
     kc: keycache.State = keycache.State{},
     protected_cap: u32 = 0,
@@ -185,8 +185,6 @@ pub fn Vmem(comptime KC: type) type {
 }
 
 comptime {
-    const ptr = @sizeOf(usize);
-    std.debug.assert(ptr == 8 or ptr == 4);
 
     // `fw_vmem_key` is a u32 then a u64, so the 8-byte member
     // forces the same 16-byte key on both widths. The engine compares keys
@@ -194,18 +192,6 @@ comptime {
     std.debug.assert(@offsetOf(Key, "reserved") == 4);
     std.debug.assert(@offsetOf(Key, "offset") == 8);
     std.debug.assert(@sizeOf(Key) == 16);
-
-    // Spelled out per pointer width rather than derived: a derivation would
-    // agree with a reordered header.
-    std.debug.assert(@offsetOf(Cfg, "frame_bytes") == ptr);
-    std.debug.assert(@offsetOf(Cfg, "meta") == if (ptr == 8) 16 else 12);
-    std.debug.assert(@offsetOf(Cfg, "loader") == if (ptr == 8) 48 else 28);
-    std.debug.assert(@sizeOf(Cfg) == if (ptr == 8) 72 else 40);
-
-    // The caller allocates `fw_vmem`, so the engine's width decides where
-    // `protected_cap` lands.
-    std.debug.assert(@offsetOf(State, "kc") == @sizeOf(Cfg));
-    std.debug.assert(@offsetOf(State, "protected_cap") == @sizeOf(Cfg) + @sizeOf(keycache.State));
 }
 
 test {

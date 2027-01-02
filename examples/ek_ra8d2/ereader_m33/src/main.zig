@@ -53,25 +53,14 @@ const Erm33Mailbox = extern struct {
     turn_done: u32,
 };
 
-const Ra8IpcConfig = extern struct {
-    channel: u8,
-    reset_fifo: bool,
-    clear_status: bool,
-    event_mask: u32,
-};
+const Ra8IpcConfig = hal.ipc.Config;
 
-const Ra8LpmConfig = extern struct {
-    io_port_keep: bool = false,
-    opa_bus_keep: bool = false,
-    sscr_fast_return: bool = false,
-    dcdc_softstart: u8 = 0,
-    sscr_low_power: u8 = 0,
-};
+const Ra8LpmConfig = hal.lpm.Config;
 
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
-const ra8_ipc_dispatch = hal.direct.ra8_ipc_dispatch;
+const ra8_ipc_dispatch = hal.ipc.dispatch;
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 
 const Ra8BoardBringupOut = board.bringup.Rates;
@@ -209,24 +198,24 @@ fn armIpcWake() bool {
         .clear_status = true,
         .event_mask = ra8_ipc_event_irq0,
     };
-    if (hal.abi.ra8_ipc_init(&cfg) != ok) return false;
-    if (hal.abi.ra8_ipc_attach_event_handler(ipc_wake_channel, ra8_ipc_irq_event_0, ipcWakeHandler, null) != ok) return false;
+    if (hal.ipc.initRaw(&cfg) != ok) return false;
+    if (hal.ipc.attachEventHandler(ipc_wake_channel, ra8_ipc_irq_event_0, ipcWakeHandler, null) != ok) return false;
     if (hal.isr.register(ra8_ipc_elc_event_irq0, ipc0ReceiveIsr, null, ra8_isr_prio_default, null) != ok) return false;
     hal.isr.enableGlobals();
     return true;
 }
 
 fn m85LpmConfigure() void {
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) return;
+    if (hal.lpm.prcrUnlock() != ok) return;
     const cfg = Ra8LpmConfig{ .opa_bus_keep = true };
-    _ = hal.abi.ra8_lpm_init(&cfg);
-    _ = hal.abi.ra8_lpm_prcr_relock();
+    _ = hal.lpm.initRaw(&cfg);
+    _ = hal.lpm.prcrRelock();
 }
 
 fn m85GateHoco(stop: bool) void {
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) return;
-    _ = hal.abi.ra8_lpm_set_clock_stop(ra8_lpm_clock_hoco, stop);
-    _ = hal.abi.ra8_lpm_prcr_relock();
+    if (hal.lpm.prcrUnlock() != ok) return;
+    _ = hal.lpm.setClockStop(ra8_lpm_clock_hoco, stop);
+    _ = hal.lpm.prcrRelock();
 }
 
 fn m85WaitTurn(mb: *const volatile Erm33Mailbox, turn: u32) bool {
@@ -308,12 +297,12 @@ pub fn main() void {
         core.log.emitInfo("M85".ptr, "IPC wake arm failed -- page-turn WFI falls back to bounded poll".ptr);
     }
     m85LpmConfigure();
-    if (hal.abi.ra8_sdramc_init() != ok) {
+    if (hal.sdramc.init() != ok) {
         core.log.emitInfo("M85".ptr, "sdramc_init FAILED -- halting".ptr);
         parkForever();
     }
     core.log.emitInfo("M85".ptr, "releasing Cortex-M33 secondary core ...".ptr);
-    const err: i32 = @intCast(hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)));
+    const err: i32 = @intCast(hal.dual_core.release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)));
     core.log.emitInfoVal("M85".ptr, "ra8_cpu1_release rc (0 = ok)".ptr, @bitCast(err));
     if (err != ok) {
         core.log.emitInfo("M85".ptr, "release FAILED -- halting".ptr);

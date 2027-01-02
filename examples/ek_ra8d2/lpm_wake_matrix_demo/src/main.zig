@@ -28,7 +28,7 @@ const ra8_lpm_wupen1_i3c0: u32 = 2048;
 const lpm_wupen_all_mask: u32 = 0xFFFFFFFF;
 const lpm_wake_baud: u32 = 115200;
 
-const ra8_lpm_get_exit_cause = hal.direct.ra8_lpm_get_exit_cause;
+const ra8_lpm_get_exit_cause = hal.lpm.getExitCause;
 const lpm_wake_boot_msg = "lpm_wake_matrix: boot\r\n";
 const lpm_wake_done_msg = "lpm_wake_matrix: done\r\n";
 

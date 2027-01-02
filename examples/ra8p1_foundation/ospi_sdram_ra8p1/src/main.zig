@@ -34,7 +34,7 @@ pub fn main() void {
     const sdram_ok = board.rev1.initSdram(&status) == core.err.ok;
 
     var xspi_st: u32 = 0;
-    const xspi_stat_ok = hal.abi.ra8_xspi_get_status(board.pins.Ospi.instance, &xspi_st) == core.err.ok;
+    const xspi_stat_ok = hal.ospi.getStatus(board.pins.Ospi.instance, &xspi_st) == core.err.ok;
     const budget_ok = board.workloads.validateBudget() == core.err.ok;
 
     var shram = board.shared_ram.SharedRam{};

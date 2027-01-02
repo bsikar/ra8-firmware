@@ -37,49 +37,49 @@ test "npu quant rejects bad args" {
 
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_npu_quantize_i8(null, &o8, test_q_count, q_scale, 0),
+        hal.npu.quantizeI8(null, &o8, test_q_count, q_scale, 0),
     );
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_npu_quantize_i8(&in, null, test_q_count, q_scale, 0),
+        hal.npu.quantizeI8(&in, null, test_q_count, q_scale, 0),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_npu_quantize_i8(@ptrCast(&in), @ptrCast(&o8), test_q_count, 0.0, 0),
+        hal.npu.quantizeI8(@ptrCast(&in), @ptrCast(&o8), test_q_count, 0.0, 0),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_npu_quantize_i8(@ptrCast(&in), @ptrCast(&o8), test_q_count, -1.0, 0),
+        hal.npu.quantizeI8(@ptrCast(&in), @ptrCast(&o8), test_q_count, -1.0, 0),
     );
 
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_npu_quantize_u8(null, &ou8, test_q_count, q_scale, 0),
+        hal.npu.quantizeU8(null, &ou8, test_q_count, q_scale, 0),
     );
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_npu_quantize_u8(&in, null, test_q_count, q_scale, 0),
+        hal.npu.quantizeU8(&in, null, test_q_count, q_scale, 0),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_npu_quantize_u8(@ptrCast(&in), @ptrCast(&ou8), test_q_count, -t_scale_negative, 0),
+        hal.npu.quantizeU8(@ptrCast(&in), @ptrCast(&ou8), test_q_count, -t_scale_negative, 0),
     );
 
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_npu_dequantize_i8(null, &in, test_q_count, q_scale, 0),
+        hal.npu.dequantizeI8(null, &in, test_q_count, q_scale, 0),
     );
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_npu_dequantize_i8(&o8, null, test_q_count, q_scale, 0),
+        hal.npu.dequantizeI8(&o8, null, test_q_count, q_scale, 0),
     );
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_npu_dequantize_u8(null, &in, test_q_count, q_scale, 0),
+        hal.npu.dequantizeU8(null, &in, test_q_count, q_scale, 0),
     );
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_npu_dequantize_u8(&ou8, null, test_q_count, q_scale, 0),
+        hal.npu.dequantizeU8(&ou8, null, test_q_count, q_scale, 0),
     );
 }
 
@@ -91,7 +91,7 @@ test "npu quant i8 affine round + zero-point" {
     }
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_npu_quantize_i8(&in, &out, test_q_count, q_scale, test_q_zp_i8),
+        hal.npu.quantizeI8(&in, &out, test_q_count, q_scale, test_q_zp_i8),
     );
     for (0..test_q_count) |i| {
         try std.testing.expectEqual(@as(i8, @intCast(@as(i32, @intCast(i)) + test_q_zp_i8)), out[i]);
@@ -99,7 +99,7 @@ test "npu quant i8 affine round + zero-point" {
 
     var hin = [2]f32{ t_input_half_tie, -t_input_half_tie };
     var hout: [2]i8 = @splat(0);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_quantize_i8(&hin, &hout, 2, q_scale, 0));
+    try std.testing.expectEqual(err.ok, hal.npu.quantizeI8(&hin, &hout, 2, q_scale, 0));
     try std.testing.expectEqual(@as(i8, 1), hout[0]);
     try std.testing.expectEqual(@as(i8, -1), hout[1]);
 }
@@ -114,7 +114,7 @@ test "npu quant saturates + clamps huge magnitudes" {
         -t_input_over_cap,
         t_input_over_cap,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_quantize_i8(&i8in, &o8, 4, q_scale, 0));
+    try std.testing.expectEqual(err.ok, hal.npu.quantizeI8(&i8in, &o8, 4, q_scale, 0));
     try std.testing.expectEqual(@as(i8, p.ra8_npu_quant_i8_min), o8[0]);
     try std.testing.expectEqual(@as(i8, p.ra8_npu_quant_i8_max), o8[1]);
     try std.testing.expectEqual(@as(i8, p.ra8_npu_quant_i8_min), o8[2]);
@@ -126,7 +126,7 @@ test "npu quant saturates + clamps huge magnitudes" {
         -t_input_over_cap,
         t_input_over_cap,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_quantize_u8(&u8in, &ou8, 4, q_scale, 0));
+    try std.testing.expectEqual(err.ok, hal.npu.quantizeU8(&u8in, &ou8, 4, q_scale, 0));
     try std.testing.expectEqual(@as(u8, p.ra8_npu_quant_u8_min), ou8[0]);
     try std.testing.expectEqual(@as(u8, p.ra8_npu_quant_u8_max), ou8[1]);
     try std.testing.expectEqual(@as(u8, p.ra8_npu_quant_u8_min), ou8[2]);
@@ -142,11 +142,11 @@ test "npu quant/dequant round trip is exact" {
     }
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_npu_quantize_u8(&in, &q, test_q_count, q_scale, test_q_zp_u8),
+        hal.npu.quantizeU8(&in, &q, test_q_count, q_scale, test_q_zp_u8),
     );
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_npu_dequantize_u8(&q, &back, test_q_count, q_scale, test_q_zp_u8),
+        hal.npu.dequantizeU8(&q, &back, test_q_count, q_scale, test_q_zp_u8),
     );
     for (0..test_q_count) |i| {
         try std.testing.expect(qClose(in[i], back[i]));
@@ -154,7 +154,7 @@ test "npu quant/dequant round trip is exact" {
 
     var iv = [2]i8{ t_input_positive, -4 };
     var fv: [2]f32 = @splat(0);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_dequantize_i8(&iv, &fv, 2, q_scale, test_q_zp_i8));
+    try std.testing.expectEqual(err.ok, hal.npu.dequantizeI8(&iv, &fv, 2, q_scale, test_q_zp_i8));
     try std.testing.expect(qClose(q_scale * @as(f32, @floatFromInt(10 - test_q_zp_i8)), fv[0]));
     try std.testing.expect(qClose(q_scale * @as(f32, @floatFromInt(-4 - test_q_zp_i8)), fv[1]));
 }
@@ -163,11 +163,11 @@ test "npu quant zero count is a no-op" {
     var in: f32 = 1.0;
     var o8: i8 = @intCast(t_out_seed);
     var ou8: u8 = t_out_seed;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_quantize_i8(@ptrCast(&in), @ptrCast(&o8), 0, q_scale, 0));
+    try std.testing.expectEqual(err.ok, hal.npu.quantizeI8(@ptrCast(&in), @ptrCast(&o8), 0, q_scale, 0));
     try std.testing.expectEqual(@as(i8, 42), o8);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_quantize_u8(@ptrCast(&in), @ptrCast(&ou8), 0, q_scale, 0));
+    try std.testing.expectEqual(err.ok, hal.npu.quantizeU8(@ptrCast(&in), @ptrCast(&ou8), 0, q_scale, 0));
     try std.testing.expectEqual(@as(u8, 42), ou8);
     var f: f32 = t_float_seed;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_dequantize_i8(@ptrCast(&o8), @ptrCast(&f), 0, q_scale, 0));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_npu_dequantize_u8(@ptrCast(&ou8), @ptrCast(&f), 0, q_scale, 0));
+    try std.testing.expectEqual(err.ok, hal.npu.dequantizeI8(@ptrCast(&o8), @ptrCast(&f), 0, q_scale, 0));
+    try std.testing.expectEqual(err.ok, hal.npu.dequantizeU8(@ptrCast(&ou8), @ptrCast(&f), 0, q_scale, 0));
 }

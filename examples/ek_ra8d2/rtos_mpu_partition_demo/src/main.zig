@@ -97,7 +97,7 @@ pub fn main() void {
     const cfg = BringupCfg{};
     var out = BringupOut{};
     if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) failHalt();
-    if (mpu.abi.ra8_mpu_configure(@ptrCast(@alignCast(&mpu_cfg))) != ok) failHalt();
+    if (mpu.configure(@ptrCast(@alignCast(&mpu_cfg))) != ok) failHalt();
     if (ra8_board_led_init(ra8_board_led1) != ok) failHalt();
 
     kernel.initInPlace();

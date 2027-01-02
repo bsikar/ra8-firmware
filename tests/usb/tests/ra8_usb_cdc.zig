@@ -34,16 +34,16 @@ const test_cdc_expected_baud: u32 = 115200;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_cdc_deinit();
+    _ = hal.mstp.init();
+    _ = hal.usb.cdc.deinit();
 }
 
 test "ra8_usb_cdc_init seeds 9600/8/N/1 line coding on FS" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_fs));
 
     var coding: defs.CdcLineCoding = .{};
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_get_line_coding(&coding));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcGetLineCoding(&coding));
     try std.testing.expectEqual(@as(u32, 9600), coding.dte_rate);
     try std.testing.expectEqual(@as(u8, 8), coding.data_bits);
     try std.testing.expectEqual(@as(u8, 0), coding.char_format);
@@ -54,13 +54,13 @@ test "ra8_usb_cdc_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_cdc_init(@as(u8, 9)),
+        hal.usb.cdc.init(@as(u8, 9)),
     );
 }
 
 test "ra8_usb_cdc_init on HS configures 512-byte bulk pipes" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_hs));
     const reg = soc.usb.ra8_usb_hs();
     try std.testing.expectEqual(@as(u16, 0), reg.*.PIPESEL);
     try std.testing.expectEqual(@as(u16, defs.cdc_intr_max_packet), reg.*.PIPEMAXP);
@@ -68,14 +68,14 @@ test "ra8_usb_cdc_init on HS configures 512-byte bulk pipes" {
 
 test "ra8_usb_cdc_attach toggles DPRPU" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_fs));
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_attach(true));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.attach(true));
     const reg = soc.usb.ra8_usb_fs();
     const dpbit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_syscfg_bit_dprpu);
     try std.testing.expect((reg.*.SYSCFG & dpbit) != 0);
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_attach(false));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.attach(false));
     try std.testing.expectEqual(@as(u16, 0), reg.*.SYSCFG & dpbit);
 }
 
@@ -85,24 +85,24 @@ test "CDC API rejects calls before init" {
     var buf: [8]u8 = @splat(0);
     var len: u16 = 8;
 
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_cdc_attach(true));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_cdc_send(&buf, 1));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_cdc_recv(&buf, &len));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_cdc_deinit());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.cdc.attach(true));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.cdcSendRaw(&buf, 1));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.cdcRecvRaw(&buf, &len));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.cdc.deinit());
 
     var coding: defs.CdcLineCoding = .{};
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_cdc_get_line_coding(&coding));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.cdcGetLineCoding(&coding));
     var dtr: bool = false;
     var rts: bool = false;
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_cdc_get_line_state(&dtr, &rts));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.cdcGetLineStateRaw(&dtr, &rts));
 
     var setup: hal.usb.Setup = .{};
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_cdc_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.cdcHandleSetup(&setup));
 }
 
 test "ra8_usb_cdc_handle_setup updates DTR/RTS" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_fs));
 
     var setup: hal.usb.Setup = .{
         .bm_request_type = t_bmreq_class_out,
@@ -111,24 +111,24 @@ test "ra8_usb_cdc_handle_setup updates DTR/RTS" {
         .w_index = 0,
         .w_length = 0,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcHandleSetup(&setup));
 
     var dtr: bool = false;
     var rts: bool = false;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_get_line_state(&dtr, &rts));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcGetLineStateRaw(&dtr, &rts));
     try std.testing.expect(dtr);
     try std.testing.expect(rts);
 
     setup.w_value = @intCast(defs.cdc_line_state_dtr);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_handle_setup(&setup));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_get_line_state(&dtr, &rts));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcHandleSetup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcGetLineStateRaw(&dtr, &rts));
     try std.testing.expect(dtr);
     try std.testing.expect(!rts);
 }
 
 test "ra8_usb_cdc_handle_setup ACKs GET_LINE_CODING" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_fs));
 
     const setup: hal.usb.Setup = .{
         .bm_request_type = t_bmreq_class_in,
@@ -137,7 +137,7 @@ test "ra8_usb_cdc_handle_setup ACKs GET_LINE_CODING" {
         .w_index = 0,
         .w_length = t_wlen_line_coding,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcHandleSetup(&setup));
     const reg = soc.usb.ra8_usb_fs();
     try std.testing.expectEqual(@as(u16, soc.usb.ra8_pid_buf), reg.*.DCPCTR & soc.usb.ra8_pid_mask);
     try std.testing.expect((reg.*.DCPCTR & (@as(u16, 1) << @intCast(soc.usb.ra8_dcpctr_bit_ccpl))) != 0);
@@ -145,7 +145,7 @@ test "ra8_usb_cdc_handle_setup ACKs GET_LINE_CODING" {
 
 test "ra8_usb_cdc_handle_setup rejects non-class SETUPs" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_fs));
 
     const setup: hal.usb.Setup = .{
         .bm_request_type = t_bmreq_std_in,
@@ -154,32 +154,32 @@ test "ra8_usb_cdc_handle_setup rejects non-class SETUPs" {
         .w_index = 0,
         .w_length = t_wlen_dev_desc,
     };
-    try std.testing.expectEqual(fw_err.not_supported, hal.abi.ra8_usb_cdc_handle_setup(&setup));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_cdc_handle_setup(null));
+    try std.testing.expectEqual(fw_err.not_supported, hal.usb.cdcHandleSetup(&setup));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.cdcHandleSetup(null));
 }
 
 test "ra8_usb_cdc_{send,recv} validate args" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_fs));
 
     var buf: [8]u8 = @splat(0);
     var len: u16 = 8;
 
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_cdc_send(null, 4));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_cdc_recv(null, &len));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_cdc_recv(&buf, null));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.cdcSendRaw(null, 4));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.cdcRecvRaw(null, &len));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.cdcRecvRaw(&buf, null));
     var zero: u16 = 0;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_cdc_recv(&buf, &zero));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.cdcRecvRaw(&buf, &zero));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_cdc_get_line_coding(null));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_cdc_get_line_state(null, null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.cdcGetLineCoding(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.cdcGetLineStateRaw(null, null));
     var dtr: bool = false;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_cdc_get_line_state(&dtr, null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.cdcGetLineStateRaw(&dtr, null));
 }
 
 test "cdc MC/DC: line-coding null and short payload gate" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_fs));
 
     const coding_payload = [test_cdc_coding_len]u8{
         test_cdc_baud_b0,
@@ -193,15 +193,15 @@ test "cdc MC/DC: line-coding null and short payload gate" {
     var coding: defs.CdcLineCoding = .{};
 
     hal.usb.ra8_usb_cdc_test_apply_line_coding(null, test_cdc_coding_len);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_get_line_coding(&coding));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcGetLineCoding(&coding));
     try std.testing.expectEqual(@as(u32, 9600), coding.dte_rate);
 
     hal.usb.ra8_usb_cdc_test_apply_line_coding(&coding_payload, test_cdc_coding_len - 1);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_get_line_coding(&coding));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcGetLineCoding(&coding));
     try std.testing.expectEqual(@as(u32, 9600), coding.dte_rate);
 
     hal.usb.ra8_usb_cdc_test_apply_line_coding(&coding_payload, test_cdc_coding_len);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_get_line_coding(&coding));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcGetLineCoding(&coding));
     try std.testing.expectEqual(test_cdc_expected_baud, coding.dte_rate);
     try std.testing.expectEqual(test_cdc_char_format, coding.char_format);
     try std.testing.expectEqual(test_cdc_parity_type, coding.parity_type);
@@ -210,23 +210,23 @@ test "cdc MC/DC: line-coding null and short payload gate" {
 
 test "cdc MC/DC: init / send / handle_setup compound decisions" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_fs));
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_hs));
     prep();
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_cdc_init(@as(u8, test_cdc_speed_bad)),
+        hal.usb.cdc.init(@as(u8, test_cdc_speed_bad)),
     );
 
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdc.init(hal.usb.speed_fs));
 
     var buf: [8]u8 = @splat(0);
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_cdc_send(null, 4));
-    const b_v1 = hal.abi.ra8_usb_cdc_send(null, 0);
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.cdcSendRaw(null, 4));
+    const b_v1 = hal.usb.cdcSendRaw(null, 0);
     try std.testing.expect(b_v1 != fw_err.invalid_arg);
-    const b_v2 = hal.abi.ra8_usb_cdc_send(&buf, 4);
+    const b_v2 = hal.usb.cdcSendRaw(&buf, 4);
     try std.testing.expect(b_v2 != fw_err.invalid_arg);
 
     var setup: hal.usb.Setup = .{
@@ -236,10 +236,10 @@ test "cdc MC/DC: init / send / handle_setup compound decisions" {
         .w_index = 0,
         .w_length = 0,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcHandleSetup(&setup));
     setup.bm_request_type = test_cdc_iface_class_in;
     setup.b_request = @intCast(defs.cdc_req_get_line_coding);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_cdc_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.cdcHandleSetup(&setup));
     setup.bm_request_type = test_cdc_bm_bogus;
-    try std.testing.expectEqual(fw_err.not_supported, hal.abi.ra8_usb_cdc_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.not_supported, hal.usb.cdcHandleSetup(&setup));
 }

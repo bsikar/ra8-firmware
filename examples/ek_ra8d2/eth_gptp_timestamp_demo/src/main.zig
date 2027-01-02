@@ -137,12 +137,12 @@ fn setupOrHalt() void {
     };
     var out = BringupOut{};
     if (board.bringup.run(&cfg, &out) != ra8_ok) panicHalt();
-    if (hal.abi.ra8_cgc_eswclk_init() != ra8_ok) panicHalt();
+    if (hal.cgc.eswclkInit() != ra8_ok) panicHalt();
 }
 
 fn armGptp() u16 {
     var eswclk_hz: u32 = 0;
-    const hz_err = hal.abi.ra8_cgc_eswclk_hz(&eswclk_hz);
+    const hz_err = hal.cgc.eswclkHz(&eswclk_hz);
     if (hz_err != ra8_ok) return hz_err;
     const cfg = EthGptpCfg{ .clk_hz = eswclk_hz };
     const init_err = hal.eth.gptp.ra8_eth_gptp_init(&cfg);

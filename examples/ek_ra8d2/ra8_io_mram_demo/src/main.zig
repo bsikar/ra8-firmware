@@ -55,29 +55,13 @@ const BringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-const FlashCfg = extern struct {
-    mrcfreq_mhz: u16 = 0,
-    mrefreq_mhz: u8 = 0,
-    prefetch_en: bool = false,
-    ecc_encoder_enable: bool = false,
-    ecc_decoder_enable: bool = false,
-};
+const FlashCfg = hal.flash.Cfg;
 
-const IoBlockdev = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoBlockdev = io.Blockdev;
 
-const IoBlockdevMramState = extern struct {
-    base: usize = 0,
-    block_count: u32 = 0,
-    read_only: bool = false,
-};
+const IoBlockdevMramState = io.BlockdevMramState;
 
-const IoStream = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoStream = io.Stream;
 
 extern const g_ra8_ls_etext: u8;
 extern const g_ra8_ls_sdata: u8;
@@ -86,22 +70,22 @@ extern const g_ra8_ls_sidata: u8;
 
 const ra8_log_init = core.log.init;
 const ra8_board_uart_console_flush = board.console.flush;
-const ra8_flash_init = hal.abi.ra8_flash_init;
-const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
+const ra8_flash_init = hal.flash.init;
+const ra8_flash_set_window = hal.flash.setWindow;
 
 var bd_state: IoBlockdev = .{};
 var mstate: IoBlockdevMramState = .{};
 var uart: IoStream = .{};
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(&uart)), msg.ptr);
+    _ = io.stream.puts(&uart, msg);
 }
 
 fn demoSetupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = demo_uart_baud };
     var bringup_out = BringupOut{};
     if ((board.bringup.run(@ptrCast(@alignCast(&bringup_cfg)), @ptrCast(@alignCast(&bringup_out))) != ok) or
-        (board.console_stream.open(@ptrCast(@alignCast(&uart))) != ok))
+        (board.console_stream.open(&uart) != ok))
     {
         while (true) {}
     }
@@ -132,7 +116,7 @@ fn demoOpen() u16 {
     if (err != ok) return err;
     err = ra8_flash_set_window(demo_mram_base, demo_mram_base + demo_mram_window_bytes);
     if (err != ok) return err;
-    return io.abi.ra8_io_blockdev_mram_init(@ptrCast(@alignCast(&bd_state)), &mstate, demo_mram_base, demo_disk_blocks, false);
+    return io.blockdev_mram.init(&bd_state, &mstate, demo_mram_base, demo_disk_blocks, false);
 }
 
 fn bytesEqual(a: []const u8, b: []const u8) bool {
@@ -144,10 +128,10 @@ fn bytesEqual(a: []const u8, b: []const u8) bool {
 }
 
 fn demoPass(seed_mul: u32, seed_add: u32) u16 {
-    var err = io.abi.ra8_io_blockdev_erase(@ptrCast(@alignCast(&bd_state)), demo_test_lba, demo_block_count);
+    var err = io.blockdev.erase(&bd_state, demo_test_lba, demo_block_count);
     if (err != ok) return err;
     var got: [demo_payload]u8 = @splat(0);
-    err = io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(&bd_state)), demo_test_lba, demo_block_count, &got);
+    err = io.blockdev.read(&bd_state, demo_test_lba, demo_block_count, &got);
     if (err != ok) return err;
     for (got) |b| {
         if (b != ra8_io_erase_value_ones) return checksum_mismatch;
@@ -156,9 +140,9 @@ fn demoPass(seed_mul: u32, seed_add: u32) u16 {
     for (0..demo_payload) |i| {
         data[i] = @truncate((@as(u32, @intCast(i)) *% seed_mul) +% seed_add);
     }
-    err = io.abi.ra8_io_blockdev_write(@ptrCast(@alignCast(&bd_state)), demo_test_lba, demo_block_count, &data);
+    err = io.blockdev.write(&bd_state, demo_test_lba, demo_block_count, &data);
     if (err != ok) return err;
-    err = io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(&bd_state)), demo_test_lba, demo_block_count, &got);
+    err = io.blockdev.read(&bd_state, demo_test_lba, demo_block_count, &got);
     if (err != ok) return err;
     if (!bytesEqual(&got, &data)) return checksum_mismatch;
     return ok;
@@ -173,7 +157,7 @@ fn demoRoundtrip() u16 {
 pub fn main() void {
     ra8_log_init();
     demoSetupOrHalt();
-    _ = io.abi.ra8_io_log_attach(@ptrCast(@alignCast(&uart)));
+    _ = io.log.attach(&uart);
     demoPrint("ra8_io_mram_demo: boot\r\n");
 
     var e = demoOpen();

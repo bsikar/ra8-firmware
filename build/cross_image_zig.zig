@@ -190,9 +190,6 @@ pub fn addFirmwareImports(
         if (module.import_table.contains(binding.import_name)) continue;
         module.addImport(binding.import_name, workspace.dependency(b, binding.pkg_name, dep_args).module(binding.module_name));
     }
-    if (target.result.os.tag != .freestanding) {
-        addImportIfMissing(module, "ra8_posix", workspace.dependency(b, "ra8_posix", dep_args).module("ra8_posix"));
-    }
     if (resolveBoardModule(b, board_dir, target, optimize)) |board| {
         addImportIfMissing(module, "ra8_board", board.module);
         addImportIfMissing(module, board.concrete_name, board.module);
@@ -313,7 +310,7 @@ pub fn zigEntryWithBoot(
         \\const ra8_hal = @import("ra8_hal");
         \\const freestanding = @import("freestanding");
         \\const Startup = vector_table.BindStartupWith(app_main, system_init.systemInit, .{
-        \\    .isr_dispatch = ra8_hal.abi.ra8_isr_dispatch,
+        \\    .isr_dispatch = ra8_hal.isr.dispatch,
         \\});
         \\export fn ra8_systick_default() callconv(.c) void {
         \\    fw_core.time.systickHandler();

@@ -30,24 +30,6 @@ pub fn build(b: *std.Build) void {
     _ = b.addModule("watchdog_supervisor", .{ .root_source_file = b.path("src/internal/watchdog_supervisor.zig") });
     _ = b.addModule("app_runtime", .{ .root_source_file = b.path("src/internal/app_runtime.zig") });
 
-    const library_module = b.createModule(.{
-        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_app.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-
-    const library = b.addLibrary(.{
-        .name = "fw_app",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(library);
-
     // Pack a module binary into a signed `.fwapp` (RA8FW-474). The tool
     // runs on the build machine whatever this library is built for.
     const pack_tool = b.addExecutable(.{

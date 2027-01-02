@@ -7,13 +7,7 @@
 //! setup methods, so tests use a recording fake. USB 2.0 Ch 9 and Ch 11.
 
 /// Mirror of ra8_usb_setup_t.
-pub const Setup = extern struct {
-    bm_request_type: u8,
-    b_request: u8,
-    w_value: u16,
-    w_index: u16,
-    w_length: u16,
-};
+pub const Setup = @import("usb_core.zig").SetupPacket;
 
 /// Mirror of ra8_usb_hhub_device_t.
 pub const Device = extern struct {

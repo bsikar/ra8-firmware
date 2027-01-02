@@ -333,7 +333,7 @@ fn flushFull() void {
 
 fn swPressed(pin: u16) bool {
     var level: u8 = 1;
-    const pins = hal.abi.ra8_pin_interface_default();
+    const pins = hal.gpio.pinInterfaceDefault();
     const rd = pins.read.?;
     if (rd(pins.ctx, pin, &level) != core.err.ok) return false;
     return level == ra8_level_low;

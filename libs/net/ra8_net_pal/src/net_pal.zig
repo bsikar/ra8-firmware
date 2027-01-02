@@ -62,13 +62,13 @@ pub fn resetHooks() void {
 fn callEthInit() u16 {
     if (active_hooks.eth_init) |f| return f();
     if (comptime hooks_only) return ok;
-    return ra8_hal.abi.ra8_eth_init();
+    return ra8_hal.ether.init();
 }
 
 fn callEthDeinit() u16 {
     if (active_hooks.eth_deinit) |f| return f();
     if (comptime hooks_only) return ok;
-    return ra8_hal.abi.ra8_eth_deinit();
+    return ra8_hal.ether.deinit();
 }
 
 fn callEthAttachHandler(handler: EthHandler, ctx: ?*anyopaque) void {
@@ -77,13 +77,13 @@ fn callEthAttachHandler(handler: EthHandler, ctx: ?*anyopaque) void {
         return;
     }
     if (comptime hooks_only) return;
-    ra8_hal.abi.ra8_eth_attach_handler(handler, ctx);
+    ra8_hal.ether.attachHandler(handler, ctx);
 }
 
 fn callEthLinkStatus(out_link: *EthLink) u16 {
     if (active_hooks.eth_link_status) |f| return f(out_link);
     if (comptime hooks_only) return ok;
-    return ra8_hal.abi.ra8_eth_link_status(out_link);
+    return ra8_hal.ether.linkStatus(out_link);
 }
 
 fn logError(log_tag: [:0]const u8, message: [:0]const u8) void {

@@ -17,13 +17,13 @@ const kint_demo_irq_channel: u8 = 13;
 
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
-const IcuIrqCfg = extern struct { sense: u8 = 0, filter_div: u8 = 0, filter_en: bool = false };
+const IcuIrqCfg = hal.icu.Cfg;
 
 comptime {
     if (@sizeOf(IcuIrqCfg) != 3) @compileError("IcuIrqCfg size mismatch");
 }
 
-const ra8_icu_init = hal.direct.ra8_icu_init;
+const ra8_icu_init = hal.icu.init;
 const log_msg = "kint: SW1 press\r\n";
 const boot_msg = "kint_demo: boot\r\n";
 
@@ -45,7 +45,7 @@ fn armSwitchIrq() u16 {
     const err = board.switches.init(ra8_board_sw1);
     if (err != ok) return err;
     const cfg = IcuIrqCfg{ .sense = ra8_icu_irqmd_falling, .filter_div = ra8_icu_fclksel_pclkb_64, .filter_en = true };
-    return hal.abi.ra8_icu_configure_irq_pin(kint_demo_irq_channel, &cfg);
+    return hal.icu.configureIrqPin(kint_demo_irq_channel, &cfg);
 }
 
 pub fn main() void {

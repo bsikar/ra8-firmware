@@ -68,29 +68,29 @@ const dir_down: u8 = 1;
 
 /// ra8_pdg_config_t.
 pub const Config = extern struct {
-    frange: u8,
-    channel_mask: u8,
-    auto_tune: u8,
-    gptclk_hz: u32,
+    frange: u8 = 0,
+    channel_mask: u8 = 0,
+    auto_tune: u8 = 0,
+    gptclk_hz: u32 = 0,
 };
 
 /// ra8_pdg_status_full_t.
 pub const StatusFull = extern struct {
-    dll_enabled: u8,
-    in_reset: u8,
-    frange: u8,
-    per_channel_bypass_off: [channel_count]u8,
-    per_channel_powered: [channel_count]u8,
-    raw_gtdlycr: u16,
-    raw_gtdlycr2: u16,
+    dll_enabled: u8 = 0,
+    in_reset: u8 = 0,
+    frange: u8 = 0,
+    per_channel_bypass_off: [channel_count]u8 = @splat(0),
+    per_channel_powered: [channel_count]u8 = @splat(0),
+    raw_gtdlycr: u16 = 0,
+    raw_gtdlycr2: u16 = 0,
 };
 
 /// ra8_pdg_delay_entry_t.
 pub const DelayEntry = extern struct {
-    channel: u8,
-    pin: u8,
-    edge: u8,
-    code: u8,
+    channel: u8 = 0,
+    pin: u8 = 0,
+    edge: u8 = 0,
+    code: u8 = 0,
 };
 
 comptime {

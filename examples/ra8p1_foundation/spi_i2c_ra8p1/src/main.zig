@@ -13,13 +13,7 @@ const i2c_baud_hz: u32 = 100_000;
 const pattern_len: u8 = 16;
 const pattern_base: u8 = 0xA0;
 
-const SpiCfg = extern struct {
-    baud_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-    mode: u8 = 0,
-    lsb_first: bool = false,
-    loopback: bool = false,
-};
+const SpiCfg = hal.spi.Cfg;
 
 pub export var g_spi_i2c_ra8p1_pass: u32 = 0;
 
@@ -34,7 +28,7 @@ fn verifySpiLoopback() bool {
     while (i < pattern_len) : (i += 1) {
         const tx = pattern_base +% i;
         var rx: u8 = 0;
-        if (hal.abi.ra8_spi_xfer8(board.pins.Spi.channel, tx, &rx) != core.err.ok) return false;
+        if (hal.spi.xfer8(board.pins.Spi.channel, tx, &rx) != core.err.ok) return false;
         if (rx != tx) return false;
     }
     return true;
@@ -59,7 +53,7 @@ pub fn main() void {
         .lsb_first = false,
         .loopback = true,
     };
-    const spi_init_ok = hal.abi.ra8_spi_init(board.pins.Spi.channel, &spi_cfg) == core.err.ok;
+    const spi_init_ok = hal.spi.init(board.pins.Spi.channel, &spi_cfg) == core.err.ok;
     const spi_ok = spi_init_ok and verifySpiLoopback();
 
     var pclkb_hz: u32 = board.clock.StandardRates.pclkb_hz;
@@ -68,7 +62,7 @@ pub fn main() void {
         .bus_hz = i2c_baud_hz,
         .pclkb_hz = if (pclkb_hz != 0) pclkb_hz else board.clock.StandardRates.pclkb_hz,
     };
-    const i2c_ok = hal.abi.ra8_i2c_init(board.pins.I2c.channel, &i2c_cfg) == core.err.ok;
+    const i2c_ok = hal.i2c.init(board.pins.I2c.channel, &i2c_cfg) == core.err.ok;
 
     hal.isr.enableGlobals();
     if (spi_ok and i2c_ok) {

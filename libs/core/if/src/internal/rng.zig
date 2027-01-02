@@ -16,13 +16,13 @@ const core = @import("root.zig");
 const Err = core.Err;
 
 /// The two ops a chip binding fills.
-pub const Iface = extern struct {
+pub const Iface = struct {
     fill: ?*const fn (?*anyopaque, ?[*]u8, usize) Err,
     ready: ?*const fn (?*anyopaque, ?*bool) Err,
 };
 
 /// The caller-owned binding handle.
-pub const Rng = extern struct {
+pub const Rng = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     bound: bool = false,

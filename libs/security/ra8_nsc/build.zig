@@ -67,23 +67,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const nsc_module = b.createModule(.{
-        .imports = nsc_imports,
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = if (target.result.os.tag == .freestanding) null else true,
-        .unwind_tables = if (target.result.os.tag == .freestanding) .none else null,
-    });
-    nsc_module.addOptions("nsc_options", nsc_opts);
-
-    const nsc_library = b.addLibrary(.{
-        .name = "ra8_nsc",
-        .linkage = .static,
-        .root_module = nsc_module,
-    });
-    nsc_library.bundle_compiler_rt = target.result.os.tag != .freestanding;
-    b.installArtifact(nsc_library);
+    _ = nsc_imports;
 
     const appimg_key_opts = b.addOptions();
     appimg_key_opts.addOption(bool, "production_build", production_build);
@@ -97,38 +81,6 @@ pub fn build(b: *std.Build) void {
     _ = b.addModule("ra8_nsc_appimg_verify_facade", .{
         .root_source_file = b.path("src/ra8_nsc_appimg_verify_facade.zig"),
     });
-
-    const library_module = b.createModule(.{
-        .imports = &.{.{ .name = "ed25519_backend", .module = ed25519_backend_mod }},
-        .root_source_file = b.path("src/ra8_nsc_appimg_verify.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-
-    const library = b.addLibrary(.{
-        .name = "ra8_nsc_appimg",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(library);
-
-    const pubkey_module = b.createModule(.{
-        .root_source_file = b.path("src/ra8_nsc_appimg_pubkey.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    pubkey_module.addOptions("appimg_key_options", appimg_key_opts);
-
-    const pubkey_library = b.addLibrary(.{
-        .name = "ra8_nsc_appimg_pubkey",
-        .linkage = .static,
-        .root_module = pubkey_module,
-    });
-    pubkey_library.bundle_compiler_rt = pubkey_library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(pubkey_library);
 
     const verify_subject = b.createModule(.{
         .imports = &.{.{ .name = "ed25519_backend", .module = ed25519_backend_mod }},

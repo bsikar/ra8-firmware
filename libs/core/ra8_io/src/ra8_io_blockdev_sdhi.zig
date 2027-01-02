@@ -27,14 +27,6 @@ pub const Caps = bd_if.Caps;
 pub const Iface = bd_if.Iface;
 pub const Device = bd_if.Device;
 
-comptime {
-    if (@sizeOf(Caps) != 20) @compileError("ra8_io_blockdev_caps_t is 20 bytes");
-    if (@offsetOf(Caps, "logical_block_bytes") != 12) @compileError("caps layout drifted");
-    if (@offsetOf(Caps, "read_only") != 16) @compileError("caps layout drifted");
-    if (@sizeOf(Iface) != 5 * @sizeOf(usize)) @compileError("iface is five pointers");
-    if (@sizeOf(Device) != 2 * @sizeOf(usize)) @compileError("blockdev is two pointers");
-}
-
 fn ra8_sdcard_read_blocks(lba: u32, buf: [*]u8, count: u32) u16 {
     return io_hooks.sdhi.read_blocks(lba, buf, count);
 }
@@ -146,7 +138,7 @@ const unit_tests = struct {
         return io_status;
     }
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
@@ -261,3 +253,5 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const init = ra8_io_blockdev_sdhi_init;

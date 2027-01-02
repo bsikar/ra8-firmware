@@ -207,15 +207,15 @@ pub fn name_case_kind(leaf: [*]const u16, n: u32, out_ntres: *u8) c.FsNameKind {
 /// into out11[0..7], advancing the cursor to the `.` or terminator on success.
 /// Returns 0 on overflow or an empty base. The caller pre-pads out11 with
 /// spaces.
-pub fn pack_base(path_io: *[*:0]const u8, out11: [*]u8) u8 {
+pub fn pack_base(path_io: *[]const u8, out11: [*]u8) u8 {
     var path = path_io.*;
     var base_len: u8 = 0;
-    while (path[0] != 0 and path[0] != '.') {
+    while (path.len > 0 and path[0] != 0 and path[0] != '.') {
         if (base_len >= c.filename_base_len) return 0;
-        if (path[0] > 0x7F) return 0; // lfn_del: a packed 8.3 name here is ASCII; a UTF-8 byte is not one
+        if (path[0] > 0x7F) return 0;
         out11[base_len] = to_upper(path[0]);
         base_len += 1;
-        path += 1;
+        path = path[1..];
     }
     if (base_len == 0) return 0;
     path_io.* = path;
@@ -225,16 +225,16 @@ pub fn pack_base(path_io: *[*:0]const u8, out11: [*]u8) u8 {
 /// Pack the extension portion of a path into out11[8..10]. If the cursor is
 /// not at a `.`, returns success with no writes. Returns 0 on overflow or a
 /// byte above the ASCII cut. The caller pre-pads out11 with spaces.
-pub fn pack_ext(path: [*:0]const u8, out11: [*]u8) u8 {
-    if (path[0] != '.') return 1;
-    var p = path + 1;
+pub fn pack_ext(path: []const u8, out11: [*]u8) u8 {
+    if (path.len == 0 or path[0] != '.') return 1;
+    var p = path[1..];
     var ext_len: u32 = 0;
-    while (p[0] != 0) {
+    while (p.len > 0 and p[0] != 0) {
         if (ext_len >= c.filename_ext_len) return 0;
-        if (p[0] > 0x7F) return 0; // as in the base: an 8.3 field never holds a UTF-8 byte
+        if (p[0] > 0x7F) return 0;
         out11[@as(u32, c.filename_base_len) + ext_len] = to_upper(p[0]);
         ext_len += 1;
-        p += 1;
+        p = p[1..];
     }
     return 1;
 }
@@ -246,10 +246,10 @@ pub fn pack_ext(path: [*:0]const u8, out11: [*]u8) u8 {
 /// above DEL, so no input can produce a packed 0xE5 first byte. The escape
 /// still matters on the way out, where sfn83_to_str restores it for a
 /// volume some Shift-JIS system wrote.
-pub fn path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
+pub fn path_to_83(path: ?[]const u8, out11: ?[*]u8) u8 {
     var p = path orelse return 0;
     const o11 = out11 orelse return 0;
-    while (p[0] == '/') p += 1;
+    while (p.len > 0 and p[0] == '/') p = p[1..];
     var i: u32 = 0;
     while (i < c.max_8_3_name) : (i += 1) o11[i] = ' ';
     if (pack_base(&p, o11) == 0) return 0;
@@ -265,7 +265,7 @@ const utf_abi = @import("ra8_fs_utf.zig");
 /// name when the units do not pack to 8.3, and otherwise the case shape of
 /// the two halves through the NTRes byte. out_nunits is the unit count every
 /// on-disk structure counts in, never a byte count.
-pub fn name_classify(leaf: ?[*:0]const u8, out_units: ?[*]u16, out_nunits: ?*u32, out83: ?[*]u8, out_ntres: ?*u8) c.FsNameKind {
+pub fn name_classify(leaf: ?[]const u8, out_units: ?[*]u16, out_nunits: ?*u32, out83: ?[*]u8, out_ntres: ?*u8) c.FsNameKind {
     const l = leaf orelse return c.name_kind_invalid;
     const ou = out_units orelse return c.name_kind_invalid;
     const on = out_nunits orelse return c.name_kind_invalid;
@@ -517,7 +517,7 @@ const unit_tests = struct {
 
     test "reset clears units, checksum and have" {
         var s: lfn.LfnState = undefined;
-        @memset(std.mem.asBytes(&s), 0x5A);
+        s = .{ .have = 5, .checksum = 0x5A, .units = @splat(0x5A5A) };
         lfn.lfn_reset(&s);
         try std.testing.expectEqual(@as(u8, 0), s.have);
         try std.testing.expectEqual(@as(u8, 0), s.checksum);

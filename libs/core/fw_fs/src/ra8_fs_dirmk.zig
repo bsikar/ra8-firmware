@@ -97,9 +97,9 @@ fn dir_cluster_init(m: *const Mount, new_cluster: u32, parent_cluster: u32) u16 
 /// Create one FAT directory: resolve the parent, refuse an existing name,
 /// reserve a slot, allocate and initialise the directory cluster, then write
 /// the parent's entry. Any post-allocation failure frees the new cluster.
-fn fat_mkdir(m: *const Mount, path: [*:0]const u8) u16 {
+fn fat_mkdir(m: *const Mount, path: []const u8) u16 {
     var parent: c.DirLoc = .{};
-    var leaf: [*:0]const u8 = undefined;
+    var leaf: []const u8 = undefined;
     const rerr: u16 = fs_resolve.resolve_parent(m, path, &parent, &leaf);
     if (rerr != ok) {
         return rerr;
@@ -145,7 +145,7 @@ fn fat_mkdir(m: *const Mount, path: [*:0]const u8) u16 {
 }
 
 /// Create a directory: the guarded body of `ra8_fs_mkdir()`.
-fn mkdir_locked(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+fn mkdir_locked(handle: ?*const Mount, path: ?[]const u8) u16 {
     const m = handle orelse return c.ra8_err_null_ptr;
     const p = path orelse return c.ra8_err_null_ptr;
     if (m.in_use == 0) {
@@ -219,13 +219,13 @@ fn dir_is_empty(m: *const Mount, cluster: u32, out_empty: *u8) u16 {
 
 /// Resolve a path to a removable subdirectory's entry and first cluster:
 /// refuse the volume root, require ATTR_DIRECTORY and a real first cluster.
-fn rmdir_locate(m: *const Mount, path: [*:0]const u8, out: *c.DirTarget, out_cluster: *u32) u16 {
-    var leaf: [*:0]const u8 = undefined;
+fn rmdir_locate(m: *const Mount, path: []const u8, out: *c.DirTarget, out_cluster: *u32) u16 {
+    var leaf: []const u8 = undefined;
     const rerr: u16 = fs_resolve.resolve_parent(m, path, &out.parent, &leaf);
     if (rerr != ok) {
         return rerr;
     }
-    if (leaf[0] == 0) {
+    if (leaf.len == 0) {
         return c.ra8_err_invalid_arg; // "/" or a trailing slash: the root itself
     }
     const err: u16 = fs_lfn_find.dir_lookup_any(m, &out.parent, leaf, &out.lba, &out.off, &out.entry);
@@ -246,7 +246,7 @@ fn rmdir_locate(m: *const Mount, path: [*:0]const u8, out: *c.DirTarget, out_clu
 /// own "." and ".." links, free its cluster chain, then 0xE5-mark its entry
 /// in the parent. The emptiness proof runs before anything is freed, so a
 /// refused removal changes nothing on disk.
-fn fat_rmdir(m: *const Mount, path: [*:0]const u8) u16 {
+fn fat_rmdir(m: *const Mount, path: []const u8) u16 {
     var t: c.DirTarget = .{};
     var cluster: u32 = 0;
     var err: u16 = rmdir_locate(m, path, &t, &cluster);
@@ -272,7 +272,7 @@ fn fat_rmdir(m: *const Mount, path: [*:0]const u8) u16 {
 }
 
 /// Remove an empty directory: the guarded body of `ra8_fs_rmdir()`.
-fn rmdir_locked(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+fn rmdir_locked(handle: ?*const Mount, path: ?[]const u8) u16 {
     const m = handle orelse return c.ra8_err_null_ptr;
     const p = path orelse return c.ra8_err_null_ptr;
     if (m.in_use == 0) {
@@ -284,14 +284,14 @@ fn rmdir_locked(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
     return fat_rmdir(m, p);
 }
 
-pub fn ra8_fs_mkdir(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+pub fn ra8_fs_mkdir(handle: ?*const Mount, path: ?[]const u8) u16 {
     fs_lock.lock_acquire();
     const err: u16 = mkdir_locked(handle, path);
     fs_lock.lock_release();
     return err;
 }
 
-pub fn ra8_fs_rmdir(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+pub fn ra8_fs_rmdir(handle: ?*const Mount, path: ?[]const u8) u16 {
     fs_lock.lock_acquire();
     const err: u16 = rmdir_locked(handle, path);
     fs_lock.lock_release();
@@ -481,7 +481,7 @@ const unit_tests = struct {
         disk[0][base + 27] = @truncate(first_cluster >> 8);
     }
 
-    fn path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
+    fn path_to_83(path: ?[]const u8, out11: ?[*]u8) u8 {
         _ = path;
         _ = out11;
         return 0;

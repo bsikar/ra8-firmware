@@ -35,7 +35,7 @@ const fmt_csum_skip2: u32 = @intCast(c.exfat_fmt_csum_skip2);
 const sector_min: u32 = @intCast(c.ra8_fs_sector_min);
 const bps_shift_min: u8 = @intCast(c.exfat_bps_shift_min);
 
-/// The C half's geometry record; an extern struct so a pointer handed from
+/// exFAT format geometry record.
 /// either side reads the same bytes.
 pub const Geom = struct {
     part_lba: u64 = 0,
@@ -333,10 +333,10 @@ pub fn exfat_write_bitmap(backend: *const c.FsBackend, g: *const Geom) u16 {
 /// Pack an ASCII volume label into UTF-16LE for the Volume Label entry:
 /// zero-extend each byte, stop at NUL or the 11-unit cap; a null label
 /// writes nothing and returns 0.
-pub fn exfat_label_utf16(dst: [*]u8, label: ?[*:0]const u8) u32 {
+pub fn exfat_label_utf16(dst: [*]u8, label: ?[]const u8) u32 {
     var n: u32 = 0;
     if (label) |lbl| {
-        while (n < fmt_label_max and lbl[n] != 0) : (n += 1) {
+        while (n < fmt_label_max and n < lbl.len and lbl[n] != 0) : (n += 1) {
             dst[n * 2] = lbl[n];
             dst[n * 2 + 1] = 0;
         }
@@ -348,7 +348,7 @@ pub fn exfat_label_utf16(dst: [*]u8, label: ?[*:0]const u8) u32 {
 /// Table entry, and a Volume Label entry. The whole root cluster is zeroed
 /// first, not just this sector, so anything scanning past the three entries
 /// reads end-of-directory rather than pre-format device data.
-pub fn exfat_write_root(backend: *const c.FsBackend, g: *const Geom, upcase_csum: u32, label: ?[*:0]const u8) u16 {
+pub fn exfat_write_root(backend: *const c.FsBackend, g: *const Geom, upcase_csum: u32, label: ?[]const u8) u16 {
     const lba = @as(u64, g.heap_offset) + @as(u64, g.root_cluster - fmt_first_clus) * g.spc;
     const ze = fs_fmt.fmt_clear_region(backend, g.part_lba +% lba, g.spc, g.bps);
     if (ze != ok) {
@@ -440,7 +440,7 @@ pub fn exfat_fmt_place(total_sectors: u64, bps: u32) ?Placement {
 /// Format a fresh exFAT volume: place the partition, resolve the geometry,
 /// write the MBR, the boot region and its backup, seed the FAT, clear and
 /// mark the bitmap, write the up-case table, then lay the root directory.
-pub fn exfat_format(backend: *const c.FsBackend, total_sectors: u64, bps: u32, label: ?[*:0]const u8) u16 {
+pub fn exfat_format(backend: *const c.FsBackend, total_sectors: u64, bps: u32, label: ?[]const u8) u16 {
     const place = exfat_fmt_place(total_sectors, bps) orelse return not_supported;
     var g: Geom = .{};
     g.bps = bps;

@@ -45,23 +45,15 @@ const addk_fake_data = [_]u8{
     0xA7, 0xAE, 0xB5, 0xBC,
 };
 
-const Ra8NpuJob = extern struct {
-    cmd_stream: ?*const anyopaque = null,
-    cmd_stream_bytes: u32 = 0,
-    region_count: u8 = 0,
-    region_base: [ra8_npu_region_count]u64 = @splat(0),
-};
+const Ra8NpuJob = hal.npu.NpuJob;
 
-const Ra8NpuArena = extern struct {
-    base: ?[*]u8 = null,
-    bytes: u32 = 0,
-};
+const Ra8NpuArena = hal.npu.NpuArena;
 
 fn ra8_npu_arena_bytes(blob: *const anyopaque, blob_bytes: u32, out_bytes: *u32) u16 {
-    return hal.abi.ra8_npu_arena_bytes(blob, blob_bytes, out_bytes);
+    return hal.npu.arenaBytes(blob, blob_bytes, out_bytes);
 }
 fn ra8_npu_load(blob: *const anyopaque, blob_bytes: u32, arena: *const Ra8NpuArena, out_job: *Ra8NpuJob) u16 {
-    return hal.abi.ra8_npu_load(blob, blob_bytes, arena, out_job);
+    return hal.npu.load(blob, blob_bytes, arena, out_job);
 }
 
 var npu_vela_arena_state: [npu_vela_arena]u8 = @splat(0);
@@ -84,7 +76,7 @@ fn parkLoop() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
+    if (hal.cgc.init() != core.err.ok) panicHalt();
     if (board.console.init(npu_vela_baud) != core.err.ok) panicHalt();
 }
 
@@ -120,11 +112,11 @@ fn runJob(out_job: *Ra8NpuJob) u16 {
     const arena = Ra8NpuArena{ .base = &npu_vela_arena_state, .bytes = npu_vela_arena };
     err = ra8_npu_load(&addk_fake_data, addk_fake_data.len, &arena, out_job);
     if (err != core.err.ok) return err;
-    err = hal.abi.ra8_npu_submit(out_job);
+    err = hal.npu.submit(out_job);
     if (err != core.err.ok) return err;
-    err = hal.abi.ra8_npu_run();
+    err = hal.npu.run();
     if (err != core.err.ok) return err;
-    return hal.abi.ra8_npu_wait();
+    return hal.npu.wait();
 }
 
 fn writeConsole(s: []const u8) void {
@@ -164,8 +156,8 @@ pub fn main() void {
     var check: u32 = 0;
     var pass = false;
 
-    if (hal.abi.ra8_npu_init() == core.err.ok) {
-        _ = hal.abi.ra8_npu_read_id(&id);
+    if (hal.npu.init() == core.err.ok) {
+        _ = hal.npu.readId(&id);
         @as(*volatile u32, &g_npu_vela_id).* = id;
         var job = Ra8NpuJob{};
         const rc = runJob(&job);

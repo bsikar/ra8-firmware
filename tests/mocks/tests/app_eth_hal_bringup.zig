@@ -15,17 +15,17 @@ const hal = @import("ra8_hal");
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 // Golden bring-up: eswclk -> ESWM MSTP -> COMA -> RGMII port 1.
 test "eth_hal_bringup: eswclk + coma + rgmii golden" {
     resetWorld();
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_eswclk_init());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_enable(soc.mstp.ra8_mstp_eswm));
+    try std.testing.expectEqual(err.ok, hal.cgc.eswclkInit());
+    try std.testing.expectEqual(err.ok, hal.mstp.enable(soc.mstp.ra8_mstp_eswm));
     try std.testing.expectEqual(err.ok, hal.eth.coma.ra8_eth_coma_bringup());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_eth_rgmii_select(defs.ra8_eth_mii_port_1));
+    try std.testing.expectEqual(err.ok, hal.ether.rgmiiSelect(defs.ra8_eth_mii_port_1));
 
     try std.testing.expectEqual(
         @as(u32, soc.ether.ra8_coma_rcec_rce | soc.ether.ra8_coma_rcec_ace_mask),
@@ -50,8 +50,8 @@ test "eth_hal_bringup: eswclk + coma + rgmii golden" {
 test "eth_hal_bringup: COMA CABPIRM.BPR timeout aborts the flow" {
     resetWorld();
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_eswclk_init());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_enable(soc.mstp.ra8_mstp_eswm));
+    try std.testing.expectEqual(err.ok, hal.cgc.eswclkInit());
+    try std.testing.expectEqual(err.ok, hal.mstp.enable(soc.mstp.ra8_mstp_eswm));
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(soc.ether.ra8_coma_cabpirm()));
     try std.testing.expectEqual(err.hw_timeout, hal.eth.coma.ra8_eth_coma_bringup());
     try std.testing.expectEqual(@as(u32, 0), soc.ether.ra8_eswm_miicr1().*);

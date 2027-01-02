@@ -42,24 +42,10 @@ pub const BusOps = i2c_ops.BusOps;
 /// Caller-owned binding state, holding the seam by
 /// value plus the target address. It is what the driver's `ctx` cookie points
 /// at once bound, so it must out-live the device.
-pub const I2cCtx = extern struct {
+pub const I2cCtx = struct {
     bus: BusOps = .{},
     target_7b: u8 = 0,
 };
-
-comptime {
-    const word = @sizeOf(usize);
-    std.debug.assert(@sizeOf(BusOps) == word * 4);
-    std.debug.assert(@offsetOf(BusOps, "write") == 0);
-    std.debug.assert(@offsetOf(BusOps, "read") == word);
-    std.debug.assert(@offsetOf(BusOps, "transfer") == word * 2);
-    std.debug.assert(@offsetOf(BusOps, "ctx") == word * 3);
-    // The address byte takes one trailing pointer-sized slot after the seam,
-    // on the host and on 32-bit Arm alike.
-    std.debug.assert(@sizeOf(I2cCtx) == word * 5);
-    std.debug.assert(@offsetOf(I2cCtx, "bus") == 0);
-    std.debug.assert(@offsetOf(I2cCtx, "target_7b") == word * 4);
-}
 
 /// Log a rejected `nullptr` argument with the tag and message the C emitted.
 fn logNull(message: [:0]const u8) u16 {

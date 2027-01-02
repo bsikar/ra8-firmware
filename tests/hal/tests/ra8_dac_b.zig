@@ -34,7 +34,7 @@ fn stubDacCb(ctx: ?*anyopaque, ch: u8) void {
 
 fn prepW42() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     dac_cb_count = 0;
     dac_cb_last_ch = 0;
 }
@@ -49,7 +49,7 @@ test "dac_b init clears both instances" {
     reg1.?.*.DACR0 = dac_dacr0_all_ones;
     reg1.?.*.DADR = dac_probe_ch1;
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.init());
     try std.testing.expectEqual(@as(u32, 0), reg0.?.*.DACR0);
     try std.testing.expectEqual(@as(u16, 0), reg0.?.*.DADR);
     try std.testing.expectEqual(@as(u32, 0), reg1.?.*.DACR0);
@@ -59,9 +59,9 @@ test "dac_b init clears both instances" {
 test "dac_b write channel 0" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_init());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_set_output_enable(0, true));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_write(ra8_dac_b_test_ch_0, ra8_dac_b_test_mid));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.setOutputEnable(0, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.write(ra8_dac_b_test_ch_0, ra8_dac_b_test_mid));
 
     const reg = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_0);
     try std.testing.expectEqual(ra8_dac_b_test_mid, reg.?.*.DADR);
@@ -72,9 +72,9 @@ test "dac_b write channel 0" {
 test "dac_b write channel 1" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_init());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_set_output_enable(1, true));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_write(ra8_dac_b_test_ch_1, ra8_dac_b_test_mid));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.setOutputEnable(1, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.write(ra8_dac_b_test_ch_1, ra8_dac_b_test_mid));
 
     const reg = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_1);
     try std.testing.expectEqual(ra8_dac_b_test_mid, reg.?.*.DADR);
@@ -84,7 +84,7 @@ test "dac_b write channel 1" {
 test "dac_b write clamps over-range" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_write(ra8_dac_b_test_ch_0, ra8_dac_b_test_over));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.write(ra8_dac_b_test_ch_0, ra8_dac_b_test_over));
 
     const reg = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_0);
     try std.testing.expectEqual(ra8_dac_b_test_max, reg.?.*.DADR);
@@ -93,8 +93,8 @@ test "dac_b write clamps over-range" {
 test "dac_b write bad channel" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_dac_b_write(ra8_dac_b_test_ch_bad, ra8_dac_b_test_mid));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_dac_b_write(ra8_dac_b_test_ch_way, ra8_dac_b_test_mid));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.dac_b.write(ra8_dac_b_test_ch_bad, ra8_dac_b_test_mid));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.dac_b.write(ra8_dac_b_test_ch_way, ra8_dac_b_test_mid));
 }
 
 test "dac_b init configured: both channels, vref low (OFSSEL=1)" {
@@ -107,7 +107,7 @@ test "dac_b init configured: both channels, vref low (OFSSEL=1)" {
         .enable_channel0 = true,
         .enable_channel1 = true,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.initConfigured(&cfg));
 
     const reg0 = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_0);
     const reg1 = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_1);
@@ -132,7 +132,7 @@ test "dac_b init both channels disabled, external output" {
         .enable_channel0 = false,
         .enable_channel1 = false,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_init_configured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.initConfigured(&cfg));
 
     const reg0 = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_0);
     const reg1 = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_1);
@@ -144,7 +144,7 @@ test "dac_b init both channels disabled, external output" {
 
 test "dac_b init null" {
     prepW42();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_dac_b_init_configured(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.dac_b.initConfigured(null));
 }
 
 test "dac_b deinit" {
@@ -157,8 +157,8 @@ test "dac_b deinit" {
         .enable_channel0 = true,
         .enable_channel1 = false,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_init_configured(&cfg));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.initConfigured(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.deinit());
 
     const reg0 = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_0);
     const reg1 = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_1);
@@ -169,11 +169,11 @@ test "dac_b deinit" {
 test "dac_b set_vref" {
     prepW42();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_set_vref(ht.ra8_dac_b_vref_low));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.setVref(ht.ra8_dac_b_vref_low));
     try std.testing.expect((soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_0).?.*.DACR2 & soc.dac_b.ra8_dacr2_mask_ofssel) != 0);
     try std.testing.expect((soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_1).?.*.DACR2 & soc.dac_b.ra8_dacr2_mask_ofssel) != 0);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_set_vref(ht.ra8_dac_b_vref_normal));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.setVref(ht.ra8_dac_b_vref_normal));
     try std.testing.expect((soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_0).?.*.DACR2 & soc.dac_b.ra8_dacr2_mask_ofssel) == 0);
     try std.testing.expect((soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_1).?.*.DACR2 & soc.dac_b.ra8_dacr2_mask_ofssel) == 0);
 }
@@ -184,15 +184,15 @@ test "dac_b output_enable toggle" {
     const reg0 = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_0);
     const reg1 = soc.dac_b.ra8_dac_b(ra8_dac_b_test_ch_1);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_set_output_enable(0, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.setOutputEnable(0, true));
     try std.testing.expect((reg0.?.*.DACR0 & soc.dac_b.ra8_dacr0_mask_dacen) != 0);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_set_output_enable(0, false));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.setOutputEnable(0, false));
     try std.testing.expect((reg0.?.*.DACR0 & soc.dac_b.ra8_dacr0_mask_dacen) == 0);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_set_output_enable(1, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.setOutputEnable(1, true));
     try std.testing.expect((reg1.?.*.DACR0 & soc.dac_b.ra8_dacr0_mask_dacen) != 0);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_set_output_enable(1, false));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.setOutputEnable(1, false));
     try std.testing.expect((reg1.?.*.DACR0 & soc.dac_b.ra8_dacr0_mask_dacen) == 0);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_dac_b_set_output_enable(9, true));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.dac_b.setOutputEnable(9, true));
 }
 
 test "dac_b status read + clear" {
@@ -202,31 +202,31 @@ test "dac_b status read + clear" {
     reg0.?.*.DACR0 = soc.dac_b.ra8_dacr0_mask_dacen;
 
     var mask: u8 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.getStatus(&mask));
     try std.testing.expectEqual(@as(u8, 0x01), mask);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_clear_status());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.clearStatus());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.getStatus(&mask));
     try std.testing.expectEqual(@as(u8, 0), mask);
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_dac_b_get_status(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.dac_b.getStatus(null));
 }
 
 test "dac_b attach + dispatch" {
     prepW42();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_attach_handler(stubDacCb, @ptrFromInt(0xFEED)));
-    hal.direct.ra8_dac_b_dispatch_update(ra8_dac_b_test_ch_1);
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.attachHandler(stubDacCb, @ptrFromInt(0xFEED)));
+    hal.dac_b.dispatchUpdate(ra8_dac_b_test_ch_1);
     try std.testing.expectEqual(@as(u32, 1), dac_cb_count);
     try std.testing.expectEqual(ra8_dac_b_test_ch_1, dac_cb_last_ch);
 
-    hal.direct.ra8_dac_b_dispatch_update(ra8_dac_b_test_ch_bad);
+    hal.dac_b.dispatchUpdate(ra8_dac_b_test_ch_bad);
     try std.testing.expectEqual(@as(u32, 1), dac_cb_count);
 }
 
 test "dac_b power transition" {
     prepW42();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_init());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_enter_stop());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dac_b_exit_stop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.enterStop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.dac_b.exitStop());
 }

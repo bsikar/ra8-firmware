@@ -41,25 +41,25 @@ fn writeAndVerify(h: *c.Ra8FsMount, path: [:0]const u8) !void {
     fillPayload(&payload);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path.ptr, c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path, c.ra8_fs_mode_write, &f));
     try std.testing.expectEqual(c.ok, c.ra8_fs_write(f, &payload, lfn_util.lw_payload));
     try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
     var back: [lfn_util.lw_payload]u8 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path, c.ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &back, lfn_util.lw_payload, &got));
     try std.testing.expectEqual(@as(u32, lfn_util.lw_payload), got);
     try std.testing.expectEqualSlices(u8, &payload, &back);
     try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
-fn collectCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn collectCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     const list: *lfn_util.NameList = @ptrCast(@alignCast(ctx orelse return));
     if (list.count < lfn_util.lw_names_cap) {
-        const src = std.mem.sliceTo(name.?, 0);
+        const src = name;
         const dst = &list.name[list.count];
         @memset(dst, 0);
         const copy_len = @min(src.len, lfn_util.lw_name_cap - 1);
@@ -85,7 +85,7 @@ fn createEmptyFiles(h: *c.Ra8FsMount, dir_path: []const u8, count: u32) !void {
         var f: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(
             c.ok,
-            c.ra8_fs_open(h, name_buf[0..s.len :0].ptr, c.ra8_fs_mode_write, &f),
+            c.ra8_fs_open(h, name_buf[0..s.len], c.ra8_fs_mode_write, &f),
         );
         try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
     }

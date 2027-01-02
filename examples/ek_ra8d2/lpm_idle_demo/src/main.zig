@@ -25,13 +25,7 @@ const lpm_demo_hex_per_word: usize = 8;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
-const Ra8LpmConfig = extern struct {
-    io_port_keep: bool,
-    opa_bus_keep: bool,
-    sscr_fast_return: bool,
-    dcdc_softstart: u8,
-    sscr_low_power: u8,
-};
+const Ra8LpmConfig = hal.lpm.Config;
 
 const lpm_demo_prefix = "lpm: wake_count=";
 const lpm_demo_eol = "\r\n";
@@ -74,16 +68,16 @@ fn setupOrHalt() void {
         .dcdc_softstart = ra8_lpm_dcssmode_128us,
         .sscr_low_power = ra8_lpm_ss2lp_default,
     };
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) panicHalt();
-    const lpm_err = hal.abi.ra8_lpm_init(&lpm_cfg);
-    if (hal.abi.ra8_lpm_prcr_relock() != ok) panicHalt();
+    if (hal.lpm.prcrUnlock() != ok) panicHalt();
+    const lpm_err = hal.lpm.initRaw(&lpm_cfg);
+    if (hal.lpm.prcrRelock() != ok) panicHalt();
     if (lpm_err != ok) panicHalt();
 }
 
 fn oneWake() Ra8Err {
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) return hw_error;
-    const sleep_err = hal.abi.ra8_lpm_enter_sleep(ra8_sleep_mode_sleep);
-    if (hal.abi.ra8_lpm_prcr_relock() != ok) return hw_error;
+    if (hal.lpm.prcrUnlock() != ok) return hw_error;
+    const sleep_err = hal.lpm.enterSleep(ra8_sleep_mode_sleep);
+    if (hal.lpm.prcrRelock() != ok) return hw_error;
     if (sleep_err != ok) return hw_error;
 
     core.time.delayMs(lpm_demo_period_ms);

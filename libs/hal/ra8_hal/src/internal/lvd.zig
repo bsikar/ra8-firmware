@@ -53,16 +53,16 @@ pub const negate_after_assert: u8 = 1;
 pub const hysteresis_hvd: u8 = 1;
 
 pub const Cfg = extern struct {
-    threshold: u8,
-    edge: u8,
-    irq_type: u8,
-    response: u8,
-    negate: u8,
-    hysteresis: u8,
-    filter_div: u8,
-    filter_en: bool,
-    irq_enable: bool,
-    clear_status: bool,
+    threshold: u8 = 0,
+    edge: u8 = 0,
+    irq_type: u8 = 0,
+    response: u8 = 0,
+    negate: u8 = 0,
+    hysteresis: u8 = 0,
+    filter_div: u8 = 0,
+    filter_en: bool = false,
+    irq_enable: bool = false,
+    clear_status: bool = false,
 };
 
 comptime {

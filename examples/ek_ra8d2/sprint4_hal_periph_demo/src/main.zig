@@ -8,31 +8,13 @@ const hal = @import("ra8_hal");
 
 const ok: u16 = 0;
 
-const I3cI2cCfg = extern struct {
-    bus_hz: u32,
-    pclka_hz: u32,
-};
+const I3cI2cCfg = hal.i3c.I2cCfg;
 
-const AcmpCfg = extern struct {
-    ivpsel: u8,
-    ivrefsel: u8,
-    edge: u8,
-    filter_en: bool,
-    invert_out: bool,
-};
+const AcmpCfg = hal.acmphs.Cfg;
 
-const TsnCfg = extern struct {
-    high_ref_degc: i16,
-    low_ref_degc: i16,
-    stab_us: u16,
-};
+const TsnCfg = hal.tsn.Config;
 
-const PoegCfg = extern struct {
-    enable_pin: bool,
-    enable_ioc: bool,
-    enable_osc_stop: bool,
-    invert_input: bool,
-};
+const PoegCfg = hal.poeg.Cfg;
 
 fn halt() noreturn {
     while (true) {
@@ -52,13 +34,13 @@ pub fn main() void {
     var all_ok = true;
 
     const i3c_cfg: I3cI2cCfg = .{ .bus_hz = 100_000, .pclka_hz = rates.pclka_hz };
-    if (hal.abi.ra8_i3c_i2c_init(0, &i3c_cfg) != ok) all_ok = false;
-    if (hal.abi.ra8_i3c_i2c_deinit(0) != ok) all_ok = false;
+    if (hal.i3c_i2c.init(0, &i3c_cfg) != ok) all_ok = false;
+    if (hal.i3c.i2cDeinit(0) != ok) all_ok = false;
 
     var sdhi_st: u32 = 0;
-    if (hal.direct.ra8_sdhi_get_status(0, &sdhi_st) != ok) all_ok = false;
+    if (hal.sdhi.getStatus(0, &sdhi_st) != ok) all_ok = false;
 
-    if (hal.abi.ra8_acmphs_init() != ok) all_ok = false;
+    if (hal.acmphs.init() != ok) all_ok = false;
     const acmp_cfg: AcmpCfg = .{
         .ivpsel = 0,
         .ivrefsel = 0,
@@ -67,14 +49,14 @@ pub fn main() void {
         .invert_out = false,
     };
     var acmp_out: u8 = 0;
-    if (hal.abi.ra8_acmphs_channel_init(0, &acmp_cfg) != ok) all_ok = false;
-    if (hal.abi.ra8_acmphs_read_output(0, &acmp_out) != ok) all_ok = false;
-    _ = hal.abi.ra8_acmphs_channel_deinit(0);
+    if (hal.acmphs.channelInit(0, &acmp_cfg) != ok) all_ok = false;
+    if (hal.acmphs.readOutput(0, &acmp_out) != ok) all_ok = false;
+    _ = hal.acmphs.channelDeinit(0);
 
-    if (hal.abi.ra8_tsn_init(&TsnCfg{ .high_ref_degc = 125, .low_ref_degc = -40, .stab_us = 30 }) != ok) all_ok = false;
+    if (hal.tsn.init(&TsnCfg{ .high_ref_degc = 125, .low_ref_degc = -40, .stab_us = 30 }) != ok) all_ok = false;
     var temp_mc: i32 = 0;
-    _ = hal.abi.ra8_tsn_convert_to_milli_c(2048, &temp_mc);
-    _ = hal.abi.ra8_tsn_deinit();
+    _ = hal.tsn.convertToMilliC(2048, &temp_mc);
+    _ = hal.tsn.deinit();
 
     const poeg_cfg: PoegCfg = .{
         .enable_pin = false,
@@ -83,13 +65,13 @@ pub fn main() void {
         .invert_input = false,
     };
     var poeg_st: u32 = 0;
-    if (hal.direct.ra8_poeg_init(0, &poeg_cfg) != ok) all_ok = false;
-    if (hal.direct.ra8_poeg_get_status(0, &poeg_st) != ok) all_ok = false;
-    _ = hal.direct.ra8_poeg_clear_status(0, poeg_st);
-    _ = hal.abi.ra8_wdt_refresh_for(0);
+    if (hal.poeg.init(0, &poeg_cfg) != ok) all_ok = false;
+    if (hal.poeg.getStatus(0, &poeg_st) != ok) all_ok = false;
+    _ = hal.poeg.clearStatus(0, poeg_st);
+    _ = hal.wdt.refreshFor(0);
 
-    if (hal.abi.ra8_dma_init() != ok) all_ok = false;
-    if (hal.abi.ra8_dmac_stop(0) != ok) all_ok = false;
+    if (hal.dmac.dmaInit() != ok) all_ok = false;
+    if (hal.dmac.dmac0.stop(0) != ok) all_ok = false;
     if (hal.ipc.init(&hal.ipc.Config{ .channel = 0, .reset_fifo = true, .clear_status = true, .event_mask = 0 }) != ok) all_ok = false;
 
     if (all_ok) {

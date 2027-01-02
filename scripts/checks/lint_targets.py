@@ -100,24 +100,20 @@ BUILD_TREE_ROOTS = frozenset(
 # Directory names owned by a tool, which can never be a source
 # directory and are therefore matched at ANY depth. This is the ONLY
 # depth-agnostic rule left, and every name in it is reserved by the tool that
-# creates it: CMake writes CMakeFiles/ and _deps/, CPython writes __pycache__/,
-# Zig writes .zig-cache/, and npm writes node_modules/. Nobody can legitimately
-# author a source directory with one of these names, so matching them anywhere
-# cannot swallow source.
-TOOL_OUTPUT_DIR_NAMES = frozenset(
-    {".zig-cache", "CMakeFiles", "_deps", "__pycache__", "node_modules"}
-)
+# creates it: CPython writes __pycache__/, Zig writes .zig-cache/, and npm
+# writes node_modules/.
+TOOL_OUTPUT_DIR_NAMES = frozenset({".zig-cache", "__pycache__", "node_modules"})
 
 
 def is_build_dir_name(name: str) -> bool:
     """True when one path COMPONENT names a build tree.
 
-    Exact ``build``, or a ``build-`` / ``build_`` / ``cmake-build-`` prefix.
+    Exact ``build``, or a ``build-`` / ``build_`` prefix.
     The separator is required: ``builders`` starts with ``build`` and is NOT a
     build directory, which is precisely the collision a ``build*`` glob would
     reintroduce.
     """
-    return name == "build" or name.startswith(("build-", "build_", "cmake-build-"))
+    return name == "build" or name.startswith(("build-", "build_"))
 
 
 def is_build_output(rel: str) -> bool:
@@ -129,7 +125,7 @@ def is_build_output(rel: str) -> bool:
     for index, part in enumerate(parts[:-1]):
         if part in TOOL_OUTPUT_DIR_NAMES:
             return True
-        if index == 0 and part.startswith(("build-", "build_", "cmake-build-")):
+        if index == 0 and part.startswith(("build-", "build_")):
             return True
         if index > 0 and is_build_dir_name(part) and parts[0] in BUILD_TREE_ROOTS:
             return True
@@ -472,25 +468,10 @@ PRODUCTS_ROOT = "apps/"
 _IMAGE_MARKER_SUFFIX = ".ld"
 
 #: Proof that a directory owns a reset path.
-_IMAGE_MARKER_NAME = "vector_table.c"
-
-#: The second, now primary, proof. RA8FW-309 and the dual-image scaffold moved
-#: the linker scripts and
-#: the reset path OUT of the app directories and into the board libraries: one
-#: generated NS template per target, one shared vector table. That left every
-#: app directory without the marker pair, so the pair rule alone derives the
-#: EMPTY set over the live tree -- a discriminator that classifies nothing and
-#: reports agreement forever. What still distinguishes an image is the macro
-#: the app's manifest declares: these cross-compile and link, while a host
-#: program reaches for plain ``add_executable``. Both rules are kept, ORed: the
-#: pair is still sufficient on its own, so an app that carries its own script
-#: and vector table is classified the day it lands, with no allowlist.
-_IMAGE_MACROS = ("ra8_add_app", "ra8_add_ns_image")
+_IMAGE_MARKER_NAME = "vector_table.zig"
 
 #: Where a directory declares how it is built.
 _BUILD_FILE = "app.zon"
-
-_IMAGE_MACRO_RE = re.compile(r"^[ \t]*(?:" + "|".join(_IMAGE_MACROS) + r")[ \t]*\(", re.MULTILINE)
 
 
 def firmware_app_dirs(paths: list[str] | None = None, root: Path | None = None) -> tuple[str, ...]:
@@ -542,13 +523,13 @@ def _seed_enumeration_fixture(root: Path) -> None:
     (root / "libs/ra8_new/src").mkdir(parents=True)
     (root / "build").mkdir()
     (root / ".gitignore").write_text("build/\n", encoding="ascii")
-    (root / "libs/ra8_new/src/tracked.c").write_text("int tracked(void);\n", encoding="ascii")
-    (root / "libs/ra8_new/src/deleted.c").write_text("int gone(void);\n", encoding="ascii")
-    (root / "libs/ra8_new/src/untracked.c").write_text("int fresh(void);\n", encoding="ascii")
-    (root / "build/generated.c").write_text("int built(void);\n", encoding="ascii")
+    (root / "libs/ra8_new/src/tracked.zig").write_text("pub fn tracked() void {}\n", encoding="ascii")
+    (root / "libs/ra8_new/src/deleted.zig").write_text("pub fn gone() void {}\n", encoding="ascii")
+    (root / "libs/ra8_new/src/untracked.zig").write_text("pub fn fresh() void {}\n", encoding="ascii")
+    (root / "build/generated.zig").write_text("pub fn built() void {}\n", encoding="ascii")
     for argv in (
         ("init", "-q"),
-        ("add", ".gitignore", "libs/ra8_new/src/tracked.c", "libs/ra8_new/src/deleted.c"),
+        ("add", ".gitignore", "libs/ra8_new/src/tracked.zig", "libs/ra8_new/src/deleted.zig"),
         ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "seed"),
     ):
         subprocess.run(  # noqa: S603 -- fixed git argv against a temporary fixture
@@ -557,7 +538,7 @@ def _seed_enumeration_fixture(root: Path) -> None:
             check=True,
             capture_output=True,
         )
-    (root / "libs/ra8_new/src/deleted.c").unlink()
+    (root / "libs/ra8_new/src/deleted.zig").unlink()
 
 
 def _enumeration_cases(root: Path) -> tuple[tuple[bool, str], ...]:
@@ -573,11 +554,11 @@ def _enumeration_cases(root: Path) -> tuple[tuple[bool, str], ...]:
     seen = repo_files(root=root)
     scoped = repo_files(("libs",), root=root)
     return (
-        ("libs/ra8_new/src/untracked.c" in seen, "untracked, non-ignored source IS enumerated"),
-        ("libs/ra8_new/src/tracked.c" in seen, "tracked source is still enumerated"),
-        ("build/generated.c" not in seen, "gitignored build output stays out of scope"),
-        ("libs/ra8_new/src/deleted.c" not in seen, "tracked-but-deleted path is not a target"),
-        ("libs/ra8_new/src/untracked.c" in scoped, "pathspec narrowing keeps the untracked file"),
+        ("libs/ra8_new/src/untracked.zig" in seen, "untracked, non-ignored source IS enumerated"),
+        ("libs/ra8_new/src/tracked.zig" in seen, "tracked source is still enumerated"),
+        ("build/generated.zig" not in seen, "gitignored build output stays out of scope"),
+        ("libs/ra8_new/src/deleted.zig" not in seen, "tracked-but-deleted path is not a target"),
+        ("libs/ra8_new/src/untracked.zig" in scoped, "pathspec narrowing keeps the untracked file"),
         (".gitignore" not in scoped, "pathspec narrowing still narrows"),
     )
 
@@ -606,7 +587,7 @@ def selftest() -> int:
                 firmware_app_dirs(
                     [
                         "apps/board/reader/linker.ld",
-                        "apps/board/reader/src/vector_table.c",
+                        "apps/board/reader/src/vector_table.zig",
                         "apps/host/tool/linker.ld",
                     ]
                 )
