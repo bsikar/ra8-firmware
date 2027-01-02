@@ -8,6 +8,7 @@ export fn ra8_regs_freestanding_smoke() usize {
     inline for (.{
         soc.common,
         soc.acmphs,
+        soc.acmplp,
         soc.adc_b,
         soc.agt,
         soc.bkup,
@@ -19,6 +20,7 @@ export fn ra8_regs_freestanding_smoke() usize {
         soc.cnecc,
         soc.crc,
         soc.dac_b,
+        soc.dac12,
         soc.dlm,
         soc.dmac,
         soc.doc,

@@ -1,13 +1,38 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure `ETHERC0`/`EDMAC0` driver for RA8E1 10/100 Ethernet (`RA8FW-2475`).
+//! Pure `ETHERC0`/`EDMAC0` driver for RA8E1 10/100 Ethernet (`RA8FW-2475`, `RA8FW-2683`).
 
 const std = @import("std");
-const r = @import("ra8_regs").etherc0;
+const hal_options = @import("ra8_hal_options");
+const regs = @import("ra8_regs");
+const r = regs.etherc0;
+const device_map = regs.device_map;
+const periph_alias = @import("periph_alias.zig");
+const mmio_bus = @import("mmio_bus.zig");
+
+pub const active_device: device_map.Ra8Device = if (@hasDecl(hal_options, "mcu_variant"))
+    device_map.resolveDevice(hal_options.mcu_variant)
+else
+    .ra8d2;
+pub const periph_ns_alias: bool = hal_options.periph_ns_alias;
+
+pub fn baseAddrFor(dev: device_map.Ra8Device, ns: bool) ?usize {
+    const m = device_map.mapFor(dev);
+    if (m.eth_kind != .etherc0 or m.eth_base == 0) return null;
+    return periph_alias.of(m.eth_base, ns);
+}
+
+pub const base_addr: usize = baseAddrFor(active_device, periph_ns_alias) orelse periph_alias.of(device_map.mapFor(.ra8e1).eth_base, periph_ns_alias);
+pub const DefaultHw = mmio_bus.FixedMmio(base_addr);
+
+pub fn defaultHw() DefaultHw {
+    return .{};
+}
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
+pub const not_supported: u16 = 0x107;
 
 pub const Config = struct {
     mac: [6]u8,
@@ -54,6 +79,23 @@ pub fn kickRx(hw: anytype) void {
     hw.write32(r.off_edrrr, r.edrrr_rr);
 }
 
+pub fn initHw(cfg: Config) u16 {
+    if (comptime baseAddrFor(active_device, periph_ns_alias) == null) return not_supported;
+    return init(defaultHw(), cfg);
+}
+
+pub fn kickTxHw() u16 {
+    if (comptime baseAddrFor(active_device, periph_ns_alias) == null) return not_supported;
+    kickTx(defaultHw());
+    return ok;
+}
+
+pub fn kickRxHw() u16 {
+    if (comptime baseAddrFor(active_device, periph_ns_alias) == null) return not_supported;
+    kickRx(defaultHw());
+    return ok;
+}
+
 const MockHw = struct {
     regs: [0x80]u32 = @splat(0),
     pub fn write32(self: *MockHw, off: usize, v: u32) void {
@@ -83,4 +125,13 @@ test "etherc0 init programs MAC, descriptors, ECMR, and kicks TX/RX" {
     kickRx(&hw);
     try std.testing.expectEqual(r.edtrr_tr, hw.read32(r.off_edtrr));
     try std.testing.expectEqual(r.edrrr_rr, hw.read32(r.off_edrrr));
+}
+
+test "etherc0 DefaultHw resolves RA8E1 EDMAC0/ETHERC0 base and rejects other MCUs" {
+    try std.testing.expectEqual(@as(?usize, null), baseAddrFor(.ra8d2, false));
+    try std.testing.expectEqual(@as(?usize, null), baseAddrFor(.ra8p1, false));
+    try std.testing.expectEqual(@as(?usize, 0x4035_4000), baseAddrFor(.ra8e1, false));
+    try std.testing.expectEqual(@as(?usize, 0x5035_4000), baseAddrFor(.ra8e1, true));
+    try std.testing.expectEqual(@as(?usize, null), baseAddrFor(.ra4t1, false));
+    _ = defaultHw();
 }

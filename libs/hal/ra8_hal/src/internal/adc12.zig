@@ -1,13 +1,38 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure 12-bit SAR ADC (`ADC12`) driver for RA4T1 and RA8E1 (`RA8FW-2475`).
+//! Pure 12-bit SAR ADC (`ADC12`) driver for RA4T1 and RA8E1 (`RA8FW-2475`, `RA8FW-2683`).
 
 const std = @import("std");
-const r = @import("ra8_regs").adc12;
+const hal_options = @import("ra8_hal_options");
+const regs = @import("ra8_regs");
+const r = regs.adc12;
+const device_map = regs.device_map;
+const periph_alias = @import("periph_alias.zig");
+const mmio_bus = @import("mmio_bus.zig");
+
+pub const active_device: device_map.Ra8Device = if (@hasDecl(hal_options, "mcu_variant"))
+    device_map.resolveDevice(hal_options.mcu_variant)
+else
+    .ra8d2;
+pub const periph_ns_alias: bool = hal_options.periph_ns_alias;
+
+pub fn baseAddrFor(dev: device_map.Ra8Device, ns: bool) ?usize {
+    const m = device_map.mapFor(dev);
+    if (m.adc_kind != .adc12 or m.adc_base == 0) return null;
+    return periph_alias.of(m.adc_base, ns);
+}
+
+pub const base_addr: usize = baseAddrFor(active_device, periph_ns_alias) orelse periph_alias.of(r.ra4t1_adc12_base_addr, periph_ns_alias);
+pub const DefaultHw = mmio_bus.FixedMmio(base_addr);
+
+pub fn defaultHw() DefaultHw {
+    return .{};
+}
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
+pub const not_supported: u16 = 0x107;
 pub const hw_timeout: u16 = 0x203;
 
 pub const poll_limit: u32 = 200_000;
@@ -44,6 +69,16 @@ pub fn startAndRead(hw: anytype, channel: u8, out_raw: *u16) u16 {
     return hw_timeout;
 }
 
+pub fn initHw(cfg: Config) u16 {
+    if (comptime baseAddrFor(active_device, periph_ns_alias) == null) return not_supported;
+    return init(defaultHw(), cfg);
+}
+
+pub fn startAndReadHw(channel: u8, out_raw: *u16) u16 {
+    if (comptime baseAddrFor(active_device, periph_ns_alias) == null) return not_supported;
+    return startAndRead(defaultHw(), channel, out_raw);
+}
+
 const MockHw = struct {
     regs: [0x100]u16 = @splat(0),
     auto_finish: bool = true,
@@ -68,4 +103,14 @@ test "adc12 init, channel validation, and conversion read" {
     try std.testing.expectEqual(ok, startAndRead(&hw, 2, &sample));
     try std.testing.expectEqual(@as(u16, 0x0ABC), sample);
     try std.testing.expectEqual(invalid_arg, startAndRead(&hw, 28, &sample));
+}
+
+test "adc12 DefaultHw resolves device_map bases per MCU variant and NS alias" {
+    try std.testing.expectEqual(@as(?usize, null), baseAddrFor(.ra8d2, false));
+    try std.testing.expectEqual(@as(?usize, null), baseAddrFor(.ra8p1, false));
+    try std.testing.expectEqual(@as(?usize, 0x4033_2000), baseAddrFor(.ra8e1, false));
+    try std.testing.expectEqual(@as(?usize, 0x5033_2000), baseAddrFor(.ra8e1, true));
+    try std.testing.expectEqual(@as(?usize, 0x4017_0000), baseAddrFor(.ra4t1, false));
+    try std.testing.expectEqual(@as(?usize, 0x5017_0000), baseAddrFor(.ra4t1, true));
+    _ = defaultHw();
 }

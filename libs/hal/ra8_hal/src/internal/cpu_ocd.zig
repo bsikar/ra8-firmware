@@ -1,10 +1,32 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure `CPU_OCD` / CoreSight ETM trace control driver (`RA8FW-2469`).
+//! Pure `CPU_OCD` / CoreSight ETM trace control driver (`RA8FW-2469`, `RA8FW-2683`).
 
 const std = @import("std");
-const r = @import("ra8_regs").cpu_ocd;
+const hal_options = @import("ra8_hal_options");
+const regs = @import("ra8_regs");
+const r = regs.cpu_ocd;
+const device_map = regs.device_map;
+const periph_alias = @import("periph_alias.zig");
+const mmio_bus = @import("mmio_bus.zig");
+
+pub const active_device: device_map.Ra8Device = if (@hasDecl(hal_options, "mcu_variant"))
+    device_map.resolveDevice(hal_options.mcu_variant)
+else
+    .ra8d2;
+pub const periph_ns_alias: bool = hal_options.periph_ns_alias;
+
+pub fn baseAddrFor(dev: device_map.Ra8Device, ns: bool) usize {
+    return periph_alias.of(device_map.mapFor(dev).cpu_ocd_base, ns);
+}
+
+pub const base_addr: usize = baseAddrFor(active_device, periph_ns_alias);
+pub const DefaultHw = mmio_bus.FixedMmio(base_addr);
+
+pub fn defaultHw() DefaultHw {
+    return .{};
+}
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
@@ -31,6 +53,26 @@ pub fn configureTraceClock(hw: anytype, enable: bool, div_code: u8) u16 {
 pub fn setTraceEnabled(hw: anytype, enable: bool) void {
     const cur = hw.read32(r.off_mcuctl);
     hw.write32(r.off_mcuctl, if (enable) (cur | r.mcuctl_treen) else (cur & ~r.mcuctl_treen));
+}
+
+pub fn unlockHw() void {
+    unlock(defaultHw());
+}
+
+pub fn lockHw() void {
+    lock(defaultHw());
+}
+
+pub fn isLockedHw() bool {
+    return isLocked(defaultHw());
+}
+
+pub fn configureTraceClockHw(enable: bool, div_code: u8) u16 {
+    return configureTraceClock(defaultHw(), enable, div_code);
+}
+
+pub fn setTraceEnabledHw(enable: bool) void {
+    setTraceEnabled(defaultHw(), enable);
 }
 
 const MockHw = struct {
@@ -67,4 +109,12 @@ test "cpu_ocd unlock, trace clock, and trace enable" {
     try std.testing.expectEqual(r.mcuctl_treen, hw.mcuctl);
     lock(&hw);
     try std.testing.expect(isLocked(&hw));
+}
+
+test "cpu_ocd DefaultHw resolves device_map CPU_OCD base across all 4 MCUs and NS alias" {
+    inline for ([_]device_map.Ra8Device{ .ra8d2, .ra8p1, .ra8e1, .ra4t1 }) |dev| {
+        try std.testing.expectEqual(@as(usize, 0x4001_1000), baseAddrFor(dev, false));
+        try std.testing.expectEqual(@as(usize, 0x5001_1000), baseAddrFor(dev, true));
+    }
+    _ = defaultHw();
 }

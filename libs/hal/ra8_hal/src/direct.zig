@@ -829,3 +829,54 @@ pub const ra8_dma_request = coerced.ra8_dma_request;
 pub const ra8_dma_release = hal_abi.ra8_dma_release;
 pub const ra8_dma_channel_is_busy = hal_abi.ra8_dma_channel_is_busy;
 pub const ra8_dma_dispatch_complete = hal_abi.ra8_dma_dispatch_complete;
+
+// Parameterized SoC driver direct wrappers (RA8FW-2683)
+pub const faci = @import("direct/faci.zig");
+pub const sci_classic = @import("direct/sci_classic.zig");
+pub const adc12 = @import("direct/adc12.zig");
+pub const etherc0 = @import("direct/etherc0.zig");
+pub const tfu = @import("direct/tfu.zig");
+pub const fcache = @import("direct/fcache.zig");
+pub const bus = @import("direct/bus.zig");
+pub const cpu_ocd = @import("direct/cpu_ocd.zig");
+
+pub const ra8_faci_check_errors = faci.ra8_faci_check_errors;
+pub const ra8_faci_status_clear = faci.ra8_faci_status_clear;
+pub const ra8_faci_forced_stop = faci.ra8_faci_forced_stop;
+pub const ra8_faci_enter_pe_mode = faci.ra8_faci_enter_pe_mode;
+pub const ra8_faci_exit_pe_mode = faci.ra8_faci_exit_pe_mode;
+pub const ra8_faci_erase_block = faci.ra8_faci_erase_block;
+pub const ra8_faci_program_halfwords = faci.ra8_faci_program_halfwords;
+pub const ra8_faci_blank_check = faci.ra8_faci_blank_check;
+
+pub const ra8_sci_classic_init = sci_classic.ra8_sci_classic_init;
+pub const ra8_sci_classic_write_byte = sci_classic.ra8_sci_classic_write_byte;
+pub const ra8_sci_classic_read_byte = sci_classic.ra8_sci_classic_read_byte;
+pub const ra8_sci_classic_write = sci_classic.ra8_sci_classic_write;
+
+pub const ra8_adc12_init = adc12.ra8_adc12_init;
+pub const ra8_adc12_start_and_read = adc12.ra8_adc12_start_and_read;
+
+pub const ra8_etherc0_init = etherc0.ra8_etherc0_init;
+pub const ra8_etherc0_kick_tx = etherc0.ra8_etherc0_kick_tx;
+pub const ra8_etherc0_kick_rx = etherc0.ra8_etherc0_kick_rx;
+
+pub const ra8_tfu_sincos = tfu.ra8_tfu_sincos;
+pub const ra8_tfu_atan2_hypot = tfu.ra8_tfu_atan2_hypot;
+
+pub const ra8_fcache_enable = fcache.ra8_fcache_enable;
+pub const ra8_fcache_disable = fcache.ra8_fcache_disable;
+pub const ra8_fcache_invalidate = fcache.ra8_fcache_invalidate;
+pub const ra8_fcache_set_wait_states = fcache.ra8_fcache_set_wait_states;
+
+pub const ra8_bus_configure_cs = bus.ra8_bus_configure_cs;
+pub const ra8_bus_set_security_attribution = bus.ra8_bus_set_security_attribution;
+pub const ra8_bus_set_arbitration = bus.ra8_bus_set_arbitration;
+pub const ra8_bus_read_error = bus.ra8_bus_read_error;
+pub const ra8_bus_clear_error = bus.ra8_bus_clear_error;
+
+pub const ra8_cpu_ocd_unlock = cpu_ocd.ra8_cpu_ocd_unlock;
+pub const ra8_cpu_ocd_lock = cpu_ocd.ra8_cpu_ocd_lock;
+pub const ra8_cpu_ocd_is_locked = cpu_ocd.ra8_cpu_ocd_is_locked;
+pub const ra8_cpu_ocd_configure_trace_clock = cpu_ocd.ra8_cpu_ocd_configure_trace_clock;
+pub const ra8_cpu_ocd_set_trace_enabled = cpu_ocd.ra8_cpu_ocd_set_trace_enabled;

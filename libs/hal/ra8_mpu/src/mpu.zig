@@ -8,6 +8,7 @@ const drv = @import("mpu_driver.zig");
 pub const MmioBus = drv.MmioBus;
 pub const Region = drv.Region;
 pub const Config = drv.Config;
+pub const BootProfile = drv.BootProfile;
 pub const MpuError = drv.MpuError;
 pub const Regs = drv.Regs;
 pub const Driver = drv.Driver;
@@ -24,7 +25,9 @@ pub const enable = drv.enable;
 pub const disable = drv.disable;
 pub const setRegion = drv.setRegion;
 pub const bootMap = drv.bootMap;
+pub const bootMapFor = drv.bootMapFor;
 pub const applyBootMap = drv.applyBootMap;
+pub const applyBootMapFor = drv.applyBootMapFor;
 pub const isEnabled = drv.isEnabled;
 
 pub const ra8_mpu_configure = drv.configure;
@@ -32,7 +35,9 @@ pub const ra8_mpu_enable = drv.enable;
 pub const ra8_mpu_disable = drv.disable;
 pub const ra8_mpu_set_region = drv.setRegion;
 pub const ra8_mpu_boot_map = drv.bootMap;
+pub const ra8_mpu_boot_map_for = drv.bootMapFor;
 pub const ra8_mpu_apply_boot_map = drv.applyBootMap;
+pub const ra8_mpu_apply_boot_map_for = drv.applyBootMapFor;
 pub const ra8_mpu_is_enabled = drv.isEnabled;
 
 test {

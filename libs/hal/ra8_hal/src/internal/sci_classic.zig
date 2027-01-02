@@ -1,13 +1,44 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure classic 8-bit SCI UART driver for RA4T1 (`RA8FW-2475`).
+//! Pure classic 8-bit SCI UART driver for RA4T1 (`RA8FW-2475`, `RA8FW-2683`).
 
 const std = @import("std");
-const r = @import("ra8_regs").sci_classic;
+const hal_options = @import("ra8_hal_options");
+const regs = @import("ra8_regs");
+const r = regs.sci_classic;
+const device_map = regs.device_map;
+const periph_alias = @import("periph_alias.zig");
+const mmio_bus = @import("mmio_bus.zig");
+
+pub const active_device: device_map.Ra8Device = if (@hasDecl(hal_options, "mcu_variant"))
+    device_map.resolveDevice(hal_options.mcu_variant)
+else
+    .ra8d2;
+pub const periph_ns_alias: bool = hal_options.periph_ns_alias;
+
+pub fn baseAddrFor(dev: device_map.Ra8Device, channel: u8, ns: bool) ?usize {
+    const m = device_map.mapFor(dev);
+    if (m.sci_kind != .sci_classic or channel >= r.ra8_sci_classic_channel_count) return null;
+    if (((m.sci_channel_mask >> @intCast(channel)) & 1) == 0) return null;
+    return periph_alias.of(m.sci_base + @as(usize, channel) * r.ra8_sci_classic_stride, ns);
+}
+
+pub const base_addr: usize = baseAddrFor(active_device, 0, periph_ns_alias) orelse periph_alias.of(r.ra8_sci_classic_base_addr, periph_ns_alias);
+pub const DefaultHw = mmio_bus.FixedMmio(base_addr);
+
+pub fn defaultHw() DefaultHw {
+    return .{};
+}
+
+pub fn hwForChannel(channel: u8) ?mmio_bus.OffsetMmio {
+    const base = baseAddrFor(active_device, channel, periph_ns_alias) orelse return null;
+    return .{ .base = base };
+}
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
+pub const not_supported: u16 = 0x107;
 pub const hw_timeout: u16 = 0x203;
 pub const hw_error: u16 = 0x204;
 
@@ -66,6 +97,24 @@ pub fn readByte(hw: anytype, out: *u8) u16 {
     return ok;
 }
 
+pub fn initHw(channel: u8, cfg: Config) u16 {
+    if (comptime device_map.mapFor(active_device).sci_kind != .sci_classic) return not_supported;
+    const hw = hwForChannel(channel) orelse return invalid_arg;
+    return init(hw, cfg);
+}
+
+pub fn writeByteHw(channel: u8, byte: u8) u16 {
+    if (comptime device_map.mapFor(active_device).sci_kind != .sci_classic) return not_supported;
+    const hw = hwForChannel(channel) orelse return invalid_arg;
+    return writeByte(hw, byte);
+}
+
+pub fn readByteHw(channel: u8, out: *u8) u16 {
+    if (comptime device_map.mapFor(active_device).sci_kind != .sci_classic) return not_supported;
+    const hw = hwForChannel(channel) orelse return invalid_arg;
+    return readByte(hw, out);
+}
+
 const MockHw = struct {
     regs: [0x24]u8 = @splat(0),
     pub fn read8(self: *const MockHw, off: usize) u8 {
@@ -95,4 +144,15 @@ test "sci_classic init, bitrate calc, tx, rx, and error clear" {
     hw.regs[r.off_ssr] = r.ssr_orer;
     try std.testing.expectEqual(hw_error, readByte(&hw, &rx));
     try std.testing.expectEqual(@as(u8, 0), hw.regs[r.off_ssr] & r.ssr_err_mask);
+}
+
+test "sci_classic DefaultHw resolves sparse RA4T1 channels and rejects non-classic MCUs" {
+    try std.testing.expectEqual(@as(?usize, null), baseAddrFor(.ra8d2, 0, false));
+    try std.testing.expectEqual(@as(?usize, null), baseAddrFor(.ra8p1, 0, false));
+    try std.testing.expectEqual(@as(?usize, null), baseAddrFor(.ra8e1, 9, false));
+    try std.testing.expectEqual(@as(?usize, 0x4011_8000), baseAddrFor(.ra4t1, 0, false));
+    try std.testing.expectEqual(@as(?usize, 0x4011_8900), baseAddrFor(.ra4t1, 9, false));
+    try std.testing.expectEqual(@as(?usize, 0x5011_8900), baseAddrFor(.ra4t1, 9, true));
+    try std.testing.expectEqual(@as(?usize, null), baseAddrFor(.ra4t1, 1, false));
+    _ = defaultHw();
 }

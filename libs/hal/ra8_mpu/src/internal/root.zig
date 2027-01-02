@@ -283,6 +283,170 @@ comptime {
     std.debug.assert(!isPow2(boot_size_shram));
 }
 
+/// Target MCU / core profile selector for multi-MCU boot MPU maps (`RA8FW-2683`).
+pub const BootProfile = enum(u8) {
+    ra8d2,
+    ra8p1,
+    ra8e1,
+    ra4t1,
+    cpu1_m33,
+};
+
+pub const boot_regions_ra8d2 = boot_regions;
+pub const boot_regions_ra8p1 = boot_regions;
+
+/// RA8E1 single-core Cortex-M85 boot map (no SDRAM, no CPU1, no SRAM0 at 0x2200_0000):
+/// 1 MiB Code Flash, 512 KiB SRAM1 at 0x2206_0000, 16 KiB DTCM, and 8 MiB peripheral MMIO.
+pub const boot_regions_ra8e1 = [4]Region{
+    .{
+        .base = 0x0200_0000,
+        .size = 0x0010_0000,
+        .priv = perm_ro,
+        .unpriv = perm_ro,
+        .executable = true,
+        .shareable = share_non,
+        .attr_idx = 0,
+    },
+    .{
+        .base = 0x2206_0000,
+        .size = 0x0008_0000,
+        .priv = perm_rw,
+        .unpriv = perm_none,
+        .executable = false,
+        .shareable = share_non,
+        .attr_idx = 0,
+    },
+    .{
+        .base = 0x2000_0000,
+        .size = 0x0000_4000,
+        .priv = perm_rw,
+        .unpriv = perm_none,
+        .executable = false,
+        .shareable = share_non,
+        .attr_idx = 1,
+    },
+    .{
+        .base = 0x4000_0000,
+        .size = 0x0080_0000,
+        .priv = perm_rw,
+        .unpriv = perm_none,
+        .executable = false,
+        .shareable = share_non,
+        .attr_idx = 2,
+    },
+};
+
+/// RA4T1 single-core Cortex-M33 boot map (256 KiB Code Flash at 0x0000_0000,
+/// 40 KiB SRAM0 at 0x2000_0000, and 8 MiB peripheral window covering FLBIU FACI).
+pub const boot_regions_ra4t1 = [3]Region{
+    .{
+        .base = 0x0000_0000,
+        .size = 0x0004_0000,
+        .priv = perm_ro,
+        .unpriv = perm_ro,
+        .executable = true,
+        .shareable = share_non,
+        .attr_idx = 0,
+    },
+    .{
+        .base = 0x2000_0000,
+        .size = 0x0000_A000,
+        .priv = perm_rw,
+        .unpriv = perm_none,
+        .executable = false,
+        .shareable = share_non,
+        .attr_idx = 1,
+    },
+    .{
+        .base = 0x4000_0000,
+        .size = 0x0080_0000,
+        .priv = perm_rw,
+        .unpriv = perm_none,
+        .executable = false,
+        .shareable = share_non,
+        .attr_idx = 2,
+    },
+};
+
+/// RA8D2/RA8P1 CPU1 Cortex-M33 boot map: 64 KiB CTCM, 256 KiB CPU1 Code MRAM,
+/// 64 KiB STCM, 640 KiB shared + CPU1 SRAM (Normal non-cacheable for coherence
+/// with M85 D-cache and M33 C-Cache/S-Cache), and 128 MiB peripheral MMIO.
+pub const boot_regions_cpu1_m33 = [5]Region{
+    .{
+        .base = 0x0000_0000,
+        .size = 0x0001_0000,
+        .priv = perm_rw,
+        .unpriv = perm_rw,
+        .executable = true,
+        .shareable = share_non,
+        .attr_idx = 1,
+    },
+    .{
+        .base = 0x020C_0000,
+        .size = 0x0004_0000,
+        .priv = perm_ro,
+        .unpriv = perm_ro,
+        .executable = true,
+        .shareable = share_non,
+        .attr_idx = 0,
+    },
+    .{
+        .base = 0x2000_0000,
+        .size = 0x0001_0000,
+        .priv = perm_rw,
+        .unpriv = perm_none,
+        .executable = false,
+        .shareable = share_non,
+        .attr_idx = 1,
+    },
+    .{
+        .base = 0x2210_0000,
+        .size = 0x000A_0000,
+        .priv = perm_rw,
+        .unpriv = perm_rw,
+        .executable = false,
+        .shareable = share_non,
+        .attr_idx = 1,
+    },
+    .{
+        .base = 0x4000_0000,
+        .size = 0x0800_0000,
+        .priv = perm_rw,
+        .unpriv = perm_none,
+        .executable = false,
+        .shareable = share_non,
+        .attr_idx = 2,
+    },
+};
+
+/// Return the canonical `.rodata` boot MPU region table for `profile`.
+pub fn bootRegionsFor(profile: BootProfile) []const Region {
+    return switch (profile) {
+        .ra8d2 => &boot_regions_ra8d2,
+        .ra8p1 => &boot_regions_ra8p1,
+        .ra8e1 => &boot_regions_ra8e1,
+        .ra4t1 => &boot_regions_ra4t1,
+        .cpu1_m33 => &boot_regions_cpu1_m33,
+    };
+}
+
+comptime {
+    const quantum: usize = min_region_size;
+    for ([_]BootProfile{ .ra8d2, .ra8p1, .ra8e1, .ra4t1, .cpu1_m33 }) |profile| {
+        const table = bootRegionsFor(profile);
+        std.debug.assert(table.len > 0 and table.len <= 8);
+        for (table, 0..) |r, i| {
+            std.debug.assert((r.base & (quantum - 1)) == 0);
+            std.debug.assert(r.size >= min_region_size);
+            std.debug.assert((r.size & (min_region_size - 1)) == 0);
+            std.debug.assert(r.attr_idx < 4);
+            for (table[i + 1 ..]) |other| {
+                std.debug.assert(!regionsOverlap(&r, &other));
+            }
+        }
+    }
+}
+
 const implementation = @This();
 
 fn region(base: usize, size: u32, priv: u8, unpriv: u8) Region {
@@ -646,4 +810,41 @@ test "regionsOverlap detects overlaps without overflow and validates boot map pa
             try std.testing.expect(!implementation.regionsOverlap(&r1, &r2));
         }
     }
+}
+
+test "bootRegionsFor covers RA8D2, RA8P1, RA8E1, RA4T1, and CPU1 M33 without overlap" {
+    const d2 = implementation.bootRegionsFor(.ra8d2);
+    const p1 = implementation.bootRegionsFor(.ra8p1);
+    const e1 = implementation.bootRegionsFor(.ra8e1);
+    const t1 = implementation.bootRegionsFor(.ra4t1);
+    const c1 = implementation.bootRegionsFor(.cpu1_m33);
+
+    try std.testing.expectEqual(@as(usize, 5), d2.len);
+    try std.testing.expectEqual(@as(usize, 5), p1.len);
+    try std.testing.expectEqual(@as(usize, 4), e1.len);
+    try std.testing.expectEqual(@as(usize, 3), t1.len);
+    try std.testing.expectEqual(@as(usize, 5), c1.len);
+
+    // RA8E1: Code Flash + SRAM1 (0x2206_0000, no 0x2200_0000, no SDRAM) + DTCM + Peri.
+    try std.testing.expectEqual(@as(usize, 0x0200_0000), e1[0].base);
+    try std.testing.expectEqual(@as(usize, 0x2206_0000), e1[1].base);
+    try std.testing.expectEqual(@as(u32, 0x0008_0000), e1[1].size);
+    try std.testing.expectEqual(@as(usize, 0x2000_0000), e1[2].base);
+    try std.testing.expectEqual(@as(usize, 0x4000_0000), e1[3].base);
+
+    // RA4T1: 256 KiB Code Flash at 0x0 + 40 KiB SRAM at 0x2000_0000 + Peri.
+    try std.testing.expectEqual(@as(usize, 0x0000_0000), t1[0].base);
+    try std.testing.expectEqual(@as(u32, 0x0004_0000), t1[0].size);
+    try std.testing.expectEqual(@as(usize, 0x2000_0000), t1[1].base);
+    try std.testing.expectEqual(@as(u32, 0x0000_A000), t1[1].size);
+    try std.testing.expectEqual(@as(usize, 0x4000_0000), t1[2].base);
+
+    // CPU1 M33: CTCM + MRAM_CPU1 + STCM + SHRAM + Peri.
+    try std.testing.expectEqual(@as(usize, 0x0000_0000), c1[0].base);
+    try std.testing.expectEqual(@as(u32, 0x0001_0000), c1[0].size);
+    try std.testing.expectEqual(@as(usize, 0x020C_0000), c1[1].base);
+    try std.testing.expectEqual(@as(usize, 0x2000_0000), c1[2].base);
+    try std.testing.expectEqual(@as(usize, 0x2210_0000), c1[3].base);
+    try std.testing.expectEqual(@as(u8, 1), c1[3].attr_idx);
+    try std.testing.expectEqual(@as(usize, 0x4000_0000), c1[4].base);
 }
