@@ -813,20 +813,46 @@ pub const ZigVfsAdapter = struct {
         return ZigVfs.init(self);
     }
 
-    fn pathZ(buf: *[core.path_cap]u8, path: []const u8) ZigError![*:0]const u8 {
-        if (path.len >= core.path_cap) return error.InvalidSize;
+    const path_cap = if_api.vfs.core.path_cap;
+
+    fn pathZ(buf: *[path_cap]u8, path: []const u8) ZigError![*:0]const u8 {
+        if (path.len >= path_cap) return error.InvalidSize;
         if (std.mem.indexOfScalar(u8, path, 0) != null) return error.InvalidArg;
         @memcpy(buf[0..path.len], path);
         buf[path.len] = 0;
         return buf[0..path.len :0].ptr;
     }
 
-    pub fn stat(self: *ZigVfsAdapter, path: []const u8) ZigError!core.Stat {
-        var buf: [core.path_cap]u8 = undefined;
+    fn convertTimestamp(ts: core.Timestamp) if_api.vfs.core.Timestamp {
+        return .{
+            .value = .{
+                .year = ts.value.year,
+                .month = ts.value.month,
+                .day = ts.value.day,
+                .hour = ts.value.hour,
+                .minute = ts.value.minute,
+                .second = ts.value.second,
+                .nanosecond = ts.value.nanosecond,
+                .utc_offset_min = ts.value.utc_offset_min,
+            },
+            .valid = ts.valid,
+            .utc_offset_valid = ts.utc_offset_valid,
+        };
+    }
+
+    pub fn stat(self: *ZigVfsAdapter, path: []const u8) ZigError!if_api.vfs.Stat {
+        var buf: [path_cap]u8 = undefined;
         const p = try pathZ(&buf, path);
         var out: core.Stat = .{};
         try if_api.err_mod.fromCode(vfsStat(self.state, p, &out));
-        return out;
+        return .{
+            .size_bytes = out.size_bytes,
+            .created = convertTimestamp(out.created),
+            .modified = convertTimestamp(out.modified),
+            .accessed = convertTimestamp(out.accessed),
+            .node_type = out.kind,
+            .exists = out.exists,
+        };
     }
 
     pub fn open(
@@ -836,7 +862,7 @@ pub const ZigVfsAdapter = struct {
         workspace: []u8,
     ) ZigError!if_api.vfs.FileHandle {
         if (workspace.len > std.math.maxInt(u32)) return error.InvalidSize;
-        var buf: [core.path_cap]u8 = undefined;
+        var buf: [path_cap]u8 = undefined;
         const p = try pathZ(&buf, path);
         try if_api.err_mod.fromCode(vfsOpen(
             self.state,
@@ -894,35 +920,39 @@ pub const ZigVfsAdapter = struct {
     }
 
     pub fn mkdir(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
-        var buf: [core.path_cap]u8 = undefined;
+        var buf: [path_cap]u8 = undefined;
         const p = try pathZ(&buf, path);
         return if_api.err_mod.fromCode(vfsMkdir(self.state, p));
     }
 
     pub fn unlink(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
-        var buf: [core.path_cap]u8 = undefined;
+        var buf: [path_cap]u8 = undefined;
         const p = try pathZ(&buf, path);
         return if_api.err_mod.fromCode(vfsUnlink(self.state, p));
     }
 
     pub fn rmdir(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
-        var buf: [core.path_cap]u8 = undefined;
+        var buf: [path_cap]u8 = undefined;
         const p = try pathZ(&buf, path);
         return if_api.err_mod.fromCode(vfsRmdir(self.state, p));
     }
 
     pub fn rename(self: *ZigVfsAdapter, old_path: []const u8, new_path: []const u8, replace: bool) ZigError!void {
-        var old_buf: [core.path_cap]u8 = undefined;
-        var new_buf: [core.path_cap]u8 = undefined;
+        var old_buf: [path_cap]u8 = undefined;
+        var new_buf: [path_cap]u8 = undefined;
         const op = try pathZ(&old_buf, old_path);
         const np = try pathZ(&new_buf, new_path);
         return if_api.err_mod.fromCode(vfsRename(self.state, op, np, replace));
     }
 
-    pub fn space(self: *ZigVfsAdapter) ZigError!core.Space {
+    pub fn space(self: *ZigVfsAdapter) ZigError!if_api.vfs.Space {
         var sp: core.Space = .{};
         try if_api.err_mod.fromCode(vfsSpace(self.state, &sp));
-        return sp;
+        return .{
+            .total_bytes = sp.total_bytes,
+            .free_bytes = sp.free_bytes,
+            .used_bytes = sp.used_bytes,
+        };
     }
 };
 

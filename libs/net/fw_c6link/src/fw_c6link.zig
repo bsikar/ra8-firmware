@@ -80,7 +80,19 @@ pub const abi = struct {
     pub fn fw_c6link_bt_stop(link: ?*anyopaque) u16 {
         return lib.bt.fw_c6link_bt_stop(@ptrCast(@alignCast(link)));
     }
-    pub fn fw_c6link_capture_bind(out: ?*anyopaque, inner: ?*const anyopaque, state: ?*anyopaque) u16 {
-        return lib.capture.fw_c6link_capture_bind(@ptrCast(@alignCast(out)), @ptrCast(@alignCast(inner)), @ptrCast(@alignCast(state)));
+    pub fn fw_c6link_capture_bind(
+        cap: ?*anyopaque,
+        inner: ?*const anyopaque,
+        sink: lib.capture.CaptureSink,
+        sink_ctx: ?*anyopaque,
+        out: ?*anyopaque,
+    ) u16 {
+        return lib.capture.fw_c6link_capture_bind(
+            @ptrCast(@alignCast(cap)),
+            @ptrCast(@alignCast(inner)),
+            sink,
+            sink_ctx,
+            @ptrCast(@alignCast(out)),
+        );
     }
 };

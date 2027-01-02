@@ -10,8 +10,8 @@ pub const source_memory = @import("source_memory.zig");
 pub const codec_passthrough = @import("codec_passthrough.zig");
 pub const codec_jpeg_sw = @import("codec_jpeg_sw.zig");
 
-pub const Format = abi_types.Format;
-pub const err = core.err;
+pub const Format = abi_types.format;
+pub const err = abi_types.err;
 pub const Buffer = abi_types.Buffer;
 pub const Frame = abi_types.Frame;
 pub const Info = abi_types.Info;

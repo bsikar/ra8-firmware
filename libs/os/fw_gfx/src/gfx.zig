@@ -752,7 +752,7 @@ pub fn fw_gfx_text_out_face(
     const family = std.enums.fromInt(text_impl.Face, face) orelse return impl.err.invalid_arg;
 
     if (family == .sans) {
-        return fw_gfx_text_out(x, y, text_value, &font_abi.fw_gfx_font_8x16, fg_color, bg_color);
+        return fw_gfx_text_out(x, y, text_value, &font_abi.font_8x16, fg_color, bg_color);
     }
     text_impl.drawSerif(text_value, x, y, fg_color, bg_color, null, textPixel);
     return impl.err.ok;

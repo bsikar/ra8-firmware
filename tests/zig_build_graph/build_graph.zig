@@ -112,6 +112,7 @@ comptime {
     _ = @import("cross_build.zig");
     _ = @import("elf_tool.zig");
     _ = @import("host_tools.zig");
+    _ = @import("lib_coverage.zig");
     _ = @import("middleware_zig.zig");
     _ = @import("package_exports.zig");
     _ = @import("parity_dispatch.zig");
