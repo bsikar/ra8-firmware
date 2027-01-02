@@ -161,7 +161,7 @@ capture_swd_failure_diag() {
   local diag_json="${tmp_dir}/swd_diag.json"
   local fd_rc=0
 
-  run_probe_cmd 10 "$fd_log" fault-dump --target "$probe_target" --serial "$serial" --json || fd_rc=$?
+  run_probe_cmd 10 "$fd_log" fault-dump --target "$probe_target" --serial "$serial" --core all --resume --json || fd_rc=$?
   if [ "$fd_rc" -eq 0 ] && [ -s "$fd_log" ] && python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$fd_log" >/dev/null 2>&1; then
     cp -f "$fd_log" "$diag_json"
     printf -- '--- SWD fault-dump (ra8_probe, reason=%s) ---\n' "$reason" >&2

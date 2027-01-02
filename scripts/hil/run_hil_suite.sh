@@ -835,7 +835,7 @@ capture_suite_swd_diag() {
   local diag_json="${diag_tmp}/diag.json"
   local fd_rc=0
 
-  ra8_hil_run_probe 10 "$fd_log" fault-dump --target "$probe_target" --serial "$probe_serial" --json || fd_rc=$?
+  ra8_hil_run_probe 10 "$fd_log" fault-dump --target "$probe_target" --serial "$probe_serial" --core all --resume --json || fd_rc=$?
   if [ "$fd_rc" -eq 0 ] && [ -s "$fd_log" ] && python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$fd_log" >/dev/null 2>&1; then
     cp -f "$fd_log" "$diag_json"
     printf -- '--- SWD fault-dump (%s, %s) ---\n' "$board" "$case_id" >&2
