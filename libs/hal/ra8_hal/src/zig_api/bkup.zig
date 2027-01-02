@@ -134,3 +134,27 @@ pub inline fn ra8_bkup_dispatch(_p0: u8) void {
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     target(hal_common.coerceArg(P[0].?, _p0));
 }
+
+pub const init = ra8_bkup_init;
+pub const deinit = ra8_bkup_deinit;
+pub const coldStartInit = ra8_bkup_cold_start_init;
+pub const warmStartCheck = ra8_bkup_warm_start_check;
+pub const noSwitchInit = ra8_bkup_no_switch_init;
+pub const getStatus = ra8_bkup_get_status;
+pub const clearStatus = ra8_bkup_clear_status;
+pub const readWord = ra8_bkup_read_word;
+pub const writeWord = ra8_bkup_write_word;
+pub const readByte = ra8_bkup_read_byte;
+pub const writeByte = ra8_bkup_write_byte;
+pub const zeroAll = ra8_bkup_zero_all;
+pub const setVoltageMonitor = ra8_bkup_set_voltage_monitor;
+pub const getVoltageMonitorEnabled = ra8_bkup_get_voltage_monitor_enabled;
+pub const attachHandler = ra8_bkup_attach_handler;
+pub const isrHandle = ra8_bkup_isr_handle;
+pub const dispatch = ra8_bkup_dispatch;
+pub const securityApply = ra8_bkup_security_apply;
+pub const securityGet = ra8_bkup_security_get;
+pub const tamperInit = ra8_bkup_tamper_init;
+pub const tamperDisable = ra8_bkup_tamper_disable;
+pub const readInput = ra8_bkup_read_input;
+pub const setInputEnable = ra8_bkup_set_input_enable;

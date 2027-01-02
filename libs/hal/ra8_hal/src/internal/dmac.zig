@@ -16,8 +16,57 @@ pub const hw_timeout: u16 = 0x203;
 pub const out_of_range: u16 = 0x208;
 pub const null_ptr: u16 = 0x504;
 
-pub const channel_count: u8 = 8;
+pub const dmac0_channel_count: u8 = 8;
+pub const dmac1_channel_count: u8 = 8;
+pub const channel_count: u8 = dmac0_channel_count + dmac1_channel_count;
 pub const mstp_dmac0_dtc0: u16 = dma.mstp_dmac0_dtc0;
+/// DMAC1/DTC1 MSTP ID: register A (0), bit 23 (MSTPA23).
+pub const mstp_dmac1_dtc1: u16 = 23;
+
+pub const dmac0_base: usize = 0x4000_A000;
+pub const dmac1_base: usize = 0x4000_A400;
+pub const channel_stride: usize = 0x40;
+pub const dma0_shared_base: usize = 0x4000_A800;
+pub const dma1_shared_base: usize = 0x4000_A880;
+/// ICU.DELSR0..7 (0x4000_C280) and DELSR8..15 (0x4000_C2A0), HUM Ch 14.2.14.
+pub const delsr0_base: usize = 0x4000_C280;
+pub const delsr1_base: usize = 0x4000_C2A0;
+
+pub fn isDmac1(channel: u8) bool {
+    return channel >= dmac0_channel_count and channel < channel_count;
+}
+
+pub fn mstpIdForChannel(channel: u8) ?u16 {
+    if (channel < dmac0_channel_count) return mstp_dmac0_dtc0;
+    if (channel < channel_count) return mstp_dmac1_dtc1;
+    return null;
+}
+
+pub fn channelAddr(channel: u8) ?usize {
+    if (channel < dmac0_channel_count) {
+        return dmac0_base + @as(usize, channel) * channel_stride;
+    }
+    if (channel < channel_count) {
+        return dmac1_base + @as(usize, channel - dmac0_channel_count) * channel_stride;
+    }
+    return null;
+}
+
+pub fn dmastAddr(channel: u8) ?usize {
+    if (channel < dmac0_channel_count) return dma0_shared_base;
+    if (channel < channel_count) return dma1_shared_base;
+    return null;
+}
+
+pub fn delsrAddr(channel: u8) ?usize {
+    if (channel < dmac0_channel_count) {
+        return delsr0_base + @as(usize, channel) * @sizeOf(u32);
+    }
+    if (channel < channel_count) {
+        return delsr1_base + @as(usize, channel - dmac0_channel_count) * @sizeOf(u32);
+    }
+    return null;
+}
 
 /// Public enum values from ra8_dmac.
 pub const width_word: u8 = 2;
@@ -189,8 +238,9 @@ pub fn startWithTrigger(ops: anytype, channel: u8, cfg_opt: ?*const Config, trig
     const cfg = cfg_opt orelse return ops.nullPtr("cfg must not be nullptr");
     const verr = validateCfg(cfg);
     if (verr != ok) return verr;
+    const mstp_id = mstpIdForChannel(channel) orelse return out_of_range;
     const reg = ops.channel(channel) orelse return out_of_range;
-    const mst_err = ops.mstpEnable(mstp_dmac0_dtc0);
+    const mst_err = ops.mstpEnable(mstp_id);
     if (mst_err != ok) {
         ops.fail("dmac_start: mstp enable", mst_err);
         return mst_err;
@@ -208,7 +258,11 @@ pub fn startWithTrigger(ops: anytype, channel: u8, cfg_opt: ?*const Config, trig
     } else if (@hasDecl(OpsT, "delsr")) {
         ops.delsr(channel).* = 0;
     }
-    ops.dmast().* = dmast_dmst;
+    if (@hasDecl(OpsT, "dmastFor")) {
+        ops.dmastFor(channel).* = dmast_dmst;
+    } else {
+        ops.dmast().* = dmast_dmst;
+    }
     ops.dsb();
     reg.dmcnt = dmcnt_dte;
     ops.infoVal("dmac_start ch", channel);
@@ -224,6 +278,7 @@ pub fn start(ops: anytype, channel: u8, cfg_opt: ?*const Config) u16 {
 /// in-flight bus transfer is truncated, clear DELSRn, then drop the MSTP
 /// reference from start (HUM Ch 17.2.14 DMCNT, Ch 17.2.16 DMSTS, R01UH1065EJ).
 pub fn stop(ops: anytype, channel: u8) u16 {
+    const mstp_id = mstpIdForChannel(channel) orelse return out_of_range;
     const reg = ops.channel(channel) orelse return out_of_range;
     ops.dsb();
     reg.dmcnt = 0;
@@ -239,7 +294,7 @@ pub fn stop(ops: anytype, channel: u8) u16 {
     if (@hasDecl(OpsT, "delsr")) {
         ops.delsr(channel).* = 0;
     }
-    return ops.mstpDisable(mstp_dmac0_dtc0);
+    return ops.mstpDisable(mstp_id);
 }
 
 /// Start a copy of `cfg` with `mode` forced; the caller's cfg is untouched.
@@ -302,7 +357,7 @@ const Slot = struct {
     half_ctx: ?*anyopaque = null,
 };
 
-/// Per-channel DTIE (full) and RPTIE (half) user handlers.
+/// Per-channel DTIE (full) and RPTIE (half) user handlers across DMAC0 (0..7) and DMAC1 (8..15).
 pub const Slots = struct {
     slots: [channel_count]Slot = @splat(.{}),
 
@@ -319,12 +374,32 @@ pub const Slots = struct {
         return ok;
     }
 
+    pub fn attachDmac0(self: *Slots, channel: u8, half: bool, f: ?CallbackFn, ctx: ?*anyopaque) u16 {
+        if (channel >= dmac0_channel_count) return out_of_range;
+        return self.attach(channel, half, f, ctx);
+    }
+
+    pub fn attachDmac1(self: *Slots, channel: u8, half: bool, f: ?CallbackFn, ctx: ?*anyopaque) u16 {
+        if (!isDmac1(channel)) return out_of_range;
+        return self.attach(channel, half, f, ctx);
+    }
+
     pub fn dispatch(self: *const Slots, channel: u8, half: bool) void {
         if (channel >= channel_count) return;
         const s = self.slots[channel];
         const f = if (half) s.half_fn else s.full_fn;
         const ctx = if (half) s.half_ctx else s.full_ctx;
         if (f) |cb| cb(ctx);
+    }
+
+    pub fn dispatchDmac0(self: *const Slots, channel: u8, half: bool) void {
+        if (channel >= dmac0_channel_count) return;
+        self.dispatch(channel, half);
+    }
+
+    pub fn dispatchDmac1(self: *const Slots, channel: u8, half: bool) void {
+        if (!isDmac1(channel)) return;
+        self.dispatch(channel, half);
     }
 };
 
@@ -334,8 +409,11 @@ const dmac = @This();
 const Fake = struct {
     regs: [dmac.channel_count]dmac.ChannelRegs = @splat(.{}),
     dmast_reg: u8 = 0,
+    dmast1_reg: u8 = 0,
     mstp_on: u8 = 0,
     mstp_off: u8 = 0,
+    last_mstp_on: u16 = 0,
+    last_mstp_off: u16 = 0,
     mstp_err: u16 = dmac.ok,
     nulls: u8 = 0,
     fails: u8 = 0,
@@ -352,13 +430,18 @@ const Fake = struct {
     pub fn dmast(f: *Fake) *volatile u8 {
         return &f.dmast_reg;
     }
+    pub fn dmastFor(f: *Fake, ch: u8) *volatile u8 {
+        return if (dmac.isDmac1(ch)) &f.dmast1_reg else &f.dmast_reg;
+    }
     pub fn mstpEnable(f: *Fake, id: u16) u16 {
-        std.debug.assert(id == dmac.mstp_dmac0_dtc0);
+        std.debug.assert(id == dmac.mstp_dmac0_dtc0 or id == dmac.mstp_dmac1_dtc1);
+        f.last_mstp_on = id;
         f.mstp_on += 1;
         return f.mstp_err;
     }
     pub fn mstpDisable(f: *Fake, id: u16) u16 {
-        std.debug.assert(id == dmac.mstp_dmac0_dtc0);
+        std.debug.assert(id == dmac.mstp_dmac0_dtc0 or id == dmac.mstp_dmac1_dtc1);
+        f.last_mstp_off = id;
         f.mstp_off += 1;
         return dmac.ok;
     }
@@ -444,7 +527,7 @@ test "start rejects null, bad cfg and bad channel before touching MSTP" {
     try expectEqual(@as(u8, 1), f.nulls);
     try expectEqual(dmac.invalid_arg, dmac.start(&f, 0, &dmac.Config{ .width = 3 }));
     try expectEqual(dmac.invalid_arg, dmac.start(&f, 0, &dmac.Config{ .mode = 4 }));
-    try expectEqual(dmac.out_of_range, dmac.start(&f, 8, &dmac.Config{}));
+    try expectEqual(dmac.out_of_range, dmac.start(&f, 16, &dmac.Config{}));
     try expectEqual(@as(u8, 0), f.mstp_on);
 }
 
@@ -464,7 +547,7 @@ test "stop barriers, clears DTE, polls DMSTS.ACT == 0, and drops MSTP reference"
     try expectEqual(dmac.dmcnt_dte, f.dmcnt_at_dsb);
     try expectEqual(@as(u8, 0), f.regs[2].dmcnt);
     try expectEqual(@as(u8, 1), f.mstp_off);
-    try expectEqual(dmac.out_of_range, dmac.stop(&f, 9));
+    try expectEqual(dmac.out_of_range, dmac.stop(&f, 17));
     try expectEqual(@as(u8, 1), f.mstp_off);
 }
 
@@ -512,14 +595,14 @@ test "set_address_mode rewrites SM/DM only" {
     try expectEqual(@as(u16, 0xFF3F), f.regs[6].dmamd);
     try expectEqual(dmac.invalid_arg, dmac.setAddressMode(&f, 6, 4, 0));
     try expectEqual(dmac.invalid_arg, dmac.setAddressMode(&f, 6, 0, 4));
-    try expectEqual(dmac.out_of_range, dmac.setAddressMode(&f, 8, 0, 0));
+    try expectEqual(dmac.out_of_range, dmac.setAddressMode(&f, 16, 0, 0));
 }
 
 test "software trigger, is_active and wait_idle" {
     var f = Fake{};
     try expectEqual(dmac.ok, dmac.softwareTrigger(&f, 7));
     try expectEqual(dmac.dmreq_swreq, f.regs[7].dmreq);
-    try expectEqual(dmac.out_of_range, dmac.softwareTrigger(&f, 8));
+    try expectEqual(dmac.out_of_range, dmac.softwareTrigger(&f, 16));
     var active = true;
     try expectEqual(dmac.ok, dmac.isActive(&f, 7, &active));
     try std.testing.expect(!active);
@@ -527,12 +610,12 @@ test "software trigger, is_active and wait_idle" {
     try expectEqual(dmac.ok, dmac.isActive(&f, 7, &active));
     try std.testing.expect(active);
     try expectEqual(dmac.null_ptr, dmac.isActive(&f, 7, null));
-    try expectEqual(dmac.out_of_range, dmac.isActive(&f, 8, &active));
+    try expectEqual(dmac.out_of_range, dmac.isActive(&f, 16, &active));
     try expectEqual(dmac.hw_timeout, dmac.waitIdle(&f, 7, 10));
     try expectEqual(dmac.hw_timeout, dmac.waitIdle(&f, 7, 0));
     f.regs[7].dmsts = 0x7F;
     try expectEqual(dmac.ok, dmac.waitIdle(&f, 7, 1));
-    try expectEqual(dmac.out_of_range, dmac.waitIdle(&f, 8, 1));
+    try expectEqual(dmac.out_of_range, dmac.waitIdle(&f, 16, 1));
 }
 
 var hits: [2]u32 = .{ 0, 0 };
@@ -557,11 +640,11 @@ test "callback slots attach and dispatch per channel" {
     s.dispatch(1, false);
     s.dispatch(1, true);
     s.dispatch(2, false);
-    s.dispatch(8, true);
+    s.dispatch(16, true);
     try expectEqual(@as(u32, 1), hits[0]);
     try expectEqual(@as(u32, 1), hits[1]);
     try expectEqual(@as(u32, 1), counter);
-    try expectEqual(dmac.out_of_range, s.attach(8, false, &onFull, null));
+    try expectEqual(dmac.out_of_range, s.attach(16, false, &onFull, null));
     try expectEqual(dmac.ok, s.attach(1, false, null, null));
     s.dispatch(1, false);
     try expectEqual(@as(u32, 1), hits[0]);
@@ -610,4 +693,94 @@ test "startWithTrigger routes DELSR and sets DMTMD.DCTG=1 before DTE (RA8FW-2212
 
     try std.testing.expectEqual(dmac.ok, dmac.stop(&f, 2));
     try std.testing.expectEqual(@as(u32, 0), f.delsr_regs[2]);
+}
+
+test "DMAC0 (0..7) and DMAC1 (8..15) exact register, DMAST, DELSR, and MSTP mapping" {
+    try expectEqual(@as(?usize, 0x4000_A000), dmac.channelAddr(0));
+    try expectEqual(@as(?usize, 0x4000_A1C0), dmac.channelAddr(7));
+    try expectEqual(@as(?usize, 0x4000_A400), dmac.channelAddr(8));
+    try expectEqual(@as(?usize, 0x4000_A480), dmac.channelAddr(10));
+    try expectEqual(@as(?usize, 0x4000_A5C0), dmac.channelAddr(15));
+    try expectEqual(@as(?usize, null), dmac.channelAddr(16));
+
+    try expectEqual(@as(?usize, 0x4000_A800), dmac.dmastAddr(0));
+    try expectEqual(@as(?usize, 0x4000_A800), dmac.dmastAddr(7));
+    try expectEqual(@as(?usize, 0x4000_A880), dmac.dmastAddr(8));
+    try expectEqual(@as(?usize, 0x4000_A880), dmac.dmastAddr(15));
+    try expectEqual(@as(?usize, null), dmac.dmastAddr(16));
+
+    try expectEqual(@as(?usize, 0x4000_C280), dmac.delsrAddr(0));
+    try expectEqual(@as(?usize, 0x4000_C29C), dmac.delsrAddr(7));
+    try expectEqual(@as(?usize, 0x4000_C2A0), dmac.delsrAddr(8));
+    try expectEqual(@as(?usize, 0x4000_C2BC), dmac.delsrAddr(15));
+    try expectEqual(@as(?usize, null), dmac.delsrAddr(16));
+
+    try expectEqual(@as(?u16, dmac.mstp_dmac0_dtc0), dmac.mstpIdForChannel(0));
+    try expectEqual(@as(?u16, dmac.mstp_dmac0_dtc0), dmac.mstpIdForChannel(7));
+    try expectEqual(@as(?u16, dmac.mstp_dmac1_dtc1), dmac.mstpIdForChannel(8));
+    try expectEqual(@as(?u16, dmac.mstp_dmac1_dtc1), dmac.mstpIdForChannel(15));
+    try expectEqual(@as(?u16, null), dmac.mstpIdForChannel(16));
+}
+
+test "DMAC1 channels 8..15 route R_DMA1.DMAST, DELSR8..15, MSTPA23, and callbacks" {
+    const DualFake = struct {
+        regs: [dmac.channel_count]dmac.ChannelRegs = @splat(.{}),
+        delsr_regs: [dmac.channel_count]u32 = @splat(0),
+        dmast0_reg: u8 = 0,
+        dmast1_reg: u8 = 0,
+        mstp_enabled: u16 = 0,
+        mstp_disabled: u16 = 0,
+        pub fn channel(self: *@This(), ch: u8) ?*volatile dmac.ChannelRegs {
+            if (ch >= dmac.channel_count) return null;
+            return &self.regs[ch];
+        }
+        pub fn delsr(self: *@This(), ch: u8) *volatile u32 {
+            return &self.delsr_regs[ch];
+        }
+        pub fn dmastFor(self: *@This(), ch: u8) *volatile u8 {
+            return if (dmac.isDmac1(ch)) &self.dmast1_reg else &self.dmast0_reg;
+        }
+        pub fn mstpEnable(self: *@This(), id: u16) u16 {
+            self.mstp_enabled = id;
+            return dmac.ok;
+        }
+        pub fn mstpDisable(self: *@This(), id: u16) u16 {
+            self.mstp_disabled = id;
+            return dmac.ok;
+        }
+        pub fn nullPtr(_: *@This(), _: [:0]const u8) u16 {
+            return dmac.null_ptr;
+        }
+        pub fn fail(_: *@This(), _: [:0]const u8, _: u16) void {}
+        pub fn infoVal(_: *@This(), _: [:0]const u8, _: u32) void {}
+        pub fn dsb(_: *@This()) void {}
+    };
+
+    var f = DualFake{};
+    const cfg = dma.Config{
+        .src = 0x2200_1000,
+        .dst = 0x4025_D000,
+        .count = 32,
+        .width = 2,
+        .src_inc = true,
+        .dst_inc = false,
+        .enable_dtie = true,
+    };
+    try expectEqual(dmac.ok, dmac.startWithTrigger(&f, 10, &cfg, 0x00BF));
+    try expectEqual(dmac.mstp_dmac1_dtc1, f.mstp_enabled);
+    try expectEqual(@as(u8, 0), f.dmast0_reg);
+    try expectEqual(dmac.dmast_dmst, f.dmast1_reg);
+    try expectEqual(@as(u32, 0x00BF), f.delsr_regs[10]);
+    try expectEqual(dmac.dmcnt_dte, f.regs[10].dmcnt);
+
+    try expectEqual(dmac.ok, dmac.stop(&f, 10));
+    try expectEqual(dmac.mstp_dmac1_dtc1, f.mstp_disabled);
+    try expectEqual(@as(u32, 0), f.delsr_regs[10]);
+    try expectEqual(@as(u8, 0), f.regs[10].dmcnt);
+
+    var slots = dmac.Slots{};
+    hits = .{ 0, 0 };
+    try expectEqual(dmac.ok, slots.attach(15, false, &onFull, null));
+    slots.dispatch(15, false);
+    try expectEqual(@as(u32, 1), hits[0]);
 }

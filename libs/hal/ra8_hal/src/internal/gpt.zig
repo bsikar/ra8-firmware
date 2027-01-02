@@ -455,10 +455,19 @@ pub fn configureOps(hw: anytype, cfg: OpsCfg) void {
     hw.write32(ops_base, encodeOpscr(cfg));
 }
 
+pub fn readOpscr(hw: anytype) u32 {
+    return hw.read32(ops_base);
+}
+
 /// Enable the 52 ps High-Resolution PWM DLL on GPT320..3 (`GPT_ODC`, `RA8FW-2474`).
 pub fn hrPwmEnableDll(hw: anytype) void {
     hw.write16(odc_base + odc_off_gtdlycr, 0x0003); // DLLEN | DLYRST
     hw.write16(odc_base + odc_off_gtdlycr, 0x0001); // release DLYRST, keep DLLEN
+}
+
+/// Disable the High-Resolution PWM DLL on `GPT_ODC`.
+pub fn hrPwmDisableDll(hw: anytype) void {
+    hw.write16(odc_base + odc_off_gtdlycr, 0x0000);
 }
 
 /// Set rising/falling high-res PWM delay steps (0..31, ~52 ps/step) for channel 0..3 pin A(0)/B(1).
@@ -477,6 +486,10 @@ test "RA8FW-2474: GPT_OPS 3-phase BLDC and 52 ps HR-PWM DLL wiring" {
         last32_val: u32 = 0,
         writes16: [8]struct { addr: usize, val: u16 } = undefined,
         n16: usize = 0,
+        pub fn read32(self: *const @This(), a: usize) u32 {
+            std_t.debug.assert(a == ops_base);
+            return self.last32_val;
+        }
         pub fn write32(self: *@This(), a: usize, v: u32) void {
             self.last32_addr = a;
             self.last32_val = v;
@@ -499,4 +512,9 @@ test "RA8FW-2474: GPT_OPS 3-phase BLDC and 52 ps HR-PWM DLL wiring" {
     try std_t.testing.expectEqual(odc_base + odc_off_gtdlyr0a + 5 * 2, m.writes16[2].addr);
     try std_t.testing.expectEqual(@as(u16, 12), m.writes16[2].val);
     try std_t.testing.expectEqual(@as(u16, 24), m.writes16[3].val);
+    try std_t.testing.expectEqual(m.last32_val, readOpscr(&m));
+    hrPwmDisableDll(&m);
+    try std_t.testing.expectEqual(@as(usize, 5), m.n16);
+    try std_t.testing.expectEqual(odc_base + odc_off_gtdlycr, m.writes16[4].addr);
+    try std_t.testing.expectEqual(@as(u16, 0), m.writes16[4].val);
 }

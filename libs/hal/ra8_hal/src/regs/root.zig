@@ -353,3 +353,10 @@ test "w9 silicon register maps: RMPU, BUS, CACHE_M33, TCM, CPU_OCD, DMAC1, DTC1,
     try std.testing.expectEqual(@as(usize, 0x4001_C100), soc.fcache.ra8_fcache_base_addr);
     try std.testing.expectEqual(@as(usize, 0x407F_E000), soc.faci.ra8_faci_base_addr);
 }
+
+test "COMMON_ICU INTSELR word register pointers" {
+    try std.testing.expectEqual(@as(usize, 0x4000_6040), @intFromPtr(soc.icu.ra8_icu_intselr(0).?));
+    try std.testing.expectEqual(@as(usize, 0x4000_6058), @intFromPtr(soc.icu.ra8_icu_intselr(6).?));
+    try std.testing.expectEqual(@as(usize, 0x4000_60BC), @intFromPtr(soc.icu.ra8_icu_intselr(31).?));
+    try std.testing.expectEqual(@as(?*volatile u32, null), soc.icu.ra8_icu_intselr(32));
+}

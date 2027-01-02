@@ -6,6 +6,7 @@
 //! I2C, I3C, CANFD, and DAC12.
 
 const std = @import("std");
+const dma = @import("dma.zig");
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
@@ -120,6 +121,19 @@ pub fn buildPlan(periph: Peripheral, dmac_channel: u8, mem_addr: usize, count: u
     };
 }
 
+/// Convert a validated `TransferPlan` into a `dma.Config` for DMAC0/DMAC1.
+pub fn toDmacConfig(plan: TransferPlan) dma.Config {
+    return .{
+        .src = @truncate(plan.src_addr),
+        .dst = @truncate(plan.dst_addr),
+        .count = plan.count,
+        .width = @backingInt(plan.size),
+        .src_inc = plan.src_increment,
+        .dst_inc = plan.dst_increment,
+        .enable_dtie = true,
+    };
+}
+
 /// Arm peripheral DMA enable bit (if required, e.g., SDHI `SD_DMAEN`) and submit plan to DMAC0/1.
 pub fn startTransfer(hw: anytype, plan: TransferPlan) u16 {
     if (plan.dma_en_addr != 0 and plan.dma_en_mask != 0) {
@@ -164,4 +178,20 @@ test "RA8FW-2471: peripheral DMA wiring covers SDHI, OSPI, ADC16H, PDM, and CPU1
     try std.testing.expect(ospi_plan.src_increment and !ospi_plan.dst_increment);
     const adc_plan = try buildPlan(.adc16h_scan, 15, 0x2200_3000, 16);
     try std.testing.expectEqual(TransferSize.halfword, adc_plan.size);
+}
+
+test "periph_dma toDmacConfig maps DMAC0 and DMAC1 plans cleanly" {
+    const sd_plan = try buildPlan(.sdhi0_rx, 2, 0x2200_1000, 128);
+    const sd_cfg = toDmacConfig(sd_plan);
+    try std.testing.expectEqual(@as(u32, 0x4025_2030), sd_cfg.src);
+    try std.testing.expectEqual(@as(u32, 0x2200_1000), sd_cfg.dst);
+    try std.testing.expectEqual(@as(u16, 128), sd_cfg.count);
+    try std.testing.expectEqual(@as(u8, 2), sd_cfg.width);
+    try std.testing.expect(!sd_cfg.src_inc and sd_cfg.dst_inc and sd_cfg.enable_dtie);
+
+    const pdm_plan = try buildPlan(.pdm0_rx, 10, 0x2210_0000, 64);
+    const pdm_cfg = toDmacConfig(pdm_plan);
+    try std.testing.expectEqual(@as(u32, 0x4025_61E8), pdm_cfg.src);
+    try std.testing.expectEqual(@as(u32, 0x2210_0000), pdm_cfg.dst);
+    try std.testing.expectEqual(@as(u16, 64), pdm_cfg.count);
 }

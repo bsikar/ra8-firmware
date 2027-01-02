@@ -47,7 +47,7 @@ Where each column comes from:
 | `ra8_bscan` | 4 | 6 | 1 | 1 |
 | `ra8_bus` | 2 | 14 | 0 | 0 |
 | `ra8_cac` | 4 | 9 | 1 | 1 |
-| `ra8_cache` | 4 | 36 | 6 | 6 |
+| `ra8_cache` | 4 | 45 | 6 | 6 |
 | `ra8_camera_ceu` | 1 | 7 | 3 | 0 |
 | `ra8_camera_ov5640_open` | 1 | 2 | 1 | 2 |
 | `ra8_camera_source_ceu` | 2 | 5 | 3 | 4 |
@@ -65,7 +65,7 @@ Where each column comes from:
 | `ra8_direct` | 2 | 9 | 0 | 0 |
 | `ra8_dlm` | 3 | 12 | 1 | 1 |
 | `ra8_dma` | 2 | 12 | 7 | 3 |
-| `ra8_dmac` | 3 | 42 | 30 | 15 |
+| `ra8_dmac` | 3 | 78 | 30 | 15 |
 | `ra8_doc` | 3 | 11 | 3 | 1 |
 | `ra8_dotf` | 18 | 37 | 4 | 1 |
 | `ra8_drw` | 9 | 48 | 4 | 3 |
@@ -85,8 +85,8 @@ Where each column comes from:
 | `ra8_fpu_probe` | 1 | 1 | 1 | 1 |
 | `ra8_fuelgauge` | 3 | 9 | 13 | 1 |
 | `ra8_glcdc` | 7 | 52 | 4 | 1 |
-| `ra8_gpio` | 3 | 27 | 2 | 4 |
-| `ra8_gpt` | 3 | 60 | 14 | 11 |
+| `ra8_gpio` | 3 | 36 | 2 | 4 |
+| `ra8_gpt` | 3 | 67 | 14 | 11 |
 | `ra8_hw_cache` | 1 | 6 | 0 | 0 |
 | `ra8_hw_eth_gwca_mode` | 1 | 3 | 0 | 0 |
 | `ra8_hw_eth_gwca_rx` | 1 | 4 | 0 | 0 |
@@ -97,7 +97,7 @@ Where each column comes from:
 | `ra8_hw_usb_host_bulk` | 1 | 18 | 0 | 0 |
 | `ra8_i2c` | 12 | 21 | 8 | 1 |
 | `ra8_i3c` | 24 | 22 | 11 | 5 |
-| `ra8_icu` | 3 | 29 | 11 | 3 |
+| `ra8_icu` | 3 | 39 | 11 | 3 |
 | `ra8_ipc` | 6 | 11 | 7 | 1 |
 | `ra8_isr` | 4 | 18 | 17 | 48 |
 | `ra8_iwdt` | 3 | 17 | 3 | 2 |
@@ -118,7 +118,7 @@ Where each column comes from:
 | `ra8_ospi` | 1 | 1 | 6 | 1 |
 | `ra8_pdg` | 3 | 44 | 2 | 4 |
 | `ra8_pdm` | 3 | 12 | 2 | 0 |
-| `ra8_periph_dma` | 1 | 5 | 0 | 0 |
+| `ra8_periph_dma` | 1 | 6 | 0 | 0 |
 | `ra8_pfs` | 1 | 5 | 6 | 1 |
 | `ra8_poeg` | 3 | 32 | 2 | 3 |
 | `ra8_port` | 1 | 16 | 7 | 1 |
@@ -127,7 +127,7 @@ Where each column comes from:
 | `ra8_pwr` | 2 | 17 | 1 | 3 |
 | `ra8_reset` | 3 | 33 | 3 | 4 |
 | `ra8_rmac` | 9 | 38 | 6 | 0 |
-| `ra8_rmpu` | 2 | 8 | 0 | 0 |
+| `ra8_rmpu` | 2 | 12 | 0 | 0 |
 | `ra8_rsip` | 20 | 90 | 13 | 5 |
 | `ra8_rtc` | 9 | 9 | 2 | 6 |
 | `ra8_sau` | 3 | 20 | 5 | 1 |
@@ -145,7 +145,7 @@ Where each column comes from:
 | `ra8_storage` | 1 | 53 | 9 | 6 |
 | `ra8_sys` | 2 | 43 | 0 | 0 |
 | `ra8_system` | 2 | 42 | 22 | 1 |
-| `ra8_tcm` | 2 | 10 | 0 | 0 |
+| `ra8_tcm` | 2 | 16 | 0 | 0 |
 | `ra8_tfu` | 2 | 7 | 0 | 0 |
 | `ra8_touch` | 3 | 9 | 0 | 0 |
 | `ra8_trustzone_init` | 1 | 1 | 0 | 0 |

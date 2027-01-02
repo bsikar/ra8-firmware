@@ -5,6 +5,14 @@
 
 const std = @import("std");
 const r = @import("ra8_regs").tcm;
+const mmio_bus = @import("mmio_bus.zig");
+
+pub const base_addr: usize = r.ra8_tcm_base_addr;
+pub const DefaultHw = mmio_bus.FixedMmio(base_addr);
+
+pub fn defaultHw() DefaultHw {
+    return .{};
+}
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
@@ -53,6 +61,26 @@ pub fn configureSecurity(hw: anytype, tcmsar: u32, ctcm_boundary: u32, stcm_boun
     return ok;
 }
 
+pub fn setWaitStatesHw(wait_cycles: u8) u16 {
+    return setWaitStates(defaultHw(), wait_cycles);
+}
+
+pub fn configureEccHw(mode: u8, nmi_on_err: bool) u16 {
+    return configureEcc(defaultHw(), mode, nmi_on_err);
+}
+
+pub fn readEccStatusHw() EccStatus {
+    return readEccStatus(defaultHw());
+}
+
+pub fn clearEccStatusHw(mask1: u32, mask2: u32) void {
+    clearEccStatus(defaultHw(), mask1, mask2);
+}
+
+pub fn configureSecurityHw(tcmsar: u32, ctcm_boundary: u32, stcm_boundary: u32) u16 {
+    return configureSecurity(defaultHw(), tcmsar, ctcm_boundary, stcm_boundary);
+}
+
 const MockHw = struct {
     regs8: [0x50]u8 = @splat(0),
     regs32: [0x20]u32 = @splat(0),
@@ -88,4 +116,12 @@ test "tcm wait states, ECC reporting/clear, and security boundaries" {
     try std.testing.expectEqual(ok, configureSecurity(&hw, 0x3, 0x0001_0000, 0x2001_0000));
     try std.testing.expectEqual(@as(u32, 0x0001_0000), hw.read32(r.off_tcmsabarc));
     try std.testing.expectEqual(@as(u32, 0x2001_0000), hw.read32(r.off_tcmsabars));
+}
+
+test "tcm default MMIO binder targets canonical base and validates before MMIO" {
+    try std.testing.expectEqual(@as(usize, 0x4001_C800), base_addr);
+    try std.testing.expectEqual(@as(usize, 0), @sizeOf(DefaultHw));
+    try std.testing.expectEqual(invalid_arg, setWaitStatesHw(4));
+    try std.testing.expectEqual(invalid_arg, configureEccHw(1, false));
+    try std.testing.expectEqual(invalid_arg, configureSecurityHw(0, 0x100, 0));
 }
