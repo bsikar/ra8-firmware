@@ -20,7 +20,7 @@ pub const NsImage = struct {
     defines: []const []const u8 = &.{},
     uses: []const u8 = "",
     link_flags: []const []const u8 = &.{},
-    link_libs: []const []const u8 = &.{"-lgcc"},
+    link_libs: []const []const u8 = &.{},
     zig_libraries: []const []const u8 = &.{},
     zig_libraries_ns_alias: []const bool = &.{},
     zig_archives: []const app_local.ZigArchive = &.{},
@@ -30,9 +30,6 @@ pub const NsImage = struct {
 };
 
 pub const Context = struct {
-    gcc: []const u8,
-    objcopy: []const u8,
-    size: []const u8,
     app_name: []const u8,
     app_dir: []const u8,
     image: NsImage,
@@ -44,7 +41,7 @@ pub const Context = struct {
     merge_tool: ?*std.Build.Step.Compile = null,
     zig_target: ?std.Build.ResolvedTarget = null,
     zig_optimize: std.lang.OptimizeMode = .ReleaseSmall,
-    zigcc: ?lld_toolchain.Config = null,
+    lld: lld_toolchain.Config,
 };
 
 pub fn defines(
@@ -249,30 +246,29 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         )) catch @panic("OOM");
     }
 
-    const link = lld_toolchain.startLink(b, ctx.zigcc, ctx.gcc);
-    lld_toolchain.addLinkArgs(link, ctx.zigcc, ctx.global_link_flags);
-    lld_toolchain.addLinkArgs(link, ctx.zigcc, image.link_flags);
+    const link = lld_toolchain.startLink(b);
+    lld_toolchain.addLinkArgs(link, ctx.global_link_flags);
+    lld_toolchain.addLinkArgs(link, image.link_flags);
     link.addPrefixedFileArg("-T", linkerScript(b, ctx.app_dir, image));
-    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(ctx.zigcc), b.fmt("{s}.map", .{image.name}));
+    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(), b.fmt("{s}.map", .{image.name}));
     if (ctx.implib) |imp| link.addFileArg(imp);
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
 
-    lld_toolchain.addRuntimeLib(link, ctx.zigcc, .cortex_m85);
-    lld_toolchain.addLinkArgs(link, ctx.zigcc, image.link_libs);
-    const elf = lld_toolchain.finalizeElf(b, ctx.zigcc, raw_elf, b.fmt("{s}.elf", .{image.name}));
+    lld_toolchain.addRuntimeLib(link, ctx.lld, .cortex_m85);
+    lld_toolchain.addLinkArgs(link, image.link_libs);
+    const elf = lld_toolchain.finalizeElf(b, ctx.lld, raw_elf, b.fmt("{s}.elf", .{image.name}));
 
-    const bin = lld_toolchain.objcopyTo(b, ctx.zigcc, ctx.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
-    const ns_hex = lld_toolchain.objcopyTo(b, ctx.zigcc, ctx.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));
+    const bin = lld_toolchain.objcopyTo(b, ctx.lld, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
+    const ns_hex = lld_toolchain.objcopyTo(b, ctx.lld, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));
     inline for (.{ .{ elf, "elf" }, .{ bin, "bin" }, .{ map, "map" }, .{ ns_hex, "hex" } }) |entry| {
         arm_step.dependOn(&b.addInstallFileWithDir(entry[0], .{ .custom = "arm" }, b.fmt("{s}.{s}", .{ image.name, entry[1] })).step);
     }
     if (!image.skip_hex_merge) {
         const secure_hex = lld_toolchain.objcopyTo(
             b,
-            ctx.zigcc,
-            ctx.objcopy,
+            ctx.lld,
             "ihex",
             &.{"--remove-section=.option_setting*"},
             ctx.secure_elf orelse @panic("ra8: the hex merge needs the secure ELF"),
@@ -285,5 +281,5 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         arm_step.dependOn(&b.addInstallFileWithDir(secure_hex, .{ .custom = "arm" }, b.fmt("{s}_secure.hex", .{ctx.app_name})).step);
         arm_step.dependOn(&b.addInstallFileWithDir(merged, .{ .custom = "arm" }, b.fmt("{s}.hex", .{ctx.app_name})).step);
     }
-    lld_toolchain.reportSize(b, ctx.zigcc, ctx.size, arm_step, elf);
+    lld_toolchain.reportSize(b, ctx.lld, arm_step, elf);
 }

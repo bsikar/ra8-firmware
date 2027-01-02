@@ -24,7 +24,6 @@ const middleware = @import("middleware.zig");
 pub const mram_budget_check = @import("mram_budget_check.zig");
 const ns_image = @import("ns_image.zig");
 const rtos_module_check = @import("rtos_module_check.zig");
-const rtos_module_target = @import("rtos_module_target.zig");
 
 const CrossApp = cross_sources.CrossApp;
 
@@ -37,20 +36,6 @@ pub fn baseForBoard(board: []const u8) build_type.Base {
 
 pub fn base() build_type.Base {
     return baseForBoard("libs/boards/ra8_board_ek_ra8d2");
-}
-
-pub fn needsMathLib(libraries: []const []const u8) bool {
-    for (libraries) |lib| {
-        if (std.mem.eql(u8, lib, "fw_audio") or
-            std.mem.eql(u8, lib, "fw_camera") or
-            std.mem.eql(u8, lib, "fw_gfx") or
-            std.mem.eql(u8, lib, "fw_npu") or
-            std.mem.eql(u8, lib, "fw_ttf"))
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 fn mramBudgetChecker(b: *std.Build) *std.Build.Step.Compile {
@@ -86,7 +71,6 @@ pub fn addCrossBuild(
     arm_step: *std.Build.Step,
     globals: build_type.Globals,
     app_filter: ?[]const u8,
-    toolchain: lld_toolchain.Toolchain,
     opt_override: lld_toolchain.OptOverride,
 ) void {
     const all_apps = cross_sources.allCrossApps(b);
@@ -95,7 +79,7 @@ pub fn addCrossBuild(
         arm_step.dependOn(&b.addFail(b.fmt("ra8: -Dapp={s} is not in cross_apps", .{app_filter.?})).step);
         return;
     }
-    addCrossBuildSelected(b, arm_step, globals, selected, toolchain, opt_override);
+    addCrossBuildSelected(b, arm_step, globals, selected, opt_override);
 }
 
 pub fn addCrossBuildSelected(
@@ -103,36 +87,27 @@ pub fn addCrossBuildSelected(
     arm_step: *std.Build.Step,
     globals: build_type.Globals,
     selected: []const CrossApp,
-    toolchain: lld_toolchain.Toolchain,
     opt_override: lld_toolchain.OptOverride,
 ) void {
-    const tools = cross_build.findToolsWithOptionsAndToolchain(b, toolchain, opt_override) orelse {
-        arm_step.dependOn(&b.addFail("arm-none-eabi-gcc not found on PATH; pass -Dtoolchain=zigcc or install Arm GNU Toolchain").step);
-        return;
-    };
+    const tools = cross_build.initTools(b, opt_override);
     const budget_checker = mramBudgetChecker(b);
     for (selected) |app| {
         addCrossAppWithExtra(b, arm_step, tools, budget_checker, app, globals, null);
     }
 }
 
-fn moduleToolchain(tools: cross_build.Tools) middleware.Toolchain {
-    var gnu_tools = tools;
-    gnu_tools.zigcc = null;
-    return cross_build.middlewareToolchain(gnu_tools);
-}
-
 fn rtosModuleObjects(b: *std.Build, named: ?[]const u8, tools: cross_build.Tools, _: build_type.Globals) []const std.Build.LazyPath {
     const wanted = named orelse return &.{};
     const module = cpu1_mod_hello.find(wanted) orelse @panic("unknown rtos_module");
-    const built = cpu1_mod_hello.image(b, moduleToolchain(tools), tools.objcopy, tools.zigcc, module);
-    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_mod_hello.pack(b, tools.zigcc, tools.objcopy, module, built.bin)}) catch @panic("OOM");
+    const built = cpu1_mod_hello.image(b, tools.lld, module);
+    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_mod_hello.pack(b, tools.lld, module, built.bin)}) catch @panic("OOM");
+}
 }
 
 fn fwappModuleObjects(b: *std.Build, step: *std.Build.Step, named: ?[]const u8, tools: cross_build.Tools, _: build_type.Globals) []const std.Build.LazyPath {
     const wanted = named orelse return &.{};
     const module = cpu1_mod_hello.find(wanted) orelse @panic("unknown fwapp_module");
-    const built = cpu1_mod_hello.image(b, moduleToolchain(tools), tools.objcopy, tools.zigcc, module);
+    const built = cpu1_mod_hello.image(b, tools.lld, module);
     const identity: fwapp_pack.Identity = if (std.mem.eql(u8, wanted, "mod_translate_m33"))
         fwapp_pack.translate
     else if (std.mem.eql(u8, wanted, "mod_touch_led_m33"))
@@ -144,7 +119,7 @@ fn fwappModuleObjects(b: *std.Build, step: *std.Build.Step, named: ?[]const u8, 
     else
         @panic("fwapp_pack has no Identity for module");
     const fwapp = fwapp_pack.add(b, step, module.name, built.bin, identity);
-    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_mod_hello.pack(b, tools.zigcc, tools.objcopy, module, fwapp)}) catch @panic("OOM");
+    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_mod_hello.pack(b, tools.lld, module, fwapp)}) catch @panic("OOM");
 }
 
 fn fwappModulesObjects(b: *std.Build, step: *std.Build.Step, names: []const []const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
@@ -154,25 +129,16 @@ fn fwappModulesObjects(b: *std.Build, step: *std.Build.Step, names: []const []co
 }
 
 pub fn addModHelloM33(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step, _: build_type.Globals) void {
-    const tools = cross_build.findTools(b) orelse {
-        const notice = b.addSystemCommand(&.{ "echo", "mod-hello-m33: skipped -- no arm-none-eabi toolchain on PATH" });
-        step.dependOn(&notice.step);
-        test_step.dependOn(&notice.step);
-        return;
-    };
-    const mtc = moduleToolchain(tools);
-    const built = cpu1_mod_hello.add(b, step, mtc, tools.objcopy, null, cpu1_mod_hello.hello_world);
+    const tools = cross_build.initTools(b, .default);
+    const built = cpu1_mod_hello.add(b, step, tools.lld, cpu1_mod_hello.hello_world);
     fwapp_pack.addCheck(b, test_step, fwapp_pack.add(b, step, cpu1_mod_hello.hello_world.name, built.bin, fwapp_pack.hello));
-    const fault = cpu1_mod_hello.image(b, mtc, tools.objcopy, null, cpu1_mod_hello.fault);
+    const fault = cpu1_mod_hello.image(b, tools.lld, cpu1_mod_hello.fault);
     _ = fwapp_pack.add(b, step, cpu1_mod_hello.fault.name, fault.bin, fwapp_pack.hello);
 }
 
 fn addNamedModM33(b: *std.Build, step: *std.Build.Step, mod: cpu1_mod_hello.Module, id: fwapp_pack.Identity) void {
-    const tools = cross_build.findTools(b) orelse {
-        step.dependOn(&b.addSystemCommand(&.{ "echo", b.fmt("{s}: skipped -- no arm-none-eabi toolchain on PATH", .{mod.name}) }).step);
-        return;
-    };
-    const built = cpu1_mod_hello.add(b, step, moduleToolchain(tools), tools.objcopy, null, mod);
+    const tools = cross_build.initTools(b, .default);
+    const built = cpu1_mod_hello.add(b, step, tools.lld, mod);
     _ = fwapp_pack.add(b, step, mod.name, built.bin, id);
 }
 
@@ -188,13 +154,9 @@ pub fn addModTouchLedM33(b: *std.Build, step: *std.Build.Step, _: build_type.Glo
     addNamedModM33(b, step, cpu1_mod_hello.touch_led, fwapp_pack.touch_led);
 }
 
-pub fn addRtosModuleCheck(b: *std.Build, step: *std.Build.Step, _: build_type.Globals, dir: ?[]const u8) void {
-    const gnu = rtos_module_target.findGnu(b, dir) orelse {
-        rtos_module_check.addMissing(b, step, dir);
-        return;
-    };
-    const tools: cross_build.Tools = .{ .gcc = gnu.gcc, .objcopy = gnu.objcopy, .size = "", .ar = gnu.ar };
-    rtos_module_check.add(b, step, gnu, cross_build.middlewareToolchain(tools));
+pub fn addRtosModuleCheck(b: *std.Build, step: *std.Build.Step, _: build_type.Globals) void {
+    const tools = cross_build.initTools(b, .default);
+    rtos_module_check.add(b, step, tools.lld);
 }
 
 pub fn addCrossAppWithExtra(
@@ -295,15 +257,12 @@ pub fn addCrossAppWithExtra(
     }
 
     const cpu1_blob: ?std.Build.LazyPath = if (app.cpu1) |image| cpu1_image.add(b, arm_step, .{
-        .gcc = tools.gcc,
-        .objcopy = tools.objcopy,
-        .size = tools.size,
         .app = .{ .name = app.name, .dir = app.dir, .board = app.board },
         .image = image,
         .global_link_flags = app_globals.link_flags,
         .zig_optimize = opt,
         .extra_objects = rtosModuleObjects(b, image.rtos_module, tools, app_globals),
-        .zigcc = tools.zigcc,
+        .lld = tools.lld,
     }) else null;
 
     if (!app.links_in_debug and app_globals.configuration.build_type == .debug) {
@@ -312,19 +271,19 @@ pub fn addCrossAppWithExtra(
         return;
     }
 
-    const link = lld_toolchain.startLink(b, tools.zigcc, tools.gcc);
-    lld_toolchain.addLinkArgs(link, tools.zigcc, app_globals.link_flags);
-    if (app.trust_zone) lld_toolchain.addLinkArgs(link, tools.zigcc, &.{arm_flags.trust_zone.cmse});
+    const link = lld_toolchain.startLink(b);
+    lld_toolchain.addLinkArgs(link, app_globals.link_flags);
+    if (app.trust_zone) lld_toolchain.addLinkArgs(link, &.{arm_flags.trust_zone.cmse});
     link.addPrefixedDirectoryArg("-L", ld_fragments.directory(b, app));
     if (ld_fragments.composes(b, app)) {
         link.addPrefixedFileArg("-T", b.addWriteFiles().add(ld_fragments.composed_name, ld_fragments.composed(b, app)));
     } else {
         link.addPrefixedFileArg("-T", b.path(app.linker_script));
     }
-    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
+    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(), b.fmt("{s}.map", .{app.name}));
     const implib: ?std.Build.LazyPath = if (app.cmse_implib) |name| blk: {
-        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--cmse-implib"});
-        break :blk link.addPrefixedOutputFileArg(lld_toolchain.outImplibPrefix(tools.zigcc), name);
+        lld_toolchain.addLinkArgs(link, &.{"-Wl,--cmse-implib"});
+        break :blk link.addPrefixedOutputFileArg(lld_toolchain.outImplibPrefix(), name);
     } else null;
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
@@ -335,16 +294,15 @@ pub fn addCrossAppWithExtra(
     for (objects.items) |object| link.addFileArg(object);
 
     if (extra_archive) |archive| {
-        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--start-group"});
+        lld_toolchain.addLinkArgs(link, &.{"-Wl,--start-group"});
         link.addFileArg(archive);
-        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--end-group"});
+        lld_toolchain.addLinkArgs(link, &.{"-Wl,--end-group"});
     }
-    if (tools.zigcc != null) lld_toolchain.addRuntimeLib(link, tools.zigcc, device.rtCpu(app.board)) else link.addArg("-lgcc");
-    if (needsMathLib(app.libs)) lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
-    const elf = lld_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
+    lld_toolchain.addRuntimeLib(link, tools.lld, device.rtCpu(app.board));
+    const elf = lld_toolchain.finalizeElf(b, tools.lld, raw_elf, b.fmt("{s}.elf", .{app.name}));
 
-    const hex = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
-    const bin = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
+    const hex = lld_toolchain.objcopyTo(b, tools.lld, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
+    const bin = lld_toolchain.objcopyTo(b, tools.lld, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
     if (app.mram_length) |mram_spec| {
         if (!app.cpu1_image) {
             const budget = build_type.parseMramBytes(mram_spec) orelse
@@ -370,5 +328,5 @@ pub fn addCrossAppWithExtra(
         ctx.merge_tool = ns_image.mergeTool(b);
         ns_image.add(b, arm_step, ctx);
     }
-    lld_toolchain.reportSize(b, tools.zigcc, tools.size, arm_step, elf);
+    lld_toolchain.reportSize(b, tools.lld, arm_step, elf);
 }

@@ -84,18 +84,12 @@ fn linkScriptArg(b: *std.Build, app: App, image: Cpu1Image) std.Build.LazyPath {
 }
 
 pub const Options = struct {
-    gcc: []const u8,
-    objcopy: []const u8,
-    size: []const u8,
     app: App,
     image: Cpu1Image,
     global_link_flags: []const []const u8,
-    core_archive: ?std.Build.LazyPath = null,
-    arch_archive: ?std.Build.LazyPath = null,
     zig_optimize: std.lang.OptimizeMode = .ReleaseSmall,
     extra_objects: []const std.Build.LazyPath = &.{},
-    zig_archives: []const std.Build.LazyPath = &.{},
-    zigcc: ?lld_toolchain.Config = null,
+    lld: lld_toolchain.Config,
 };
 
 pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.LazyPath {
@@ -103,33 +97,29 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
     const entry_obj = zigEntry(b, options, name);
     const weak_obj = zigWeakVectors(b, options, name);
 
-    const link = lld_toolchain.startLink(b, options.zigcc, options.gcc);
-    lld_toolchain.addLinkArgs(link, options.zigcc, options.global_link_flags);
-    lld_toolchain.addLinkArgs(link, options.zigcc, &link_target_flags);
+    const link = lld_toolchain.startLink(b);
+    lld_toolchain.addLinkArgs(link, options.global_link_flags);
+    lld_toolchain.addLinkArgs(link, &link_target_flags);
     link.addPrefixedFileArg("-T", linkScriptArg(b, options.app, options.image));
-    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(options.zigcc), b.fmt("{s}.map", .{name}));
+    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(), b.fmt("{s}.map", .{name}));
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{name}));
     link.addFileArg(entry_obj);
     link.addFileArg(weak_obj);
     for (options.extra_objects) |object| link.addFileArg(object);
 
-    if (options.zigcc != null) {
-        lld_toolchain.addRuntimeLib(link, options.zigcc, .cortex_m33);
-    } else {
-        link.addArg("-lgcc");
-    }
-    lld_toolchain.addLinkArgs(link, options.zigcc, options.image.extra_link_flags);
-    const elf = lld_toolchain.finalizeElf(b, options.zigcc, raw_elf, b.fmt("{s}.elf", .{name}));
+    lld_toolchain.addRuntimeLib(link, options.lld, .cortex_m33);
+    lld_toolchain.addLinkArgs(link, options.image.extra_link_flags);
+    const elf = lld_toolchain.finalizeElf(b, options.lld, raw_elf, b.fmt("{s}.elf", .{name}));
 
-    const hex = lld_toolchain.objcopyTo(b, options.zigcc, options.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{name}));
-    const bin = lld_toolchain.objcopyTo(b, options.zigcc, options.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{name}));
-    const blob = lld_toolchain.packBinaryObject(b, options.zigcc, options.objcopy, options.image.section, bin, b.fmt("{s}_blob.o", .{name}));
+    const hex = lld_toolchain.objcopyTo(b, options.lld, "ihex", &.{}, elf, b.fmt("{s}.hex", .{name}));
+    const bin = lld_toolchain.objcopyTo(b, options.lld, "binary", &.{}, elf, b.fmt("{s}.bin", .{name}));
+    const blob = lld_toolchain.packBinaryObject(b, options.lld, options.image.section, bin, b.fmt("{s}_blob.o", .{name}));
 
     inline for (.{ .{ elf, "elf" }, .{ hex, "hex" }, .{ bin, "bin" }, .{ map, "map" } }) |artifact| {
         step.dependOn(&b.addInstallFileWithDir(artifact[0], .{ .custom = "arm" }, b.fmt("{s}.{s}", .{ name, artifact[1] })).step);
     }
-    lld_toolchain.reportSize(b, options.zigcc, options.size, step, elf);
+    lld_toolchain.reportSize(b, options.lld, step, elf);
     return blob;
 }
 

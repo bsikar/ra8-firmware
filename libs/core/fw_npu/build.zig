@@ -42,17 +42,15 @@ pub fn build(b: *std.Build) void {
             .{ .name = "npu_vela", .module = vela_module },
         },
     });
-    const m85_lib = b.addLibrary(.{
+    const m85_obj = b.addObject(.{
         .name = "fw_npu_m85",
-        .linkage = .static,
         .root_module = m85_pkg,
     });
-    m85_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step(
         "check-freestanding",
-        "Verify freestanding Cortex-M85 (thumbv8.1m) static archive compilation",
+        "Verify freestanding Cortex-M85 (thumbv8.1m) compilation",
     );
-    freestanding_step.dependOn(&m85_lib.step);
+    freestanding_step.dependOn(&m85_obj.step);
 
     // Host unit, bounds, and TFLM/Vela parity test suites.
     const conv_vela_model = b.createModule(.{

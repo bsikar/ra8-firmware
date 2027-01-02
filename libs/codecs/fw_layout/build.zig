@@ -14,21 +14,11 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const fw_layout_mod = b.addModule("fw_layout", .{
+    _ = b.addModule("fw_layout", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
-        .pic = true,
     });
-
-    const library = b.addLibrary(.{
-        .name = "fw_layout",
-        .linkage = .static,
-        .root_module = fw_layout_mod,
-    });
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
 
     const test_step = b.step("test", "Run fw_layout unit and golden layout tests");
 

@@ -90,20 +90,6 @@ pub fn build(b: *std.Build) void {
     root.addImport("systick_unit", systick_unit);
     root.addImport("exception_unit", exception_unit);
 
-    const library = b.addLibrary(.{
-        .name = "fw_arch_armv8m",
-        .linkage = .static,
-        .root_module = root,
-    });
-    library.bundle_compiler_rt = false;
-    if (!image_build) {
-        library.root_module.pic = true;
-    } else {
-        library.link_function_sections = true;
-        library.link_data_sections = true;
-    }
-    b.installArtifact(library);
-
     const test_step = b.step("test", "Run Zig fw_arch_armv8m tests");
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = systick_reload })).step);

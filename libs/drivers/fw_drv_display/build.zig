@@ -25,23 +25,6 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const lib_module = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-        .imports = imports,
-    });
-    const library = b.addLibrary(.{
-        .name = "fw_drv_display",
-        .linkage = .static,
-        .root_module = lib_module,
-    });
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(library);
-
     const cm85_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
         .os_tag = .freestanding,
@@ -54,24 +37,20 @@ pub fn build(b: *std.Build) void {
         .optimize = .ReleaseSmall,
         .imports = imports,
     });
-    const freestanding_lib = b.addLibrary(.{
+    const freestanding_obj = b.addObject(.{
         .name = "fw_drv_display_freestanding",
-        .linkage = .static,
         .root_module = freestanding_mod,
     });
-    freestanding_lib.link_function_sections = true;
-    freestanding_lib.link_data_sections = true;
-    freestanding_lib.bundle_compiler_rt = false;
     const check_step = b.step(
         "check-freestanding",
         "Compile fw_drv_display for thumb-freestanding-eabihf (cortex_m85)",
     );
-    check_step.dependOn(&freestanding_lib.step);
+    check_step.dependOn(&freestanding_obj.step);
     const fs_step = b.step(
         "freestanding-check",
         "Compile fw_drv_display for thumb-freestanding-eabihf (cortex_m85)",
     );
-    fs_step.dependOn(&freestanding_lib.step);
+    fs_step.dependOn(&freestanding_obj.step);
 
     const test_step = b.step("test", "Run fw_drv_display mock-bus unit tests");
     const test_mod = b.createModule(.{

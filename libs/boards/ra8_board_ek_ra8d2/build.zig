@@ -49,30 +49,6 @@ pub fn build(b: *std.Build) void {
     });
     facade_mod.addOptions("build_config", build_options);
 
-    const library_module = b.createModule(.{
-        .imports = board_imports,
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    library_module.addOptions("build_config", build_options);
-
-    const library = b.addLibrary(.{
-        .name = "ra8_board_ek_ra8d2",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    // Split functions and data so --gc-sections can discard unused Zig code
-    // from the single-object archive in firmware images.
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    library.root_module.pic = true;
-    b.installArtifact(library);
-
     const test_step = b.step("test", "Run Zig ra8_board_ek_ra8d2 tests");
 
     // One unit module per suite, rooted at the file under test, so no internal

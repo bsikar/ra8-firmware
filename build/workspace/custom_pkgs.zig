@@ -50,7 +50,7 @@ fn buildInternalDag(pb: *ws.PkgBuilder, entries: []const DagEntry) std.StringHas
     return built;
 }
 
-const core_freestanding_units = [_][]const u8{ "mem", "str", "math", "rand" };
+const core_freestanding_units = [_][]const u8{"mem"};
 const core_decomp_units = [_][]const u8{ "policy", "ratio", "budget", "zip_eocd" };
 
 fn buildFwCore(pb: *ws.PkgBuilder) void {
@@ -65,12 +65,6 @@ fn buildFwCore(pb: *ws.PkgBuilder) void {
             pb.mod(b.fmt("src/internal/freestanding/{s}.zig", .{u}), &.{}, null),
         );
     }
-    _ = pb.addModule("ra8_freestanding", .{
-        .root_source_file = pb.path("src/freestanding_api.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{.{ .name = "freestanding_unit", .module = freestanding_unit }},
-    });
     if (free) {
         pb.exportModule("freestanding", freestanding_unit);
     }

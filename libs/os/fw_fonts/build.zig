@@ -36,22 +36,6 @@ pub fn build(b: *std.Build) void {
     _ = asset_files.addCopyFile(b.path("RA8UISans/RA8UISans-Regular.ttf"), "RA8UISans/RA8UISans-Regular.ttf");
     _ = asset_files.addCopyFile(b.path("RA8UISans/RA8UISans-Bold.ttf"), "RA8UISans/RA8UISans-Bold.ttf");
 
-    const library_module = b.createModule(.{
-        .root_source_file = b.path("literata_latin1.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    const library = b.addLibrary(.{
-        .name = "fw_fonts",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(library);
-
     const catalog_module = b.createModule(.{
         .root_source_file = b.path("src/fonts.zig"),
         .target = target,

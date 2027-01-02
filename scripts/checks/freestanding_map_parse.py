@@ -43,10 +43,8 @@ def _parse_map_archive_member(
     arch_path, member = m.group(1), m.group(2)
     arch_path_fwd = arch_path.replace("\\", "/")
     arch_name = arch_path_fwd.split("/")[-1]
-    # Heuristic for system toolchain archives: absolute paths containing 'arm-none-eabi' or 'gcc'
-    is_system = "/" in arch_path_fwd and (
-        "arm-none-eabi" in arch_path_fwd or "gcc" in arch_path_fwd
-    )
+    # Heuristic for system toolchain archives: paths under /usr/ or /opt/
+    is_system = arch_path_fwd.startswith(("/usr/", "/opt/"))
     return arch_name, member, is_system
 
 

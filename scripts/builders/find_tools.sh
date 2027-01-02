@@ -12,9 +12,8 @@
 # ~/.local/bin (the standard user-install prefix, which non-login shells do not
 # source from .profile). This fragment discovers those installs and exports
 # them into PATH, so a local run of smoke.sh / eil_all.sh / matrix.sh needs no
-# hand-built PATH -- and no sudo. An optional legacy Arm GNU Toolchain under
-# /opt or ~/opt is also added to PATH if present. Explicit overrides (RA8_ZIG,
-# RA8_ARM_TOOLCHAIN_BIN) keep their documented precedence.
+# hand-built PATH -- and no sudo. Explicit override RA8_ZIG keeps its
+# documented precedence.
 #
 # SOURCED, NEVER EXECUTED. Each entry point sources this file and calls
 # ra8_find_tools_activate ONCE, right before the first tool use -- after every
@@ -93,29 +92,6 @@ ra8_find_zig_activate() { # -> 0
   return 0
 }
 
-# Export an optional legacy Arm GNU toolchain into the environment when not on
-# PATH (`-Dtoolchain=gcc` comparison runs): prepend its bin dir and export
-# RA8_ARM_TOOLCHAIN_BIN for cross_build.zig.
-ra8_find_arm_toolchain_activate() { # -> 0
-  command -v arm-none-eabi-gcc >/dev/null 2>&1 && return 0
-  local _dir
-  for _dir in ${RA8_ARM_TOOLCHAIN_BIN:+"$RA8_ARM_TOOLCHAIN_BIN"} \
-              /opt/arm-gnu-toolchain-15.2/bin "$HOME"/opt/arm-gnu-toolchain-15.2/bin \
-              /opt/arm-gnu-toolchain-13.3/bin "$HOME"/opt/arm-gnu-toolchain-13.3/bin \
-              /opt/arm-gnu-toolchain-*/bin "$HOME"/opt/arm-gnu-toolchain-*/bin; do
-    [ -n "$_dir" ] || continue
-    [ -x "$_dir/arm-none-eabi-gcc" ] || continue
-    ra8_path_has "$_dir" && return 0
-    export PATH="$_dir:$PATH"
-    export RA8_ARM_TOOLCHAIN_BIN="$_dir"
-    return 0
-  done
-  echo "error: arm-none-eabi-gcc not found on PATH or in the documented" \
-       "user-space layouts (/opt, ~/opt); set RA8_ARM_TOOLCHAIN_BIN=<toolchain>/bin" \
-       "(see docs/TOOLCHAIN.md)" >&2
-  return 1
-}
-
 # Locate every tool the emu gates call by bare name and export it into PATH.
 # Covers ~/.local/bin where just's installer and pipx land; a non-login shell
 # may not have it on PATH yet.
@@ -125,6 +101,5 @@ ra8_find_tools_activate() { # -> 0, or non-zero naming the missing tool
     export PATH="$_user_local:$PATH"
   fi
   ra8_find_zig_activate || return 1
-  ra8_find_arm_toolchain_activate >/dev/null 2>&1 || true
   return 0
 }

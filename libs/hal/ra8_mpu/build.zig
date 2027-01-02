@@ -37,25 +37,6 @@ pub fn build(b: *std.Build) void {
     });
     mpu_mod.addOptions("build_config", build_options);
 
-    const library_module = b.createModule(.{
-        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/mpu.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    library_module.addOptions("build_config", build_options);
-
-    const library = b.addLibrary(.{
-        .name = "ra8_mpu",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
-
     const implementation_module = b.createModule(.{
         .root_source_file = b.path("src/internal/root.zig"),
         .target = target,

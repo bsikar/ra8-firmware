@@ -26,17 +26,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const core_artifact = if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
-    const core_lib = core_dep.artifact(core_artifact);
     const core_mod = core_dep.module("fw_core");
-    const arch_lib = b.dependency("fw_arch_armv8m", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_arch_armv8m");
-    const mem_lib = b.dependency("fw_mem", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_mem");
 
     const webp_mod = b.addModule("fw_webp", .{
         .root_source_file = b.path("src/root.zig"),
@@ -45,22 +35,6 @@ pub fn build(b: *std.Build) void {
     });
     webp_mod.addImport("fw_core", core_mod);
     webp_mod.addImport("fw_imgdec", imgdec_mod);
-
-    const library_module = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    library_module.addImport("fw_core", core_mod);
-    library_module.addImport("fw_imgdec", imgdec_mod);
-    const library = b.addLibrary(.{
-        .name = "fw_webp",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    library.bundle_compiler_rt = target.result.os.tag != .freestanding;
-    b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig WebP facade tests");
     const sut_module = b.createModule(.{
@@ -71,9 +45,6 @@ pub fn build(b: *std.Build) void {
     sut_module.addImport("fw_core", core_mod);
     sut_module.addImport("fw_imgdec", imgdec_mod);
     sut_module.link_libc = true;
-    sut_module.linkLibrary(core_lib);
-    sut_module.linkLibrary(arch_lib);
-    sut_module.linkLibrary(mem_lib);
     const golden_fixtures_mod = b.createModule(.{
         .root_source_file = b.path("tests/golden_fixtures.zig"),
         .target = target,
@@ -102,12 +73,10 @@ pub fn build(b: *std.Build) void {
         .target = arm_target,
         .optimize = .ReleaseSmall,
     });
-    const arm_lib = b.addLibrary(.{
+    const arm_obj = b.addObject(.{
         .name = "webp_core_m85",
-        .linkage = .static,
         .root_module = arm_core,
     });
-    arm_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step("check-freestanding", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
-    freestanding_step.dependOn(&arm_lib.step);
+    freestanding_step.dependOn(&arm_obj.step);
 }

@@ -86,47 +86,6 @@ pub fn build(b: *std.Build) void {
             .{ .name = "npu_vela", .module = npu_vela_mod },
         },
     });
-    // No unwind tables in a freestanding archive, as in fw_core's: an
-    // .ARM.exidx entry names __aeabi_unwind_cpp_pr0, which a -nostdlib CPU1
-    // link (no -lgcc) cannot resolve (RA8FW-571).
-    const unwind: ?std.lang.UnwindTables = if (target.result.os.tag == .freestanding) .none else null;
-
-    const library = b.addLibrary(.{
-        .name = "ra8_hal",
-        .linkage = .static,
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/hal_root.zig"),
-            .target = target,
-            .optimize = optimize,
-            .pic = true,
-            .unwind_tables = unwind,
-        }),
-    });
-    library.root_module.addImport("ra8_hal_options", options_module);
-    library.root_module.addImport("fw_if", fw_if_mod);
-    library.root_module.addImport("ra8_regs", ra8_regs_mod);
-    library.root_module.addImport("audio_abi_types", audio_abi_types_mod);
-    library.root_module.addImport("camera_abi_types", camera_abi_types_mod);
-    library.root_module.addImport("npu_vela", npu_vela_mod);
-    library.bundle_compiler_rt = false;
-    const ofs_obj = b.addObject(.{
-        .name = "ra8_hal_ofs_words",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/ofs_words.zig"),
-            .target = target,
-            .optimize = optimize,
-            .pic = true,
-            .unwind_tables = unwind,
-        }),
-    });
-    ofs_obj.root_module.addImport("ra8_hal_options", options_module);
-    ofs_obj.bundle_compiler_rt = false;
-    ofs_obj.link_function_sections = true;
-    ofs_obj.link_data_sections = true;
-    library.root_module.addObject(ofs_obj);
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig ra8_hal tests");
     const units = [_]struct { name: []const u8, source: []const u8, root: ?[]const u8 }{

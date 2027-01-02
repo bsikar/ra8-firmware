@@ -41,9 +41,9 @@ test "findExecutableInPath skips malformed PATH entries and finds tool in later 
     defer tmp.cleanup();
 
     try tmp.dir.createDirPath(std.testing.io, "sub_dir");
-    try tmp.dir.createDirPath(std.testing.io, "sub_dir/arm-none-eabi-gcc");
+    try tmp.dir.createDirPath(std.testing.io, "sub_dir/ra8-tool");
     {
-        var f = try tmp.dir.createFile(std.testing.io, "sub_dir/arm-none-eabi-gcc.exe", .{});
+        var f = try tmp.dir.createFile(std.testing.io, "sub_dir/ra8-tool.exe", .{});
         f.close(std.testing.io);
     }
 
@@ -53,8 +53,8 @@ test "findExecutableInPath skips malformed PATH entries and finds tool in later 
     defer std.testing.allocator.free(bin_dir);
 
     // Malformed concatenated entry first, then nonexistent dir, then real dir.
-    // Note: sub_dir contains a subdirectory named `arm-none-eabi-gcc`, which must
-    // be ignored in favor of `arm-none-eabi-gcc.exe`.
+    // Note: sub_dir contains a subdirectory named `ra8-tool`, which must
+    // be ignored in favor of `ra8-tool.exe`.
     const path_env = try std.fmt.allocPrint(
         std.testing.allocator,
         "C:\\bad\\binC:\\other;C:\\missing\\dir;{s}",
@@ -67,21 +67,20 @@ test "findExecutableInPath skips malformed PATH entries and finds tool in later 
         std.testing.io,
         path_env,
         ';',
-        "arm-none-eabi-gcc",
+        "ra8-tool",
         ".com;.exe",
     ).?;
     defer std.testing.allocator.free(found);
 
-    const expected = try std.fs.path.join(std.testing.allocator, &.{ bin_dir, "arm-none-eabi-gcc.exe" });
+    const expected = try std.fs.path.join(std.testing.allocator, &.{ bin_dir, "ra8-tool.exe" });
     defer std.testing.allocator.free(expected);
     try std.testing.expectEqualStrings(expected, found);
 }
 
-test "skipDriverFlagOnLld strips GCC-only driver flags and -lgcc for zig ld.lld" {
+test "skipDriverFlagOnLld strips driver-only flags for zig ld.lld" {
     const lld = graph.cross_image.lld_toolchain;
     try std.testing.expect(lld.skipDriverFlagOnLld("-nostdlib"));
     try std.testing.expect(lld.skipDriverFlagOnLld("-nostartfiles"));
-    try std.testing.expect(lld.skipDriverFlagOnLld("-lgcc"));
     try std.testing.expect(lld.skipDriverFlagOnLld("-mcmse"));
     try std.testing.expect(!lld.skipDriverFlagOnLld("--gc-sections"));
     try std.testing.expect(!lld.skipDriverFlagOnLld("--cmse-implib"));

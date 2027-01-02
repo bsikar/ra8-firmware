@@ -19,21 +19,6 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const library_module = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const library = b.addLibrary(.{
-        .name = "fw_drv_ext",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
-
     const test_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,

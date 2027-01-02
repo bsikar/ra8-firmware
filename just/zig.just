@@ -36,7 +36,7 @@ default:
     @echo "  just zig::tcpip-host          Run the ra8_ipif host harness over posix_runtime and ra8_tcpip"
     @echo "  just zig::tools               Build and test every host app and developer tool"
     @echo "  just zig::host-tests          Run the full host test suite via tests/build.zig"
-    @echo "  just zig::rtos-module-check    Build RMOD PIC relocation probes (optional Arm GNU GCC 13.3+)"
+    @echo "  just zig::rtos-module-check    Build native Zig RMOD relocation probes for M85 and M33"
     @echo "  just zig::checks               Run native Zig freestanding, SG-offset, and tool-version checks"
     @echo "  just zig::stack-usage          Enforce STACK_BYTES budgets across .su files"
     @echo "  just zig::app-sizes            Print ELF text/data/bss size report"
@@ -116,8 +116,7 @@ mod-touch-led-m33: _zig
 tcpip-host: _zig
     "${RA8_ZIG}" build tcpip-host
 
-# Optional RMOD PIC relocation probes (requires Arm GNU GCC 13.3+ on PATH
-# or -Darm-gnu-toolchain=<dir> for GCC-only -msingle-pic-base; RA8FW-540).
+# Native Zig RMOD relocation probes for Cortex-M85 and Cortex-M33 (RA8FW-540).
 rtos-module-check: _zig
     "${RA8_ZIG}" build rtos-module-check
 

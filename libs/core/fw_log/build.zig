@@ -12,24 +12,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    const is_freestanding = target.result.os.tag == .freestanding;
-
-    const mod = b.addModule("fw_log", .{
+    _ = b.addModule("fw_log", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-
-    const lib = b.addLibrary(.{
-        .name = "fw_log",
-        .linkage = .static,
-        .root_module = mod,
-    });
-    lib.bundle_compiler_rt = !is_freestanding;
-    if (!is_freestanding) lib.root_module.pic = true;
-    lib.link_function_sections = true;
-    lib.link_data_sections = true;
-    b.installArtifact(lib);
 
     const test_step = b.step("test", "Run fw_log unit and integration tests");
 

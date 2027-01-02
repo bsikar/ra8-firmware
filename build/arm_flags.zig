@@ -43,17 +43,6 @@ pub const m33_cpu_flags = m33_cpu_select_flags ++ [_][]const u8{
     "-ffunction-sections",
 };
 
-pub const pinned_arm_gcc_versions = [_][]const u8{ "15.2", "13.3" };
-
-pub fn isPinnedArmGccVersion(version: []const u8) bool {
-    for (pinned_arm_gcc_versions) |prefix| {
-        if (std.mem.startsWith(u8, version, prefix)) {
-            if (version.len == prefix.len or version[prefix.len] == '.') return true;
-        }
-    }
-    return false;
-}
-
 pub const global_defines = [_][]const u8{"-DRA8_FREESTANDING"};
 pub const production_define = "-DRA8_PRODUCTION_BUILD";
 const global_defines_production = [_][]const u8{ "-DRA8_FREESTANDING", production_define };

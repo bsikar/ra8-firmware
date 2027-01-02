@@ -42,18 +42,6 @@ pub fn build(b: *std.Build) void {
     });
     root_module.addImport("launch_gate_api", abi);
 
-    const library = b.addLibrary(.{
-        .name = "ra8_rot_launch",
-        .linkage = .static,
-        .root_module = root_module,
-    });
-    // Bundle compiler_rt on hosted builds so standalone host test binaries
-    // have Zig runtime helpers without shadowing newlib on Cortex-M.
-    // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
-    // soft-float and would shadow newlib's hard-float one (RA8FW-943).
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    b.installArtifact(library);
-
     root_module.addImport("launch_gate", logic);
     const test_step = b.step("test", "Run Zig ra8_rot_launch tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = logic })).step);

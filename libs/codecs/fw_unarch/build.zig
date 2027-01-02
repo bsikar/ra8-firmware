@@ -31,31 +31,6 @@ pub fn build(b: *std.Build) void {
     });
     _ = unarch_mod;
 
-    const specs = [_]struct { name: []const u8, root: []const u8 }{
-        .{ .name = "unarch_io", .root = "src/unarch_io.zig" },
-        .{ .name = "unarch_tar", .root = "src/unarch_tar.zig" },
-        .{ .name = "unarch_gzip", .root = "src/unarch_gzip.zig" },
-        .{ .name = "unarch_xz", .root = "src/unarch_xz.zig" },
-        .{ .name = "unarch_xz_pool", .root = "src/unarch_xz_pool.zig" },
-    };
-    for (specs) |sp| {
-        const mod = b.createModule(.{
-            .root_source_file = b.path(sp.root),
-            .target = target,
-            .optimize = optimize,
-            .pic = true,
-            .imports = &.{
-                .{ .name = "fw_core", .module = core_mod },
-                .{ .name = "fw_imgdec", .module = imgdec_mod },
-                .{ .name = "fw_deflate", .module = deflate_mod },
-                .{ .name = "fw_xz", .module = fw_xz_mod },
-            },
-        });
-        const lib = b.addLibrary(.{ .name = sp.name, .linkage = .static, .root_module = mod });
-        lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
-        b.installArtifact(lib);
-    }
-
     const test_step = b.step("test", "Run Zig fw_unarch tests");
     const xz_fixture_mod = b.createModule(.{
         .root_source_file = b.path("tests/unarch_xz_fixture.zig"),

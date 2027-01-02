@@ -25,9 +25,8 @@
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 
-/// Units under `src/internal/freestanding/`. Each is its own module so the
-/// tests can import the same module objects the archive does.
-const freestanding_units = [_][]const u8{ "mem", "str", "math", "rand" };
+/// Units under `src/internal/freestanding/`.
+const freestanding_units = [_][]const u8{"mem"};
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -38,11 +37,6 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_core tests");
     const zig_api_mod = b.createModule(.{
         .root_source_file = b.path("src/zig_api.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const freestanding_api_mod = b.addModule("ra8_freestanding", .{
-        .root_source_file = b.path("src/freestanding_api.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -63,31 +57,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    freestanding_api_mod.addImport("freestanding_unit", freestanding_unit);
     inline for (freestanding_units) |unit| {
         freestanding_unit.addImport(b.fmt("freestanding_{s}", .{unit}), freestanding_modules.get(unit).?);
-    }
-
-    const freestanding_root = b.createModule(.{
-        .root_source_file = b.path("src/freestanding_root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    freestanding_root.addImport("freestanding_unit", freestanding_unit);
-
-    // A freestanding target takes the one composed archive below instead, so
-    // only a host build installs the split halves.
-    const image_build = target.result.os.tag == .freestanding;
-
-    if (!image_build) {
-        const freestanding_library = b.addLibrary(.{
-            .name = "fw_core",
-            .linkage = .static,
-            .root_module = freestanding_root,
-        });
-        freestanding_library.bundle_compiler_rt = false;
-        freestanding_library.root_module.pic = true;
-        b.installArtifact(freestanding_library);
     }
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = freestanding_unit })).step);
@@ -262,24 +233,6 @@ pub fn build(b: *std.Build) void {
     infrastructure_unit.addImport("infrastructure_canary", infrastructure_canary);
     infrastructure_unit.addImport("pin_validator", pin_validator_unit);
 
-    // The newlib heap trap. No internal logic to split out: the policy
-    // constants are the unit, and the membrane is three lines on top of
-    // them. It exports bare `_sbrk` from THIS archive rather than the
-    // freestanding one, because it calls `ra8_fatal_error` and that archive
-    // is a self-contained libc subset with no ra8_* dependency.
-    const heap_sbrk = b.createModule(.{
-        .root_source_file = b.path("src/internal/heap/sbrk.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const sbrk_trap_unit = b.createModule(.{
-        .root_source_file = b.path("src/sbrk_trap.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    sbrk_trap_unit.addImport("heap_sbrk", heap_sbrk);
-
     // The two security primitives, kept apart because they are two
     // purposes: a compare whose work cannot depend on the bytes, and a
     // scrub the optimiser is not allowed to delete.
@@ -371,82 +324,7 @@ pub fn build(b: *std.Build) void {
     crashlog_unit.addImport("fault_record", fault_record);
     crashlog_unit.addImport("fault_crc32", fault_crc32);
 
-    const root = b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    root.addImport("pin_validator_unit", pin_validator_unit);
-    root.addImport("time_interface_systick_unit", time_interface_systick_unit);
-    root.addImport("time_unit", time_unit);
-    root.addImport("log_unit", log_unit);
-    root.addImport("decomp_unit", decomp_unit);
-    root.addImport("crashlog_unit", crashlog_unit);
-    root.addImport("error_sink", error_unit_modules.get("error_sink").?);
-    root.addImport("infrastructure_unit", infrastructure_unit);
-    root.addImport("sbrk_trap_unit", sbrk_trap_unit);
-    root.addImport("boot_region_unit", boot_region_unit);
-    root.addImport("secure_unit", secure_unit);
-
-    // Keep weak ra8_fatal_error in its own archive member so intra-archive callers
-    // (_sbrk, boot_region_unit) emit an external relocation rather than a
-    // fixed PC-relative jump that bypasses a consumer's strong override.
-    const error_handler_mod = error_unit_modules.get("error_handler").?;
-
-    if (!image_build) {
-        error_handler_mod.pic = true;
-        const error_handler_obj = b.addObject(.{
-            .name = "error_handler",
-            .root_module = error_handler_mod,
-        });
-        const library = b.addLibrary(.{
-            .name = "fw_core_zig",
-            .linkage = .static,
-            .root_module = root,
-        });
-        library.bundle_compiler_rt = false;
-        library.root_module.pic = true;
-        root.addObject(error_handler_obj);
-        b.installArtifact(library);
-    } else {
-        error_handler_mod.unwind_tables = .none;
-        const error_handler_obj = b.addObject(.{
-            .name = "error_handler",
-            .root_module = error_handler_mod,
-        });
-        error_handler_obj.link_function_sections = true;
-        error_handler_obj.link_data_sections = true;
-
-        const image_root = b.createModule(.{
-            .root_source_file = b.path("src/image_root.zig"),
-            .target = target,
-            .optimize = optimize,
-            .unwind_tables = .none,
-        });
-        image_root.addImport("freestanding_unit", freestanding_unit);
-        image_root.addImport("pin_validator_unit", pin_validator_unit);
-        image_root.addImport("time_interface_systick_unit", time_interface_systick_unit);
-        image_root.addImport("time_unit", time_unit);
-        image_root.addImport("log_unit", log_unit);
-        image_root.addImport("decomp_unit", decomp_unit);
-        image_root.addImport("crashlog_unit", crashlog_unit);
-        image_root.addImport("error_sink", error_unit_modules.get("error_sink").?);
-        image_root.addImport("infrastructure_unit", infrastructure_unit);
-        image_root.addImport("sbrk_trap_unit", sbrk_trap_unit);
-        image_root.addImport("boot_region_unit", boot_region_unit);
-        image_root.addImport("secure_unit", secure_unit);
-
-        const image_library = b.addLibrary(.{
-            .name = "fw_core",
-            .linkage = .static,
-            .root_module = image_root,
-        });
-        image_library.bundle_compiler_rt = false;
-        image_library.link_function_sections = true;
-        image_library.link_data_sections = true;
-        image_root.addObject(error_handler_obj);
-        b.installArtifact(image_library);
-    }
+    _ = time_interface_systick_unit;
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pin_validator_registry })).step);
 
@@ -457,7 +335,6 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = error_unit_modules.get("error_handler").? })).step);
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = infrastructure_canary })).step);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = heap_sbrk })).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = boot_region })).step);
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = secure_unit })).step);

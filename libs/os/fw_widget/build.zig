@@ -253,9 +253,8 @@ fn addArmLayoutCheck(b: *std.Build, test_step: *std.Build.Step, arm_gfx_mod: *st
     const arm_core_mod = b.dependency("fw_core", .{ .target = arm, .optimize = .small }).module("fw_core");
     const arm_box_core_mod = b.dependency("fw_box", .{ .target = arm, .optimize = .small }).module("core");
     const arm_ui_core_mod = b.dependency("fw_ui", .{ .target = arm, .optimize = .small }).module("core");
-    const arm_library = b.addLibrary(.{
+    const arm_obj = b.addObject(.{
         .name = "fw_widget_arm_layout",
-        .linkage = .static,
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/fw_widget.zig"),
             .target = arm,
@@ -267,7 +266,7 @@ fn addArmLayoutCheck(b: *std.Build, test_step: *std.Build.Step, arm_gfx_mod: *st
             },
         }),
     });
-    test_step.dependOn(&arm_library.step);
+    test_step.dependOn(&arm_obj.step);
 
     const arm_panel_paint_mod = b.createModule(.{
         .root_source_file = b.path("src/panel_paint.zig"),

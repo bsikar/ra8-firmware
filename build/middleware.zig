@@ -4,7 +4,6 @@
 //! Zig middleware (`USES`) registry for the root build graph.
 
 const std = @import("std");
-const lld_toolchain = @import("lld_toolchain.zig");
 
 pub const Middleware = struct {
     name: []const u8,
@@ -100,9 +99,3 @@ pub fn splitDefine(flag: []const u8) ?Define {
     }
     return .{ .name = body, .value = "1" };
 }
-
-pub const Toolchain = struct {
-    gcc: []const u8 = "",
-    ar: []const u8,
-    zigcc: ?lld_toolchain.Config = null,
-};

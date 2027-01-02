@@ -13,7 +13,6 @@ pub fn build(b: *std.Build) void {
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const fs_dep = b.dependency("fw_fs", .{ .target = target, .optimize = optimize });
     const fs_mod = fs_dep.module("fw_fs");
-    const fs_lib = fs_dep.artifact("fw_fs");
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/mkfontimg.zig"),
@@ -23,7 +22,6 @@ pub fn build(b: *std.Build) void {
     });
     mod.addImport("fw_core", core_mod);
     mod.addImport("fw_fs", fs_mod);
-    mod.linkLibrary(fs_lib);
 
     const exe = b.addExecutable(.{ .name = "mkfontimg", .root_module = mod });
     b.installArtifact(exe);

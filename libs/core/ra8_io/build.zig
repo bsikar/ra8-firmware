@@ -45,63 +45,6 @@ pub fn build(b: *std.Build) void {
         .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod } },
     });
 
-    const unwind: ?std.lang.UnwindTables = if (target.result.os.tag == .freestanding) .none else null;
-
-    // tools that reach only one ra8_io unit link a narrow archive instead of
-    // the full one: root.zig's comptime block keeps the whole ABI surface (and
-    // every unit's extern driver deps) in the archive, where --gc-sections
-    // cannot drop the unreachable facades (found on RA8FW-999's glyph_bench
-    // slice). A narrow root emits only the units the tool names.
-    const units = b.option([]const u8, "units", "ra8_io unit subset for C consumers: \"stream\" (default \"all\")") orelse "all";
-    const root_source_file: std.Build.LazyPath = if (std.mem.eql(u8, units, "stream"))
-        b.path("src/root_stream.zig")
-    else
-        b.path("src/root.zig");
-
-    const root = b.createModule(.{
-        .root_source_file = root_source_file,
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-        .unwind_tables = unwind,
-    });
-    root.addImport("io_options", io_opts_mod);
-    root.addImport("fw_if", fw_if_mod);
-    root.addImport("ra8_sdmmc_spi", sdmmc_mod);
-    root.addImport("ra8_usb_pal", usb_pal_mod);
-    root.addImport("ra8_net_pal", net_pal_mod);
-    const library = b.addLibrary(.{ .name = "ra8_io", .linkage = .static, .root_module = root });
-    // One section per function and datum, as if/gfx/hal do, so an image that
-    // needs one ra8_io unit (esp-hosted's SPI binder) can --gc-sections the
-    // rest instead of inheriting their unresolved references (RA8FW-705).
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    library.bundle_compiler_rt = false;
-    b.installArtifact(library);
-
-    const vfs_module = b.createModule(.{
-        .imports = &.{
-            .{ .name = "io_options", .module = io_opts_mod },
-            .{ .name = "fw_if", .module = fw_if_mod },
-            .{ .name = "fw_fs", .module = ra8_fs_mod },
-            .{ .name = "fw_compress", .module = compress_mod },
-        },
-        .root_source_file = b.path("src/ra8_vfs_compress.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-        .unwind_tables = unwind,
-    });
-    const vfs_library = b.addLibrary(.{
-        .name = "vfs_compress",
-        .linkage = .static,
-        .root_module = vfs_module,
-    });
-    vfs_library.link_function_sections = true;
-    vfs_library.link_data_sections = true;
-    vfs_library.bundle_compiler_rt = false;
-    b.installArtifact(vfs_library);
-
     const fs_stubs_mod = b.createModule(.{
         .root_source_file = b.path("tests/fs_stubs.zig"),
         .target = target,

@@ -12,7 +12,6 @@ pub fn build(b: *std.Build) void {
 
     const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
     const fs_dep = b.dependency("fw_fs", .{ .target = target, .optimize = optimize });
-    const fs_lib = fs_dep.artifact("fw_fs");
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/exfat_mkimage.zig"),
@@ -23,7 +22,6 @@ pub fn build(b: *std.Build) void {
     });
     mod.addImport("fw_core", core_dep.module("fw_core"));
     mod.addImport("fw_fs", fs_dep.module("fw_fs"));
-    mod.linkLibrary(fs_lib);
 
     const exe = b.addExecutable(.{ .name = "exfat_mkimage", .root_module = mod });
     b.installArtifact(exe);

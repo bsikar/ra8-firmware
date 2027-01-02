@@ -102,8 +102,7 @@ g_ra8_ls_stack_size = DEFINED(g_ra8_ls_stack_size) ? g_ra8_ls_stack_size : 8K;
  * below the crash-log record and the two can never overlap. */
 g_ra8_ls_stack_top = ORIGIN(SRAM) + LENGTH(SRAM);
 /* No heap: NASA Power of 10 Rule 3 -- zero dynamic allocation after
- * init. _sbrk() in libs/core/fw_core/src/sbrk_trap.zig traps any
- * accidental heap allocation in freestanding firmware. */
+ * init. No heap or libc allocator is linked. */
 
 /*
  * Option-setting region fixed addresses (HUM Ch 7 "Option-Setting Memory" Figure 7.1 p 279).
@@ -305,7 +304,7 @@ SECTIONS
         g_ra8_ls_ebss = .;
     } > SRAM
 
-    /* No .heap region -- see sbrk_trap.zig. */
+    /* No .heap region -- firmware is heap-free. */
 
     /* ---- Stack canary (32 bytes just below the stack top -- filled
      * with a known pattern by ra8_stack_canary_init() at boot so

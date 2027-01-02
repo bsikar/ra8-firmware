@@ -128,7 +128,6 @@ pub const CoreHalBundle = struct {
     ) void {
         exe.root_module.addObject(self.fake_mmap_obj);
         for (self.fixture_objs) |fobj| exe.root_module.addObject(fobj);
-        self.zig_archives.linkAllReflowV2(exe.root_module);
         if (exe.root_module.root_source_file != null) {
             exe.root_module.addImport("fw_core", self.zig_archives.fw_core_mod);
             exe.root_module.addImport("ra8_board_ek_ra8d2", self.zig_archives.ra8_board_ek_ra8d2_mod);
