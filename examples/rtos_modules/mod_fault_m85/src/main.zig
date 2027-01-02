@@ -35,7 +35,7 @@ var module_ram: [module_ram_bytes]u8 align(32) = undefined;
 var faults: u32 = 0;
 var own_module: bool = false;
 
-extern const g_ra8_ls_txm_module_start: u8;
+extern const g_ra8_ls_fw_module_start: u8;
 
 fn say(line: []const u8) void {
     _ = board.abi.ra8_board_uart_console_write(line.ptr, line.len);
@@ -64,10 +64,10 @@ fn faulted(mid: rtos.ModuleId, _: rtos.ThreadId, _: *const rtos.module_loader.Fa
 
 fn loadAndStart() bool {
     mgr.fault_callback = &faulted;
-    const blob = moduleSlice(&g_ra8_ls_txm_module_start);
+    const blob = moduleSlice(&g_ra8_ls_fw_module_start);
     loaded_mid = mgr.loadModuleInPlace(
         blob,
-        @intFromPtr(&g_ra8_ls_txm_module_start),
+        @intFromPtr(&g_ra8_ls_fw_module_start),
         &module_ram,
         @intFromPtr(&module_ram),
         rtos.grant.Capabilities.all_standard,

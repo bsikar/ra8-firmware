@@ -45,7 +45,7 @@ test "MSPLIM hardware stack-limit trap fires stack_overflow on push below limit"
     try std.testing.expectEqual(@as(u32, 0x0200_0048), truth.crash.pc);
 }
 
-test "rogue unprivileged TXM module MPU write is contained without corrupting kernel canary" {
+test "rogue unprivileged RMOD module MPU write is contained without corrupting kernel canary" {
     const alloc = std.testing.allocator;
     const io = std.testing.io;
 

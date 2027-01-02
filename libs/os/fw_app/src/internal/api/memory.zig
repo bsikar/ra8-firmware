@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Whether a pointer a module handed over names bytes the module owns. This
-//! enforces the module data-bounds (`TXM_MODULE_MANAGER_CHECK_INSIDE_DATA`) rule: the
+//! enforces the module data-bounds (module data-bounds) rule: the
 //! whole range, not only its first byte, lies in the module's data region or
 //! in a shared region the manager gave it, and the range does not wrap.
 
@@ -21,7 +21,7 @@ pub const Region = struct {
     }
 };
 
-/// What the module may name: its data region (`txm_module_instance_data_start`
+/// What the module may name: its data region (`module_data_start`
 /// to `_data_end` + 1), and the shared region if it has one.
 pub const Owned = struct {
     data: Region,

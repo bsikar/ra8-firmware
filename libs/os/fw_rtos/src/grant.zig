@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Capability grant table, W^X enforcement, PMSAv8 hardware table compiler,
-//! and syscall pointer-bounds validator for TXM-equivalent module isolation
+//! and syscall pointer-bounds validator for MPU-isolated RTOS modules
 //! (`RA8FW-1620`).
 
 const std = @import("std");

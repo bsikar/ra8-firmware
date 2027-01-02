@@ -2,12 +2,12 @@
     .name = "mod_dual_mailbox",
     .description = "Dual-core fw_rtos loadable modules communicating via fw_rpc mailbox",
     .cpu1_image = true,
-    .txm_module = "mod_dual_client_m33",
+    .rtos_module = "mod_dual_client_m33",
     .cpu1 = .{
         .entry_source = "src/cpu1_main.zig",
         .linker_script = "linker_script_cpu1.ld",
         .rtos = true,
-        .txm_module = "mod_dual_server_m33",
+        .rtos_module = "mod_dual_server_m33",
         .rpc = true,
     },
 }

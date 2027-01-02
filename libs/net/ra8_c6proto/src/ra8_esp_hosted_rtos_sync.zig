@@ -4,17 +4,17 @@
 //! Fixed `fw_rtos` mutex and counting-semaphore vtable slots for esp-hosted.
 
 const abi = @import("esp_hosted_types.zig");
-const tx = @import("esp_hosted_tx.zig");
+const rtos_ops = @import("esp_hosted_rtos_ops.zig");
 
 const sync_tag: [:0]const u8 = "ESPH_SYNC";
-const sem_initial: tx.TxWord = 1;
+const sem_initial: rtos_ops.Word = 1;
 const max_mutexes: usize = abi.ra8_esp_hosted_max_mutexes;
 const max_sems: usize = abi.ra8_esp_hosted_max_semaphores;
 
 const SyncState = struct {
-    mutexes: [max_mutexes]tx.TxMutex = @splat(.{}),
+    mutexes: [max_mutexes]rtos_ops.RtosMutex = @splat(.{}),
     mutex_used: [max_mutexes]bool = @splat(false),
-    sems: [max_sems]tx.TxSemaphore = @splat(.{}),
+    sems: [max_sems]rtos_ops.RtosSemaphore = @splat(.{}),
     sem_used: [max_sems]bool = @splat(false),
     ready: bool = false,
 };
@@ -22,11 +22,11 @@ const SyncState = struct {
 var sync_state: SyncState = .{};
 
 fn findMutexIdx(handle: ?*anyopaque) ?usize {
-    return abi.rtosSlotIndexOpt(handle, &sync_state.mutexes, @sizeOf(tx.TxMutex), &sync_state.mutex_used);
+    return abi.rtosSlotIndexOpt(handle, &sync_state.mutexes, @sizeOf(rtos_ops.RtosMutex), &sync_state.mutex_used);
 }
 
 fn findSemIdx(handle: ?*anyopaque) ?usize {
-    return abi.rtosSlotIndexOpt(handle, &sync_state.sems, @sizeOf(tx.TxSemaphore), &sync_state.sem_used);
+    return abi.rtosSlotIndexOpt(handle, &sync_state.sems, @sizeOf(rtos_ops.RtosSemaphore), &sync_state.sem_used);
 }
 
 fn hCreateMutex() ?*anyopaque {
@@ -35,7 +35,7 @@ fn hCreateMutex() ?*anyopaque {
         abi.ra8_log_emit_error(sync_tag, "mutex table exhausted");
         return null;
     };
-    if (tx.mutexCreate(&sync_state.mutexes[idx], null, tx.TX_INHERIT) != tx.TX_SUCCESS) {
+    if (rtos_ops.mutexCreate(&sync_state.mutexes[idx], true) != rtos_ops.status_ok) {
         sync_state.mutex_used[idx] = false;
         return null;
     }
@@ -44,8 +44,8 @@ fn hCreateMutex() ?*anyopaque {
 
 fn lockMutexImpl(handle: ?*anyopaque, timeout_ms: i32) abi.OsiError!void {
     const idx = findMutexIdx(handle) orelse return error.InvalidArg;
-    const ticks: tx.TxWord = @intCast(abi.rtosMsToTicks(timeout_ms));
-    tx.checkStatus(tx.mutexGet(&sync_state.mutexes[idx], ticks)) catch return error.Timeout;
+    const ticks: rtos_ops.Word = @intCast(abi.rtosMsToTicks(timeout_ms));
+    rtos_ops.checkStatus(rtos_ops.mutexLock(&sync_state.mutexes[idx], ticks)) catch return error.Timeout;
 }
 
 fn hLockMutex(handle: ?*anyopaque, timeout_ms: i32) i32 {
@@ -54,7 +54,7 @@ fn hLockMutex(handle: ?*anyopaque, timeout_ms: i32) i32 {
 
 fn unlockMutexImpl(handle: ?*anyopaque) abi.OsiError!void {
     const idx = findMutexIdx(handle) orelse return error.InvalidArg;
-    tx.checkStatus(tx.mutexPut(&sync_state.mutexes[idx])) catch return error.Failed;
+    rtos_ops.checkStatus(rtos_ops.mutexUnlock(&sync_state.mutexes[idx])) catch return error.Failed;
 }
 
 fn hUnlockMutex(handle: ?*anyopaque) i32 {
@@ -64,7 +64,7 @@ fn hUnlockMutex(handle: ?*anyopaque) i32 {
 fn destroyMutexImpl(handle: ?*anyopaque) abi.OsiError!void {
     const idx = findMutexIdx(handle) orelse return error.InvalidArg;
     var failed = false;
-    tx.checkStatus(tx.mutexDelete(&sync_state.mutexes[idx])) catch {
+    rtos_ops.checkStatus(rtos_ops.mutexDelete(&sync_state.mutexes[idx])) catch {
         failed = true;
     };
     sync_state.mutex_used[idx] = false;
@@ -81,7 +81,7 @@ fn hCreateSemaphore(max_count: i32) ?*anyopaque {
         abi.ra8_log_emit_error(sync_tag, "semaphore table exhausted");
         return null;
     };
-    if (tx.semaphoreCreate(&sync_state.sems[idx], null, sem_initial) != tx.TX_SUCCESS) {
+    if (rtos_ops.semaphoreCreate(&sync_state.sems[idx], sem_initial) != rtos_ops.status_ok) {
         sync_state.sem_used[idx] = false;
         return null;
     }
@@ -90,8 +90,8 @@ fn hCreateSemaphore(max_count: i32) ?*anyopaque {
 
 fn getSemaphoreImpl(handle: ?*anyopaque, timeout_ms: i32) abi.OsiError!void {
     const idx = findSemIdx(handle) orelse return error.InvalidArg;
-    const ticks: tx.TxWord = @intCast(abi.rtosMsToTicks(timeout_ms));
-    tx.checkStatus(tx.semaphoreGet(&sync_state.sems[idx], ticks)) catch return error.Timeout;
+    const ticks: rtos_ops.Word = @intCast(abi.rtosMsToTicks(timeout_ms));
+    rtos_ops.checkStatus(rtos_ops.semaphoreAcquire(&sync_state.sems[idx], ticks)) catch return error.Timeout;
 }
 
 fn hGetSemaphore(handle: ?*anyopaque, timeout_ms: i32) i32 {
@@ -100,7 +100,7 @@ fn hGetSemaphore(handle: ?*anyopaque, timeout_ms: i32) i32 {
 
 fn postSemaphoreImpl(handle: ?*anyopaque) abi.OsiError!void {
     const idx = findSemIdx(handle) orelse return error.InvalidArg;
-    tx.checkStatus(tx.semaphorePut(&sync_state.sems[idx])) catch return error.Failed;
+    rtos_ops.checkStatus(rtos_ops.semaphoreRelease(&sync_state.sems[idx])) catch return error.Failed;
 }
 
 fn hPostSemaphore(handle: ?*anyopaque) i32 {
@@ -110,7 +110,7 @@ fn hPostSemaphore(handle: ?*anyopaque) i32 {
 fn destroySemaphoreImpl(handle: ?*anyopaque) abi.OsiError!void {
     const idx = findSemIdx(handle) orelse return error.InvalidArg;
     var failed = false;
-    tx.checkStatus(tx.semaphoreDelete(&sync_state.sems[idx])) catch {
+    rtos_ops.checkStatus(rtos_ops.semaphoreDelete(&sync_state.sems[idx])) catch {
         failed = true;
     };
     sync_state.sem_used[idx] = false;

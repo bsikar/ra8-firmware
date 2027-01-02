@@ -2,7 +2,7 @@
 
 pub const mlun_thread_stack: u32 = 4096;
 pub const mlun_host_stack: u32 = 8192;
-pub const mlun_usbx_pool_bytes: u32 = 32768;
+pub const mlun_usb_pool_bytes: u32 = 32768;
 pub const mlun_idle_ticks: u32 = 50;
 pub const mlun_boot_wait_ticks: u32 = 500;
 pub const mlun_retry_ticks: u32 = 3000;

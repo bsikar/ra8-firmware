@@ -187,7 +187,7 @@ def _selftest_live_archive_fail_closed(
     if not core.evaluate_against_baseline("new_app", unknown_sys, mock_baseline):
         failures.append("unknown live archive with system tag not flagged")
 
-    project_live = dict(clean_analysis, live_archive_members={"libfw_rtos.a": ["tx_x.o"]})
+    project_live = dict(clean_analysis, live_archive_members={"libfw_rtos.a": ["rtos_x.o"]})
     if core.evaluate_against_baseline("new_app", project_live, mock_baseline):
         failures.append("approved project archive unexpectedly flagged")
 
@@ -645,7 +645,7 @@ def _selftest_provider_policy(
     failures: list[str] = []
     project_arch = dict(
         clean_analysis,
-        live_archive_members={"libfw_rtos.a": ["tx_thread_create.c.obj"]},
+        live_archive_members={"libfw_rtos.a": ["rtos_thread_create.c.obj"]},
         system_archives=[],
     )
     if core.evaluate_against_baseline("new_app", project_arch, mock_baseline):

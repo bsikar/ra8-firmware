@@ -1,298 +1,266 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Native NOR flash wear-leveling entry points (`fw_wl_nor_*`) backed directly by
-//! `ra8_wear_level.NorStore`. Zero heap allocation.
+//! Native wear-levelled NOR flash partition (`NorPartition`) backed directly by
+//! `ra8_wear_level.NorStore`. Zero dynamic heap allocation.
 
 const std = @import("std");
-const builtin = @import("builtin");
-const lx = @import("ra8_wear_level");
-const abi_types = @import("ra8_wear_level").lx_abi_types;
+const wl = @import("ra8_wear_level");
+const fw_core = @import("fw_core");
 
-const ULONG = abi_types.ULONG;
-const UINT = abi_types.UINT;
+pub const Error = wl.Error;
+pub const NorDriver = wl.NorDriver;
+pub const WearStats = wl.WearStats;
 
-const lx_success = abi_types.lx_success;
-const lx_error = abi_types.lx_error;
-const lx_no_memory = abi_types.lx_no_memory;
-const lx_sector_not_found = abi_types.lx_sector_not_found;
+pub const sector_bytes: u16 = 512;
+pub const max_blocks: usize = 128;
+pub const cache_entries: usize = 128;
 
-const lx_state_opened: ULONG = 0x4C58_4E4F;
-const sector_bytes: u16 = 512;
-const max_blocks: usize = 128;
-const cache_entries: usize = 128;
-const max_slots: usize = if (builtin.target.os.tag == .freestanding) 2 else 64;
-
-pub const ReadFn = abi_types.ReadFn;
-pub const WriteFn = abi_types.WriteFn;
-const InitFn = abi_types.InitFn;
-pub const LX_NOR_FLASH = abi_types.LX_NOR_FLASH;
-
-const Slot = struct {
-    in_use: bool = false,
-    owner: ?*LX_NOR_FLASH = null,
-    store: lx.NorStore = undefined,
-    sector_cache: [cache_entries]lx.SectorCacheEntry = undefined,
-    erase_counts: [max_blocks]u32 = undefined,
-    block_meta: [max_blocks]lx.NorBlockMeta = undefined,
-    block_usages: [max_blocks]lx.BlockUsage = undefined,
-    bbt_storage: [lx.BadBlockTable.requiredBytes(max_blocks)]u8 = undefined,
-    sector_scratch: [sector_bytes]u8 = undefined,
+/// Low-level NOR flash driver vtable plus flash erase-block geometry.
+pub const DriverGeometry = struct {
+    driver: NorDriver,
+    total_blocks: u32,
+    block_size: u32,
+    verify_erased: bool = true,
 };
 
-var slots: [max_slots]Slot = @splat(.{});
+/// Driver bring-up callback returning a native `NorDriver` and flash geometry.
+pub const DriverInitFn = *const fn () Error!DriverGeometry;
 
-fn findSlot(nf: *LX_NOR_FLASH) ?*Slot {
-    for (&slots) |*slot| {
-        if (slot.in_use and slot.owner == nf) return slot;
-    }
-    return null;
-}
+/// Self-contained, zero-heap wear-levelled NOR partition backed by `NorStore`.
+pub const NorPartition = struct {
+    opened: bool = false,
+    store: wl.NorStore = undefined,
+    sector_cache: [cache_entries]wl.SectorCacheEntry = undefined,
+    erase_counts: [max_blocks]u32 = undefined,
+    block_meta: [max_blocks]wl.NorBlockMeta = undefined,
+    block_usages: [max_blocks]wl.BlockUsage = undefined,
+    bbt_storage: [wl.BadBlockTable.requiredBytes(max_blocks)]u8 = undefined,
+    sector_scratch: [sector_bytes]u8 = undefined,
 
-fn allocSlot(nf: *LX_NOR_FLASH) ?*Slot {
-    if (findSlot(nf)) |existing| return existing;
-    for (&slots) |*slot| {
-        if (!slot.in_use) {
-            slot.in_use = true;
-            slot.owner = nf;
-            return slot;
+    fn bindStore(self: *NorPartition, driver_init: DriverInitFn) Error!void {
+        const geom = try driver_init();
+        if (geom.total_blocks == 0 or geom.total_blocks > max_blocks or geom.block_size == 0) {
+            return Error.InvalidGeometry;
         }
+        const bufs: wl.NorBuffers = .{
+            .sector_cache = self.sector_cache[0..cache_entries],
+            .erase_counts = self.erase_counts[0..geom.total_blocks],
+            .block_meta = self.block_meta[0..geom.total_blocks],
+            .block_usages = self.block_usages[0..geom.total_blocks],
+            .bbt_storage = self.bbt_storage[0..wl.BadBlockTable.requiredBytes(geom.total_blocks)],
+            .sector_scratch = &self.sector_scratch,
+        };
+        const cfg: wl.NorConfig = .{
+            .total_blocks = geom.total_blocks,
+            .block_size = geom.block_size,
+            .sector_size = sector_bytes,
+            .spare_blocks = 1,
+            .logical_sectors = 0,
+            .max_wear_delta = 16,
+            .verify_erased = geom.verify_erased and (geom.driver.verifyErasedFn != null),
+        };
+        self.store = try wl.NorStore.init(geom.driver, cfg, bufs);
     }
-    return null;
-}
 
-fn wordAddr(nf: *const LX_NOR_FLASH, word_off: usize) ?*ULONG {
-    const base = nf.lx_nor_flash_base_address orelse return null;
-    const base_int = @intFromPtr(base);
-    const byte_delta = std.math.mul(usize, word_off, @sizeOf(ULONG)) catch return null;
-    const addr = std.math.add(usize, base_int, byte_delta) catch return null;
-    if (addr == 0) return null;
-    return @ptrFromInt(addr);
-}
-
-fn drvRead(ctx: ?*anyopaque, byte_offset: u64, dst: []u8) lx.Error!void {
-    const nf: *LX_NOR_FLASH = @ptrCast(@alignCast(ctx orelse return lx.Error.DriverError));
-    const read_fn = nf.lx_nor_flash_driver_read orelse return lx.Error.DriverError;
-    const wsz = @sizeOf(ULONG);
-    var pos: usize = 0;
-    var word_buf: [128]ULONG = undefined;
-    while (pos < dst.len) {
-        const off_u64 = std.math.add(u64, byte_offset, @as(u64, pos)) catch return lx.Error.OutOfRange;
-        const cur_off: usize = std.math.cast(usize, off_u64) orelse return lx.Error.OutOfRange;
-        const w_idx = cur_off / wsz;
-        const in_w = cur_off % wsz;
-        const rem_words = (dst.len - pos + in_w + wsz - 1) / wsz;
-        const chunk_words: usize = @min(rem_words, word_buf.len);
-        const faddr = wordAddr(nf, w_idx) orelse return lx.Error.DriverError;
-        if (read_fn(faddr, &word_buf[0], @intCast(chunk_words)) != lx_success) {
-            return lx.Error.DriverError;
-        }
-        const raw: [*]const u8 = @ptrCast(&word_buf[0]);
-        const take = @min(dst.len - pos, chunk_words * wsz - in_w);
-        @memcpy(dst[pos .. pos + take], raw[in_w .. in_w + take]);
-        pos += take;
+    pub fn format(self: *NorPartition, driver_init: DriverInitFn) Error!void {
+        self.opened = false;
+        try self.bindStore(driver_init);
+        try self.store.format();
+        self.opened = true;
     }
-}
 
-fn drvProgram(ctx: ?*anyopaque, byte_offset: u64, src: []const u8) lx.Error!void {
-    const nf: *LX_NOR_FLASH = @ptrCast(@alignCast(ctx orelse return lx.Error.DriverError));
-    const read_fn = nf.lx_nor_flash_driver_read orelse return lx.Error.DriverError;
-    const write_fn = nf.lx_nor_flash_driver_write orelse return lx.Error.DriverError;
-    const wsz = @sizeOf(ULONG);
-    var pos: usize = 0;
-    var word_buf: [128]ULONG = undefined;
-    while (pos < src.len) {
-        const off_u64 = std.math.add(u64, byte_offset, @as(u64, pos)) catch return lx.Error.OutOfRange;
-        const cur_off: usize = std.math.cast(usize, off_u64) orelse return lx.Error.OutOfRange;
-        const w_idx = cur_off / wsz;
-        const in_w = cur_off % wsz;
-        const rem_words = (src.len - pos + in_w + wsz - 1) / wsz;
-        const chunk_words: usize = @min(rem_words, word_buf.len);
-        const take = @min(src.len - pos, chunk_words * wsz - in_w);
-        const faddr = wordAddr(nf, w_idx) orelse return lx.Error.DriverError;
-        if (in_w != 0 or take != chunk_words * wsz) {
-            if (read_fn(faddr, &word_buf[0], @intCast(chunk_words)) != lx_success) {
-                return lx.Error.DriverError;
-            }
-        }
-        const raw: [*]u8 = @ptrCast(&word_buf[0]);
-        @memcpy(raw[in_w .. in_w + take], src[pos .. pos + take]);
-        if (write_fn(faddr, &word_buf[0], @intCast(chunk_words)) != lx_success) {
-            return lx.Error.DriverError;
-        }
-        pos += take;
+    pub fn open(self: *NorPartition, driver_init: DriverInitFn) Error!void {
+        self.opened = false;
+        try self.bindStore(driver_init);
+        try self.store.open();
+        self.opened = true;
     }
-}
 
-fn drvErase(ctx: ?*anyopaque, block: u32) lx.Error!void {
-    const nf: *LX_NOR_FLASH = @ptrCast(@alignCast(ctx orelse return lx.Error.DriverError));
-    const erase_fn = nf.lx_nor_flash_driver_block_erase orelse return lx.Error.DriverError;
-    if (erase_fn(@intCast(block), 1) != lx_success) return lx.Error.DriverError;
-}
+    pub fn close(self: *NorPartition) Error!void {
+        if (!self.opened) return Error.NotOpen;
+        self.store.close();
+        self.opened = false;
+    }
 
-fn drvVerifyErased(ctx: ?*anyopaque, block: u32) lx.Error!bool {
-    const nf: *LX_NOR_FLASH = @ptrCast(@alignCast(ctx orelse return lx.Error.DriverError));
-    const verify_fn = nf.lx_nor_flash_driver_block_erased_verify orelse return true;
-    return verify_fn(@intCast(block)) == lx_success;
-}
+    pub fn readSector(self: *NorPartition, logical_sector: u32, out: *[sector_bytes]u8) Error!void {
+        if (!self.opened) return Error.NotOpen;
+        try self.store.readSector(logical_sector, out);
+    }
 
-fn initStore(nf: *LX_NOR_FLASH, init_fn: InitFn) ?*Slot {
-    if (init_fn(nf) != lx_success) return null;
-    if (nf.lx_nor_flash_total_blocks == 0 or nf.lx_nor_flash_total_blocks > max_blocks) return null;
-    const total_blocks: u32 = @intCast(nf.lx_nor_flash_total_blocks);
-    const block_size_u64 = @as(u64, nf.lx_nor_flash_words_per_block) * @sizeOf(ULONG);
-    if (block_size_u64 == 0 or block_size_u64 > std.math.maxInt(u32)) return null;
-    const block_size: u32 = @intCast(block_size_u64);
+    pub fn writeSector(self: *NorPartition, logical_sector: u32, data: *const [sector_bytes]u8) Error!void {
+        if (!self.opened) return Error.NotOpen;
+        try self.store.writeSector(logical_sector, data);
+    }
 
-    const slot = allocSlot(nf) orelse return null;
-    const bufs: lx.NorBuffers = .{
-        .sector_cache = slot.sector_cache[0..cache_entries],
-        .erase_counts = slot.erase_counts[0..total_blocks],
-        .block_meta = slot.block_meta[0..total_blocks],
-        .block_usages = slot.block_usages[0..total_blocks],
-        .bbt_storage = slot.bbt_storage[0..lx.BadBlockTable.requiredBytes(total_blocks)],
-        .sector_scratch = &slot.sector_scratch,
-    };
-    const drv: lx.NorDriver = .{
-        .ctx = nf,
-        .readFn = drvRead,
-        .programFn = drvProgram,
-        .eraseBlockFn = drvErase,
-        .verifyErasedFn = if (nf.lx_nor_flash_driver_block_erased_verify != null) drvVerifyErased else null,
-    };
-    const zcfg: lx.NorConfig = .{
-        .total_blocks = total_blocks,
-        .block_size = block_size,
-        .sector_size = sector_bytes,
-        .spare_blocks = 1,
-        .logical_sectors = 0,
-        .max_wear_delta = 16,
-        .verify_erased = (nf.lx_nor_flash_driver_block_erased_verify != null),
-    };
-    slot.store = lx.NorStore.init(drv, zcfg, bufs) catch {
-        slot.in_use = false;
-        slot.owner = null;
-        return null;
-    };
-    return slot;
-}
+    pub fn releaseSector(self: *NorPartition, logical_sector: u32) Error!void {
+        if (!self.opened) return Error.NotOpen;
+        try self.store.releaseSector(logical_sector);
+    }
 
-fn syncStats(nf: *LX_NOR_FLASH, store: *const lx.NorStore) void {
-    const st = store.stats();
-    const total_blocks: u64 = store.cfg.total_blocks;
-    const usable_per_block = @min(@as(u64, store.slots_per_block), st.usable_sectors / @max(total_blocks, 1));
-    const ppb: ULONG = @intCast(usable_per_block + 1);
-    nf.lx_nor_flash_physical_sectors_per_block = ppb;
-    const total_phys_u64 = @as(u64, total_blocks) *| @as(u64, ppb);
-    nf.lx_nor_flash_total_physical_sectors = @intCast(@min(total_phys_u64, std.math.maxInt(ULONG)));
-    nf.lx_nor_flash_words_per_sector = sector_bytes / @sizeOf(ULONG);
-    nf.lx_nor_flash_mapped_physical_sectors = @intCast(st.mapped_sectors);
-    nf.lx_nor_flash_free_physical_sectors = @intCast(st.usable_sectors -| st.mapped_sectors);
-    nf.lx_nor_flash_minimum_erase_count = st.min_erase_count;
-    nf.lx_nor_flash_maximum_erase_count = st.max_erase_count;
-    nf.lx_nor_flash_diagnostic_sector_writes = @truncate(st.total_writes);
-    nf.lx_nor_flash_diagnostic_sector_reads = @truncate(st.total_reads);
-    nf.lx_nor_flash_diagnostic_physical_block_allocates = @truncate(st.total_erases);
-}
+    pub fn stats(self: *const NorPartition) WearStats {
+        if (!self.opened) return .{};
+        return self.store.stats();
+    }
 
-fn mapErr(err: lx.Error) UINT {
+    pub fn usableSectors(self: *const NorPartition) u64 {
+        if (!self.opened) return 0;
+        return self.store.usable_sectors;
+    }
+
+    pub fn isOpen(self: *const NorPartition) bool {
+        return self.opened;
+    }
+};
+
+fn mapErr(err: Error) fw_core.err.Err {
     return switch (err) {
-        lx.Error.SectorNotFound => lx_sector_not_found,
-        lx.Error.NoFreeSpace => lx_no_memory,
-        else => lx_error,
+        Error.SectorNotFound => fw_core.err.not_found,
+        Error.NoFreeSpace => fw_core.err.no_mem,
+        Error.OutOfRange => fw_core.err.out_of_range,
+        Error.NotOpen => fw_core.err.not_initialized,
+        else => fw_core.err.hw_init_failed,
     };
 }
 
-pub fn fw_wl_nor_initialize() UINT {
-    return lx_success;
+/// Type-erased `fw_core.err.Err` bridge used by `fw_cache_store` so core packages
+/// do not require a hard standalone dependency on `ra8_wear_level`.
+pub fn formatPartition(part_opt: ?*anyopaque, driver_init_opt: ?*const anyopaque) fw_core.err.Err {
+    const part: *NorPartition = @ptrCast(@alignCast(part_opt orelse return fw_core.err.null_ptr));
+    const driver_init: DriverInitFn = @ptrCast(@alignCast(driver_init_opt orelse return fw_core.err.null_ptr));
+    part.format(driver_init) catch |err| return mapErr(err);
+    return fw_core.err.ok;
 }
 
-pub fn fw_wl_nor_format(
-    nor_flash_opt: ?*LX_NOR_FLASH,
-    name: ?[*:0]u8,
-    driver_init_opt: ?InitFn,
-    extended_info: ?*anyopaque,
-) UINT {
-    _ = name;
-    _ = extended_info;
-    const nf = nor_flash_opt orelse return lx_error;
-    const init_fn = driver_init_opt orelse return lx_error;
-    const slot = initStore(nf, init_fn) orelse return lx_error;
-    slot.store.format() catch |err| {
-        slot.in_use = false;
-        slot.owner = null;
-        return mapErr(err);
-    };
-    nf.lx_nor_flash_state = lx_state_opened;
-    syncStats(nf, &slot.store);
-    return lx_success;
+pub fn openPartition(part_opt: ?*anyopaque, driver_init_opt: ?*const anyopaque) fw_core.err.Err {
+    const part: *NorPartition = @ptrCast(@alignCast(part_opt orelse return fw_core.err.null_ptr));
+    const driver_init: DriverInitFn = @ptrCast(@alignCast(driver_init_opt orelse return fw_core.err.null_ptr));
+    part.open(driver_init) catch |err| return mapErr(err);
+    return fw_core.err.ok;
 }
 
-pub fn fw_wl_nor_open(
-    nor_flash_opt: ?*LX_NOR_FLASH,
-    name: ?[*:0]u8,
-    driver_init_opt: ?InitFn,
-) UINT {
-    _ = name;
-    const nf = nor_flash_opt orelse return lx_error;
-    const init_fn = driver_init_opt orelse return lx_error;
-    const slot = initStore(nf, init_fn) orelse return lx_error;
-    slot.store.open() catch |err| {
-        slot.in_use = false;
-        slot.owner = null;
-        return mapErr(err);
-    };
-    nf.lx_nor_flash_state = lx_state_opened;
-    syncStats(nf, &slot.store);
-    return lx_success;
+pub fn closePartition(part_opt: ?*anyopaque) fw_core.err.Err {
+    const part: *NorPartition = @ptrCast(@alignCast(part_opt orelse return fw_core.err.null_ptr));
+    part.close() catch |err| return mapErr(err);
+    return fw_core.err.ok;
 }
 
-pub fn fw_wl_nor_close(nor_flash_opt: ?*LX_NOR_FLASH) UINT {
-    const nf = nor_flash_opt orelse return lx_error;
-    const slot = findSlot(nf) orelse return lx_error;
-    slot.store.close();
-    slot.in_use = false;
-    slot.owner = null;
-    nf.lx_nor_flash_state = 0;
-    return lx_success;
+pub fn readPartitionSector(part_opt: ?*anyopaque, logical_sector: u32, out_opt: ?[*]u8) fw_core.err.Err {
+    const part: *NorPartition = @ptrCast(@alignCast(part_opt orelse return fw_core.err.null_ptr));
+    const out = out_opt orelse return fw_core.err.null_ptr;
+    part.readSector(logical_sector, out[0..sector_bytes]) catch |err| return mapErr(err);
+    return fw_core.err.ok;
 }
 
-pub fn fw_wl_nor_sector_read(
-    nor_flash_opt: ?*LX_NOR_FLASH,
-    logical_sector: ULONG,
-    buffer_opt: ?*anyopaque,
-) UINT {
-    const nf = nor_flash_opt orelse return lx_error;
-    const buf: [*]u8 = @ptrCast(buffer_opt orelse return lx_error);
-    const slot = findSlot(nf) orelse return lx_error;
-    const lba = std.math.cast(u32, logical_sector) orelse return lx_error;
-    slot.store.readSector(lba, buf[0..sector_bytes]) catch |err| return mapErr(err);
-    syncStats(nf, &slot.store);
-    return lx_success;
+pub fn writePartitionSector(part_opt: ?*anyopaque, logical_sector: u32, in_opt: ?[*]const u8) fw_core.err.Err {
+    const part: *NorPartition = @ptrCast(@alignCast(part_opt orelse return fw_core.err.null_ptr));
+    const in = in_opt orelse return fw_core.err.null_ptr;
+    part.writeSector(logical_sector, in[0..sector_bytes]) catch |err| return mapErr(err);
+    return fw_core.err.ok;
 }
 
-pub fn fw_wl_nor_sector_write(
-    nor_flash_opt: ?*LX_NOR_FLASH,
-    logical_sector: ULONG,
-    buffer_opt: ?*anyopaque,
-) UINT {
-    const nf = nor_flash_opt orelse return lx_error;
-    const buf: [*]const u8 = @ptrCast(buffer_opt orelse return lx_error);
-    const slot = findSlot(nf) orelse return lx_error;
-    const lba = std.math.cast(u32, logical_sector) orelse return lx_error;
-    slot.store.writeSector(lba, buf[0..sector_bytes]) catch |err| return mapErr(err);
-    syncStats(nf, &slot.store);
-    return lx_success;
+pub fn releasePartitionSector(part_opt: ?*anyopaque, logical_sector: u32) fw_core.err.Err {
+    const part: *NorPartition = @ptrCast(@alignCast(part_opt orelse return fw_core.err.null_ptr));
+    part.releaseSector(logical_sector) catch |err| return mapErr(err);
+    return fw_core.err.ok;
 }
 
-pub fn fw_wl_nor_sector_release(
-    nor_flash_opt: ?*LX_NOR_FLASH,
-    logical_sector: ULONG,
-) UINT {
-    const nf = nor_flash_opt orelse return lx_error;
-    const slot = findSlot(nf) orelse return lx_error;
-    const lba = std.math.cast(u32, logical_sector) orelse return lx_error;
-    slot.store.releaseSector(lba) catch |err| return mapErr(err);
-    syncStats(nf, &slot.store);
-    return lx_success;
+test {
+    _ = partition_tests;
 }
+
+const partition_tests = struct {
+    const testing = std.testing;
+    const test_blocks: u32 = 8;
+    const test_block_bytes: u32 = 4096;
+    var backing: [test_blocks * test_block_bytes]u8 = @splat(0xFF);
+
+    fn mockRead(_: ?*anyopaque, off: u64, dst: []u8) Error!void {
+        const start: usize = @intCast(off);
+        if (start + dst.len > backing.len) return Error.OutOfRange;
+        @memcpy(dst, backing[start..][0..dst.len]);
+    }
+
+    fn mockProgram(_: ?*anyopaque, off: u64, src: []const u8) Error!void {
+        const start: usize = @intCast(off);
+        if (start + src.len > backing.len) return Error.OutOfRange;
+        for (backing[start..][0..src.len], src) |*b, s| b.* &= s;
+    }
+
+    fn mockErase(_: ?*anyopaque, block: u32) Error!void {
+        if (block >= test_blocks) return Error.OutOfRange;
+        const start = @as(usize, block) * test_block_bytes;
+        @memset(backing[start..][0..test_block_bytes], 0xFF);
+    }
+
+    fn mockVerify(_: ?*anyopaque, block: u32) Error!bool {
+        if (block >= test_blocks) return Error.OutOfRange;
+        const start = @as(usize, block) * test_block_bytes;
+        for (backing[start..][0..test_block_bytes]) |b| {
+            if (b != 0xFF) return false;
+        }
+        return true;
+    }
+
+    fn mockInit() Error!DriverGeometry {
+        return .{
+            .driver = .{
+                .ctx = null,
+                .readFn = mockRead,
+                .programFn = mockProgram,
+                .eraseBlockFn = mockErase,
+                .verifyErasedFn = mockVerify,
+            },
+            .total_blocks = test_blocks,
+            .block_size = test_block_bytes,
+            .verify_erased = true,
+        };
+    }
+
+    test "NorPartition format, write, read, release, reopen roundtrip" {
+        @memset(&backing, 0xFF);
+        var part: NorPartition = .{};
+        try testing.expect(!part.isOpen());
+        try testing.expectEqual(@as(u64, 0), part.usableSectors());
+
+        try part.format(&mockInit);
+        try testing.expect(part.isOpen());
+        try testing.expectEqual(@as(u64, 48), part.usableSectors());
+
+        var wr: [sector_bytes]u8 = @splat(0x5A);
+        var rd: [sector_bytes]u8 = @splat(0);
+        try testing.expectError(Error.SectorNotFound, part.readSector(0, &rd));
+        try part.writeSector(0, &wr);
+        try part.readSector(0, &rd);
+        try testing.expectEqualSlices(u8, &wr, &rd);
+
+        try part.close();
+        try testing.expect(!part.isOpen());
+
+        try part.open(&mockInit);
+        @memset(&rd, 0);
+        try part.readSector(0, &rd);
+        try testing.expectEqualSlices(u8, &wr, &rd);
+
+        try part.releaseSector(0);
+        try testing.expectError(Error.SectorNotFound, part.readSector(0, &rd));
+        try part.close();
+    }
+
+    test "type-erased partition bridge functions map errors cleanly" {
+        @memset(&backing, 0xFF);
+        var part: NorPartition = .{};
+        try testing.expectEqual(fw_core.err.null_ptr, formatPartition(null, @ptrCast(&mockInit)));
+        try testing.expectEqual(fw_core.err.null_ptr, formatPartition(&part, null));
+        try testing.expectEqual(fw_core.err.ok, formatPartition(&part, @ptrCast(&mockInit)));
+
+        var buf: [sector_bytes]u8 = @splat(0xC3);
+        try testing.expectEqual(fw_core.err.not_found, readPartitionSector(&part, 2, &buf));
+        try testing.expectEqual(fw_core.err.ok, writePartitionSector(&part, 2, &buf));
+        @memset(&buf, 0);
+        try testing.expectEqual(fw_core.err.ok, readPartitionSector(&part, 2, &buf));
+        try testing.expectEqual(@as(u8, 0xC3), buf[0]);
+        try testing.expectEqual(fw_core.err.ok, releasePartitionSector(&part, 2));
+        try testing.expectEqual(fw_core.err.ok, closePartition(&part));
+    }
+};

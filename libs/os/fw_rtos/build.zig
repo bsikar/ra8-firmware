@@ -110,7 +110,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "fw_rtos", .module = rtos_mod },
         },
     });
-    const tx_test_mod = b.createModule(.{
+    const runtime_test_mod = b.createModule(.{
         .root_source_file = b.path("src/runtime.zig"),
         .imports = &.{
             .{ .name = "rtos_options", .module = rtos_opts_mod },
@@ -119,8 +119,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const tx_unit_tests = b.addTest(.{ .root_module = tx_test_mod });
-    test_step.dependOn(&b.addRunArtifact(tx_unit_tests).step);
+    const runtime_unit_tests = b.addTest(.{ .root_module = runtime_test_mod });
+    test_step.dependOn(&b.addRunArtifact(runtime_unit_tests).step);
 
     // ARMv8-M cross-compile check (`zig build arm-check`)
     // Compiles PendSV/SVC/SysTick inline assembly for both Cortex-M85 and M33.
@@ -146,11 +146,11 @@ pub fn build(b: *std.Build) void {
 
     addArmCheckObject(b, arm_check_step, "fw_rtos_m85", m85_target, rtos_opts_mod);
     addArmCheckObject(b, arm_check_step, "fw_rtos_m33", m33_target, rtos_opts_mod);
-    addTxCompatArmCheck(b, arm_check_step, "rtos_runtime_m85", m85_target, rtos_opts_mod);
-    addTxCompatArmCheck(b, arm_check_step, "rtos_runtime_m33", m33_target, rtos_opts_mod);
+    addRuntimeArmCheck(b, arm_check_step, "rtos_runtime_m85", m85_target, rtos_opts_mod);
+    addRuntimeArmCheck(b, arm_check_step, "rtos_runtime_m33", m33_target, rtos_opts_mod);
 }
 
-fn addTxCompatArmCheck(
+fn addRuntimeArmCheck(
     b: *std.Build,
     arm_check_step: *std.Build.Step,
     name: []const u8,

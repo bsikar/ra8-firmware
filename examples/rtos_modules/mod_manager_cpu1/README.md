@@ -18,11 +18,11 @@ Everything is Zig:
   `threadx_m33_modules`.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000. It records the
   first manager step that failed and the module's run count.
-- `linker_script_cpu1.ld`: the board's M33 map plus `.txm_module`, where the
+- `linker_script_cpu1.ld`: the board's M33 map plus `.fw_module`, where the
   packed module sits.
 
 The module is `examples/rtos_modules/mod_hello_m33/module_start.zig`,
-built as `mod_hello_m33` and packed into `.txm_module` by the build graph.
+built as `mod_hello_m33` and packed into `.fw_module` by the build graph.
 
 Build with `zig build arm`, which emits
 `mod_manager_cpu1.elf` (with CPU1's image embedded) and

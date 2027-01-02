@@ -1,6 +1,6 @@
 //! USB host-mode HID boot-keyboard over the self-loop.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const std = @import("std");
 const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
@@ -9,9 +9,9 @@ const dev = @import("usb_host_keyboard_device.zig");
 
 var tx_kernel_up: bool = false;
 var typed: [app_cfg.hid_nkeys + 1]u8 = @splat(0);
-var host_thread: [abi.tx_thread_bytes]u8 align(4) = undefined;
+var host_thread: rtos_rt.Thread = .{};
 var host_stack: [abi.hid_host_stack]u8 align(8) = undefined;
-var active_sem: [abi.tx_sem_bytes]u8 align(4) = undefined;
+var active_sem: rtos_rt.RtSemaphore = .{};
 var sem_name: [11]u8 = "hid_active\x00".*;
 var host_name: [9]u8 = "hid_host\x00".*;
 
@@ -28,8 +28,8 @@ pub export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
     const p: *const volatile bool = &tx_kernel_up;
     if (p.*) {
-        abi._tx_timer_interrupt();
-        abi.ux_dcd_ra8_usb_irq_reenable();
+        abi.timerInterrupt();
+        abi.usb_dcd_irq_reenable();
     }
 }
 
@@ -190,24 +190,24 @@ fn hostPass() u32 {
     return abi.ok;
 }
 
-fn hostWorker(_: u32) void {
-    _ = tx_rt._tx_thread_sleep(abi.hid_boot_wait_ticks);
+fn hostWorker(_: usize) void {
+    rtos_rt.sleepTicks(abi.hid_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.ok) break;
-        _ = tx_rt._tx_thread_sleep(abi.hid_retry_ticks);
+        rtos_rt.sleepTicks(abi.hid_retry_ticks);
     }
     while (true) {
-        _ = tx_rt._tx_thread_sleep(abi.hid_idle_ticks);
+        rtos_rt.sleepTicks(abi.hid_idle_ticks);
     }
 }
 
-fn txApplicationDefine(_: ?*anyopaque) void {
+fn appDefine(_: ?*anyopaque) void {
     const up_ptr: *volatile bool = &tx_kernel_up;
     up_ptr.* = true;
-    _ = tx_rt._tx_semaphore_create(@ptrCast(@alignCast(&active_sem)), @ptrCast(&sem_name), 0);
+    active_sem.init(0) catch {};
     dev.active_sem_ptr = &active_sem;
     dev.createDeviceThread();
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), @ptrCast(&host_name), @ptrCast(&hostWorker), 0, &host_stack, abi.hid_host_stack, abi.hid_host_priority, abi.hid_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    host_thread.spawn(.{ .name = "hid_host", .entry = &hostWorker, .stack = &host_stack, .priority = abi.hid_host_priority }) catch {};
 }
 
 fn panicHalt() noreturn {
@@ -231,7 +231,7 @@ pub fn main() void {
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "hid.hs_vbus") != abi.ok) panicHalt();
 
     abi.ra8_isr_globals_enable();
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     panicHalt();
 }

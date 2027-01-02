@@ -21,7 +21,7 @@
     .blink_m33_hal = .hw_pending,
     .bscan_selftest = .hw_validated_hil,
     .c6_ble_hci = .hw_validated_c6,
-    .c6_ble_nimble = .hw_validated_c6,
+    .c6_ble_host = .hw_validated_c6,
     .c6_camera_livestream = .hw_validated_c6,
     .c6_camera_mjpeg = .hw_validated_c6,
     .c6_fw_version = .hw_validated_c6,

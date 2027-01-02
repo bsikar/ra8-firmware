@@ -114,3 +114,12 @@ test "build/device.zig CPU derivation matches ra8_target_model" {
         try std.testing.expectEqual(expected_model, q.cpu_model.explicit);
     }
 }
+
+test "ra8_target_model v0.1.5 native fw_rtos and fw_mod seam symbols" {
+    try std.testing.expectEqualStrings("g_ra8_ls_cpu1_mod_start", tm.seam_symbols.cpu1_mod_start);
+    try std.testing.expectEqualStrings("g_fw_rtos_current_thread", tm.seam_symbols.fw_rtos_current_thread);
+    try std.testing.expectEqualStrings("g_fw_rtos_created_threads", tm.seam_symbols.fw_rtos_created_threads);
+    try std.testing.expectEqualStrings("g_fw_rtos_created_count", tm.seam_symbols.fw_rtos_created_count);
+    try std.testing.expectEqualStrings("g_fw_mod_loaded_list", tm.seam_symbols.fw_mod_loaded_list);
+    try std.testing.expectEqualStrings("g_fw_mod_memory_fault_info", tm.seam_symbols.fw_mod_memory_fault_info);
+}

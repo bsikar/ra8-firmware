@@ -4,8 +4,8 @@
 //! `fw_rtos`: Standalone freestanding static Zig 0.17.0 RTOS kernel and
 //! Armv8-M MPU/TrustZone module isolation package (`RA8FW-1619` / `RA8FW-1620`).
 //!
-//! Zero heap allocation. Designed to retire Eclipse ThreadX and TXM on
-//! Cortex-M85 and Cortex-M33 targets while remaining 100% deterministic and
+//! Zero heap allocation. Native first-party Zig RTOS kernel and module
+//! runtime for Cortex-M85 and Cortex-M33 targets, 100% deterministic and
 //! unit-testable on host.
 
 pub const config = @import("config.zig");

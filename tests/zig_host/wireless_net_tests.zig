@@ -16,7 +16,6 @@ const SuiteSpec = struct {
     zig_imports: []const struct { name: []const u8, path: []const u8 } = &.{},
     needs_c6link: bool = false,
     needs_ble: bool = false,
-    needs_nimble: bool = false,
 };
 
 const specs = [_]SuiteSpec{
@@ -86,15 +85,14 @@ const specs = [_]SuiteSpec{
     .{
         .suite = "wireless",
         .extra_suite = "c6link",
-        .name = "test_app_c6_ble_nimble",
-        .root_source = "wireless/tests/app_c6_ble_nimble.zig",
+        .name = "test_app_c6_ble_host",
+        .root_source = "wireless/tests/app_c6_ble_host.zig",
         .zig_imports = &.{.{
-            .name = "c6_ble_nimble_core",
-            .path = "../examples/ek_ra8d2/c6_ble_nimble/src/c6_ble_nimble_core.zig",
+            .name = "c6_ble_host_core",
+            .path = "../examples/ek_ra8d2/c6_ble_host/src/c6_ble_host_core.zig",
         }},
         .needs_c6link = true,
         .needs_ble = true,
-        .needs_nimble = true,
     },
     .{
         .suite = "wireless",
@@ -167,7 +165,6 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = test_mod, .use_llvm = true, .use_lld = true });
         if (spec.needs_c6link) {}
-        if (spec.needs_nimble) {}
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
         ctx.run_step.dependOn(&b.addRunArtifact(exe).step);

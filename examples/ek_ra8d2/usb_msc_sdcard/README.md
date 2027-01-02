@@ -16,7 +16,7 @@ block, so a host file copy passes through as back-to-back streaks.
 
 ## How WRITE(10) is enabled, unlike the read-only siblings
 
-`ra8_usb_core` checks the LUN's `ux_slave_class_storage_media_read_only_flag` **before**
+`ra8_usb_core` checks the LUN's `read_only_flag` **before**
 calling any media callback. The read-only examples (`usb_msc_mram`,
 `usb_selftest_microsd`) set it true, so the class itself answers
 `DATA PROTECT / WRITE PROTECTED` and their media-write hooks never run at all.

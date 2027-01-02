@@ -597,7 +597,7 @@ pub const Gap = struct {
 
 const testing = std.testing;
 
-test "GAP AD builder and zero-alloc iterator match c6_ble_nimble wire bytes" {
+test "GAP AD builder and zero-alloc iterator match c6_ble_host wire bytes" {
     var ad = AdBuilder{};
     try ad.addFlags(AdFlags.le_general_disc | AdFlags.br_edr_not_supported);
     try ad.addName("EK-RA8D2", true);

@@ -10,7 +10,7 @@
 //! mount helpers are called directly through `mount.zig`. That
 //! link-time seam is what lets `tests/abi.zig` substitute a RAM medium,
 //! and it is the whole seam: nothing in this file speaks to
-//! LevelX except `lx_nor_flash_close` on the close path, which is what keeps
+//! `ra8_wear_level` except `closePartition` on the close path, which is what keeps
 //! the runtime path testable over a RAM medium.
 //!
 //! Guard order is part of the contract. `tests/special/tests/ra8_cache_store.zig`
@@ -27,7 +27,7 @@ const implementation = @import("internal/root.zig");
 pub const Entry = implementation.Entry;
 /// On-flash entry header.
 pub const EntryHeader = implementation.EntryHeader;
-/// LevelX logical-sector size.
+/// Logical sector size in bytes.
 pub const sector_bytes = implementation.sector_bytes;
 
 const core_err = @import("fw_core").err;
@@ -108,7 +108,7 @@ pub const MountOps = struct {
     index_add: *const fn (?*Store, u32, u32, u16, u32, bool) ?usize = mount_impl.addIndexSlot,
     super_write: *const fn (?*Store, u32) RawErr = mount_impl.superWrite,
     dir_save: *const fn (?*Store, ?*u32) RawErr = mount_impl.dirSave,
-    nor_close: *const fn (?*anyopaque) u32 = mount_impl.norClose,
+    nor_close: *const fn (?*anyopaque) RawErr = mount_impl.norClose,
 };
 
 var mount_ops: MountOps = .{};
@@ -394,7 +394,7 @@ pub fn fw_cache_store_sync(store_arg: ?*Store) RawErr {
     return checkpoint(store);
 }
 
-/// Checkpoint, close the LevelX partition and mark the handle uninitialised.
+/// Checkpoint, close the wear-levelled NOR partition and mark the handle uninitialised.
 pub fn fw_cache_store_close(store_arg: ?*Store) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
@@ -731,7 +731,7 @@ test "sync guards store then init and propagates a directory failure" {
     try std.testing.expectEqual(@as(u8, 0), store.flash_state); // left dirty, so mount replays
 }
 
-test "close checkpoints, closes LevelX and clears inited" {
+test "close checkpoints, closes NOR partition and clears inited" {
     resetMedium();
     var store = mountedStore();
     const data = testPayload(16, 1);
@@ -995,10 +995,10 @@ fn mockDirSave(store: ?*Store, out_entry_count: ?*u32) u16 {
     return abi.ok;
 }
 
-fn mockNorClose(flash: ?*anyopaque) u32 {
+fn mockNorClose(flash: ?*anyopaque) RawErr {
     _ = flash;
     closes += 1;
-    return 0;
+    return abi.ok;
 }
 
 // --- the exported ABI under test -------------------------------------------

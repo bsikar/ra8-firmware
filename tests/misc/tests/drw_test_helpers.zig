@@ -97,7 +97,7 @@ pub const Ra8DrwGradient = extern struct {
 
 pub const Ra8DrwEventFn = ?*const fn (?*anyopaque, u32) void;
 
-// DFU, Decompression Limits, Comic, EPUB, and Miniz
+// DFU, Decompression Limits, Comic, EPUB, and DEFLATE
 
 pub const ra8_drw_attach_handler = hal.abi.ra8_drw_attach_handler;
 pub const ra8_drw_blit_textured_rect = hal.abi.ra8_drw_blit_textured_rect;

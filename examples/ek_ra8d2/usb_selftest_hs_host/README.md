@@ -4,7 +4,7 @@ The board's two USB ports are cabled to each other and ONE image runs BOTH sides
 of the link, then verifies itself on-chip -- no PC in the loop. USBFS (J11) is
 the `usb_msc_mram` Mass-Storage class exposing the 1 MiB MRAM window at
 `0x02000000` as a read-only synthesized FAT16 volume, IRQ-driven through the
-`ux_dcd_ra8_usb` device bridge; USBHS (J7) is the polled host MSC
+`ra8_usb_dcd` device bridge; USBHS (J7) is the polled host MSC
 stack (`ra8_usb_hmsc` + `fw_fs`) in a low-priority `fw_rtos` thread, which mounts
 the volume and memcmp's every raw multi-block `READ(10)` burst against the same
 MRAM bytes read directly. WRITE(10) into the read-only LUN must be rejected, and
@@ -25,7 +25,7 @@ returns the chip's flash byte for byte with no external host in the loop.
    list and bus-faults. The handler gates `fw_rtos` delivery on `s_tx_kernel_up`,
    set in `tx_application_define`.
 2. **Thread priority.** The polled host loop busy-waits for device data, and the
-   `ra8_usb_core` device storage *class thread* (`UX_THREAD_PRIORITY_CLASS`) is what
+   `ra8_usb_core` device storage *class thread* (`usb_thread_priority_class`) is what
    actually runs `media_read`. The host worker must therefore sit BELOW it or
    the class thread can never preempt the spin and every bulk read times out --
    while enumeration still works, since device SETUP is ISR-driven. That was the

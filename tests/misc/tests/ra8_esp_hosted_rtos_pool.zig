@@ -27,7 +27,7 @@ fn resetPort() !void {
     if (ep.rtos.rtosIsReady()) {
         _ = ep.rtos.rtosDeinit();
     }
-    esp.txShimReset();
+    esp.rtosShimReset();
     funcs = .{};
     try std.testing.expectEqual(err.ok, ep.rtos.rtosInit());
     try std.testing.expectEqual(err.ok, ep.rtos.rtosBind(&funcs));
@@ -116,9 +116,9 @@ test "calloc zeroes its block and refuses an overflowing product" {
 test "pool exhaustion reports null" {
     defer cleanupPort();
     try resetPort();
-    esp.txShimArm(ep.tx.TxShimFamily.pool, ep.tx.TX_NO_MEMORY);
+    esp.rtosShimArm(ep.rtos_ops.RtosShimFamily.pool, ep.rtos_ops.status_no_memory);
     try std.testing.expect(funcs._h_malloc.?(64) == null);
-    esp.txShimArm(ep.tx.TxShimFamily.pool, ep.tx.TX_SUCCESS);
+    esp.rtosShimArm(ep.rtos_ops.RtosShimFamily.pool, ep.rtos_ops.status_ok);
     try std.testing.expect(funcs._h_malloc.?(64) == null);
     try std.testing.expect(funcs._h_malloc.?(64) != null);
 
@@ -132,7 +132,7 @@ test "pool exhaustion reports null" {
     try std.testing.expect(exhausted);
 }
 
-test "pool stats report live ThreadX byte-pool numbers" {
+test "pool stats report live fw_rtos byte-pool numbers" {
     defer cleanupPort();
     try resetPort();
     var before_avail: u32 = 0;
@@ -215,8 +215,8 @@ test "full queue reports a timeout after asking to block forever" {
     try std.testing.expectEqual(ep.types.RET_OK, funcs._h_queue_item.?(q, &msg, hosted_block_max_int));
     try std.testing.expectEqual(ep.types.RET_OK, funcs._h_queue_item.?(q, &msg, hosted_block_max_int));
     try std.testing.expectEqual(ep.types.RET_FAIL_TIMEOUT, funcs._h_queue_item.?(q, &msg, hosted_block_max_int));
-    const tq: *const ep.tx.TxQueue = @ptrCast(@alignCast(q.?));
-    try std.testing.expectEqual(ep.tx.TX_WAIT_FOREVER, tq.last_wait);
+    const tq: *const ep.rtos_ops.RtosQueue = @ptrCast(@alignCast(q.?));
+    try std.testing.expectEqual(ep.rtos_ops.wait_forever, tq.last_wait);
 
     try std.testing.expectEqual(@as(i32, 2), funcs._h_queue_msg_waiting.?(q));
     try std.testing.expectEqual(ep.types.RET_OK, funcs._h_reset_queue.?(q));
@@ -261,8 +261,8 @@ test "semaphore create + one try-take leaves it empty" {
     try std.testing.expectEqual(ep.types.RET_OK, funcs._h_get_semaphore.?(sem, 0));
     try std.testing.expectEqual(ep.types.RET_OK, funcs._h_post_semaphore_from_isr.?(sem));
     try std.testing.expectEqual(ep.types.RET_OK, funcs._h_get_semaphore.?(sem, hosted_block_max_int));
-    const ts: *const ep.tx.TxSemaphore = @ptrCast(@alignCast(sem.?));
-    try std.testing.expectEqual(ep.tx.TX_WAIT_FOREVER, ts.last_wait);
+    const ts: *const ep.rtos_ops.RtosSemaphore = @ptrCast(@alignCast(sem.?));
+    try std.testing.expectEqual(ep.rtos_ops.wait_forever, ts.last_wait);
 
     try std.testing.expect(funcs._h_create_semaphore.?(0) == null);
     try std.testing.expectEqual(ep.types.RET_INVALID, funcs._h_get_semaphore.?(null, 0));
@@ -295,8 +295,8 @@ test "mutex lock/unlock, unbalanced release, fixed table" {
     try resetPort();
     const m = funcs._h_create_mutex.?();
     try std.testing.expect(m != null);
-    const tm: *const ep.tx.TxMutex = @ptrCast(@alignCast(m.?));
-    try std.testing.expectEqual(@as(ep.tx.UINT, ep.tx.TX_INHERIT), tm.inherit);
+    const tm: *const ep.rtos_ops.RtosMutex = @ptrCast(@alignCast(m.?));
+    try std.testing.expect(tm.priority_inherit);
     try std.testing.expectEqual(ep.types.RET_OK, funcs._h_lock_mutex.?(m, hosted_block_max_int));
     try std.testing.expectEqual(ep.types.RET_OK, funcs._h_unlock_mutex.?(m));
     try std.testing.expectEqual(ep.types.RET_FAIL, funcs._h_unlock_mutex.?(m));

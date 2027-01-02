@@ -6,9 +6,9 @@
 
 const std = @import("std");
 const rtos = @import("fw_rtos");
-const rpc_tx = @import("fw_rpc_rtos");
-const module = rpc_tx.module;
-const ModuleQueue = rpc_tx.TxQueue(module.api);
+const rpc_rtos = @import("fw_rpc_rtos");
+const module = rpc_rtos.module;
+const ModuleQueue = rpc_rtos.RtosQueue(module.api);
 
 const message_words = 2;
 const message_bytes = message_words * 4;

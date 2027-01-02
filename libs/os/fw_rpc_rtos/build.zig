@@ -5,7 +5,7 @@
 //! nothing else: it exports no symbol, so there is no archive to install.
 //! A consumer adds the `fw_rpc_rtos` module to its own root.
 //!
-//! The tests run on the host against fake `_tx_queue_*` entry points. The real
+//! The tests run on the host against fake `fw_rtos` queue entry points. The real
 //! ones are named in `src/kernel.zig` and resolve only in an image that
 //! links the `fw_rtos` kernel.
 

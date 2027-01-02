@@ -1,26 +1,26 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The part of the `fw_rtos` (`_tx_queue_*` ABI) a queue binding needs: three entry points and the
+//! The part of the `fw_rtos` (`fw_rtos` queue ABI) a queue binding needs: three entry points and the
 //! handful of values they speak in.
 //!
 //! The entry points are a comptime value rather than `extern` names, so a
 //! host test hands in fakes and only an ARM image binds the kernel. The
-//! status numbers match the `_tx_queue_*` ABI values.
+//! status numbers match the `fw_rtos` queue ABI values.
 
-/// `_tx_*` `UINT` and `ULONG`, as the C ABI of the target spells them.
+/// `fw_rtos` `UINT` and `ULONG`, as the C ABI of the target spells them.
 pub const Uint = u32;
 pub const Ulong = usize;
 
-/// An opaque `TX_QUEUE *` handle; control-block layout belongs to `fw_rtos`.
+/// An opaque opaque queue handle; control-block layout belongs to `fw_rtos`.
 pub const Handle = *anyopaque;
 
 pub const Api = struct {
-    /// `tx_queue_send`.
+    /// `queueSend`.
     send: *const fn (queue: Handle, source: *anyopaque, wait: Ulong) Uint,
-    /// `tx_queue_receive`.
+    /// `queueReceive`.
     receive: *const fn (queue: Handle, destination: *anyopaque, wait: Ulong) Uint,
-    /// `tx_queue_info_get`. Every output but `enqueued` and
+    /// `queueInfoGet`. Every output but `enqueued` and
     /// `available_storage` is passed as null.
     info_get: *const fn (
         queue: Handle,
@@ -66,7 +66,7 @@ pub fn decodeReturnCode(rc: i32) QueueStatusError!void {
     };
 }
 
-/// Map a `QueueStatusError` back to the `_tx_queue_*` wire `Status` value.
+/// Map a `QueueStatusError` back to the `fw_rtos` queue wire `Status` value.
 pub fn statusFromError(err: QueueStatusError) Uint {
     return switch (err) {
         error.QueueEmpty => Status.queue_empty,
@@ -75,14 +75,14 @@ pub fn statusFromError(err: QueueStatusError) Uint {
     };
 }
 
-/// Translate a signed `fw_rtos` return code to the `_tx_queue_*` wire `Status`.
+/// Translate a signed `fw_rtos` return code to the `fw_rtos` queue wire `Status`.
 pub fn statusFromReturnCode(rc: i32) Uint {
     decodeReturnCode(rc) catch |err| return statusFromError(err);
     return Status.success;
 }
 
 pub const Wait = struct {
-    /// `TX_NO_WAIT`: return at once instead of suspending the caller.
+    /// `Wait.none`: return at once instead of suspending the caller.
     pub const none: Ulong = 0;
 };
 

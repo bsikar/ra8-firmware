@@ -27,7 +27,7 @@ The SD hello-world module proof of concept. CPU0:
    demo: the fault module's store goes to 0x2210_0040, resident-image SRAM it
    was never given.
 
-The app sets `txm_manager` in the build table: it links
+The app sets `rtos_mod_manager` in the build table: it links
 `threadx_m85_modules` but packs no module, so the only copy that can run is
 the one read off the card.
 

@@ -7,7 +7,7 @@ const ra8_c6proto = @import("ra8_c6proto");
 
 pub const ep = ra8_c6proto.esp_port;
 pub const types = ep.types;
-pub const tx = ep.tx;
+pub const rtos_ops = ep.rtos_ops;
 
 pub const ra8_pin_none: u16 = 0xFFFF;
 pub const HOSTED_MEM_ALIGNMENT_64: usize = 64;
@@ -18,7 +18,6 @@ pub const H_DR_VAL_INACTIVE: i32 = 0;
 pub const H_RESET_VAL_ACTIVE: i32 = 0;
 pub const H_ENABLE: i32 = 1;
 pub const H_DISABLE: i32 = 0;
-pub const tx_shim_magic: u32 = 0x54585348;
 
 pub inline fn ra8Pin(port: anytype, pin: anytype) u16 {
     return (@as(u16, @intCast(port)) << 8) | @as(u16, @intCast(pin));
@@ -42,27 +41,27 @@ pub inline fn gpioPin(pin_code: anytype) i32 {
     return if (code == ra8_pin_none) -1 else @as(i32, ra8PinPin(code));
 }
 
-pub fn txShim() *tx.TxShimState {
-    return &tx.TargetExtern.g_ra8_esp_hosted_tx_shim;
+pub fn rtosShim() *rtos_ops.RtosShimState {
+    return &rtos_ops.g_ra8_esp_hosted_rtos_shim;
 }
 
-pub fn txShimReset() void {
-    txShim().* = .{};
+pub fn rtosShimReset() void {
+    rtosShim().* = .{};
 }
 
-pub fn txShimArm(family: tx.TxShimFamily, status: tx.UINT) void {
+pub fn rtosShimArm(family: rtos_ops.RtosShimFamily, status: rtos_ops.StatusCode) void {
     const idx = @backingInt(family);
-    txShim().status[idx] = status;
-    txShim().armed[idx] = true;
+    rtosShim().status[idx] = status;
+    rtosShim().armed[idx] = true;
 }
 
-pub fn txShimSetTicks(ticks: tx.ULONG) void {
-    txShim().ticks = ticks;
+pub fn rtosShimSetTicks(ticks: rtos_ops.Word) void {
+    rtosShim().ticks = ticks;
 }
 
-pub fn txShimFireTimer(timer_ptr: ?*tx.TxTimer) bool {
+pub fn rtosShimFireTimer(timer_ptr: ?*rtos_ops.RtosTimer) bool {
     const t = timer_ptr orelse return false;
-    if (t.magic != tx_shim_magic) return false;
+    if (t.magic != rtos_ops.shim_magic) return false;
     if (!t.active) return false;
     const expiry = t.expiry orelse return false;
     if (t.reschedule == 0) {

@@ -85,7 +85,7 @@ pub fn build(b: *std.Build) void {
         "src/internal/appimg.zig",
         "src/internal/appimg_verify.zig",
         "src/internal/appimg_pack.zig",
-        "src/internal/txm_preamble.zig",
+        "src/internal/mod_preamble.zig",
         "src/internal/module_pack.zig",
         "src/internal/app_api.zig",
         "src/internal/ed25519_backend.zig",

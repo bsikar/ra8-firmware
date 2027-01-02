@@ -2,9 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The resident-image half of mod_manager_ra8p1 (RA8FW-680). The image's
-//! `_txm_module_manager_application_request` is the hook the `fw_rtos` Module
+//! `fw_rtos` module application-request handler is the hook the `fw_rtos` Module
 //! Manager calls for an application request a loaded module makes: the
-//! manager's kernel dispatch adds `TXM_APPLICATION_REQUEST_ID_BASE` and
+//! manager's kernel dispatch adds `fw_rtos` application-request base and
 //! hands the call to the image (RA8FW-294). This file names the calling
 //! module from the manifest the app admitted, reads the module's data range
 //! off the manager's module instance, and serves every request through
@@ -27,10 +27,10 @@ const sandbox = app_api.sandbox;
 const Status = abi.Status;
 const Word = abi.Word;
 
-/// offsetof(TXM_MODULE_INSTANCE, txm_module_instance_data_start) and
+/// module data-region start/end and
 /// `..._data_end`, measured with an offset probe compiled from the
 /// cortex_m33 module port headers -- the M85 manager builds from that port
-/// -- with the build's own ThreadX module-port defines. Both sit before the
+/// -- with the build's own fw_rtos module-port configuration. Both sit before the
 /// port extension, so no build define moves them. The ranges pair with the
 /// manager-side constants mod_manager_m85 reads off a run (RA8FW-825).
 /// The screen fixture: a 64x64 ARGB8888 region, the module's own.
@@ -309,7 +309,7 @@ const backend_impl = kernel.Backend{
 };
 
 /// The module's data range, straight off the manager's module instance:
-/// `[txm_module_instance_data_start, txm_module_instance_data_end + 1)`,
+/// `[span_start, span_end)`,
 /// which is what the module's data covers (memory.zig pairs the two).
 fn ownedRanges() memory.Owned {
     return .{ .data = .{

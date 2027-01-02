@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Shared DCD bridge singleton, constants, volatile diagnostic probes,
-//! JLink trace ring, and hardware/host MMIO helpers for `ux_dcd_ra8_usb`.
+//! JLink trace ring, and hardware/host MMIO helpers for `ra8_usb_dcd`.
 
 const builtin = @import("builtin");
 const std = @import("std");
@@ -10,7 +10,7 @@ pub const fw_core = @import("fw_core");
 pub const ra8_hal = @import("ra8_hal");
 pub const soc = @import("ra8_regs");
 pub const usb_pal = @import("ra8_usb_pal");
-pub const ux = @import("usb_types");
+pub const usb_types = @import("usb_types");
 pub const options = @import("usb_dcd_options");
 
 pub const is_freestanding = builtin.os.tag == .freestanding;
@@ -33,14 +33,14 @@ pub const nvic_irqs_per_reg: u32 = 32;
 pub const nvic_reg_stride: usize = 4;
 pub const dcd_dwt_cyccnt_addr: usize = 0xE0001004;
 
-pub const ux_dcd_ra8_usb_max_pipes: usize = 10;
-pub const ux_dcd_ra8_usb_state_uninit: u8 = 0;
-pub const ux_dcd_ra8_usb_state_ready: u8 = 1;
-pub const ux_dcd_ra8_usb_state_active: u8 = 2;
+pub const ra8_usb_dcd_max_pipes: usize = 10;
+pub const dcd_state_uninit: u8 = 0;
+pub const dcd_state_ready: u8 = 1;
+pub const dcd_state_active: u8 = 2;
 
 pub const ra8_int0_dvsq_shift: u4 = 4;
 pub const ra8_usb_orphan_bytes: u16 = 64;
-pub const ux_dcd_ra8_usb_auto_echo_max: usize = 512;
+pub const ra8_usb_dcd_auto_echo_max: usize = 512;
 pub const ra8_usb_storm_mask_run: u32 = 8;
 pub const ra8_usb_setup_dir_mask: u8 = 0x80;
 pub const ra8_usb_breq_set_address: u8 = 0x05;
@@ -95,20 +95,20 @@ pub const ra8_usb_state_unknown: u8 = 0xFF;
 pub const ra8_usb_skip_usbreq_unchanged: u32 = 0x40;
 pub const ra8_usb_skip_process_ok: u32 = 0x80;
 
-pub const tag = "ux_dcd_ra8_usb";
+pub const tag = "ra8_usb_dcd";
 
 pub const DcdPipeSlot = extern struct {
-    xfer: ?*ux.UxSlaveTransfer = null,
+    xfer: ?*usb_types.Transfer = null,
     ep_addr: u8 = 0,
     dir_in: u8 = 0,
     max_pkt: u16 = 0,
 };
 
 pub const DcdState = extern struct {
-    state: u8 = ux_dcd_ra8_usb_state_uninit,
+    state: u8 = dcd_state_uninit,
     speed: u8 = ra8_hal.usb.speed_fs,
-    owner: ?*ux.UxSlaveDcd = null,
-    pipes: [ux_dcd_ra8_usb_max_pipes]DcdPipeSlot = @splat(.{}),
+    owner: ?*usb_types.Dcd = null,
+    pipes: [ra8_usb_dcd_max_pipes]DcdPipeSlot = @splat(.{}),
 };
 
 pub const DcdDiag = extern struct {
@@ -166,7 +166,7 @@ pub var setup_packet_buffer: [8]u8 = @splat(0);
 pub var setup_packet_count: u32 = 0;
 pub var dispatch_skip_reason: u32 = 0;
 pub var ctrl_out_pending: bool = false;
-pub var ctrl_out_tr: ?*ux.UxSlaveTransfer = null;
+pub var ctrl_out_tr: ?*usb_types.Transfer = null;
 pub var ctrl_out_wlen: u16 = 0;
 pub var ctrl_out_rx: u32 = 0;
 pub var ctrl_out_done: bool = false;
@@ -327,8 +327,8 @@ pub fn traceAt(slot: usize) u32 {
 pub fn epToPipe(ep_addr: u8) u8 {
     const ep: u8 = ep_addr & ra8_usb_ep_addr_num_mask;
     if (ep == 0) return 0;
-    if (ep < ux_dcd_ra8_usb_max_pipes) return ep;
-    return ux_dcd_ra8_usb_max_pipes;
+    if (ep < ra8_usb_dcd_max_pipes) return ep;
+    return ra8_usb_dcd_max_pipes;
 }
 
 pub fn logInfo(message: [:0]const u8) void {

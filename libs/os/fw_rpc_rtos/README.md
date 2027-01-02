@@ -6,11 +6,11 @@ RTOS message-queue binding implementing `fw_rpc.Queue` for
 
 ## Resident vs Loadable Module Sides
 
-`TxQueue(api)` parameterizes over an `rpc_tx.Api` comptime value:
+`RtosQueue(api)` parameterizes over an `rpc_rtos.Api` comptime value:
 
 - **Resident image (`src/kernel.zig`):** Binds non-blocking (`NO_WAIT`) queue
   send, receive, and info-get services.
-- **Loadable module (`rpc_tx.module.api`):** Routes send (`43`), receive
+- **Loadable module (`rpc_rtos.module.api`):** Routes send (`43`), receive
   (`42`), and info-get (`38`) through a caller-supplied `module.QueueRef`
   kernel-call dispatcher without reading module globals.
 

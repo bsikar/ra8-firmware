@@ -11,7 +11,7 @@ const std = @import("std");
 const pack = @import("appimg_pack.zig");
 
 /// The module preamble reader, re-exported for the tool and its tests.
-pub const preamble = @import("txm_preamble.zig");
+pub const preamble = @import("mod_preamble.zig");
 /// The packer, re-exported so a caller reaches the gate through one import.
 pub const packer = pack;
 
@@ -69,7 +69,7 @@ const image_len: usize = preamble.Header.bytes + code_size + data_size;
 const header_bytes = @sizeOf(appimg.Header);
 
 const test_identity: module_pack.Identity = .{
-    .app_id = "com.ra8.txm_hello_m33",
+    .app_id = "com.ra8.mod_hello_m33",
     .display_name = "Hello M33",
 };
 

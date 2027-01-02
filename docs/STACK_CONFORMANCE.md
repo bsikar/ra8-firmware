@@ -144,7 +144,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 | `ra8_usb_core` & `ra8_usb_pal` | Verified (Ch9, Composite, UAC2, HID, 2-tier Hub, USB/IP) | Verified (`check-freestanding`) | Virtual-bus verified; `vhci_hcd` emulator-dependent | **Pending Physical Hardware** (USB-IF electrical/host attach) |
 | `ra8_ble_host` | Verified (LESC, ATT/GATT, dual-role, virtual HCI) | Verified | Applicable (`ra8_c6proto` virtual) | **Pending Physical Hardware** (live ESP32-C6 radio on EK-RA8D2) |
 | `fw_rtos` | Verified (10k PI soak, 10k SVC fuzz, 100k IPC, 20k IRQ storm) | Verified (`arm-check` M85 + M33) | DWT `CYCCNT` ready | **Pending Physical Hardware** (silicon DWT `CYCCNT` capture) |
-| `ra8_wear_level` | Verified (10,900+ power-cut points, WL CV, BBT, ENOSPC) | Verified (`lx_nor_driver_ra8_xspi`) | Applicable | **Pending Physical Hardware** (OSPI NOR flash power-cycle bench) |
+| `ra8_wear_level` | Verified (10,900+ power-cut points, WL CV, BBT, ENOSPC) | Verified (`xspi_nor_driver`) | Applicable | **Pending Physical Hardware** (OSPI NOR flash power-cycle bench) |
 | `fw_imgdec`, `fw_webp`, `fw_reflow` | Verified (zip bombs, huge headers, deep HTML, OOM sweeps) | Verified (`freestanding-check` / `check-freestanding`) | Applicable | **Pending Physical Hardware** (e-ink reader long-soak bench) |
 
 ---

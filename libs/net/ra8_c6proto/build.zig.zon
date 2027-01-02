@@ -6,6 +6,7 @@
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
         .fw_core = .{ .path = "../../core/fw_core" },
+        .fw_rtos = .{ .path = "../../os/fw_rtos" },
         .ra8_hal = .{ .path = "../../hal/ra8_hal" },
         .fw_c6link = .{ .path = "../../net/fw_c6link" },
     },

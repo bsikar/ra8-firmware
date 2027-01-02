@@ -1,13 +1,13 @@
 {
   "test_roots": [
     "src/internal/device.zig",
-    "src/internal/usbx.zig",
+    "src/internal/usb_stack.zig",
     "src/device.zig"
   ],
   "covered_sources": [
     "src/device.zig",
     "src/internal/device.zig",
-    "src/internal/usbx.zig",
+    "src/internal/usb_stack.zig",
     "src/root.zig"
   ],
   "standalone_source_args": {
@@ -15,22 +15,28 @@
       "--dep",
       "device",
       "--dep",
-      "usbx",
+      "usb_stack",
       "-Mroot=src/device.zig",
+      "--dep",
+      "usb_stack",
       "-Mdevice=src/internal/device.zig",
-      "-Musbx=src/internal/usbx.zig"
+      "-Musb_stack=src/internal/usb_stack.zig"
     ],
     "src/root.zig": [
       "--dep",
       "device_api",
+      "--dep",
+      "device",
       "-Mroot=src/root.zig",
       "--dep",
       "device",
       "--dep",
-      "usbx",
+      "usb_stack",
       "-Mdevice_api=src/device.zig",
+      "--dep",
+      "usb_stack",
       "-Mdevice=src/internal/device.zig",
-      "-Musbx=src/internal/usbx.zig"
+      "-Musb_stack=src/internal/usb_stack.zig"
     ]
   },
   "minimum_tests": 9

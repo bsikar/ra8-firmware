@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: ra8_eth NIC bring-up under the NetX-Duo demo.
+//! Integration test: ra8_eth NIC bring-up under the RTOS TCP/IP echo demo.
 
 const std = @import("std");
 const fw_err = fw_core.err;
@@ -19,9 +19,9 @@ const event_mask_all: u32 = 0xFFFF_FFFF;
 var last_eth_event_mask: u32 = 0;
 var last_eth_event_ctx: ?*anyopaque = null;
 
-const test_netx_mac = [6]u8{ 0x02, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE };
+const test_tcpip_mac = [6]u8{ 0x02, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE };
 
-fn testNetxEthEventCb(ctx: ?*anyopaque, event_mask: u32) void {
+fn testTcpipEthEventCb(ctx: ?*anyopaque, event_mask: u32) void {
     last_eth_event_ctx = ctx;
     last_eth_event_mask |= event_mask;
 }
@@ -36,9 +36,9 @@ fn resetWorld() void {
     soc.system.ra8_sys_oscsf().* = sys_oscsf_all_ready;
 }
 
-fn makeNetxCfg() defs.Ra8EthCfg {
+fn makeTcpipCfg() defs.Ra8EthCfg {
     var cfg: defs.Ra8EthCfg = .{};
-    @memcpy(&cfg.mac_address, &test_netx_mac);
+    @memcpy(&cfg.mac_address, &test_tcpip_mac);
     cfg.channel = 0;
     cfg.num_tx_descriptors = 0;
     cfg.num_rx_descriptors = 0;
@@ -46,34 +46,34 @@ fn makeNetxCfg() defs.Ra8EthCfg {
     return cfg;
 }
 
-test "netx_tcp_echo: cgc_init + board_ethernet_init" {
+test "rtos_tcpip_tcp_echo: cgc_init + board_ethernet_init" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_cgc_init());
     try std.testing.expectEqual(fw_err.ok, board.abi.ra8_board_ethernet_init());
 }
 
 // MC/DC: Compound decision `cfg == NULL || channel out of range` (all-valid vector).
-test "netx_tcp_echo: ra8_eth_open at NetX MAC" {
+test "rtos_tcpip_tcp_echo: ra8_eth_open at demo MAC" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
-    const cfg = makeNetxCfg();
+    const cfg = makeTcpipCfg();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
 }
 
-test "netx_tcp_echo: attach event handler" {
+test "rtos_tcpip_tcp_echo: attach event handler" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
-    const cfg = makeNetxCfg();
+    const cfg = makeTcpipCfg();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
 
-    hal.abi.ra8_eth_attach_handler(testNetxEthEventCb, @ptrFromInt(eth_handler_ctx_token));
+    hal.abi.ra8_eth_attach_handler(testTcpipEthEventCb, @ptrFromInt(eth_handler_ctx_token));
 }
 
 // MC/DC: Decision `out_stats == NULL` (non-NULL vector).
-test "netx_tcp_echo: get_stats returns ok" {
+test "rtos_tcpip_tcp_echo: get_stats returns ok" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
-    const cfg = makeNetxCfg();
+    const cfg = makeTcpipCfg();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
 
     var stats: defs.Ra8EthStats = .{};
@@ -82,10 +82,10 @@ test "netx_tcp_echo: get_stats returns ok" {
 }
 
 // MC/DC: Compound decision `out_mask == NULL` / `mask == 0` (non-NULL / non-zero vector).
-test "netx_tcp_echo: status get + clear" {
+test "rtos_tcpip_tcp_echo: status get + clear" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
-    const cfg = makeNetxCfg();
+    const cfg = makeTcpipCfg();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_open(&cfg));
 
     var mask: u32 = event_mask_all;
@@ -93,7 +93,7 @@ test "netx_tcp_echo: status get + clear" {
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_clear_status(mask));
 }
 
-test "netx_tcp_echo: attach with NULL fn detaches" {
+test "rtos_tcpip_tcp_echo: attach with NULL fn detaches" {
     resetWorld();
     try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_eth_init());
     hal.abi.ra8_eth_attach_handler(null, null);

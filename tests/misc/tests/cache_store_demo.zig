@@ -13,7 +13,7 @@ const t_demo_scratch_bytes: u32 = 1536;
 const t_demo_logical: u32 = 128;
 const t_demo_survivors: u32 = 4;
 
-var flash: c.LX_NOR_FLASH = .{};
+var flash: c.NorPartition = .{};
 var state_index: [t_demo_index_cap]c.FwCacheStoreEntry =
     @splat(.{});
 var state_staging: [t_demo_staging_bytes]u8 = @splat(0);
@@ -21,8 +21,8 @@ var state_scratch: [t_demo_scratch_bytes]u8 = @splat(0);
 
 fn tDemoCfg() demo.CacheStoreDemoCfg {
     return .{
-        .nor_flash = @ptrCast(&flash),
-        .nor_driver_init = &demo.lx.lx_nor_ram_init,
+        .nor_partition = &flash,
+        .nor_driver_init = &demo.ram_nor.init,
         .index = @ptrCast(&state_index),
         .staging = &state_staging,
         .scratch = &state_scratch,
@@ -42,7 +42,7 @@ test "cache_store demo end to end" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    demo.lx.lx_nor_ram_wipe();
+    demo.ram_nor.wipe();
     const cfg = tDemoCfg();
     var res: demo.CacheStoreDemoResult = .{};
     try std.testing.expectEqual(c.ok, demo.cache_store_demo_run(&cfg, &res));
@@ -58,7 +58,7 @@ test "cache_store demo re-runnable" {
     c.ra8_log_set_byte_sink(hostLogSink, null);
     defer c.ra8_log_set_byte_sink(null, null);
 
-    demo.lx.lx_nor_ram_wipe();
+    demo.ram_nor.wipe();
     const cfg = tDemoCfg();
     var res: demo.CacheStoreDemoResult = .{};
     try std.testing.expectEqual(c.ok, demo.cache_store_demo_run(&cfg, &res));

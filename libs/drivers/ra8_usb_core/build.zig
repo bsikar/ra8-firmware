@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Standalone freestanding Zig 0.17.0 USB 2.0 Device & Host stack (`ra8_usb_core`).
-//! Exports stack and USBX C-ABI compatibility archive (`ra8_usb_core_runtime`).
+//! Exports stack and native Zig USB device runtime (`ra8_usb_core_runtime`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -22,25 +22,25 @@ fn addFreestandingChecks(b: *std.Build) void {
     });
     const cm85_rtos_opts = b.addOptions();
     cm85_rtos_opts.addOption(bool, "has_rtos_runtime", false);
-    const cm85_ux_types_mod = b.createModule(.{
+    const cm85_usb_types_mod = b.createModule(.{
         .root_source_file = b.path("src/usb_types.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
-    cm85_ux_types_mod.addOptions("usb_rtos_options", cm85_rtos_opts);
+    cm85_usb_types_mod.addOptions("usb_rtos_options", cm85_rtos_opts);
     const cm85_compat_mod = b.createModule(.{
         .root_source_file = b.path("src/usb_runtime.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
     cm85_compat_mod.addImport("ra8_usb_core", cm85_mod);
-    cm85_compat_mod.addImport("usb_types", cm85_ux_types_mod);
+    cm85_compat_mod.addImport("usb_types", cm85_usb_types_mod);
     const cm85_usb_pal = b.dependency("ra8_usb_pal", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("ra8_usb_pal");
     const cm85_fw_core = cm85_usb_pal.import_table.get("fw_core").?;
     const cm85_ra8_hal = cm85_usb_pal.import_table.get("ra8_hal").?;
     const cm85_ra8_regs = cm85_ra8_hal.import_table.get("ra8_regs").?;
     const cm85_dcd_mod = b.createModule(.{
-        .root_source_file = b.path("src/ux_dcd_ra8_usb.zig"),
+        .root_source_file = b.path("src/ra8_usb_dcd.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
@@ -48,7 +48,7 @@ fn addFreestandingChecks(b: *std.Build) void {
     cm85_dcd_mod.addImport("ra8_hal", cm85_ra8_hal);
     cm85_dcd_mod.addImport("ra8_regs", cm85_ra8_regs);
     cm85_dcd_mod.addImport("ra8_usb_pal", cm85_usb_pal);
-    cm85_dcd_mod.addImport("usb_types", cm85_ux_types_mod);
+    cm85_dcd_mod.addImport("usb_types", cm85_usb_types_mod);
     const cm85_dcd_opts = b.addOptions();
     cm85_dcd_opts.addOption(bool, "polled_only", false);
     cm85_dcd_opts.addOption(bool, "ns_alias", false);
@@ -57,11 +57,11 @@ fn addFreestandingChecks(b: *std.Build) void {
     cm85_dcd_mod.addImport("ra8_usb_core_runtime", cm85_compat_mod);
     cm85_dcd_mod.addImport("usb_dcd_options", cm85_dcd_opts.createModule());
     const cm85_inq_mod = b.createModule(.{
-        .root_source_file = b.path("src/ux_device_class_storage_inquiry.zig"),
+        .root_source_file = b.path("src/msc_inquiry.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
-    cm85_inq_mod.addImport("usb_types", cm85_ux_types_mod);
+    cm85_inq_mod.addImport("usb_types", cm85_usb_types_mod);
 
     const check_freestanding = b.step("check-freestanding", "Verify thumb-freestanding Cortex-M85 build");
     check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_usb_core_cm85", .root_module = cm85_mod }).step);
@@ -89,11 +89,14 @@ fn addTests(
 
     _ = compat_mod;
     _ = usb_types_mod;
+    const test_rtos_opts = b.addOptions();
+    test_rtos_opts.addOption(bool, "has_rtos_runtime", false);
     const test_usb_types_mod = b.createModule(.{
         .root_source_file = b.path("src/usb_types_test.zig"),
         .target = target,
         .optimize = optimize,
     });
+    test_usb_types_mod.addOptions("usb_rtos_options", test_rtos_opts);
     const test_compat_mod = b.createModule(.{
         .root_source_file = b.path("src/usb_runtime.zig"),
         .target = target,
@@ -120,7 +123,7 @@ fn addTests(
         });
 
         const dcd_mod = b.createModule(.{
-            .root_source_file = b.path("src/ux_dcd_ra8_usb.zig"),
+            .root_source_file = b.path("src/ra8_usb_dcd.zig"),
             .target = target,
             .optimize = optimize,
         });
@@ -133,7 +136,7 @@ fn addTests(
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = dcd_mod })).step);
 
         const inq_mod = b.createModule(.{
-            .root_source_file = b.path("src/ux_device_class_storage_inquiry.zig"),
+            .root_source_file = b.path("src/msc_inquiry.zig"),
             .target = target,
             .optimize = optimize,
         });
@@ -192,8 +195,8 @@ pub fn build(b: *std.Build) void {
     dcd_opts.addOption(bool, "enable_diag", enable_diag_opt);
     const dcd_opts_mod = dcd_opts.createModule();
 
-    _ = b.addModule("ux_dcd_ra8_usb", .{
-        .root_source_file = b.path("src/ux_dcd_ra8_usb.zig"),
+    _ = b.addModule("ra8_usb_dcd", .{
+        .root_source_file = b.path("src/ra8_usb_dcd.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{

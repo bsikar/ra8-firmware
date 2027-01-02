@@ -84,7 +84,7 @@ fwapp_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.
 ```
 
 1. Validate optional 64-byte icon file if `--icon` is passed.
-2. Read the `RMOD` module preamble (`txm_preamble.read`) for `entry_offset`, `stack_size`, and length.
+2. Read the `RMOD` module preamble (`fw_app` `module_pack.preamble.read`) for `entry_offset`, `stack_size`, and length.
 3. Populate the 224-byte v3 header (`magic = "FWAP"`, `format_version = 3`, `abi_major = 3`, `ram_cap_bytes`, `flash_cap_bytes`, identity, capabilities, icon metadata).
 4. Lay out `header || code || data [|| icon]`, compute `payload_sha256`, and validate with `appimg.parse`.
 5. Sign `file[0x00 .. 0xA0] || file[0xE0 .. 0xE0 + payload_len]` with deterministic RFC 8032 Ed25519 and write the 64-byte signature at `0xA0`.

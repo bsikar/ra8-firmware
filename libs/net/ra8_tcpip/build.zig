@@ -3,7 +3,7 @@
 //!
 //! Zig freestanding package for `ra8_tcpip`:
 //!   - Core IPv4/IPv6/ARP/NDP/ICMP/UDP/DHCP/DNS/TCP/HTTP/WS/MQTT/mDNS/SNTP stack
-//!   - Unified NetX-compatible runtime, `ra8_ipif`, and Ethernet/C6/netif drivers
+//!   - Native Zig runtime, `ra8_ipif`, and Ethernet/C6/netif link drivers
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -19,6 +19,7 @@ const Modules = struct {
 };
 
 fn buildModules(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.OptimizeMode, public: bool, pal_hooks_only: bool) Modules {
+    const is_freestanding = target.result.os.tag == .freestanding;
     const fw_core = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const fw_wifi = b.dependency("fw_wifi", .{ .target = target, .optimize = optimize }).module("fw_wifi");
     const fw_c6link = b.dependency("fw_c6link", .{ .target = target, .optimize = optimize }).module("fw_c6link");
@@ -26,6 +27,10 @@ fn buildModules(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.l
     const ra8_hal = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     const ra8_io = b.dependency("ra8_io", .{ .target = target, .optimize = optimize }).module("ra8_io");
     const ra8_net_pal = b.dependency("ra8_net_pal", .{ .target = target, .optimize = optimize, .hooks_only = pal_hooks_only }).module("ra8_net_pal");
+
+    const rtos_sync_opts = b.addOptions();
+    rtos_sync_opts.addOption([]const u8, "pkg_id", "ra8_tcpip");
+    rtos_sync_opts.addOption(u8, "rtos_backend", if (is_freestanding) 1 else 0);
 
     const stack = b.createModule(.{
         .root_source_file = b.path("src/stack_root.zig"),
@@ -44,8 +49,12 @@ fn buildModules(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.l
             .target = target,
             .optimize = optimize,
         });
+    nt.addOptions("rtos_sync_options", rtos_sync_opts);
+    if (is_freestanding) {
+        const fw_rtos_dep = b.dependency("fw_rtos", .{ .target = target, .optimize = optimize });
+        nt.addImport("rtos_runtime", fw_rtos_dep.module("rtos_runtime"));
+    }
     nt.addImport("ra8_tcpip_stack", stack);
-    nt.addImport("tx_types", c6proto_dep.module("tx_types"));
     nt.addImport("ra8_c6proto", c6proto_dep.module("ra8_c6proto"));
     nt.addImport("fw_core", fw_core);
     nt.addImport("fw_wifi", fw_wifi);
@@ -106,7 +115,7 @@ pub fn build(b: *std.Build) void {
     const mods = buildModules(b, target, optimize, true, false);
 
     addFreestandingChecks(b);
-    const test_step = b.step("test", "Run Zig ra8_tcpip unit, virtual-net, netx-compat, and fuzz tests");
+    const test_step = b.step("test", "Run Zig ra8_tcpip unit, virtual-net, runtime, and fuzz tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mods.stack })).step);
 
     if (!is_freestanding) {

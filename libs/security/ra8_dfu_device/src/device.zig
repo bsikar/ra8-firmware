@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Exported USBX DFU device class entry points for `ra8_dfu_device`: registers the USBX DFU
+//! Native `ra8_usb_core` DFU device class entry points for `ra8_dfu_device`: registers the DFU
 //! class and backs its callbacks with the `ra8_dfu` MRAM slot programmer.
 //!
 //! The callbacks program each 64-byte block synchronously; the caller's
@@ -9,17 +9,16 @@
 //! `ra8_dfu_device_worker_step`. DFU_UPLOAD reads straight out of the
 //! target slot.
 //!
-//! `ra8_dfu`, the HAL and USBX are reached through their C ABIs, so an app
-//! that names this archive also links those.
+//! Backed by `ra8_dfu`, `ra8_hal`, and `ra8_usb_core`.
 
-const usbx = @import("usbx");
+const usb_stack = @import("usb_stack");
 const device = @import("device");
 
 /// `ra8_err` values this membrane returns itself.
 const err_invalid_state: u16 = 0x104;
 const err_null_ptr: u16 = 0x504;
 
-/// Class registration arguments, for USBX DFU device registration.
+/// Class registration arguments for `ra8_usb_core` DFU device registration.
 const reg_interface: usize = 1;
 const reg_config: usize = 0;
 
@@ -31,15 +30,15 @@ const ra8_dfu_program_commit = dfu_abi.ra8_dfu_program_commit;
 const ra8_dfu_slot_seq = dfu_abi.ra8_dfu_slot_seq;
 const ra8_dfu_other_slot = dfu_abi.ra8_dfu_other_slot;
 const ra8_dfu_slot_base = dfu_abi.ra8_dfu_slot_base;
-fn ux_dcd_ra8_usb_initialize(speed: u8) u16 {
+fn usbDcdInit(speed: u8) u16 {
     if (@import("builtin").is_test) return 0;
-    return @import("ux_dcd_ra8_usb").ux_dcd_ra8_usb_initialize(speed);
+    return @import("ra8_usb_dcd").ra8UsbDcdInit(speed);
 }
 const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 
-/// The single device instance, shared by the USBX callbacks and the worker.
+/// The single device instance, shared by the DFU USB callbacks and the worker.
 var state: device.State = .{};
-var class_name: [18:0]u8 = "ux_slave_class_dfu".*;
+var class_name: [17:0]u8 = "ra8_usb_class_dfu".*;
 
 /// Binds `device.State` to the real `ra8_dfu` programmer.
 const Mram = struct {
@@ -62,60 +61,60 @@ const Mram = struct {
     }
 };
 
-fn mediaStatus() usize {
-    return if (state.mediaOk()) usbx.media_status_ok else usbx.media_status_error;
+fn mediaStatus() u32 {
+    return if (state.mediaOk()) usb_stack.media_status_ok else usb_stack.media_status_error;
 }
 
 /// State lives here, so there is nothing to set up or tear down; a
 /// deactivate keeps the captured image for the worker to inspect.
 fn onActivate(_: ?*anyopaque) void {}
 
-fn onWrite(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, status: *usize) u32 {
+fn onWrite(_: ?*anyopaque, block: u32, data: [*]u8, length: u32, status: *u32) u32 {
     if (block >= device.slot_img_max / device.block_bytes or length > device.block_bytes) {
         state.prog_err = device.err_invalid_size;
-        status.* = usbx.media_status_error;
-        return usbx.success;
+        status.* = usb_stack.media_status_error;
+        return usb_stack.status_ok;
     }
-    state.write(Mram{}, @intCast(block), data[0..length]);
+    state.write(Mram{}, block, data[0..length]);
     status.* = mediaStatus();
-    return usbx.success;
+    return usb_stack.status_ok;
 }
 
-fn onRead(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, actual: *usize) u32 {
+fn onRead(_: ?*anyopaque, block: u32, data: [*]u8, length: u32, actual: *u32) u32 {
     actual.* = 0;
     if (block >= device.slot_img_max / device.block_bytes or length > device.block_bytes) {
-        return usbx.success;
+        return usb_stack.status_ok;
     }
     const base = ra8_dfu_slot_base(@backingInt(state.target));
-    if (base == 0) return usbx.success;
-    const span = state.readSpan(@intCast(block), @intCast(length)) orelse {
-        return usbx.success;
+    if (base == 0) return usb_stack.status_ok;
+    const span = state.readSpan(block, length) orelse {
+        return usb_stack.status_ok;
     };
     if (@as(u64, span.offset) + @as(u64, span.len) > device.slot_img_max) {
-        return usbx.success;
+        return usb_stack.status_ok;
     }
     const src: [*]const u8 = @ptrFromInt(base + span.offset);
     @memcpy(data[0..span.len], src[0..span.len]);
     actual.* = span.len;
-    return usbx.success;
+    return usb_stack.status_ok;
 }
 
-fn onGetStatus(_: ?*anyopaque, status: *usize) u32 {
+fn onGetStatus(_: ?*anyopaque, status: *u32) u32 {
     status.* = mediaStatus();
-    return usbx.success;
+    return usb_stack.status_ok;
 }
 
-fn onNotify(_: ?*anyopaque, notification: usize) u32 {
-    if (notification == usbx.notification_end_download) state.manifest = true;
-    return usbx.success;
+fn onNotify(_: ?*anyopaque, notification: u32) u32 {
+    if (notification == usb_stack.notification_end_download) state.manifest = true;
+    return usb_stack.status_ok;
 }
 
 fn registerClass(framework: []u8) u32 {
-    var parameter = usbx.DfuParameter{
+    const cfg = usb_stack.DfuConfig{
         .will_detach = 0,
-        .capabilities = usbx.capability_can_download | usbx.capability_can_upload,
-        .instance_activate = onActivate,
-        .instance_deactivate = onActivate,
+        .capabilities = usb_stack.capability_can_download | usb_stack.capability_can_upload,
+        .activate = onActivate,
+        .deactivate = onActivate,
         .read = onRead,
         .write = onWrite,
         .get_status = onGetStatus,
@@ -123,7 +122,7 @@ fn registerClass(framework: []u8) u32 {
         .framework = framework.ptr,
         .framework_length = @intCast(framework.len),
     };
-    return usbx._ux_device_stack_class_register(&class_name, usbx._ux_device_class_dfu_entry, reg_interface, reg_config, &parameter);
+    return usb_stack.registerDfuClass(&class_name, reg_interface, reg_config, &cfg);
 }
 
 pub fn ra8_dfu_device_set_target(target: u8) void {
@@ -143,12 +142,12 @@ pub fn ra8_dfu_device_start(
 ) u16 {
     const fw = framework orelse return err_null_ptr;
     if (pool == null or strings == null or langids == null) return err_null_ptr;
-    if (usbx._ux_system_initialize(pool, pool_bytes, null, 0) != usbx.success) return err_invalid_state;
-    if (usbx._ux_device_stack_initialize(null, 0, fw, framework_len, strings, strings_len, langids, langids_len, null) != usbx.success) {
+    if (usb_stack.systemInit(pool, pool_bytes, null, 0) != usb_stack.status_ok) return err_invalid_state;
+    if (usb_stack.deviceStackInit(null, 0, fw, framework_len, strings, strings_len, langids, langids_len, null) != usb_stack.status_ok) {
         return err_invalid_state;
     }
-    if (registerClass(fw[0..framework_len]) != usbx.success) return err_invalid_state;
-    const dcd_err = ux_dcd_ra8_usb_initialize(speed);
+    if (registerClass(fw[0..framework_len]) != usb_stack.status_ok) return err_invalid_state;
+    const dcd_err = usbDcdInit(speed);
     if (dcd_err != device.ok) return dcd_err;
     // Opened here, in thread context, so the per-block program path never
     // runs the controller bring-up (which logs over UART) from a USB
@@ -187,16 +186,16 @@ test "ra8_dfu_device onWrite rejects out-of-bounds block and oversize length" {
     const testing = @import("std").testing;
     state = .{};
     var data: [64]u8 = @splat(0x5A);
-    var status: usize = usbx.media_status_ok;
+    var status: u32 = usb_stack.media_status_ok;
     const rc_block = onWrite(null, device.slot_img_max / device.block_bytes, &data, 64, &status);
-    try testing.expectEqual(usbx.success, rc_block);
-    try testing.expectEqual(usbx.media_status_error, status);
+    try testing.expectEqual(usb_stack.status_ok, rc_block);
+    try testing.expectEqual(usb_stack.media_status_error, status);
     try testing.expectEqual(device.err_invalid_size, state.prog_err);
 
     state = .{};
-    status = usbx.media_status_ok;
+    status = usb_stack.media_status_ok;
     const rc_len = onWrite(null, 0, &data, device.block_bytes + 1, &status);
-    try testing.expectEqual(usbx.success, rc_len);
-    try testing.expectEqual(usbx.media_status_error, status);
+    try testing.expectEqual(usb_stack.status_ok, rc_len);
+    try testing.expectEqual(usb_stack.media_status_error, status);
     try testing.expectEqual(device.err_invalid_size, state.prog_err);
 }

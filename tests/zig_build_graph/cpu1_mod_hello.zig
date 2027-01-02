@@ -15,7 +15,7 @@ test "modules link with rtos_module.ld and enter at demo_module_start" {
     try std.testing.expect(mentions(&hello.link_flags, "-nostartfiles"));
     try std.testing.expect(mentions(&hello.link_flags, "-mcpu=cortex-m33"));
     try std.testing.expectEqual(@as(u32, 0x444F4D52), hello.preamble_id);
-    try std.testing.expectEqualStrings(".txm_module", hello.module_section);
+    try std.testing.expectEqualStrings(".fw_module", hello.module_section);
 }
 
 test "the module code is Zig" {
@@ -26,7 +26,7 @@ test "the module code is Zig" {
 test "every module a CPU1 image names is one the build knows" {
     for (graph.cross_apps) |app| {
         const image = app.cpu1 orelse continue;
-        const wanted = image.txm_module orelse continue;
+        const wanted = image.rtos_module orelse continue;
         const module = hello.find(wanted) orelse return error.UnknownModule;
         try std.testing.expectEqualStrings(wanted, module.name);
         try std.testing.expect(std.mem.endsWith(u8, module.entry_source, ".zig"));
@@ -38,7 +38,7 @@ test "mod_manager_cpu1 packs the hello-world module and an unknown name finds no
     try std.testing.expect(hello.find("mod_missing_m33") == null);
     for (graph.cross_apps) |app| {
         if (!std.mem.eql(u8, app.name, "mod_manager_cpu1")) continue;
-        try std.testing.expectEqualStrings(hello.hello_world.name, app.cpu1.?.txm_module.?);
+        try std.testing.expectEqualStrings(hello.hello_world.name, app.cpu1.?.rtos_module.?);
     }
 }
 
@@ -49,7 +49,7 @@ test "mod_rpc_cpu1 packs the RPC module and only the two RPC images import fw_rp
         const is_rpc = std.mem.eql(u8, app.name, "mod_rpc_cpu1");
         const refuses = std.mem.eql(u8, app.name, "mod_dual_mailbox");
         try std.testing.expectEqual(is_rpc or refuses, image.rpc);
-        if (is_rpc) try std.testing.expectEqualStrings(hello.rpc.name, image.txm_module.?);
+        if (is_rpc) try std.testing.expectEqualStrings(hello.rpc.name, image.rtos_module.?);
     }
 }
 

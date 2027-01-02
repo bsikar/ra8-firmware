@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const abi = @import("esp_hosted_types.zig");
-const tx = @import("esp_hosted_tx.zig");
+const rtos_ops = @import("esp_hosted_rtos_ops.zig");
 
 const rtos_tag: [:0]const u8 = "ESPH_RTOS";
 const ms_per_tick: u32 = 1;
@@ -25,14 +25,14 @@ const ThreadEntryFn = *const fn (?*const anyopaque) void;
 const TimerCbFn = *const fn (?*anyopaque) void;
 
 const ThreadSlot = struct {
-    cb: tx.TxThread = .{},
+    cb: rtos_ops.RtosThread = .{},
     entry: ?ThreadEntryFn = null,
     arg: ?*anyopaque = null,
     name: [name_max - 1:0]u8 = @splat(0),
 };
 
 const TimerSlot = struct {
-    cb: tx.TxTimer = .{},
+    cb: rtos_ops.RtosTimer = .{},
     cb_fn: ?TimerCbFn = null,
     arg: ?*anyopaque = null,
     name: [name_max - 1:0]u8 = @splat(0),
@@ -97,7 +97,7 @@ fn copyName(dst: *[name_max - 1:0]u8, src_opt: ?[]const u8) void {
     @memcpy(dst[0..n], src[0..n]);
 }
 
-fn threadEntry(index: tx.TxWord) void {
+fn threadEntry(index: rtos_ops.Word) void {
     if (index >= max_threads) return;
     const idx: usize = @intCast(index);
     if (rtos_state.thread_used[idx]) {
@@ -105,7 +105,7 @@ fn threadEntry(index: tx.TxWord) void {
     }
 }
 
-fn timerExpiry(index: tx.TxWord) void {
+fn timerExpiry(index: rtos_ops.Word) void {
     if (index >= max_timers) return;
     const idx: usize = @intCast(index);
     if (rtos_state.timer_used[idx]) {
@@ -143,7 +143,7 @@ fn hThreadCreate(
 ) ?*anyopaque {
     if (!rtos_state.ready) return null;
     const start_routine = start_opt orelse return null;
-    if (tstack_size < tx.TX_MINIMUM_STACK or tstack_size > thread_stack_bytes) return null;
+    if (tstack_size < rtos_ops.min_stack_bytes or tstack_size > thread_stack_bytes) return null;
 
     const idx = abi.rtosSlotTakeOpt(&rtos_state.thread_used) orelse {
         abi.ra8_log_emit_error(rtos_tag, "thread table exhausted");
@@ -153,18 +153,14 @@ fn hThreadCreate(
     slot.entry = start_routine;
     slot.arg = sr_arg;
     copyName(&slot.name, if (tname) |p| std.mem.sliceTo(p, 0) else null);
-    if (tx.threadCreate(
+    if (rtos_ops.threadCreate(
         &slot.cb,
-        &slot.name,
+        std.mem.sliceTo(&slot.name, 0),
         threadEntry,
         @intCast(idx),
-        &thread_stacks[idx],
-        @intCast(tstack_size),
+        thread_stacks[idx][0..tstack_size],
         tprio,
-        tprio,
-        tx.TX_NO_TIME_SLICE,
-        tx.TX_AUTO_START,
-    ) != tx.TX_SUCCESS) {
+    ) != rtos_ops.status_ok) {
         const saved = irqSave();
         slot.entry = null;
         slot.arg = null;
@@ -184,10 +180,10 @@ fn threadCancelImpl(thread_handle: ?*anyopaque) abi.OsiError!void {
     ) orelse return error.InvalidArg;
 
     var failed = false;
-    tx.checkStatus(tx.threadTerminate(&rtos_state.threads[idx].cb)) catch {
+    rtos_ops.checkStatus(rtos_ops.threadTerminate(&rtos_state.threads[idx].cb)) catch {
         failed = true;
     };
-    tx.checkStatus(tx.threadDelete(&rtos_state.threads[idx].cb)) catch {
+    rtos_ops.checkStatus(rtos_ops.threadDelete(&rtos_state.threads[idx].cb)) catch {
         failed = true;
     };
     const saved = irqSave();
@@ -203,12 +199,12 @@ fn hThreadCancel(thread_handle: ?*anyopaque) i32 {
 }
 
 fn hThreadYield() void {
-    if (rtos_state.ready) tx.threadRelinquish();
+    if (rtos_state.ready) rtos_ops.threadYield();
 }
 
 fn hMsleep(mseconds: u32) u32 {
     if (rtos_state.ready) {
-        _ = tx.threadSleep(@as(tx.TxWord, @intCast(mseconds)) *| @as(tx.TxWord, ms_per_tick));
+        _ = rtos_ops.threadSleep(@as(rtos_ops.Word, @intCast(mseconds)) *| @as(rtos_ops.Word, ms_per_tick));
     }
     return mseconds;
 }
@@ -257,17 +253,16 @@ fn hTimerStart(
     slot.cb_fn = timeout_handler;
     slot.arg = arg;
     copyName(&slot.name, if (name) |p| std.mem.sliceTo(p, 0) else null);
-    const ticks: tx.TxWord = @intCast(rtosMsToTicks(duration_ms));
-    const repeat: tx.TxWord = if (timer_type == abi.H_TIMER_TYPE_PERIODIC) ticks else 0;
-    if (tx.timerCreate(
+    const ticks: rtos_ops.Word = @intCast(rtosMsToTicks(duration_ms));
+    const repeat: rtos_ops.Word = if (timer_type == abi.H_TIMER_TYPE_PERIODIC) ticks else 0;
+    if (rtos_ops.timerCreate(
         &slot.cb,
-        &slot.name,
         timerExpiry,
         @intCast(idx),
         ticks,
         repeat,
-        tx.TX_AUTO_ACTIVATE,
-    ) != tx.TX_SUCCESS) {
+        true,
+    ) != rtos_ops.status_ok) {
         const saved = irqSave();
         slot.cb_fn = null;
         slot.arg = null;
@@ -287,10 +282,10 @@ fn timerStopImpl(timer_handle: ?*anyopaque) abi.OsiError!void {
     ) orelse return error.InvalidArg;
 
     var failed = false;
-    tx.checkStatus(tx.timerDeactivate(&rtos_state.timers[idx].cb)) catch {
+    rtos_ops.checkStatus(rtos_ops.timerDeactivate(&rtos_state.timers[idx].cb)) catch {
         failed = true;
     };
-    tx.checkStatus(tx.timerDelete(&rtos_state.timers[idx].cb)) catch {
+    rtos_ops.checkStatus(rtos_ops.timerDelete(&rtos_state.timers[idx].cb)) catch {
         failed = true;
     };
     const saved = irqSave();
@@ -309,7 +304,7 @@ fn hGetTimeMs() u64 {
     const saved = irqSave();
     defer irqRestore(saved);
     if (!rtos_state.ready) return 0;
-    const now: u32 = @truncate(tx.timeGet());
+    const now: u32 = @truncate(rtos_ops.timeGet());
     if (now < rtos_state.last_ticks) {
         rtos_state.tick_epoch +%= @as(u64, std.math.maxInt(u32)) + 1;
     }
@@ -344,7 +339,7 @@ pub fn rtosInit() abi.Ra8Err {
         abi.ra8_log_emit_warn(rtos_tag, "core rate query failed; usleep uses the fallback rate");
     }
     rtos_state.cpu_hz = cpu_hz;
-    rtos_state.last_ticks = @truncate(tx.timeGet());
+    rtos_state.last_ticks = @truncate(rtos_ops.timeGet());
     rtos_state.ready = true;
     return abi.ok;
 }

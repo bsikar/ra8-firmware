@@ -29,7 +29,7 @@ transfer, and this app is what proves them on hardware.
    packet lands in bank B while the ISR drains bank A.
 3. **Loop-drain.** The DCD drains every ready OUT bank per interrupt, not just
    one.
-4. **Single-chunk buffer.** `UX_SLAVE_REQUEST_DATA_MAX_LENGTH = 4096` keeps a
+4. **Single-chunk buffer.** `usb_request_data_max_len = 4096` keeps a
    typical WRITE inside one device transfer, avoiding an inter-chunk gap.
 
 ## Pinout

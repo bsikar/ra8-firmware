@@ -2,7 +2,7 @@
 
 pub const microsd_thread_stack: u32 = 4096;
 pub const microsd_host_stack: u32 = 8192;
-pub const microsd_usbx_pool_bytes: u32 = 32768;
+pub const microsd_usb_pool_bytes: u32 = 32768;
 pub const microsd_idle_ticks: u32 = 50;
 pub const microsd_boot_wait_ticks: u32 = 500;
 pub const microsd_retry_ticks: u32 = 3000;

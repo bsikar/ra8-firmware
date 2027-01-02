@@ -68,20 +68,21 @@ pub fn buildFakeMmapObj(
     });
 }
 
-pub fn createLxNorFakeRamModule(
+pub fn createNorFakeRamModule(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     ra8_wear_level: workspace.Package,
 ) *std.Build.Module {
     const mod = b.createModule(.{
-        .root_source_file = repo.path(b, "mocks/src/lx_nor_fake_ram.zig"),
+        .root_source_file = repo.path(b, "mocks/src/nor_fake_ram.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
         .sanitize_c = .off,
     });
     mod.addImport("ra8_wear_level", ra8_wear_level.module("ra8_wear_level"));
+    mod.addImport("ra8_wear_level_nor", ra8_wear_level.module("ra8_wear_level_nor"));
     mod.pic = true;
     return mod;
 }

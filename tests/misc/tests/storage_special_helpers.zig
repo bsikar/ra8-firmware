@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig storage, LevelX, VFS, and cache-store test helpers for `tests/misc/tests/`.
+//! Zig storage, wear-leveling, VFS, and cache-store test helpers for `tests/misc/tests/`.
 
 const fw_core = @import("fw_core");
 const err = fw_core.err;
@@ -11,9 +11,9 @@ const fw_fs = @import("fw_fs");
 const ra8_io = @import("ra8_io");
 const fw_mem = @import("fw_mem");
 const wl_nor = @import("ra8_wear_level_nor");
-const lx_fs = @import("ra8_lx_fs_backend");
+const wear_fs = @import("ra8_wear_level_fs_backend");
 const fw_cache_store = @import("fw_cache_store");
-const lx_ram = @import("lx_nor_fake_ram");
+pub const nor_fake_ram = @import("nor_fake_ram");
 
 pub const MaxAlign = u128;
 pub const Ra8Err = err.Err;
@@ -143,20 +143,9 @@ pub const ra8_io_vfs_init = ra8_io.abi.ra8_io_vfs_init;
 pub const ra8_io_vfs_mount = ra8_io.abi.ra8_io_vfs_mount;
 pub const ra8_io_vfs_unmount = ra8_io.abi.ra8_io_vfs_unmount;
 
-// ---- LevelX & lx_fs_backend & lx_nor_fake_ram ------------------------------
-pub const UINT = u32;
-pub const LX_SUCCESS: UINT = 0;
-pub const LX_NOR_FLASH = wl_nor.LX_NOR_FLASH;
-pub const lx_nor_flash_initialize = wl_nor.fw_wl_nor_initialize;
-pub const lx_nor_flash_format = wl_nor.fw_wl_nor_format;
-pub const lx_nor_flash_open = wl_nor.fw_wl_nor_open;
-pub const lx_nor_flash_close = wl_nor.fw_wl_nor_close;
-pub const lx_nor_fake_ram_init = lx_ram.lx_nor_fake_ram_init;
-pub const lx_nor_fake_ram_wipe = lx_ram.lx_nor_fake_ram_wipe;
-pub const lx_nor_fake_ram_fail_writes = lx_ram.lx_nor_fake_ram_fail_writes;
-pub fn lx_fs_backend_bind(nor_flash: ?*LX_NOR_FLASH, out: ?*Ra8FsBackend) Ra8Err {
-    return lx_fs.lx_fs_backend_bind(nor_flash, @ptrCast(out));
-}
+// ---- ra8_wear_level & wear_fs_backend & nor_fake_ram -----------------------
+pub const NorPartition = wl_nor.NorPartition;
+pub const wear_fs_backend_bind = wear_fs.bind;
 
 // ---- fw_cache_store & fw_mem.vsource ---------------------------------------
 pub const FwCacheStoreEntry = fw_cache_store.Entry;

@@ -1,6 +1,7 @@
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
 const usb_types = @import("usb_types");
+const rtos_rt = @import("rtos_runtime");
 
 const hw_error: u16 = 0x204;
 const hw_timeout: u16 = 0x203;
@@ -8,7 +9,6 @@ const invalid_state: u16 = 0x104;
 const invalid_size: u16 = 0x105;
 
 const ra8_usb_speed_hs: u8 = 1;
-const tx_thread_size: u32 = 176;
 const ns_host_stack_bytes: usize = 8192;
 
 const ns_bm_std_dev_in: u8 = 0x80;
@@ -65,9 +65,8 @@ pub export var g_tz_usb_host_pid: u32 = 0;
 pub export var g_tz_usb_host_rounds_ok: u32 = 0;
 pub export var g_tz_usb_host_err: u32 = 0;
 
-pub var s_ns_host_thread: [tx_thread_size]u8 align(4) = @splat(0);
+pub var s_ns_host_thread: rtos_rt.Thread = .{};
 pub var s_ns_host_stack: [ns_host_stack_bytes]u8 align(8) = @splat(0);
-pub var s_ns_host_thread_name: [11:0]u8 = "ns_usb_host".*;
 
 var tx: [ns_payload]u8 align(4) = @splat(0);
 var rx_state: [ns_echo_buf]u8 align(4) = @splat(0);
@@ -190,9 +189,9 @@ fn nsHostEchoRound(round: u32) u16 {
     return core.err.ok;
 }
 
-pub fn ns_host_worker(arg: u32) void {
+pub fn ns_host_worker(arg: usize) void {
     _ = arg;
-    _ = usb_types._tx_thread_sleep(ns_boot_wait_tk);
+    _ = usb_types.threadSleep(ns_boot_wait_tk);
 
     const phase_p: *volatile u32 = &g_tz_usb_host_phase;
     const pid_p: *volatile u32 = &g_tz_usb_host_pid;
@@ -205,7 +204,7 @@ pub fn ns_host_worker(arg: u32) void {
         var err = hal.abi.ra8_usb_host_init(ra8_usb_speed_hs);
         if (err != core.err.ok) {
             err_p.* = err;
-            _ = usb_types._tx_thread_sleep(ns_retry_tk);
+            _ = usb_types.threadSleep(ns_retry_tk);
             continue;
         }
         phase_p.* = 2;
@@ -213,7 +212,7 @@ pub fn ns_host_worker(arg: u32) void {
         if (err != core.err.ok) {
             err_p.* = err;
             _ = hal.abi.ra8_usb_host_deinit(ra8_usb_speed_hs);
-            _ = usb_types._tx_thread_sleep(ns_retry_tk);
+            _ = usb_types.threadSleep(ns_retry_tk);
             continue;
         }
         pid_p.* = pid;

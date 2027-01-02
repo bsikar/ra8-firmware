@@ -42,13 +42,13 @@ pub const universal_firmware_modules = [_]ModuleBinding{
     sameMod("ra8_usb_core"),
     .{ .import_name = "usb_types", .pkg_name = "ra8_usb_core", .module_name = "usb_types" },
     .{ .import_name = "ra8_usb_core_runtime", .pkg_name = "ra8_usb_core", .module_name = "ra8_usb_core_runtime" },
-    .{ .import_name = "ux_dcd_ra8_usb", .pkg_name = "ra8_usb_core", .module_name = "ux_dcd_ra8_usb" },
+    .{ .import_name = "ra8_usb_dcd", .pkg_name = "ra8_usb_core", .module_name = "ra8_usb_dcd" },
     sameMod("ra8_tcpip"),
     .{ .import_name = "net_types", .pkg_name = "ra8_tcpip", .module_name = "net_types" },
     sameMod("ra8_wear_level"),
     .{ .import_name = "ra8_wear_level_nor", .pkg_name = "ra8_wear_level", .module_name = "ra8_wear_level_nor" },
-    .{ .import_name = "ra8_lx_fs_backend", .pkg_name = "ra8_wear_level", .module_name = "ra8_lx_fs_backend" },
-    .{ .import_name = "ra8_lx_xspi", .pkg_name = "ra8_wear_level", .module_name = "ra8_lx_xspi" },
+    .{ .import_name = "ra8_wear_level_fs_backend", .pkg_name = "ra8_wear_level", .module_name = "ra8_wear_level_fs_backend" },
+    .{ .import_name = "ra8_wear_level_xspi", .pkg_name = "ra8_wear_level", .module_name = "ra8_wear_level_xspi" },
     sameMod("ra8_devcfg"),
     sameMod("ra8_rot"),
     sameMod("ra8_tz_secure_boot"),
@@ -164,7 +164,7 @@ fn addExampleHelpersImport(
         sameMod("ra8_sdmmc_spi"),
         .{ .import_name = "usb_types", .pkg_name = "ra8_usb_core", .module_name = "usb_types" },
         .{ .import_name = "ra8_usb_core_runtime", .pkg_name = "ra8_usb_core", .module_name = "ra8_usb_core_runtime" },
-        .{ .import_name = "ux_dcd_ra8_usb", .pkg_name = "ra8_usb_core", .module_name = "ux_dcd_ra8_usb" },
+        .{ .import_name = "ra8_usb_dcd", .pkg_name = "ra8_usb_core", .module_name = "ra8_usb_dcd" },
         .{ .import_name = "rtos_runtime", .pkg_name = "fw_rtos", .module_name = "rtos_runtime" },
     };
     for (deps) |binding| {
@@ -203,7 +203,7 @@ pub fn addFirmwareImports(
                 addImportIfMissing(module, "c6_camera_server", workspace.dependency(b, "ra8_c6_camera_server", dep_args).module("c6_camera_server"));
                 continue;
             }
-            const lib_name = if (std.mem.eql(u8, raw_name, "ra8_nimble_c6link")) "ra8_ble_host" else raw_name;
+            const lib_name = raw_name;
             if (!isDeclaredWorkspaceModule(lib_name) or module.import_table.contains(lib_name)) continue;
             module.addImport(lib_name, workspace.dependency(b, lib_name, dep_args).module(lib_name));
         }

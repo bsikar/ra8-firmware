@@ -30,7 +30,7 @@ const specs_a = [_]MiscSpec{
         .name = "test_fw_os",
         .root_source = "misc/tests/fw_os.zig",
     },
-    .{ .name = "test_lx_nor_driver_ra8_xspi", .root_source = "misc/tests/lx_nor_driver_ra8_xspi.zig" },
+    .{ .name = "test_xspi_nor_driver", .root_source = "misc/tests/xspi_nor_driver.zig" },
     .{ .name = "test_mcdc_hal", .root_source = "misc/tests/mcdc_hal.zig" },
     .{ .name = "test_mem_ecc", .root_source = "misc/tests/mem_ecc.zig" },
     .{ .name = "test_ra8_acmphs", .root_source = "misc/tests/ra8_acmphs.zig" },

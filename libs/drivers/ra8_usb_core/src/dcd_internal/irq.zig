@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Bottom-half IRQ pipe-walk (`ux_dcd_ra8_usb_irq`) and per-pipe BRDY /
+//! Bottom-half IRQ pipe-walk (`ra8UsbDcdIrq`) and per-pipe BRDY /
 //! BEMP finalisers: IN streaming, OUT draining, auto-echo, and orphan capture.
 
 const dvst = @import("dvst.zig");
@@ -10,9 +10,9 @@ const state = @import("state.zig");
 const fw_core = state.fw_core;
 const ra8_hal = state.ra8_hal;
 const soc = state.soc;
-const ux = state.ux;
+const usb_types = state.usb_types;
 
-var dcd_auto_echo_buf: [state.ux_dcd_ra8_usb_auto_echo_max]u8 = @splat(0);
+var dcd_auto_echo_buf: [state.ra8_usb_dcd_auto_echo_max]u8 = @splat(0);
 
 fn recordSnapshot(intsts0: u16) void {
     const ctrt_bit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_ctrt);
@@ -51,7 +51,7 @@ fn irqAutoEcho(i: u8) void {
         return;
     }
 
-    var len: u16 = @intCast(state.ux_dcd_ra8_usb_auto_echo_max);
+    var len: u16 = @intCast(state.ra8_usb_dcd_auto_echo_max);
     const qo = ra8_hal.abi.ra8_usb_queue_out(state.dcd.speed, i, &dcd_auto_echo_buf, &len, true);
     if (qo == fw_core.err.ok and len > 0) {
         state.volInc(u32, &state.dcd_auto_echo_drain_ok);
@@ -71,15 +71,15 @@ fn irqAutoEcho(i: u8) void {
     }
 }
 
-fn irqStageNextIn(tr: *ux.UxSlaveTransfer, i: u8) bool {
-    if (tr.ux_slave_transfer_request_requested_length > 0xFFFF or tr.ux_slave_transfer_request_actual_length > 0xFFFF) return false;
-    const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
-    const sent: u16 = @intCast(tr.ux_slave_transfer_request_actual_length);
+fn irqStageNextIn(tr: *usb_types.Transfer, i: u8) bool {
+    if (tr.requested_len > 0xFFFF or tr.actual_len > 0xFFFF) return false;
+    const total: u16 = @intCast(tr.requested_len);
+    const sent: u16 = @intCast(tr.actual_len);
     const mps: u16 = state.dcd.pipes[i].max_pkt;
     if (mps == 0 or sent >= total) return false;
     const rem: u16 = total - sent;
     const chunk: u16 = if (rem > mps) mps else rem;
-    const ptr = tr.ux_slave_transfer_request_data_pointer orelse return false;
+    const ptr = tr.data_ptr orelse return false;
     if (ra8_hal.abi.ra8_usb_queue_in(
         state.dcd.speed,
         i,
@@ -89,15 +89,15 @@ fn irqStageNextIn(tr: *ux.UxSlaveTransfer, i: u8) bool {
         state.volInc(u32, &state.diag.in_stage_fail);
         return false;
     }
-    tr.ux_slave_transfer_request_actual_length = @as(usize, sent) + @as(usize, chunk);
+    tr.actual_len = @as(usize, sent) + @as(usize, chunk);
     return true;
 }
 
-fn irqRecoverInNak(tr: *ux.UxSlaveTransfer, i: u8, reg: *volatile soc.usb.RUsbRegs) bool {
-    if (tr.ux_slave_transfer_request_requested_length > 0xFFFF or tr.ux_slave_transfer_request_actual_length > 0xFFFF) return false;
+fn irqRecoverInNak(tr: *usb_types.Transfer, i: u8, reg: *volatile soc.usb.RUsbRegs) bool {
+    if (tr.requested_len > 0xFFFF or tr.actual_len > 0xFFFF) return false;
     const pipe_bit: u16 = @as(u16, 1) << @intCast(i);
-    const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
-    const sent: u16 = @intCast(tr.ux_slave_transfer_request_actual_length);
+    const total: u16 = @intCast(tr.requested_len);
+    const sent: u16 = @intCast(tr.actual_len);
     const ctr: u16 = reg.PIPECTR[i - 1];
     if ((ctr & soc.usb.ra8_pipectr_pid_mask) != soc.usb.ra8_pid_nak) {
         return false;
@@ -117,17 +117,17 @@ fn irqRecoverInNak(tr: *ux.UxSlaveTransfer, i: u8, reg: *volatile soc.usb.RUsbRe
     return false;
 }
 
-fn irqCompleteIn(tr: *ux.UxSlaveTransfer, i: u8) void {
+fn irqCompleteIn(tr: *usb_types.Transfer, i: u8) void {
     const reg = state.regBlock(state.dcd.speed) orelse return;
     const pipe_bit: u16 = @as(u16, 1) << @intCast(i);
-    if (tr.ux_slave_transfer_request_requested_length > 0xFFFF or tr.ux_slave_transfer_request_actual_length > 0xFFFF) {
-        tr.ux_slave_transfer_request_completion_code = ux.UX_TRANSFER_ERROR;
+    if (tr.requested_len > 0xFFFF or tr.actual_len > 0xFFFF) {
+        tr.completion_code = usb_types.status_transfer_error;
         state.dcd.pipes[i].xfer = null;
-        _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
+        _ = usb_types.semGive(&tr.semaphore);
         return;
     }
-    const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
-    const sent: u16 = @intCast(tr.ux_slave_transfer_request_actual_length);
+    const total: u16 = @intCast(tr.requested_len);
+    const sent: u16 = @intCast(tr.actual_len);
 
     if (irqRecoverInNak(tr, i, reg)) return;
     if ((reg.BEMPSTS & pipe_bit) == 0) return;
@@ -140,24 +140,24 @@ fn irqCompleteIn(tr: *ux.UxSlaveTransfer, i: u8) void {
     }
     reg.BEMPSTS = ~pipe_bit;
 
-    if (tr.ux_slave_transfer_request_force_zlp == ux.UX_TRUE) {
-        tr.ux_slave_transfer_request_force_zlp = ux.UX_FALSE;
-        _ = ra8_hal.abi.ra8_usb_queue_in(state.dcd.speed, i, tr.ux_slave_transfer_request_data_pointer, 0);
+    if (tr.force_zlp == 1) {
+        tr.force_zlp = 0;
+        _ = ra8_hal.abi.ra8_usb_queue_in(state.dcd.speed, i, tr.data_ptr, 0);
         return;
     }
 
     state.traceEvent(state.dcd_trace_kind_in, state.dcd_trace_no_code, total);
-    tr.ux_slave_transfer_request_completion_code = ux.UX_SUCCESS;
+    tr.completion_code = usb_types.status_ok;
     state.dcd.pipes[i].xfer = null;
-    _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
+    _ = usb_types.semGive(&tr.semaphore);
 }
 
-fn irqFinishOut(tr: *ux.UxSlaveTransfer, i: u8, now: u16) void {
+fn irqFinishOut(tr: *usb_types.Transfer, i: u8, now: u16) void {
     _ = ra8_hal.abi.ra8_usb_park_out_pipe(state.dcd.speed, i);
     var trace_op: u8 = state.dcd_trace_no_code;
     var trace_len: u16 = now;
     if (now == state.dcd_trace_cbw_len) {
-        if (tr.ux_slave_transfer_request_data_pointer) |ptr| {
+        if (tr.data_ptr) |ptr| {
             const cdb = ptr + state.dcd_trace_cbw_op_off;
             trace_op = cdb[0];
             var hi: u8 = cdb[1];
@@ -170,31 +170,31 @@ fn irqFinishOut(tr: *ux.UxSlaveTransfer, i: u8, now: u16) void {
         }
     }
     state.traceEvent(state.dcd_trace_kind_out, trace_op, trace_len);
-    tr.ux_slave_transfer_request_completion_code = ux.UX_SUCCESS;
+    tr.completion_code = usb_types.status_ok;
     state.dcd.pipes[i].xfer = null;
-    _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
+    _ = usb_types.semGive(&tr.semaphore);
 }
 
-fn irqCompleteOut(tr: *ux.UxSlaveTransfer, i: u8) void {
-    if (tr.ux_slave_transfer_request_requested_length > 0xFFFF or tr.ux_slave_transfer_request_actual_length > 0xFFFF) {
-        tr.ux_slave_transfer_request_completion_code = ux.UX_TRANSFER_ERROR;
+fn irqCompleteOut(tr: *usb_types.Transfer, i: u8) void {
+    if (tr.requested_len > 0xFFFF or tr.actual_len > 0xFFFF) {
+        tr.completion_code = usb_types.status_transfer_error;
         state.dcd.pipes[i].xfer = null;
-        _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
+        _ = usb_types.semGive(&tr.semaphore);
         return;
     }
-    const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
+    const total: u16 = @intCast(tr.requested_len);
     const mps: u16 = state.dcd.pipes[i].max_pkt;
     if (mps == 0) {
-        tr.ux_slave_transfer_request_completion_code = ux.UX_TRANSFER_ERROR;
+        tr.completion_code = usb_types.status_transfer_error;
         state.dcd.pipes[i].xfer = null;
-        _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
+        _ = usb_types.semGive(&tr.semaphore);
         return;
     }
-    const ptr = tr.ux_slave_transfer_request_data_pointer orelse return;
+    const ptr = tr.data_ptr orelse return;
 
     var pass: u32 = 0;
     while (pass < state.dcd_out_drain_max) : (pass += 1) {
-        const got: u16 = @intCast(tr.ux_slave_transfer_request_actual_length);
+        const got: u16 = @intCast(tr.actual_len);
         if (got >= total) {
             irqFinishOut(tr, i, got);
             return;
@@ -221,7 +221,7 @@ fn irqCompleteOut(tr: *ux.UxSlaveTransfer, i: u8) void {
             state.volInc(u32, &state.diag.irq_walk_pipe2_complete);
         }
         const now: u16 = got +| len;
-        tr.ux_slave_transfer_request_actual_length = now;
+        tr.actual_len = now;
         if (now >= total or len < mps) {
             irqFinishOut(tr, i, now);
             return;
@@ -267,8 +267,8 @@ fn irqWalkPipe(i: u8) void {
 }
 
 /// Bottom-half USB ISR dispatcher invoked via `ra8_usb_attach_handler`.
-pub fn ux_dcd_ra8_usb_irq(speed: u8, intsts0: u16) void {
-    if (state.dcd.state == state.ux_dcd_ra8_usb_state_uninit) {
+pub fn ra8UsbDcdIrq(speed: u8, intsts0: u16) void {
+    if (state.dcd.state == state.dcd_state_uninit) {
         return;
     }
 
@@ -290,7 +290,7 @@ pub fn ux_dcd_ra8_usb_irq(speed: u8, intsts0: u16) void {
     setup.handleCtrlOutData(speed);
 
     var i: u8 = 1;
-    while (i < state.ux_dcd_ra8_usb_max_pipes) : (i += 1) {
+    while (i < state.ra8_usb_dcd_max_pipes) : (i += 1) {
         irqWalkPipe(i);
     }
 }

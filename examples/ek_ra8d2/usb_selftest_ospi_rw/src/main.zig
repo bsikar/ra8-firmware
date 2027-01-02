@@ -1,6 +1,6 @@
 //! USB self-loop: HS host writes and reads back a writable OSPI FS MSC device.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const ospi_dev = @import("usb_selftest_ospi_rw_device.zig");
@@ -12,11 +12,11 @@ const dev_step_attach: u32 = 4;
 const dev_step_parked: u32 = 5;
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var device_thread: rtos_rt.Thread = .{};
 var device_stack: [app_cfg.ospirw_thread_stack]u8 align(8) = @splat(0);
-var host_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var host_thread: rtos_rt.Thread = .{};
 var host_stack: [app_cfg.ospirw_host_stack]u8 align(8) = @splat(0);
-var usbx_pool: [app_cfg.ospirw_usbx_pool_bytes]u8 align(8) = @splat(0);
+var usb_pool: [app_cfg.ospirw_usb_pool_bytes]u8 align(8) = @splat(0);
 var msc_vendor_id = "RA8D2   ".*;
 var msc_product_id = "WRITABLE OSPI RW".*;
 var msc_product_rev = "0001".*;
@@ -44,14 +44,11 @@ var device_framework_len: u32 = 0;
 var string_framework_len: u32 = 0;
 var language_id_framework_len: u32 = 0;
 
-var dev_name = "ospirw_device".*;
-var host_name = "ospirw_host".*;
-
 export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
     if (@as(*volatile bool, &tx_kernel_up).*) {
-        abi._tx_timer_interrupt();
-        abi.ux_dcd_ra8_usb_irq_reenable();
+        abi.timerInterrupt();
+        abi.usb_dcd_irq_reenable();
     }
 }
 
@@ -59,40 +56,40 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     @as(*volatile u32, &dbg_read_calls).* += 1;
     if ((lba + number_blocks) > app_cfg.ospirw_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.ux_error;
+        return abi.usb_status_error;
     }
     const addr = app_cfg.ospirw_offset + (lba * app_cfg.ospirw_block_size);
     const bytes = number_blocks * app_cfg.ospirw_block_size;
     if (abi.ra8_xspi_flash_read(app_cfg.ospirw_instance, addr, data_pointer, bytes) != abi.ra8_ok_u16) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.ux_error;
+        return abi.usb_status_error;
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn mscWrite(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) u32 {
     @as(*volatile u32, &dbg_write_calls).* += 1;
     if ((lba + number_blocks) > app_cfg.ospirw_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.ux_error;
+        return abi.usb_status_error;
     }
     const addr = app_cfg.ospirw_offset + (lba * app_cfg.ospirw_block_size);
     const bytes = number_blocks * app_cfg.ospirw_block_size;
     if (abi.ra8_xspi_flash_program(app_cfg.ospirw_instance, addr, data_pointer, bytes) != abi.ra8_ok_u16) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.ux_error;
+        return abi.usb_status_error;
     }
     @as(*volatile u32, &dbg_write_blocks).* += number_blocks;
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.ra8_board_led2);
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = 0;
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn buildFrameworks() u32 {
@@ -127,9 +124,9 @@ fn usbOpen() u32 {
         msc_params.lun[idx] = .{
             .last_lba = app_cfg.ospirw_sectors - 1,
             .block_length = app_cfg.ospirw_block_size,
-            .media_type = abi.ux_media_fat_disk,
-            .removable_flag = abi.ux_media_is_removable,
-            .read_only_flag = abi.ux_false,
+            .media_type = abi.usb_media_fat_disk,
+            .removable_flag = abi.usb_media_is_removable,
+            .read_only_flag = abi.usb_false,
             .media_read = mscRead,
             .media_write = mscWrite,
             .media_status = mscStatus,
@@ -150,17 +147,17 @@ fn usbOpen() u32 {
         .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = app_cfg.ospirw_usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = app_cfg.ospirw_usb_pool_bytes,
+        .pool = &usb_pool,
         .frameworks = &fw,
-        .ops = abi.ux_device_port_stack_ops(),
+        .ops = abi.usb_device_port_stack_ops(),
         .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);
 }
 
-fn ospirwDeviceWorker(_: u32) void {
+fn ospirwDeviceWorker(_: usize) void {
     if (ospi_dev.ospiProvision() != abi.ra8_ok_u16) return;
     var e = usbOpen();
     if (e != abi.ok) {
@@ -168,7 +165,7 @@ fn ospirwDeviceWorker(_: u32) void {
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = dev_step_class;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    e = abi.usb_dcd_init(abi.ra8_usb_speed_fs);
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
@@ -182,14 +179,14 @@ fn ospirwDeviceWorker(_: u32) void {
     @as(*volatile u32, &dbg_dev_step).* = dev_step_attach;
     while (true) {
         @as(*volatile u32, &dbg_dev_step).* = dev_step_parked;
-        _ = tx_rt._tx_thread_sleep(app_cfg.ospirw_idle_ticks);
+        rtos_rt.sleepTicks(app_cfg.ospirw_idle_ticks);
     }
 }
 
-fn txApplicationDefine(_: ?*anyopaque) void {
+fn appDefine(_: ?*anyopaque) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &dev_name, @ptrCast(&ospirwDeviceWorker), 0, &device_stack, app_cfg.ospirw_thread_stack, app_cfg.ospirw_dev_priority, app_cfg.ospirw_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&steps.ospirwHostWorker), 0, &host_stack, app_cfg.ospirw_host_stack, app_cfg.ospirw_host_priority, app_cfg.ospirw_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    device_thread.spawn(.{ .name = "device_thread", .entry = &ospirwDeviceWorker, .stack = &device_stack, .priority = app_cfg.ospirw_dev_priority }) catch {};
+    host_thread.spawn(.{ .name = "host_thread", .entry = &steps.ospirwHostWorker, .stack = &host_stack, .priority = app_cfg.ospirw_host_priority }) catch {};
 }
 
 fn panicHalt() noreturn {
@@ -210,7 +207,7 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "ospirw.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     panicHalt();
 }

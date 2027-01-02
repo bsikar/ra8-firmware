@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USBX device worker and read/write MSC media callbacks for the live SD card.
+//! ra8_usb_core device worker and read/write MSC media callbacks for the live SD card.
 
 const console = @import("usb_msc_sdcard_console.zig");
 const usb_rt = @import("ra8_usb_core_runtime");
-const ux_dcd = @import("ux_dcd_ra8_usb");
+const usb_dcd = @import("ra8_usb_dcd");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const sdmmc_spi = @import("ra8_sdmmc_spi");
@@ -15,7 +15,7 @@ const usb_types = @import("usb_types");
 const ok: u16 = 0;
 const invalid_state: u16 = 260;
 
-const sdmsc_usbx_pool_bytes: u32 = 32768;
+const sdmsc_usb_pool_bytes: u32 = 32768;
 const sdmsc_idle_ticks: u32 = 50;
 const sdmsc_block_size: u32 = 512;
 
@@ -51,11 +51,11 @@ const ra8_usb_speed_fs: u8 = 0;
 const ra8_board_led1: u8 = 0;
 const ra8_board_led2: u8 = 1;
 
-const UX_SUCCESS: u32 = 0;
-const UX_ERROR: u32 = 0xFF;
-const UX_FALSE: u32 = 0;
-const UX_SLAVE_CLASS_STORAGE_MEDIA_FAT_DISK: u32 = 0;
-const UX_SLAVE_CLASS_STORAGE_MEDIA_IS_REMOVABLE: u32 = 0x80;
+const usb_status_ok: u32 = 0;
+const usb_status_error: u32 = 0xFF;
+const usb_false: u32 = 0;
+const usb_media_fat_disk: u32 = 0;
+const usb_media_is_removable: u32 = 0x80;
 
 const Ra8UsbDescDevice = extern struct {
     vid: u16 = 0,
@@ -128,54 +128,23 @@ const Ra8UsbDeviceOpenCfg = extern struct {
     hs_device_framework_len: u32 = 0,
 };
 
-const UxSlaveClassStorageLun = extern struct {
-    ux_slave_class_storage_media_last_lba: u32 = 0,
-    ux_slave_class_storage_media_block_length: u32 = 0,
-    ux_slave_class_storage_media_type: u32 = 0,
-    ux_slave_class_storage_media_removable_flag: u32 = 0,
-    ux_slave_class_storage_media_read_only_flag: u32 = 0,
-    ux_slave_class_storage_media_id: u32 = 0,
-    ux_slave_class_storage_request_sense_status: u32 = 0,
-    ux_slave_class_storage_disk_status: u32 = 0,
-    ux_slave_class_storage_last_session_state: u32 = 0,
-    ux_slave_class_storage_prevent_medium_removal: u32 = 0,
-    ux_slave_class_storage_medium_loaded_status: u32 = 0,
-    ux_slave_class_storage_media_read: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
-    ux_slave_class_storage_media_write: ?*const fn (?*anyopaque, u32, [*]u8, u32, u32, *u32) u32 = null,
-    ux_slave_class_storage_media_flush: ?*const fn (?*anyopaque, u32, u32, u32, *u32) u32 = null,
-    ux_slave_class_storage_media_status: ?*const fn (?*anyopaque, u32, u32, *u32) u32 = null,
-    ux_slave_class_storage_media_notification: ?*const anyopaque = null,
-    ux_slave_class_storage_media_start_stop: ?*const anyopaque = null,
-};
-
-const UxSlaveClassStorageParameter = extern struct {
-    ux_slave_class_storage_instance_activate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_storage_instance_deactivate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_storage_parameter_number_lun: u32 = 0,
-    ux_slave_class_storage_parameter_lun: [1]UxSlaveClassStorageLun = .{.{}},
-    ux_slave_class_storage_parameter_vendor_id: ?[*:0]const u8 = null,
-    ux_slave_class_storage_parameter_product_id: ?[*:0]const u8 = null,
-    ux_slave_class_storage_parameter_product_rev: ?[*:0]const u8 = null,
-    ux_slave_class_storage_parameter_product_serial: ?[*:0]const u8 = null,
-};
+const StorageLunConfig = usb_rt.types.StorageLunConfig;
+const StorageConfig = usb_rt.types.StorageConfig;
 
 extern var s_usb_msc_sdcard_blocks: u32;
 
 const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
 const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
 const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
-const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
-fn ux_device_port_stack_ops() *const anyopaque {
-    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+const usbDcdInit = usb_dcd.ra8UsbDcdInit;
+fn usbDevicePortStackOps() *const anyopaque {
+    return @ptrCast(usb_dcd.portStackOps());
 }
-fn _ux_device_class_storage_entry(command: ?*anyopaque) u32 {
-    return usb_rt.msc._ux_device_class_storage_entry(@ptrCast(@alignCast(command)));
-}
-inline fn _tx_thread_sleep(timer_ticks: u32) u32 {
-    return usb_types._tx_thread_sleep(timer_ticks);
+fn usbStorageClassEntry(command: ?*anyopaque) u32 {
+    return usb_rt.msc.storageClassEntry(@ptrCast(@alignCast(command)));
 }
 
-var usbx_pool: [sdmsc_usbx_pool_bytes]u8 = @splat(0);
+var usb_pool: [sdmsc_usb_pool_bytes]u8 = @splat(0);
 
 const msc_vendor_id = "RA8D2   ";
 const msc_product_id = "SDCARD LIVE RW  ";
@@ -220,13 +189,13 @@ fn senseStatus(key: u8, asc: u8, ascq: u8) u32 {
     return @as(u32, key) | (@as(u32, asc) << 8) | (@as(u32, ascq) << 16);
 }
 
-fn uxDevicePortStorageEntry(command: ?*anyopaque) u32 {
-    return _ux_device_class_storage_entry(command);
+fn usbDevicePortStorageEntry(command: ?*anyopaque) u32 {
+    return usbStorageClassEntry(command);
 }
 
 const msc_class_driver = Ra8UsbDeviceClassDriver{
-    .name = "ux_slave_class_storage",
-    .entry = uxDevicePortStorageEntry,
+    .name = "ra8_usb_class_storage",
+    .entry = usbDevicePortStorageEntry,
 };
 
 fn buildFrameworks() u16 {
@@ -268,18 +237,18 @@ fn sdmscMscRead(
     const total: *volatile u32 = &s_usb_msc_sdcard_blocks;
     if (@as(u64, lba) + @as(u64, number_blocks) > total.*) {
         media_status.* = senseStatus(scsi_sense_illegal_request, scsi_asc_lba_out_of_range, scsi_ascq_none);
-        return UX_ERROR;
+        return usb_status_error;
     }
     const err = sdmmc_spi.readBlocks(lba, data_pointer, number_blocks);
     if (err != ok) {
         dbg_media_err = err;
         media_status.* = senseStatus(scsi_sense_medium_error, scsi_asc_unrecovered_read, scsi_ascq_none);
-        return UX_ERROR;
+        return usb_status_error;
     }
     dbg_read_blocks +%= number_blocks;
     media_status.* = 0;
     _ = board.leds.toggle(ra8_board_led1);
-    return UX_SUCCESS;
+    return usb_status_ok;
 }
 
 fn sdmscMscWrite(
@@ -295,18 +264,18 @@ fn sdmscMscWrite(
     const total: *volatile u32 = &s_usb_msc_sdcard_blocks;
     if (@as(u64, lba) + @as(u64, number_blocks) > total.*) {
         media_status.* = senseStatus(scsi_sense_illegal_request, scsi_asc_lba_out_of_range, scsi_ascq_none);
-        return UX_ERROR;
+        return usb_status_error;
     }
     const err = sdmmc_spi.writeBlocks(lba, data_pointer, number_blocks);
     if (err != ok) {
         dbg_media_err = err;
         media_status.* = senseStatus(scsi_sense_medium_error, scsi_asc_write_fault, scsi_ascq_none);
-        return UX_ERROR;
+        return usb_status_error;
     }
     dbg_write_blocks +%= number_blocks;
     media_status.* = 0;
     _ = board.leds.toggle(ra8_board_led2);
-    return UX_SUCCESS;
+    return usb_status_ok;
 }
 
 fn sdmscMscStatus(
@@ -317,28 +286,28 @@ fn sdmscMscStatus(
 ) u32 {
     _ = .{ storage, lun, media_id };
     media_status.* = 0;
-    return UX_SUCCESS;
+    return usb_status_ok;
 }
 
 fn sdmscUsbOpen() u16 {
     const built = buildFrameworks();
     if (built != ok) return built;
     const total: *const volatile u32 = &s_usb_msc_sdcard_blocks;
-    var msc_params = UxSlaveClassStorageParameter{
-        .ux_slave_class_storage_parameter_number_lun = 1,
-        .ux_slave_class_storage_parameter_vendor_id = msc_vendor_id,
-        .ux_slave_class_storage_parameter_product_id = msc_product_id,
-        .ux_slave_class_storage_parameter_product_rev = msc_product_rev,
+    var msc_params = StorageConfig{
+        .number_lun = 1,
+        .vendor_id = msc_vendor_id,
+        .product_id = msc_product_id,
+        .product_rev = msc_product_rev,
     };
-    msc_params.ux_slave_class_storage_parameter_lun[0] = .{
-        .ux_slave_class_storage_media_last_lba = total.* - 1,
-        .ux_slave_class_storage_media_block_length = sdmsc_block_size,
-        .ux_slave_class_storage_media_type = UX_SLAVE_CLASS_STORAGE_MEDIA_FAT_DISK,
-        .ux_slave_class_storage_media_removable_flag = UX_SLAVE_CLASS_STORAGE_MEDIA_IS_REMOVABLE,
-        .ux_slave_class_storage_media_read_only_flag = UX_FALSE,
-        .ux_slave_class_storage_media_read = sdmscMscRead,
-        .ux_slave_class_storage_media_write = sdmscMscWrite,
-        .ux_slave_class_storage_media_status = sdmscMscStatus,
+    msc_params.lun[0] = .{
+        .last_lba = total.* - 1,
+        .block_length = sdmsc_block_size,
+        .media_type = usb_media_fat_disk,
+        .removable_flag = usb_media_is_removable,
+        .read_only_flag = usb_false,
+        .media_read = sdmscMscRead,
+        .media_write = sdmscMscWrite,
+        .media_status = sdmscMscStatus,
     };
     var fw = Ra8UsbDeviceFrameworks{
         .device = &device_framework_fs,
@@ -355,10 +324,10 @@ fn sdmscUsbOpen() u16 {
         .port = ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = sdmsc_usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = sdmsc_usb_pool_bytes,
+        .pool = &usb_pool,
         .frameworks = &fw,
-        .ops = ux_device_port_stack_ops(),
+        .ops = usbDevicePortStackOps(),
         .class_driver = &msc_class_driver,
         .class_param = &msc_params,
     };
@@ -374,7 +343,7 @@ fn sdmscPrintReady() u16 {
     return console.sdmsc_print(" blocks)\r\n");
 }
 
-pub fn sdmsc_device_worker(arg: u32) void {
+pub fn sdmsc_device_worker(arg: usize) void {
     _ = arg;
     const total: *const volatile u32 = &s_usb_msc_sdcard_blocks;
     if (total.* == 0) {
@@ -384,11 +353,11 @@ pub fn sdmsc_device_worker(arg: u32) void {
     var err = sdmscUsbOpen();
     if (err != ok) {
         @as(*volatile u32, &dbg_dev_err).* = err;
-        _ = console.sdmsc_print_fail("usbx open", err);
+        _ = console.sdmsc_print_fail("ra8_usb_core open", err);
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = sdmsc_dev_step_class;
-    err = ux_dcd_ra8_usb_initialize(ra8_usb_speed_fs);
+    err = usbDcdInit(ra8_usb_speed_fs);
     if (err != ok) {
         @as(*volatile u32, &dbg_dev_err).* = err;
         _ = console.sdmsc_print_fail("dcd init", err);
@@ -405,6 +374,6 @@ pub fn sdmsc_device_worker(arg: u32) void {
     _ = sdmscPrintReady();
     while (true) {
         @as(*volatile u32, &dbg_dev_step).* = sdmsc_dev_step_parked;
-        _ = _tx_thread_sleep(sdmsc_idle_ticks);
+        _ = usb_types.threadSleep(sdmsc_idle_ticks);
     }
 }

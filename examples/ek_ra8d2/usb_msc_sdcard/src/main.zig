@@ -5,14 +5,14 @@
 
 const console = @import("usb_msc_sdcard_console.zig");
 const example_helpers = @import("example_helpers");
-const ux_dcd = @import("ux_dcd_ra8_usb");
+const usb_dcd = @import("ra8_usb_dcd");
 const steps = @import("usb_msc_sdcard_steps.zig");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const if_api = @import("fw_if_api");
 const sdmmc = @import("ra8_sdmmc_spi");
-const net_types = @import("net_types");
+const rtos_rt = @import("rtos_runtime");
 
 const ok: u16 = 0;
 
@@ -33,14 +33,6 @@ const ra8_board_pmod2_spi_sck: u16 = 1537;
 const ra8_board_pmod2_spi_cipo: u16 = 1538;
 const ra8_board_pmod2_spi_copi: u16 = 1539;
 const ra8_board_pmod2_spi_cs: u16 = 1540;
-
-const TX_NO_TIME_SLICE: u32 = 0;
-const TX_AUTO_START: u32 = 1;
-const TX_THREAD_BYTES: usize = 176;
-
-const TxThread = extern struct {
-    raw: [TX_THREAD_BYTES]u8 align(4) = @splat(0),
-};
 
 const Ra8BoardBringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -79,29 +71,13 @@ inline fn fw_clock_rate_for(clk: *const anyopaque, module: FwClockModule, out_hz
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_time_on_tick = core.time.onTick;
-const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
-const _tx_initialize_kernel_enter = net_types._tx_initialize_kernel_enter;
-inline fn _txe_thread_create(
-    thread_ptr: *TxThread,
-    name_ptr: [*:0]const u8,
-    entry_function: ?*const fn (u32) void,
-    entry_input: u32,
-    stack_start: *anyopaque,
-    stack_size: u32,
-    priority: u32,
-    preempt_threshold: u32,
-    time_slice: u32,
-    auto_start: u32,
-    tcb_size: u32,
-) u32 {
-    return net_types._txe_thread_create(@ptrCast(thread_ptr), @constCast(name_ptr), entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start, tcb_size);
-}
+const usbDcdIrqReenable = usb_dcd.ra8UsbDcdIrqReenable;
 
 pub export var s_usb_msc_sdcard_blocks: u32 = 0;
 
 var tx_kernel_up: bool = false;
 var dbg_sd_err: u32 = 0;
-var device_thread: TxThread = .{};
+var device_thread: rtos_rt.Thread = .{};
 var device_stack: [sdmsc_thread_stack]u8 = @splat(0);
 
 comptime {
@@ -112,8 +88,8 @@ comptime {
 pub export fn SysTick_Handler() callconv(.c) void {
     ra8_time_on_tick();
     if (@as(*const volatile bool, &tx_kernel_up).*) {
-        example_helpers.rtos_compat._tx_timer_interrupt();
-        ux_dcd_ra8_usb_irq_reenable();
+        example_helpers.rtos_helpers.timerInterrupt();
+        usbDcdIrqReenable();
     }
 }
 
@@ -187,28 +163,21 @@ fn sdmscSetupOrHalt() void {
     }
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = _txe_thread_create(
-        &device_thread,
-        "sdmsc_device",
-        steps.sdmsc_device_worker,
-        0,
-        &device_stack,
-        sdmsc_thread_stack,
-        sdmsc_dev_priority,
-        sdmsc_dev_priority,
-        TX_NO_TIME_SLICE,
-        TX_AUTO_START,
-        @sizeOf(TxThread),
-    );
+    device_thread.spawn(.{
+        .name = "usb_msc_sdcard",
+        .entry = &steps.sdmsc_device_worker,
+        .stack = &device_stack,
+        .priority = sdmsc_dev_priority,
+    }) catch {};
 }
 
 pub fn main() void {
     sdmscSetupOrHalt();
     ra8_isr_globals_enable();
-    net_types.setAppDefine(&txApplicationDefine);
-    _tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     sdmscPanicHalt();
 }

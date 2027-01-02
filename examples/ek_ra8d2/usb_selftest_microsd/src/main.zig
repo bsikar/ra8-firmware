@@ -1,27 +1,24 @@
 //! USB self-loop: HS host reads the microSD card exposed read-only as an FS device MSC.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_microsd_steps.zig");
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var device_thread: rtos_rt.Thread = .{};
 var device_stack: [app_cfg.microsd_thread_stack]u8 align(8) = @splat(0);
-var host_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var host_thread: rtos_rt.Thread = .{};
 var host_stack: [app_cfg.microsd_host_stack]u8 align(8) = @splat(0);
 var dbg_sd_err: u32 = app_cfg.microsd_no_mismatch;
 var dbg_sd_blocks: u32 = 0;
 var pclka_hz_state: u32 = 0;
 
-var dev_name = "microsd_device".*;
-var host_name = "microsd_host".*;
-
 export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
     if (@as(*volatile bool, &tx_kernel_up).*) {
-        abi._tx_timer_interrupt();
-        abi.ux_dcd_ra8_usb_irq_reenable();
+        abi.timerInterrupt();
+        abi.usb_dcd_irq_reenable();
     }
 }
 
@@ -80,10 +77,10 @@ fn sdSnapshot() u16 {
     return abi.ra8_ok_u16;
 }
 
-fn txApplicationDefine(_: ?*anyopaque) void {
+fn appDefine(_: ?*anyopaque) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &dev_name, @ptrCast(&steps.microsdDeviceWorker), 0, &device_stack, app_cfg.microsd_thread_stack, app_cfg.microsd_dev_priority, app_cfg.microsd_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&steps.microsdHostWorker), 0, &host_stack, app_cfg.microsd_host_stack, app_cfg.microsd_host_priority, app_cfg.microsd_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    device_thread.spawn(.{ .name = "device_thread", .entry = &steps.microsdDeviceWorker, .stack = &device_stack, .priority = app_cfg.microsd_dev_priority }) catch {};
+    host_thread.spawn(.{ .name = "host_thread", .entry = &steps.microsdHostWorker, .stack = &host_stack, .priority = app_cfg.microsd_host_priority }) catch {};
 }
 
 fn panicHalt() noreturn {
@@ -109,7 +106,7 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "microsd.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     panicHalt();
 }

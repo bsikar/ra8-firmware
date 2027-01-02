@@ -25,7 +25,7 @@ Everything is Zig:
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000. It records the
   first manager step that failed, the round (1 or 2) and that round's run
   count.
-- `linker_script_cpu1.ld`: the board's M33 map plus `.txm_module`, where the
+- `linker_script_cpu1.ld`: the board's M33 map plus `.fw_module`, where the
   packed module sits.
 
 It is `mod_manager_cpu1` plus the stop/unload/reload steps.

@@ -1,6 +1,6 @@
 //! USB self-loop: HS host CDC-echoes off an FS CDC-ACM device.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const abi = @import("example_helpers").usb_selftest;
 const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_cdc_steps.zig");
@@ -11,13 +11,13 @@ const dev_step_attach: u32 = 4;
 const dev_step_echo: u32 = 5;
 
 var tx_kernel_up: bool = false;
-var device_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var device_thread: rtos_rt.Thread = .{};
 var device_stack: [app_cfg.cdc_thread_stack]u8 align(8) = @splat(0);
-var host_thread: [abi.tx_thread_bytes]u8 align(4) = @splat(0);
+var host_thread: rtos_rt.Thread = .{};
 var host_stack: [app_cfg.cdc_host_stack]u8 align(8) = @splat(0);
-var usbx_pool: [app_cfg.cdc_usbx_pool_bytes]u8 align(8) = @splat(0);
+var usb_pool: [app_cfg.cdc_usb_pool_bytes]u8 align(8) = @splat(0);
 var cdc_acm_state: ?*anyopaque = null;
-var cdc_active_sem: [abi.tx_sem_bytes]u8 align(4) = @splat(0);
+var cdc_active_sem: rtos_rt.RtSemaphore = .{};
 var echo_buf: [app_cfg.cdc_echo_buf]u8 = @splat(0);
 
 var dbg_dev_echo_calls: u32 = 0;
@@ -31,10 +31,6 @@ var language_id_framework: [4]u8 = @splat(0);
 var device_framework_len: u32 = 0;
 var string_framework_len: u32 = 0;
 var language_id_framework_len: u32 = 0;
-
-var sem_name = "cdc_active".*;
-var dev_name = "cdc_device".*;
-var host_name = "cdc_host".*;
 
 const usb_dev: abi.DescDevice = .{
     .vid = 0x1209,
@@ -59,15 +55,15 @@ const usb_cdc: abi.DescCdcAcm = .{
 export fn SysTick_Handler() callconv(.c) void {
     abi.ra8_time_on_tick();
     if (@as(*volatile bool, &tx_kernel_up).*) {
-        abi._tx_timer_interrupt();
-        abi.ux_dcd_ra8_usb_irq_reenable();
+        abi.timerInterrupt();
+        abi.usb_dcd_irq_reenable();
     }
 }
 
 fn cdcActivate(cdc_instance: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &cdc_acm_state).* = cdc_instance;
     abi.markDeviceConfigured();
-    _ = tx_rt._tx_semaphore_put(@ptrCast(@alignCast(&cdc_active_sem)));
+    cdc_active_sem.release() catch {};
 }
 
 fn cdcDeactivate(_: ?*anyopaque) void {
@@ -111,10 +107,10 @@ fn usbOpen() u32 {
         .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = app_cfg.cdc_usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = app_cfg.cdc_usb_pool_bytes,
+        .pool = &usb_pool,
         .frameworks = &fw,
-        .ops = abi.ux_device_port_stack_ops(),
+        .ops = abi.usb_device_port_stack_ops(),
         .class_driver = &abi.cdc_driver,
         .class_param = &params,
     };
@@ -124,25 +120,25 @@ fn usbOpen() u32 {
 fn echoIter(cdc: ?*anyopaque) void {
     abi.markDeviceConfigured();
     var n: u32 = 0;
-    if (abi._ux_device_class_cdc_acm_read(cdc, &echo_buf, echo_buf.len, &n) != abi.ux_success) {
-        _ = tx_rt._tx_thread_sleep(1);
+    if (abi.usb_cdc_acm_read(cdc, &echo_buf, echo_buf.len, &n) != abi.usb_status_ok) {
+        rtos_rt.sleepTicks(1);
         return;
     }
     if (n == 0) return;
-    if (abi._ux_device_class_cdc_acm_write(cdc, &echo_buf, n, &n) != abi.ux_success) return;
+    if (abi.usb_cdc_acm_write(cdc, &echo_buf, n, &n) != abi.usb_status_ok) return;
     @as(*volatile u32, &dbg_dev_echo_calls).* += 1;
     @as(*volatile u32, &dbg_dev_last_len).* = n;
     _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
 }
 
-fn cdcDeviceWorker(_: u32) void {
+fn cdcDeviceWorker(_: usize) void {
     var e = usbOpen();
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
     }
     @as(*volatile u32, &dbg_dev_step).* = dev_step_class;
-    e = abi.ux_dcd_ra8_usb_initialize(abi.ra8_usb_speed_fs);
+    e = abi.usb_dcd_init(abi.ra8_usb_speed_fs);
     if (e != abi.ok) {
         @as(*volatile u32, &dbg_dev_err).* = e;
         return;
@@ -157,7 +153,7 @@ fn cdcDeviceWorker(_: u32) void {
     while (true) {
         const cdc = @as(*volatile ?*anyopaque, &cdc_acm_state).*;
         if (cdc == null) {
-            _ = tx_rt._tx_semaphore_get(@ptrCast(@alignCast(&cdc_active_sem)), abi.tx_wait_forever);
+            cdc_active_sem.acquire(rtos_rt.wait_forever) catch {};
             continue;
         }
         @as(*volatile u32, &dbg_dev_step).* = dev_step_echo;
@@ -165,11 +161,11 @@ fn cdcDeviceWorker(_: u32) void {
     }
 }
 
-fn txApplicationDefine(_: ?*anyopaque) void {
+fn appDefine(_: ?*anyopaque) void {
     @as(*volatile bool, &tx_kernel_up).* = true;
-    _ = tx_rt._tx_semaphore_create(@ptrCast(@alignCast(&cdc_active_sem)), &sem_name, 0);
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &dev_name, @ptrCast(&cdcDeviceWorker), 0, &device_stack, app_cfg.cdc_thread_stack, app_cfg.cdc_dev_priority, app_cfg.cdc_dev_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_name, @ptrCast(&steps.cdcHostWorker), 0, &host_stack, app_cfg.cdc_host_stack, app_cfg.cdc_host_priority, app_cfg.cdc_host_priority, abi.tx_no_time_slice, abi.tx_auto_start, abi.tx_thread_bytes);
+    cdc_active_sem.init(0) catch {};
+    device_thread.spawn(.{ .name = "device_thread", .entry = &cdcDeviceWorker, .stack = &device_stack, .priority = app_cfg.cdc_dev_priority }) catch {};
+    host_thread.spawn(.{ .name = "host_thread", .entry = &steps.cdcHostWorker, .stack = &host_stack, .priority = app_cfg.cdc_host_priority }) catch {};
 }
 
 fn panicHalt() noreturn {
@@ -190,7 +186,7 @@ pub fn main() void {
     if (abi.ra8_board_usbhs_pwr_set(true) != abi.ok) panicHalt();
     if (abi.ra8_pfs_route_peripheral(abi.ra8_board_usbhs_pin_vbus, abi.ra8_psel_usb_hs, "cdc.hs_vbus") != abi.ok) panicHalt();
     abi.ra8_isr_globals_enable();
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     panicHalt();
 }

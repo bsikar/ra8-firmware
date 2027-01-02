@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const cache_store = @import("fw_cache_store");
+const wl_nor = @import("ra8_wear_level_nor");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -53,36 +54,6 @@ const not_initialized: i32 = 0x10F;
 const out_of_range: i32 = 0x208;
 const null_ptr: i32 = 0x504;
 
-// Verified cortex-m85 ABI: @sizeOf(Store) == 44, inited @ 41.
-const Ra8CacheStore = extern struct {
-    raw: [44]u8 align(4) = @splat(0),
-};
-const off_store_inited: usize = 41;
-
-// Verified cortex-m85 ABI: @sizeOf(Entry) == 16.
-const Ra8CacheStoreEntry = extern struct {
-    raw: [16]u8 align(4),
-};
-
-// Verified cortex-m85 ABI: @sizeOf(Reader) == 16, byte_len @ 12.
-const Ra8CacheStoreReader = extern struct {
-    raw: [16]u8 align(4) = @splat(0),
-};
-const off_reader_byte_len: usize = 12;
-
-const Ra8CacheStoreCfg = extern struct {
-    nor_flash: *csp_nor.LxNorFlash,
-    nor_driver_init: ?*const fn (?*csp_nor.LxNorFlash) u32,
-    name: [*:0]const u8,
-    index: [*]Ra8CacheStoreEntry,
-    staging: [*]u8,
-    staging_bytes: u32,
-    logical_sectors: u32,
-    index_cap: u16,
-    overprovision_pct: u8,
-    format: bool,
-};
-
 const CspResult = struct {
     stage: u8 = 0,
     status: i32 = ok,
@@ -91,53 +62,14 @@ const CspResult = struct {
     guards_ok: u32 = 0,
 };
 
-inline fn fw_cache_store_init(store: anytype, cfg: anytype) u16 {
-    const cfg_ptr: ?*const cache_store.Config = switch (@typeInfo(@TypeOf(cfg))) {
-        .null => null,
-        .optional => if (cfg) |c| @ptrCast(@alignCast(c)) else null,
-        else => @ptrCast(@alignCast(cfg)),
-    };
-    return cache_store.fw_cache_store_init(@ptrCast(@alignCast(store)), cfg_ptr);
-}
-inline fn fw_cache_store_put(store: anytype, key: u32, data: ?[*]const u8, len: u32) u16 {
-    return cache_store.fw_cache_store_put(@ptrCast(@alignCast(store)), key, data, len);
-}
-inline fn fw_cache_store_get(store: anytype, key: u32, out_reader: anytype) u16 {
-    return cache_store.fw_cache_store_get(@ptrCast(@alignCast(store)), key, @ptrCast(@alignCast(out_reader)));
-}
-inline fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16 {
-    return cache_store.fw_cache_store_read(ctx, offset, buf, len);
-}
-inline fn fw_cache_store_evict(store: anytype, key: u32) u16 {
-    return cache_store.fw_cache_store_evict(@ptrCast(@alignCast(store)), key);
-}
-inline fn fw_cache_store_pin(store: anytype, key: u32, pin: bool) u16 {
-    return cache_store.fw_cache_store_pin(@ptrCast(@alignCast(store)), key, pin);
-}
-inline fn fw_cache_store_sync(store: anytype) u16 {
-    return cache_store.fw_cache_store_sync(@ptrCast(@alignCast(store)));
-}
-inline fn fw_cache_store_close(store: anytype) u16 {
-    return cache_store.fw_cache_store_close(@ptrCast(@alignCast(store)));
-}
-
-var nor_a: csp_nor.LxNorFlash = undefined;
-var nor_b: csp_nor.LxNorFlash = undefined;
-var store_val: Ra8CacheStore = undefined;
-var index_val: [csp_index_cap]Ra8CacheStoreEntry = undefined;
-var staging_val: [csp_staging_bytes]u8 = undefined;
+var nor_a: wl_nor.NorPartition = .{};
+var nor_b: wl_nor.NorPartition = .{};
+var store_val: cache_store.Store = .{};
+var index_val: [csp_index_cap]cache_store.Entry = @splat(.{});
+var staging_val: [csp_staging_bytes]u8 = @splat(0);
 var blob: [csp_blob_bytes]u8 = undefined;
 var read: [csp_blob_bytes]u8 = undefined;
-var reader_val: Ra8CacheStoreReader = undefined;
-
-fn readerByteLen(r: *const Ra8CacheStoreReader) u32 {
-    const ptr: *const u32 = @ptrCast(@alignCast(&r.raw[off_reader_byte_len]));
-    return ptr.*;
-}
-
-fn storeInited(s: *const Ra8CacheStore) bool {
-    return s.raw[off_store_inited] != 0;
-}
+var reader_val: cache_store.Reader = .{};
 
 fn cspPattern(offset: u32, salt: u32) u8 {
     return @truncate((offset *% csp_pattern_mul) +% csp_pattern_add +% salt);
@@ -162,10 +94,10 @@ fn cspExpect(got: i32, want: i32, counter: *u32) i32 {
     return ok;
 }
 
-fn cspCfg(nor: *csp_nor.LxNorFlash, format: bool) Ra8CacheStoreCfg {
+fn cspCfg(nor: *wl_nor.NorPartition, format: bool) cache_store.Config {
     return .{
-        .nor_flash = nor,
-        .nor_driver_init = csp_nor.csp_nor_init,
+        .nor_flash = @ptrCast(nor),
+        .nor_driver_init = @ptrCast(&csp_nor.init),
         .name = "ra8_cache_paged",
         .index = &index_val,
         .staging = &staging_val,
@@ -178,34 +110,34 @@ fn cspCfg(nor: *csp_nor.LxNorFlash, format: bool) Ra8CacheStoreCfg {
 }
 
 fn cspLegMount() i32 {
-    csp_nor.csp_nor_wipe();
-    @memset(&store_val.raw, 0);
+    csp_nor.wipe();
+    store_val = .{};
     const cf = cspCfg(&nor_a, true);
-    const rc = fw_cache_store_init(&store_val, &cf);
+    const rc = cache_store.fw_cache_store_init(&store_val, &cf);
     if (rc != ok) return rc;
-    if (!storeInited(&store_val)) return invalid_state;
+    if (!store_val.inited) return invalid_state;
     return ok;
 }
 
 fn cspLegSeed(res: *CspResult) i32 {
     _ = res;
     cspFill(&blob, 0, csp_key_big);
-    var rc = fw_cache_store_put(&store_val, csp_key_big, &blob, csp_blob_bytes);
+    var rc = cache_store.fw_cache_store_put(&store_val, csp_key_big, &blob, csp_blob_bytes);
     if (rc != ok) return rc;
 
     cspFill(blob[0..csp_small_bytes], 0, csp_key_small);
-    rc = fw_cache_store_put(&store_val, csp_key_small, &blob, csp_small_bytes);
+    rc = cache_store.fw_cache_store_put(&store_val, csp_key_small, &blob, csp_small_bytes);
     if (rc != ok) return rc;
 
     cspFill(&blob, 0, csp_key_big);
-    rc = fw_cache_store_get(&store_val, csp_key_big, &reader_val);
+    rc = cache_store.fw_cache_store_get(&store_val, csp_key_big, &reader_val);
     if (rc != ok) return rc;
-    if (readerByteLen(&reader_val) != csp_blob_bytes) return invalid_state;
+    if (reader_val.byte_len != csp_blob_bytes) return invalid_state;
     return ok;
 }
 
 fn cspWindow(offset: u32, len: u32, res: *CspResult) i32 {
-    const rc = fw_cache_store_read(&reader_val, offset, &read, len);
+    const rc = cache_store.fw_cache_store_read(&reader_val, offset, &read, len);
     if (rc != ok) return rc;
     if (!cspCheck(read[0..len], offset, csp_key_big)) return invalid_state;
     res.bytes_verified += len;
@@ -227,39 +159,39 @@ fn cspLegPaged(res: *CspResult) i32 {
         const rc = cspWindow(w[0], w[1], res);
         if (rc != ok) return rc;
     }
-    var rc = cspExpect(fw_cache_store_read(&reader_val, total - 2, &read, 4), out_of_range, &res.guards_ok);
+    var rc = cspExpect(cache_store.fw_cache_store_read(&reader_val, total - 2, &read, 4), out_of_range, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_read(null, 0, &read, 4), null_ptr, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_read(null, 0, &read, 4), null_ptr, &res.guards_ok);
     if (rc != ok) return rc;
-    return cspExpect(fw_cache_store_read(&reader_val, 0, null, 4), null_ptr, &res.guards_ok);
+    return cspExpect(cache_store.fw_cache_store_read(&reader_val, 0, null, 4), null_ptr, &res.guards_ok);
 }
 
-fn cspRecover(key: u32, want_len: u32, reader: *Ra8CacheStoreReader, res: *CspResult) u16 {
-    const rc = fw_cache_store_get(&store_val, key, reader);
+fn cspRecover(key: u32, want_len: u32, reader: *cache_store.Reader, res: *CspResult) u16 {
+    const rc = cache_store.fw_cache_store_get(&store_val, key, reader);
     if (rc != ok) return rc;
-    if (readerByteLen(reader) != want_len) return invalid_state;
+    if (reader.byte_len != want_len) return invalid_state;
     res.recovered += 1;
     return ok;
 }
 
 fn cspLegReplay(res: *CspResult) i32 {
-    var rc = fw_cache_store_sync(&store_val);
+    var rc = cache_store.fw_cache_store_sync(&store_val);
     if (rc != ok) return rc;
     cspFill(blob[0..csp_late_bytes], 0, csp_key_late);
-    rc = fw_cache_store_put(&store_val, csp_key_late, &blob, csp_late_bytes);
+    rc = cache_store.fw_cache_store_put(&store_val, csp_key_late, &blob, csp_late_bytes);
     if (rc != ok) return rc;
 
-    @memset(&nor_b.raw, 0);
-    @memset(&store_val.raw, 0);
+    nor_b.opened = false;
+    store_val = .{};
     const cf = cspCfg(&nor_b, false);
-    rc = fw_cache_store_init(&store_val, &cf);
+    rc = cache_store.fw_cache_store_init(&store_val, &cf);
     if (rc != ok) return rc;
 
-    var late: Ra8CacheStoreReader = .{};
-    var small: Ra8CacheStoreReader = .{};
+    var late: cache_store.Reader = .{};
+    var small: cache_store.Reader = .{};
     rc = cspRecover(csp_key_late, csp_late_bytes, &late, res);
     if (rc != ok) return rc;
-    rc = fw_cache_store_read(&late, 0, &read, csp_late_bytes);
+    rc = cache_store.fw_cache_store_read(&late, 0, &read, csp_late_bytes);
     if (rc != ok) return rc;
     if (!cspCheck(read[0..csp_late_bytes], 0, csp_key_late)) return invalid_state;
     res.bytes_verified += csp_late_bytes;
@@ -272,61 +204,61 @@ fn cspLegReplay(res: *CspResult) i32 {
 }
 
 fn cspLegGuards(res: *CspResult) i32 {
-    var probe: Ra8CacheStoreReader = .{};
-    var rc = cspExpect(fw_cache_store_put(&store_val, csp_key_big, &blob, csp_small_bytes), exists, &res.guards_ok);
+    var probe: cache_store.Reader = .{};
+    var rc = cspExpect(cache_store.fw_cache_store_put(&store_val, csp_key_big, &blob, csp_small_bytes), exists, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_put(&store_val, csp_key_missing, &blob, 0), invalid_size, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_put(&store_val, csp_key_missing, &blob, 0), invalid_size, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_put(&store_val, csp_key_missing, null, 4), null_ptr, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_put(&store_val, csp_key_missing, null, 4), null_ptr, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_get(&store_val, csp_key_missing, &probe), not_found, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_get(&store_val, csp_key_missing, &probe), not_found, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_evict(&store_val, csp_key_missing), not_found, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_evict(&store_val, csp_key_missing), not_found, &res.guards_ok);
     if (rc != ok) return rc;
 
-    rc = fw_cache_store_pin(&store_val, csp_key_small, true);
+    rc = cache_store.fw_cache_store_pin(&store_val, csp_key_small, true);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_evict(&store_val, csp_key_small), busy, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_evict(&store_val, csp_key_small), busy, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = fw_cache_store_pin(&store_val, csp_key_small, false);
+    rc = cache_store.fw_cache_store_pin(&store_val, csp_key_small, false);
     if (rc != ok) return rc;
-    rc = fw_cache_store_evict(&store_val, csp_key_small);
+    rc = cache_store.fw_cache_store_evict(&store_val, csp_key_small);
     if (rc != ok) return rc;
-    return cspExpect(fw_cache_store_get(&store_val, csp_key_small, &probe), not_found, &res.guards_ok);
+    return cspExpect(cache_store.fw_cache_store_get(&store_val, csp_key_small, &probe), not_found, &res.guards_ok);
 }
 
 fn cspPostClose(res: *CspResult) i32 {
-    var probe: Ra8CacheStoreReader = .{};
-    var rc = cspExpect(fw_cache_store_put(&store_val, csp_key_missing, &blob, 4), not_initialized, &res.guards_ok);
+    var probe: cache_store.Reader = .{};
+    var rc = cspExpect(cache_store.fw_cache_store_put(&store_val, csp_key_missing, &blob, 4), not_initialized, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_get(&store_val, csp_key_big, &probe), not_initialized, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_get(&store_val, csp_key_big, &probe), not_initialized, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_evict(&store_val, csp_key_big), not_initialized, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_evict(&store_val, csp_key_big), not_initialized, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_pin(&store_val, csp_key_big, true), not_initialized, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_pin(&store_val, csp_key_big, true), not_initialized, &res.guards_ok);
     if (rc != ok) return rc;
-    rc = cspExpect(fw_cache_store_sync(&store_val), not_initialized, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_sync(&store_val), not_initialized, &res.guards_ok);
     if (rc != ok) return rc;
-    return cspExpect(fw_cache_store_close(&store_val), not_initialized, &res.guards_ok);
+    return cspExpect(cache_store.fw_cache_store_close(&store_val), not_initialized, &res.guards_ok);
 }
 
 fn cspInitRejects(res: *CspResult) i32 {
-    var spare: Ra8CacheStore = .{};
+    var spare: cache_store.Store = .{};
     var bad = cspCfg(&nor_b, false);
-    var rc = cspExpect(fw_cache_store_init(&spare, null), null_ptr, &res.guards_ok);
+    var rc = cspExpect(cache_store.fw_cache_store_init(&spare, null), null_ptr, &res.guards_ok);
     if (rc != ok) return rc;
     bad.staging_bytes = csp_tiny_staging;
-    rc = cspExpect(fw_cache_store_init(&spare, &bad), invalid_size, &res.guards_ok);
+    rc = cspExpect(cache_store.fw_cache_store_init(&spare, &bad), invalid_size, &res.guards_ok);
     if (rc != ok) return rc;
     bad.staging_bytes = staging_val.len;
     bad.overprovision_pct = csp_bad_overprov;
-    return cspExpect(fw_cache_store_init(&spare, &bad), invalid_arg, &res.guards_ok);
+    return cspExpect(cache_store.fw_cache_store_init(&spare, &bad), invalid_arg, &res.guards_ok);
 }
 
 fn cspLegUnwind(res: *CspResult) i32 {
-    const rc = fw_cache_store_close(&store_val);
+    const rc = cache_store.fw_cache_store_close(&store_val);
     if (rc != ok) return rc;
-    if (storeInited(&store_val)) return invalid_state;
+    if (store_val.inited) return invalid_state;
     const closed = cspPostClose(res);
     if (closed != ok) return closed;
     return cspInitRejects(res);
@@ -413,7 +345,7 @@ fn cspReport(res: *const CspResult) void {
 pub fn main() void {
     cspSetupOrHalt();
     hal.isr.enableGlobals();
-    cspPrint("[csp] cache_store paged demo: formatting RAM-backed LevelX...\r\n");
+    cspPrint("[csp] cache_store paged demo: formatting RAM-backed NOR partition...\r\n");
     var res = CspResult{};
     _ = cspRun(&res);
     cspReport(&res);

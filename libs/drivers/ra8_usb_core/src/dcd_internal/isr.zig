@@ -121,5 +121,5 @@ pub fn pickIsr(speed: u8) IsrHandler {
 
 pub fn eventCb(ctx: ?*anyopaque, speed: u8, status_mask: u16) void {
     _ = ctx;
-    irq.ux_dcd_ra8_usb_irq(speed, status_mask);
+    irq.ra8UsbDcdIrq(speed, status_mask);
 }

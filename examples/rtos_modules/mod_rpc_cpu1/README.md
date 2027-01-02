@@ -28,13 +28,13 @@ relocation check, and a copy with one record left out has to fail it.
 - `src/main.zig`: the M85 application.
 - `src/cpu1_main.zig`: CPU1's `tx_application_define`, the Module Manager
   thread that loads the module and then serves it, and
-  `_txm_module_manager_application_request`, which takes the module's queues
+  `fw_rtos` module application-request handler, which takes the module's queues
   and records each sum, and whether it was right, in the shared block.
 - `src/module_start.zig`: the module's start thread, the client.
 - `src/service.zig`: what both sides agree on: the method, its messages, the
   queue geometry and the application requests.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000.
-- `linker_script_cpu1.ld`: the board's M33 map plus `.txm_module`, where the
+- `linker_script_cpu1.ld`: the board's M33 map plus `.fw_module`, where the
   packed module sits.
 
 Build with `zig build arm`, which emits

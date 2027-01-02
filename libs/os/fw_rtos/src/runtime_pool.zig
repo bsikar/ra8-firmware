@@ -1,440 +1,264 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ThreadX C-ABI compatibility byte/block pool primitives (`rtos_runtime`).
+//! Native Zig `fw_rtos` coalescing byte pool and fixed-block pool (`rtos_runtime`).
 
+const std = @import("std");
 const root = @import("runtime.zig");
-const ChunkHdr = root.ChunkHdr;
-const RA8_MAGIC = root.RA8_MAGIC;
-const TX_BLOCK_POOL_ID = root.TX_BLOCK_POOL_ID;
-const TX_BYTE_POOL_ID = root.TX_BYTE_POOL_ID;
-const TX_NO_MEMORY = root.TX_NO_MEMORY;
-const TX_NO_WAIT = root.TX_NO_WAIT;
-const TX_POOL_ERROR = root.TX_POOL_ERROR;
-const TX_PTR_ERROR = root.TX_PTR_ERROR;
-const TX_SIZE_ERROR = root.TX_SIZE_ERROR;
-const TX_SUCCESS = root.TX_SUCCESS;
-const TX_WAIT_FOREVER = root.TX_WAIT_FOREVER;
-const TxBlockPool = root.TxBlockPool;
-const TxBytePool = root.TxBytePool;
-const TxThread = root.TxThread;
-const UINT = root.UINT;
-const ULONG = root.ULONG;
-const _tx_thread_sleep = root._tx_thread_sleep;
 const cfg_mod = root.cfg_mod;
-const chunk_magic = root.chunk_magic;
-const ensureInit = root.ensureInit;
-const min_chunk_split = root.min_chunk_split;
-const std = root.std;
+const RuntimeError = root.sync.RuntimeError;
 
-// Byte Pools (free-list coalescing first-fit allocator)
+const byte_pool_magic: u32 = 0x4259_5450;
+const block_pool_magic: u32 = 0x424C_4B50;
+const chunk_magic: usize = 0x5A42_5954;
+const block_hdr_magic: usize = 0x5A42_4C4B;
 
-fn bytePoolValid(bp: *TxBytePool) bool {
-    return bp.tx_byte_pool_id == TX_BYTE_POOL_ID and
-        bp.ra8_magic == RA8_MAGIC and
-        bp.tx_byte_pool_start != null and
-        bp.tx_byte_pool_size >= @sizeOf(ChunkHdr);
+const ChunkHdr = extern struct {
+    magic: usize,
+    size: usize,
+    pool: ?*BytePool,
+    used: usize,
+};
+
+const min_chunk_split: usize = @sizeOf(ChunkHdr) + 16;
+
+fn alignUp(val: usize, alignment: usize) usize {
+    return (val + alignment - 1) & ~(alignment - 1);
 }
 
-fn bytePoolCoalesceAndStats(bp: *TxBytePool) void {
-    const start_addr = @intFromPtr(bp.tx_byte_pool_start.?);
-    const end_addr = start_addr + @as(usize, @intCast(bp.tx_byte_pool_size));
-    var cur = start_addr;
-    var avail: usize = 0;
-    var frags: UINT = 0;
+pub const BytePoolInfo = struct {
+    available: usize = 0,
+    fragments: u32 = 0,
+};
 
-    while (cur <= end_addr and end_addr - cur >= @sizeOf(ChunkHdr)) {
-        const hdr: *ChunkHdr = @ptrFromInt(cur);
-        if (hdr.magic != chunk_magic or hdr.size < @sizeOf(ChunkHdr) or hdr.size > end_addr - cur) break;
-        if (hdr.used == 0) {
-            while (end_addr - cur - hdr.size >= @sizeOf(ChunkHdr)) {
-                const next_hdr: *ChunkHdr = @ptrFromInt(cur + hdr.size);
-                if (next_hdr.magic != chunk_magic or next_hdr.size < @sizeOf(ChunkHdr) or next_hdr.size > end_addr - cur - hdr.size or next_hdr.used != 0) break;
-                hdr.size += next_hdr.size;
-                next_hdr.magic = 0;
-            }
-            avail += hdr.size - @sizeOf(ChunkHdr);
-            frags += 1;
-        }
-        cur += hdr.size;
+/// Coalescing static byte-pool allocator with zero heap dependency.
+pub const BytePool = struct {
+    magic: u32 = 0,
+    start: ?[*]u8 = null,
+    size: usize = 0,
+    available: usize = 0,
+    fragments: u32 = 0,
+
+    pub fn isActive(self: *const BytePool) bool {
+        return self.magic == byte_pool_magic and self.start != null;
     }
-    bp.tx_byte_pool_available = @intCast(avail);
-    bp.tx_byte_pool_fragments = frags;
-}
 
-pub fn _tx_byte_pool_create(
-    pool_opt: ?*TxBytePool,
-    name_ptr: ?[*:0]u8,
-    pool_start: ?*anyopaque,
-    pool_size: ULONG,
-) UINT {
-    ensureInit();
-    const bp = pool_opt orelse return TX_POOL_ERROR;
-    const raw_start = pool_start orelse return TX_PTR_ERROR;
-    const align_sz = @alignOf(ChunkHdr);
-    const raw_addr = @intFromPtr(raw_start);
-    const aligned_addr = std.mem.alignForward(usize, raw_addr, align_sz);
-    const delta = aligned_addr - raw_addr;
-    if (pool_size <= delta + @sizeOf(ChunkHdr) + 8) return TX_SIZE_ERROR;
+    pub fn init(self: *BytePool, storage: []u8) RuntimeError!void {
+        root.ensureInit();
+        const aligned_start = alignUp(@intFromPtr(storage.ptr), @alignOf(ChunkHdr));
+        const end = @intFromPtr(storage.ptr) + storage.len;
+        if (end <= aligned_start + @sizeOf(ChunkHdr) + 16) return error.InvalidBuffer;
+        const usable = (end - aligned_start) & ~@as(usize, 7);
+        const hdr: *ChunkHdr = @ptrFromInt(aligned_start);
+        hdr.* = .{
+            .magic = chunk_magic,
+            .size = usable,
+            .pool = self,
+            .used = 0,
+        };
+        self.* = .{
+            .magic = byte_pool_magic,
+            .start = @ptrFromInt(aligned_start),
+            .size = usable,
+            .available = usable - @sizeOf(ChunkHdr),
+            .fragments = 1,
+        };
+    }
 
-    const usable_size = std.mem.alignBackward(usize, @as(usize, @intCast(pool_size)) - delta, align_sz);
-    const hdr: *ChunkHdr = @ptrFromInt(aligned_addr);
-    hdr.* = .{
-        .magic = chunk_magic,
-        .size = usable_size,
-        .pool = bp,
-        .used = 0,
-    };
+    pub fn deinit(self: *BytePool) RuntimeError!void {
+        if (!self.isActive()) return error.InvalidObject;
+        self.* = .{};
+    }
 
-    bp.* = .{};
-    bp.tx_byte_pool_id = TX_BYTE_POOL_ID;
-    bp.tx_byte_pool_name = name_ptr;
-    bp.tx_byte_pool_start = @ptrFromInt(aligned_addr);
-    bp.tx_byte_pool_size = @intCast(usable_size);
-    bp.tx_byte_pool_available = @intCast(usable_size - @sizeOf(ChunkHdr));
-    bp.tx_byte_pool_fragments = 1;
-    bp.ra8_magic = RA8_MAGIC;
-    return TX_SUCCESS;
-}
+    pub fn allocate(self: *BytePool, bytes: usize) RuntimeError!*anyopaque {
+        if (!self.isActive()) return error.InvalidObject;
+        if (bytes == 0) return error.InvalidArg;
+        const req = alignUp(bytes, @alignOf(ChunkHdr));
+        const need = req + @sizeOf(ChunkHdr);
 
-pub fn _txe_byte_pool_create(
-    pool_opt: ?*TxBytePool,
-    name_ptr: ?[*:0]u8,
-    pool_start: ?*anyopaque,
-    pool_size: ULONG,
-    pool_cb_size: UINT,
-) UINT {
-    if (pool_cb_size != @sizeOf(TxBytePool)) return TX_POOL_ERROR;
-    return _tx_byte_pool_create(pool_opt, name_ptr, pool_start, pool_size);
-}
-
-pub fn _tx_byte_pool_delete(pool_opt: ?*TxBytePool) UINT {
-    const bp = pool_opt orelse return TX_POOL_ERROR;
-    const irq = cfg_mod.enterCritical();
-    defer cfg_mod.exitCritical(irq);
-    if (!bytePoolValid(bp)) return TX_POOL_ERROR;
-    bp.tx_byte_pool_id = 0;
-    bp.ra8_magic = 0;
-    bp.tx_byte_pool_available = 0;
-    return TX_SUCCESS;
-}
-
-pub fn _txe_byte_pool_delete(pool_opt: ?*TxBytePool) UINT {
-    return _tx_byte_pool_delete(pool_opt);
-}
-
-pub fn _tx_byte_allocate(
-    pool_opt: ?*TxBytePool,
-    memory_opt: ?*?*anyopaque,
-    memory_size: ULONG,
-    wait_option: ULONG,
-) UINT {
-    const bp = pool_opt orelse return TX_POOL_ERROR;
-    const out = memory_opt orelse return TX_PTR_ERROR;
-    if (!bytePoolValid(bp)) return TX_POOL_ERROR;
-    if (memory_size == 0) return TX_SIZE_ERROR;
-
-    const mem_sz = std.math.cast(usize, memory_size) orelse return TX_SIZE_ERROR;
-    const min_payload = @max(mem_sz, 8);
-    if (min_payload > std.math.maxInt(usize) - (@alignOf(ChunkHdr) - 1)) return TX_SIZE_ERROR;
-    const req_payload = std.mem.alignForward(usize, min_payload, @alignOf(ChunkHdr));
-    const need_total = std.math.add(usize, @sizeOf(ChunkHdr), req_payload) catch return TX_SIZE_ERROR;
-    var waited: u32 = 0;
-
-    while (true) {
         const irq = cfg_mod.enterCritical();
-        if (!bytePoolValid(bp)) {
-            cfg_mod.exitCritical(irq);
-            out.* = null;
-            return TX_POOL_ERROR;
-        }
-        bytePoolCoalesceAndStats(bp);
-        const start_addr = @intFromPtr(bp.tx_byte_pool_start.?);
-        const end_addr = start_addr + @as(usize, @intCast(bp.tx_byte_pool_size));
-        var cur = start_addr;
-        while (cur <= end_addr and end_addr - cur >= @sizeOf(ChunkHdr)) {
+        defer cfg_mod.exitCritical(irq);
+
+        const base = @intFromPtr(self.start.?);
+        const end = base + self.size;
+        var cur = base;
+        while (cur + @sizeOf(ChunkHdr) <= end) {
             const hdr: *ChunkHdr = @ptrFromInt(cur);
-            if (hdr.magic != chunk_magic or hdr.size < @sizeOf(ChunkHdr) or hdr.size > end_addr - cur) break;
-            if (hdr.used == 0 and hdr.size >= need_total) {
-                const rem = hdr.size - need_total;
+            if (hdr.magic != chunk_magic or hdr.size < @sizeOf(ChunkHdr) or cur + hdr.size > end) break;
+            if (hdr.used == 0 and hdr.size >= need) {
+                const rem = hdr.size - need;
                 if (rem >= min_chunk_split) {
-                    const next_hdr: *ChunkHdr = @ptrFromInt(cur + need_total);
-                    next_hdr.* = .{
+                    const split: *ChunkHdr = @ptrFromInt(cur + need);
+                    split.* = .{
                         .magic = chunk_magic,
                         .size = rem,
-                        .pool = bp,
+                        .pool = self,
                         .used = 0,
                     };
-                    hdr.size = need_total;
+                    hdr.size = need;
+                    self.fragments += 1;
                 }
                 hdr.used = 1;
-                hdr.pool = bp;
-                bytePoolCoalesceAndStats(bp);
-                out.* = @ptrFromInt(cur + @sizeOf(ChunkHdr));
-                cfg_mod.exitCritical(irq);
-                return TX_SUCCESS;
+                if (self.available >= hdr.size - @sizeOf(ChunkHdr)) {
+                    self.available -= (hdr.size - @sizeOf(ChunkHdr));
+                } else {
+                    self.available = 0;
+                }
+                return @ptrFromInt(cur + @sizeOf(ChunkHdr));
             }
             cur += hdr.size;
         }
-        cfg_mod.exitCritical(irq);
-
-        if (wait_option == TX_NO_WAIT or !root.kernel.started or root.kernel.currentThread() == null) {
-            out.* = null;
-            return TX_NO_MEMORY;
-        }
-        if (wait_option != TX_WAIT_FOREVER and waited >= wait_option) {
-            out.* = null;
-            return TX_NO_MEMORY;
-        }
-        if (root.kernel.pend_switch_hook == null) {
-            out.* = null;
-            return TX_NO_MEMORY;
-        }
-        _ = _tx_thread_sleep(1);
-        if (wait_option != TX_WAIT_FOREVER) waited +%= 1;
+        return error.OutOfMemory;
     }
-}
 
-pub fn _txe_byte_allocate(
-    pool_opt: ?*TxBytePool,
-    memory_opt: ?*?*anyopaque,
-    memory_size: ULONG,
-    wait_option: ULONG,
-) UINT {
-    return _tx_byte_allocate(pool_opt, memory_opt, memory_size, wait_option);
-}
+    pub fn release(ptr: *anyopaque) RuntimeError!void {
+        const addr = @intFromPtr(ptr);
+        if (addr < @sizeOf(ChunkHdr) or (addr % @alignOf(ChunkHdr)) != 0) return error.InvalidPointer;
+        const hdr_addr = addr - @sizeOf(ChunkHdr);
+        const hdr: *ChunkHdr = @ptrFromInt(hdr_addr);
+        if (hdr.magic != chunk_magic or hdr.used == 0) return error.InvalidPointer;
+        const self = hdr.pool orelse return error.InvalidPointer;
+        if (!self.isActive()) return error.InvalidObject;
 
-pub fn _tx_byte_release(memory_opt: ?*anyopaque) UINT {
-    const ptr = memory_opt orelse return TX_PTR_ERROR;
-    const addr = @intFromPtr(ptr);
-    if (addr < @sizeOf(ChunkHdr)) return TX_PTR_ERROR;
-    const hdr_addr = addr - @sizeOf(ChunkHdr);
-    if ((hdr_addr % @alignOf(ChunkHdr)) != 0) return TX_PTR_ERROR;
+        const irq = cfg_mod.enterCritical();
+        defer cfg_mod.exitCritical(irq);
 
-    const irq = cfg_mod.enterCritical();
-    defer cfg_mod.exitCritical(irq);
-    const hdr: *ChunkHdr = @ptrFromInt(hdr_addr);
-    if (hdr.magic != chunk_magic or hdr.used != 1) return TX_PTR_ERROR;
-    const bp = hdr.pool orelse return TX_PTR_ERROR;
-    if (!bytePoolValid(bp)) return TX_PTR_ERROR;
-    const start_addr = @intFromPtr(bp.tx_byte_pool_start.?);
-    const pool_size: usize = @intCast(bp.tx_byte_pool_size);
-    if (hdr_addr < start_addr or hdr_addr - start_addr >= pool_size) return TX_PTR_ERROR;
-    if (hdr.size < @sizeOf(ChunkHdr) or hdr.size > pool_size - (hdr_addr - start_addr)) return TX_PTR_ERROR;
+        const base = @intFromPtr(self.start.?);
+        const end = base + self.size;
+        if (hdr_addr < base or hdr_addr + hdr.size > end) return error.InvalidPointer;
 
-    hdr.used = 0;
-    bytePoolCoalesceAndStats(bp);
-    return TX_SUCCESS;
-}
+        hdr.used = 0;
 
-pub fn _txe_byte_release(memory_opt: ?*anyopaque) UINT {
-    return _tx_byte_release(memory_opt);
-}
+        // Coalesce adjacent free chunks across the pool.
+        var cur = base;
+        var avail: usize = 0;
+        var frags: u32 = 0;
+        while (cur + @sizeOf(ChunkHdr) <= end) {
+            const h: *ChunkHdr = @ptrFromInt(cur);
+            if (h.magic != chunk_magic or h.size < @sizeOf(ChunkHdr) or cur + h.size > end) break;
+            if (h.used == 0) {
+                while (cur + h.size + @sizeOf(ChunkHdr) <= end) {
+                    const nxt: *ChunkHdr = @ptrFromInt(cur + h.size);
+                    if (nxt.magic != chunk_magic or nxt.used != 0 or cur + h.size + nxt.size > end) break;
+                    h.size += nxt.size;
+                    nxt.magic = 0;
+                }
+                avail += h.size - @sizeOf(ChunkHdr);
+            }
+            frags += 1;
+            cur += h.size;
+        }
+        self.available = avail;
+        self.fragments = frags;
+    }
 
-pub fn _tx_byte_pool_info_get(
-    pool_opt: ?*TxBytePool,
-    name: ?*?[*:0]u8,
-    available_bytes: ?*ULONG,
-    fragments: ?*ULONG,
-    first_suspended: ?*?*TxThread,
-    suspended_count: ?*ULONG,
-    next_pool: ?*?*TxBytePool,
-) UINT {
-    const bp = pool_opt orelse return TX_POOL_ERROR;
-    const irq = cfg_mod.enterCritical();
-    defer cfg_mod.exitCritical(irq);
-    if (!bytePoolValid(bp)) return TX_POOL_ERROR;
-    bytePoolCoalesceAndStats(bp);
-    if (name) |p| p.* = bp.tx_byte_pool_name;
-    if (available_bytes) |p| p.* = bp.tx_byte_pool_available;
-    if (fragments) |p| p.* = bp.tx_byte_pool_fragments;
-    if (first_suspended) |p| p.* = null;
-    if (suspended_count) |p| p.* = 0;
-    if (next_pool) |p| p.* = bp.tx_byte_pool_created_next;
-    return TX_SUCCESS;
-}
-
-pub fn _tx_byte_pool_prioritize(pool_opt: ?*TxBytePool) UINT {
-    const bp = pool_opt orelse return TX_POOL_ERROR;
-    return if (bytePoolValid(bp)) TX_SUCCESS else TX_POOL_ERROR;
-}
-
-// Block Pools
+    pub fn info(self: *const BytePool) RuntimeError!BytePoolInfo {
+        if (!self.isActive()) return error.InvalidObject;
+        const irq = cfg_mod.enterCritical();
+        defer cfg_mod.exitCritical(irq);
+        return .{
+            .available = self.available,
+            .fragments = self.fragments,
+        };
+    }
+};
 
 const BlockHdr = extern struct {
     magic: usize,
-    pool: ?*TxBlockPool,
-    next: ?[*]u8,
+    pool: ?*BlockPool,
+    next: ?*BlockHdr,
 };
 
-const block_magic_free: usize = 0x5A42_4C4B;
-const block_magic_used: usize = 0x5A42_4C55;
+pub const BlockPoolInfo = struct {
+    available: u32 = 0,
+    total: u32 = 0,
+};
 
-fn blockPoolValid(bp: *TxBlockPool) bool {
-    return bp.tx_block_pool_id == TX_BLOCK_POOL_ID and bp.ra8_magic == RA8_MAGIC;
-}
+/// O(1) static fixed-block pool allocator with zero heap dependency.
+pub const BlockPool = struct {
+    magic: u32 = 0,
+    start: ?[*]u8 = null,
+    size: usize = 0,
+    block_size: usize = 0,
+    total: u32 = 0,
+    available: u32 = 0,
+    free_head: ?*BlockHdr = null,
 
-pub fn _tx_block_pool_create(
-    pool_opt: ?*TxBlockPool,
-    name_ptr: ?[*:0]u8,
-    block_size: ULONG,
-    pool_start: ?*anyopaque,
-    pool_size: ULONG,
-) UINT {
-    ensureInit();
-    const bp = pool_opt orelse return TX_POOL_ERROR;
-    const raw_start = pool_start orelse return TX_PTR_ERROR;
-    if (block_size == 0) return TX_SIZE_ERROR;
-
-    const align_sz = @alignOf(BlockHdr);
-    const blk_sz = std.math.cast(usize, block_size) orelse return TX_SIZE_ERROR;
-    const pool_sz = std.math.cast(usize, pool_size) orelse return TX_SIZE_ERROR;
-    if (blk_sz > std.math.maxInt(usize) - (align_sz - 1)) return TX_SIZE_ERROR;
-    const payload_aligned = std.mem.alignForward(usize, blk_sz, align_sz);
-    const stride = std.math.add(usize, @sizeOf(BlockHdr), payload_aligned) catch return TX_SIZE_ERROR;
-    const raw_addr = @intFromPtr(raw_start);
-    if (raw_addr > std.math.maxInt(usize) - (align_sz - 1)) return TX_SIZE_ERROR;
-    const aligned_addr = std.mem.alignForward(usize, raw_addr, align_sz);
-    const delta = aligned_addr - raw_addr;
-    if (pool_sz <= delta or pool_sz - delta < stride) return TX_SIZE_ERROR;
-
-    const count = (pool_sz - delta) / stride;
-    if (count == 0) return TX_SIZE_ERROR;
-
-    bp.* = .{};
-    bp.tx_block_pool_id = TX_BLOCK_POOL_ID;
-    bp.tx_block_pool_name = name_ptr;
-    bp.tx_block_pool_start = @ptrFromInt(aligned_addr);
-    bp.tx_block_pool_size = @intCast(count * stride);
-    bp.tx_block_pool_block_size = @intCast(block_size);
-    bp.tx_block_pool_total = @intCast(count);
-    bp.tx_block_pool_available = @intCast(count);
-    bp.ra8_magic = RA8_MAGIC;
-
-    var head: ?[*]u8 = null;
-    var i: usize = count;
-    while (i > 0) {
-        i -= 1;
-        const blk_addr = aligned_addr + i * stride;
-        const hdr: *BlockHdr = @ptrFromInt(blk_addr);
-        hdr.* = .{ .magic = block_magic_free, .pool = bp, .next = head };
-        head = @ptrFromInt(blk_addr);
+    pub fn isActive(self: *const BlockPool) bool {
+        return self.magic == block_pool_magic and self.start != null;
     }
-    bp.tx_block_pool_available_list = head;
-    return TX_SUCCESS;
-}
 
-pub fn _txe_block_pool_create(
-    pool_opt: ?*TxBlockPool,
-    name_ptr: ?[*:0]u8,
-    block_size: ULONG,
-    pool_start: ?*anyopaque,
-    pool_size: ULONG,
-    pool_cb_size: UINT,
-) UINT {
-    if (pool_cb_size != @sizeOf(TxBlockPool)) return TX_POOL_ERROR;
-    return _tx_block_pool_create(pool_opt, name_ptr, block_size, pool_start, pool_size);
-}
+    pub fn init(self: *BlockPool, block_size: usize, storage: []u8) RuntimeError!void {
+        root.ensureInit();
+        if (block_size == 0) return error.InvalidArg;
+        const aligned_block = alignUp(block_size, @alignOf(BlockHdr));
+        const stride = @sizeOf(BlockHdr) + aligned_block;
+        const aligned_start = alignUp(@intFromPtr(storage.ptr), @alignOf(BlockHdr));
+        const end = @intFromPtr(storage.ptr) + storage.len;
+        if (end <= aligned_start or (end - aligned_start) < stride) return error.InvalidBuffer;
+        const count = (end - aligned_start) / stride;
+        if (count == 0) return error.InvalidBuffer;
 
-pub fn _tx_block_pool_delete(pool_opt: ?*TxBlockPool) UINT {
-    const bp = pool_opt orelse return TX_POOL_ERROR;
-    const irq = cfg_mod.enterCritical();
-    defer cfg_mod.exitCritical(irq);
-    if (!blockPoolValid(bp)) return TX_POOL_ERROR;
-    bp.tx_block_pool_id = 0;
-    bp.ra8_magic = 0;
-    bp.tx_block_pool_available = 0;
-    bp.tx_block_pool_available_list = null;
-    return TX_SUCCESS;
-}
+        var head: ?*BlockHdr = null;
+        var i: usize = count;
+        while (i > 0) {
+            i -= 1;
+            const b: *BlockHdr = @ptrFromInt(aligned_start + i * stride);
+            b.* = .{
+                .magic = block_hdr_magic,
+                .pool = self,
+                .next = head,
+            };
+            head = b;
+        }
+        self.* = .{
+            .magic = block_pool_magic,
+            .start = @ptrFromInt(aligned_start),
+            .size = count * stride,
+            .block_size = aligned_block,
+            .total = @intCast(count),
+            .available = @intCast(count),
+            .free_head = head,
+        };
+    }
 
-pub fn _txe_block_pool_delete(pool_opt: ?*TxBlockPool) UINT {
-    return _tx_block_pool_delete(pool_opt);
-}
+    pub fn deinit(self: *BlockPool) RuntimeError!void {
+        if (!self.isActive()) return error.InvalidObject;
+        self.* = .{};
+    }
 
-pub fn _tx_block_allocate(
-    pool_opt: ?*TxBlockPool,
-    block_opt: ?*?*anyopaque,
-    wait_option: ULONG,
-) UINT {
-    _ = wait_option;
-    const bp = pool_opt orelse return TX_POOL_ERROR;
-    const out = block_opt orelse return TX_PTR_ERROR;
-    const irq = cfg_mod.enterCritical();
-    defer cfg_mod.exitCritical(irq);
-    if (!blockPoolValid(bp)) return TX_POOL_ERROR;
-    const head = bp.tx_block_pool_available_list orelse {
-        out.* = null;
-        return TX_NO_MEMORY;
-    };
-    const hdr: *BlockHdr = @ptrCast(@alignCast(head));
-    if (hdr.magic != block_magic_free) return TX_POOL_ERROR;
-    bp.tx_block_pool_available_list = hdr.next;
-    hdr.magic = block_magic_used;
-    hdr.next = null;
-    bp.tx_block_pool_available -= 1;
-    out.* = @ptrFromInt(@intFromPtr(head) + @sizeOf(BlockHdr));
-    return TX_SUCCESS;
-}
+    pub fn allocate(self: *BlockPool) RuntimeError!*anyopaque {
+        if (!self.isActive()) return error.InvalidObject;
+        const irq = cfg_mod.enterCritical();
+        defer cfg_mod.exitCritical(irq);
+        const node = self.free_head orelse return error.OutOfMemory;
+        self.free_head = node.next;
+        node.next = null;
+        self.available -= 1;
+        return @ptrFromInt(@intFromPtr(node) + @sizeOf(BlockHdr));
+    }
 
-pub fn _txe_block_allocate(
-    pool_opt: ?*TxBlockPool,
-    block_opt: ?*?*anyopaque,
-    wait_option: ULONG,
-) UINT {
-    return _tx_block_allocate(pool_opt, block_opt, wait_option);
-}
+    pub fn release(ptr: *anyopaque) RuntimeError!void {
+        const addr = @intFromPtr(ptr);
+        if (addr < @sizeOf(BlockHdr) or (addr % @alignOf(BlockHdr)) != 0) return error.InvalidPointer;
+        const node: *BlockHdr = @ptrFromInt(addr - @sizeOf(BlockHdr));
+        if (node.magic != block_hdr_magic) return error.InvalidPointer;
+        const self = node.pool orelse return error.InvalidPointer;
+        if (!self.isActive()) return error.InvalidObject;
+        const irq = cfg_mod.enterCritical();
+        defer cfg_mod.exitCritical(irq);
+        node.next = self.free_head;
+        self.free_head = node;
+        self.available += 1;
+    }
 
-pub fn _tx_block_release(block_opt: ?*anyopaque) UINT {
-    const ptr = block_opt orelse return TX_PTR_ERROR;
-    const addr = @intFromPtr(ptr);
-    if (addr < @sizeOf(BlockHdr)) return TX_PTR_ERROR;
-    const hdr_addr = addr - @sizeOf(BlockHdr);
-    if ((hdr_addr % @alignOf(BlockHdr)) != 0) return TX_PTR_ERROR;
-    const irq = cfg_mod.enterCritical();
-    defer cfg_mod.exitCritical(irq);
-    const hdr: *BlockHdr = @ptrFromInt(hdr_addr);
-    if (hdr.magic != block_magic_used) return TX_PTR_ERROR;
-    const bp = hdr.pool orelse return TX_PTR_ERROR;
-    if (!blockPoolValid(bp)) return TX_PTR_ERROR;
-    const start_ptr = bp.tx_block_pool_start orelse return TX_PTR_ERROR;
-    const start_addr = @intFromPtr(start_ptr);
-    const total_bytes = std.math.cast(usize, bp.tx_block_pool_size) orelse return TX_PTR_ERROR;
-    if (hdr_addr < start_addr or hdr_addr - start_addr >= total_bytes) return TX_PTR_ERROR;
-    const blk_sz = std.math.cast(usize, bp.tx_block_pool_block_size) orelse return TX_PTR_ERROR;
-    const payload_aligned = std.mem.alignForward(usize, blk_sz, @alignOf(BlockHdr));
-    const stride = std.math.add(usize, @sizeOf(BlockHdr), payload_aligned) catch return TX_PTR_ERROR;
-    if (((hdr_addr - start_addr) % stride) != 0) return TX_PTR_ERROR;
-    if (bp.tx_block_pool_available >= bp.tx_block_pool_total) return TX_PTR_ERROR;
-    hdr.magic = block_magic_free;
-    hdr.next = bp.tx_block_pool_available_list;
-    bp.tx_block_pool_available_list = @ptrFromInt(hdr_addr);
-    bp.tx_block_pool_available += 1;
-    return TX_SUCCESS;
-}
-
-pub fn _txe_block_release(block_opt: ?*anyopaque) UINT {
-    return _tx_block_release(block_opt);
-}
-
-pub fn _tx_block_pool_info_get(
-    pool_opt: ?*TxBlockPool,
-    name: ?*?[*:0]u8,
-    available_blocks: ?*ULONG,
-    total_blocks: ?*ULONG,
-    first_suspended: ?*?*TxThread,
-    suspended_count: ?*ULONG,
-    next_pool: ?*?*TxBlockPool,
-) UINT {
-    const bp = pool_opt orelse return TX_POOL_ERROR;
-    const irq = cfg_mod.enterCritical();
-    defer cfg_mod.exitCritical(irq);
-    if (!blockPoolValid(bp)) return TX_POOL_ERROR;
-    if (name) |p| p.* = bp.tx_block_pool_name;
-    if (available_blocks) |p| p.* = bp.tx_block_pool_available;
-    if (total_blocks) |p| p.* = bp.tx_block_pool_total;
-    if (first_suspended) |p| p.* = null;
-    if (suspended_count) |p| p.* = 0;
-    if (next_pool) |p| p.* = bp.tx_block_pool_created_next;
-    return TX_SUCCESS;
-}
+    pub fn info(self: *const BlockPool) RuntimeError!BlockPoolInfo {
+        if (!self.isActive()) return error.InvalidObject;
+        const irq = cfg_mod.enterCritical();
+        defer cfg_mod.exitCritical(irq);
+        return .{
+            .available = self.available,
+            .total = self.total,
+        };
+    }
+};

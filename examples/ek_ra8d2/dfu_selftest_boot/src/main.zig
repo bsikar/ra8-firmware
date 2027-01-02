@@ -1,7 +1,7 @@
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const core = @import("fw_core");
 const example_helpers = @import("example_helpers");
-const ux_dcd = @import("ux_dcd_ra8_usb");
+const usb_dcd = @import("ra8_usb_dcd");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const rot = @import("ra8_rot");
@@ -32,10 +32,6 @@ const ra8_usb_desc_framework_bytes_max: usize = 128;
 const ra8_usb_desc_strings_bytes_max: usize = 204;
 const ra8_usb_desc_langid_bytes: usize = 2;
 const ra8_usb_class_dfu: u8 = 4;
-
-const tx_thread_size: u32 = 176;
-const tx_no_time_slice_val: u32 = 0;
-const tx_auto_start_val: u32 = 1;
 
 const Ra8UsbDescDevice = extern struct {
     vid: u16,
@@ -92,7 +88,7 @@ const Ra8DfuHostResult = extern struct {
     last_err: Ra8Err = 0,
 };
 
-const ux_dcd_ra8_usb_irq_reenable = ux_dcd.ux_dcd_ra8_usb_irq_reenable;
+const usbDcdIrqReenable = usb_dcd.ra8UsbDcdIrqReenable;
 const ra8_dfu_device_set_target = dfu_dev.setTarget;
 const ra8_dfu_device_start = dfu_dev.start;
 const ra8_dfu_device_worker_step = dfu_dev.workerStep;
@@ -121,7 +117,7 @@ const Ra8RotTrailer = extern struct {
 
 const dfu_thread_stack: u32 = 4096;
 const dfu_host_stack: u32 = 8192;
-const dfu_usbx_pool_bytes: u32 = 32768;
+const dfu_usb_pool_bytes: u32 = 32768;
 const dfu_idle_ticks: u32 = 50;
 const dfu_boot_wait_ticks: u32 = 500;
 const dfu_retry_ticks: u32 = 3000;
@@ -173,11 +169,11 @@ const demo_usb_dfu = Ra8UsbDescDfu{
 };
 
 var tx_kernel_up: bool = false;
-var device_thread: [tx_thread_size]u8 align(4) = @splat(0);
+var device_thread: rtos_rt.Thread = .{};
 var device_stack: [dfu_thread_stack]u8 align(8) = @splat(0);
-var host_thread: [tx_thread_size]u8 align(4) = @splat(0);
+var host_thread: rtos_rt.Thread = .{};
 var host_stack: [dfu_host_stack]u8 align(8) = @splat(0);
-var usbx_pool: [dfu_usbx_pool_bytes]u8 align(8) = @splat(0);
+var usb_pool: [dfu_usb_pool_bytes]u8 align(8) = @splat(0);
 
 var dbg_phase: u32 = 0;
 var dbg_pid: u32 = 0;
@@ -191,9 +187,6 @@ var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
 var string_framework_len: u32 = 0;
 var language_id_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var language_id_framework_len: u32 = 0;
-
-var device_thread_name: [10:0]u8 = "dfu_device".*;
-var host_thread_name: [8:0]u8 = "dfu_host".*;
 
 fn fw_tls_external_get_random(
     context: ?*anyopaque,
@@ -211,8 +204,8 @@ fn fw_tls_external_get_random(
 export fn SysTick_Handler() callconv(.c) void {
     core.time.onTick();
     if (@as(*const volatile bool, &tx_kernel_up).*) {
-        example_helpers.rtos_compat._tx_timer_interrupt();
-        ux_dcd_ra8_usb_irq_reenable();
+        example_helpers.rtos_helpers.timerInterrupt();
+        usbDcdIrqReenable();
     }
 }
 
@@ -242,7 +235,7 @@ fn dfu_usb_build_frameworks() Ra8Err {
     return core.err.ok;
 }
 
-fn dfu_device_worker(arg: u32) void {
+fn dfu_device_worker(arg: usize) void {
     _ = arg;
     if (dfu_usb_build_frameworks() != core.err.ok) {
         dbg_host_err = core.err.invalid_arg;
@@ -251,8 +244,8 @@ fn dfu_device_worker(arg: u32) void {
     ra8_dfu_device_set_target(ra8_dfu_slot_a);
     const e = ra8_dfu_device_start(
         ra8_usb_speed_fs,
-        &usbx_pool,
-        usbx_pool.len,
+        &usb_pool,
+        usb_pool.len,
         &device_framework,
         device_framework_len,
         &string_framework,
@@ -267,7 +260,7 @@ fn dfu_device_worker(arg: u32) void {
     dbg_dev_step = 4;
     while (true) {
         _ = ra8_dfu_device_worker_step();
-        _ = tx_rt._tx_thread_sleep(dfu_idle_ticks);
+        rtos_rt.sleepTicks(dfu_idle_ticks);
     }
 }
 
@@ -327,7 +320,7 @@ fn dfu_host_pass() Ra8Err {
             committed = true;
             break;
         }
-        _ = tx_rt._tx_thread_sleep(dfu_idle_ticks);
+        rtos_rt.sleepTicks(dfu_idle_ticks);
     }
     if (!committed) {
         _ = dfu_print_fail("commit timeout", hw_timeout);
@@ -364,26 +357,26 @@ fn dfu_host_pass() Ra8Err {
     return core.err.ok;
 }
 
-fn dfu_host_worker(arg: u32) void {
+fn dfu_host_worker(arg: usize) void {
     _ = arg;
-    _ = tx_rt._tx_thread_sleep(dfu_boot_wait_ticks);
+    rtos_rt.sleepTicks(dfu_boot_wait_ticks);
     while (true) {
         const err = dfu_host_pass();
         if (err == core.err.ok) break;
         dbg_host_err = err;
-        _ = tx_rt._tx_thread_sleep(dfu_retry_ticks);
+        rtos_rt.sleepTicks(dfu_retry_ticks);
     }
     while (true) {
-        _ = tx_rt._tx_thread_sleep(dfu_idle_ticks);
+        rtos_rt.sleepTicks(dfu_idle_ticks);
     }
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     tls.crypto_api.setExternalRandom(fw_tls_external_get_random);
     _ = first_unused_memory;
     tx_kernel_up = true;
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&device_thread)), &device_thread_name, @ptrCast(&dfu_device_worker), 0, &device_stack, dfu_thread_stack, dfu_dev_priority, dfu_dev_priority, tx_no_time_slice_val, tx_auto_start_val, tx_thread_size);
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&host_thread)), &host_thread_name, @ptrCast(&dfu_host_worker), 0, &host_stack, dfu_host_stack, dfu_host_priority, dfu_host_priority, tx_no_time_slice_val, tx_auto_start_val, tx_thread_size);
+    device_thread.spawn(.{ .name = "dfu_device", .entry = &dfu_device_worker, .stack = &device_stack, .priority = dfu_dev_priority }) catch {};
+    host_thread.spawn(.{ .name = "dfu_host", .entry = &dfu_host_worker, .stack = &host_stack, .priority = dfu_host_priority }) catch {};
 }
 
 fn dfu_panic_halt() noreturn {
@@ -414,7 +407,7 @@ fn dfu_setup_or_halt() void {
 pub fn main() noreturn {
     dfu_setup_or_halt();
     hal.isr.enableGlobals();
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     dfu_panic_halt();
 }

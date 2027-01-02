@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! NetX Duo over ESP32-C6 provider for `fw_wifi`'s IP hook.
+//! `ra8_tcpip` over ESP32-C6 provider for `fw_wifi`'s IP hook.
 
 const std = @import("std");
 const fw_core = @import("fw_core");
@@ -14,7 +14,7 @@ fn checkCtx(ctx: *const nt.Ra8IpifWifi) u16 {
         return fw_core.err.null_ptr;
     }
     if (cfg.driver) |drv| {
-        if (drv != &nt.nx_ether_driver_c6) {
+        if (drv != &nt.eth_driver_c6) {
             return fw_core.err.invalid_arg;
         }
     }
@@ -40,10 +40,10 @@ pub fn ra8_ipif_wifi_bind(
 
     const cfg_ptr = ctx.cfg orelse return fw_core.err.null_ptr;
     var cfg = cfg_ptr.*;
-    cfg.driver = &nt.nx_ether_driver_c6;
+    cfg.driver = &nt.eth_driver_c6;
 
-    nt.nx_ether_driver_c6_bind(ctx.link);
-    nt.nx_ether_driver_c6_set_mac(&mac.octet);
+    nt.eth_driver_c6_bind(ctx.link);
+    nt.eth_driver_c6_set_mac(&mac.octet);
 
     const up = nt.ra8_ipif_up(ctx.ipif, &cfg);
     if (up != fw_core.err.ok) return up;

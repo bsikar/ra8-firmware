@@ -1,6 +1,6 @@
 .{
     .name = "usb_msc_device",
-    .description = "ThreadX + USBX MSC RAM-disk demo for RA8D2",
+    .description = "fw_rtos + ra8_usb_core MSC RAM-disk demo for RA8D2",
     .uses = .{ "fw_rtos", "ra8_usb_core" },
     .rtos_heap = "SDRAM",
 }

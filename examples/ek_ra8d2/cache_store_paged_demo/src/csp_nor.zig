@@ -1,88 +1,62 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RAM-backed LevelX NOR driver for cache_store_paged_demo.
+//! RAM-backed native NOR flash driver for `cache_store_paged_demo`.
+
+const std = @import("std");
+const wl = @import("ra8_wear_level");
+const wl_nor = @import("ra8_wear_level_nor");
 
 pub const csp_nor_blocks: u32 = 64;
-pub const csp_nor_words_per_blk: u32 = 512;
-pub const csp_nor_total_words: usize = @as(usize, csp_nor_blocks) * @as(usize, csp_nor_words_per_blk);
-pub const csp_nor_erased: u32 = 0xFFFF_FFFF;
-pub const lx_nor_sector_size: usize = 128;
-pub const lx_success: u32 = 0;
-pub const lx_error: u32 = 1;
+pub const csp_nor_block_bytes: u32 = 2048;
+pub const csp_nor_total_bytes: usize = @as(usize, csp_nor_blocks) * @as(usize, csp_nor_block_bytes);
 
-// Verified cortex-m85 ABI: @sizeOf(LX_NOR_FLASH) == 488, @alignOf == 4.
-pub const LxNorFlash = extern struct {
-    raw: [488]u8 align(4),
-};
+var nor_backing: [csp_nor_total_bytes]u8 = undefined;
 
-const off_total_blocks: usize = 4;
-const off_words_per_block: usize = 8;
-const off_base_address: usize = 20;
-const off_driver_read: usize = 148;
-const off_driver_write: usize = 152;
-const off_driver_block_erase: usize = 156;
-const off_driver_block_erased_verify: usize = 160;
-const off_sector_buffer: usize = 168;
-
-var nor_backing: [csp_nor_total_words]u32 = undefined;
-var nor_sector_buf: [lx_nor_sector_size]u32 = undefined;
-
-fn writeField(comptime T: type, nor: *LxNorFlash, off: usize, val: T) void {
-    const ptr: *align(4) T = @ptrCast(@alignCast(&nor.raw[off]));
-    ptr.* = val;
+fn norRead(_: ?*anyopaque, byte_offset: u64, dst: []u8) wl.Error!void {
+    const start = std.math.cast(usize, byte_offset) orelse return wl.Error.OutOfRange;
+    const end = std.math.add(usize, start, dst.len) catch return wl.Error.OutOfRange;
+    if (end > nor_backing.len) return wl.Error.OutOfRange;
+    @memcpy(dst, nor_backing[start..end]);
 }
 
-fn norRead(flash_address: ?[*]u32, destination: ?[*]u32, words: u32) u32 {
-    const src = flash_address orelse return lx_error;
-    const dst = destination orelse return lx_error;
-    for (0..words) |i| {
-        dst[i] = src[i];
+fn norProgram(_: ?*anyopaque, byte_offset: u64, src: []const u8) wl.Error!void {
+    const start = std.math.cast(usize, byte_offset) orelse return wl.Error.OutOfRange;
+    const end = std.math.add(usize, start, src.len) catch return wl.Error.OutOfRange;
+    if (end > nor_backing.len) return wl.Error.OutOfRange;
+    for (nor_backing[start..end], src) |*b, s| b.* &= s;
+}
+
+fn norBlockErase(_: ?*anyopaque, block: u32) wl.Error!void {
+    if (block >= csp_nor_blocks) return wl.Error.OutOfRange;
+    const base: usize = @as(usize, block) * @as(usize, csp_nor_block_bytes);
+    @memset(nor_backing[base .. base + csp_nor_block_bytes], 0xFF);
+}
+
+fn norBlockErasedVerify(_: ?*anyopaque, block: u32) wl.Error!bool {
+    if (block >= csp_nor_blocks) return wl.Error.OutOfRange;
+    const base: usize = @as(usize, block) * @as(usize, csp_nor_block_bytes);
+    for (nor_backing[base .. base + csp_nor_block_bytes]) |b| {
+        if (b != 0xFF) return false;
     }
-    return lx_success;
+    return true;
 }
 
-fn norWrite(flash_address: ?[*]u32, source: ?[*]u32, words: u32) u32 {
-    const dst = flash_address orelse return lx_error;
-    const src = source orelse return lx_error;
-    for (0..words) |i| {
-        dst[i] = src[i];
-    }
-    return lx_success;
+pub fn init() wl.Error!wl_nor.DriverGeometry {
+    return .{
+        .driver = .{
+            .ctx = null,
+            .readFn = norRead,
+            .programFn = norProgram,
+            .eraseBlockFn = norBlockErase,
+            .verifyErasedFn = norBlockErasedVerify,
+        },
+        .total_blocks = csp_nor_blocks,
+        .block_size = csp_nor_block_bytes,
+        .verify_erased = true,
+    };
 }
 
-fn norBlockErase(block: u32, erase_count: u32) u32 {
-    _ = erase_count;
-    if (block >= csp_nor_blocks) return lx_error;
-    const base: usize = @as(usize, block) * @as(usize, csp_nor_words_per_blk);
-    for (0..csp_nor_words_per_blk) |i| {
-        nor_backing[base + i] = csp_nor_erased;
-    }
-    return lx_success;
-}
-
-fn norBlockErasedVerify(block: u32) u32 {
-    if (block >= csp_nor_blocks) return lx_error;
-    const base: usize = @as(usize, block) * @as(usize, csp_nor_words_per_blk);
-    for (0..csp_nor_words_per_blk) |i| {
-        if (nor_backing[base + i] != csp_nor_erased) return lx_error;
-    }
-    return lx_success;
-}
-
-pub fn csp_nor_init(nor_flash: ?*LxNorFlash) u32 {
-    const nor = nor_flash orelse return lx_error;
-    writeField([*]u32, nor, off_base_address, &nor_backing);
-    writeField(u32, nor, off_total_blocks, csp_nor_blocks);
-    writeField(u32, nor, off_words_per_block, csp_nor_words_per_blk);
-    writeField(*const anyopaque, nor, off_driver_read, &norRead);
-    writeField(*const anyopaque, nor, off_driver_write, &norWrite);
-    writeField(*const anyopaque, nor, off_driver_block_erase, &norBlockErase);
-    writeField(*const anyopaque, nor, off_driver_block_erased_verify, &norBlockErasedVerify);
-    writeField([*]u32, nor, off_sector_buffer, &nor_sector_buf);
-    return lx_success;
-}
-
-pub fn csp_nor_wipe() void {
-    @memset(&nor_backing, csp_nor_erased);
+pub fn wipe() void {
+    @memset(&nor_backing, 0xFF);
 }

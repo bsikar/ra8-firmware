@@ -1,9 +1,9 @@
 //! Device-side synthesized FAT16 MRAM disk & USB-FS MSC worker for usb_selftest_soak.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const abi = @import("example_helpers").usb_selftest;
 
-var usbx_pool: [abi.usbx_pool_bytes]u8 align(8) = @splat(0);
+var usb_pool: [abi.usb_pool_bytes]u8 align(8) = @splat(0);
 var msc_vendor_id = "RA8D2   ".*;
 var msc_product_id = "SELFTEST MRAM RO".*;
 var msc_product_rev = "0001".*;
@@ -119,7 +119,7 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     @as(*volatile u32, &dbg_read_calls).* += 1;
     if ((lba + number_blocks) > abi.fat_total_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
-        return abi.ux_error;
+        return abi.usb_status_error;
     }
     for (0..number_blocks) |i| {
         const idx: u32 = @intCast(i);
@@ -127,17 +127,17 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.ra8_board_led1);
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn mscWrite(_: ?*anyopaque, _: u32, _: [*]u8, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = abi.senseStatus(0x07, 0x27, 0x00);
-    return abi.ux_error;
+    return abi.usb_status_error;
 }
 
 fn mscStatus(_: ?*anyopaque, _: u32, _: u32, media_status: *u32) u32 {
     media_status.* = 0;
-    return abi.ux_success;
+    return abi.usb_status_ok;
 }
 
 fn buildFrameworks() u32 {
@@ -171,9 +171,9 @@ fn usbOpen() u32 {
     msc_params.lun[0] = .{
         .last_lba = abi.fat_total_sectors - 1,
         .block_length = abi.block_size_val,
-        .media_type = abi.ux_media_fat_disk,
-        .removable_flag = abi.ux_media_is_removable,
-        .read_only_flag = abi.ux_true,
+        .media_type = abi.usb_media_fat_disk,
+        .removable_flag = abi.usb_media_is_removable,
+        .read_only_flag = abi.usb_true,
         .media_read = mscRead,
         .media_write = mscWrite,
         .media_status = mscStatus,
@@ -193,18 +193,18 @@ fn usbOpen() u32 {
         .port = abi.ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = abi.usb_pool_bytes,
+        .pool = &usb_pool,
         .frameworks = &fw,
-        .ops = abi.ux_device_port_stack_ops_with_dcd(),
+        .ops = abi.usb_device_port_stack_ops_with_dcd(),
         .class_driver = &abi.msc_driver,
         .class_param = &msc_params,
     };
     return abi.ra8_usb_device_open(&cfg);
 }
 
-pub fn selftestDeviceWorker(_: u32) void {
+pub fn selftestDeviceWorker(_: usize) void {
     if (usbOpen() != abi.ok) return;
     if (abi.ra8_usb_device_attach(abi.ra8_usb_speed_fs, true) != abi.ok) return;
-    while (true) _ = tx_rt._tx_thread_sleep(abi.idle_ticks);
+    while (true) rtos_rt.sleepTicks(abi.idle_ticks);
 }

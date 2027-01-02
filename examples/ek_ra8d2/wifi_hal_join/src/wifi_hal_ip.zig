@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! NetX Duo DHCP provider the fw_wifi facade calls for an address.
+//! `ra8_tcpip` DHCP provider the `fw_wifi` facade calls for an address.
 
 const core = @import("wifi_hal_core.zig");
 const nt = @import("net_types");
@@ -16,44 +16,13 @@ const wifi_hal_arp_bytes: usize = 1040;
 const wifi_hal_ip_prio: u32 = 3;
 const wifi_hal_dhcp_wait_ms: u32 = 25000;
 
-const Ra8IpifCfg = extern struct {
-    name: [*:0]const u8,
-    driver: ?*const anyopaque = null,
-    pool_mem: ?*anyopaque = null,
-    pool_bytes: u32 = 0,
-    pkt_payload: u32 = 0,
-    ip_stack: ?*anyopaque = null,
-    ip_stack_bytes: u32 = 0,
-    ip_prio: u32 = 0,
-    arp_cache: ?*anyopaque = null,
-    arp_bytes: u32 = 0,
-    ip_address: u32 = 0,
-    ip_netmask: u32 = 0,
-    enable_tcp: bool = false,
-    disable_udp: bool = false,
-    dhcp_wait_ms: u32 = 0,
-};
-
-const Ra8IpifWifi = extern struct {
-    ipif: ?*anyopaque = null,
-    cfg: ?*const Ra8IpifCfg = null,
-    link: ?*anyopaque = null,
-};
-
-fn ra8_ipif_down(ipif: *anyopaque) u16 {
-    return nt.ra8_ipif_down(@ptrCast(@alignCast(ipif)));
-}
-fn ra8_ipif_wifi_bind(ip_ctx: *Ra8IpifWifi, mac: *const core.Ra8WifiMac, out: *core.Ra8WifiLease) u16 {
-    return nt.ra8_ipif_wifi_bind(ip_ctx, @ptrCast(@alignCast(mac)), @ptrCast(@alignCast(out)));
-}
-
-var pool_mem_val: [wifi_hal_pool_bytes]u8 align(4) = @splat(0);
+var pool_mem_val: [wifi_hal_pool_bytes]u8 align(8) = @splat(0);
 var ip_stack_val: [wifi_hal_ip_stack]u8 align(8) = @splat(0);
 var arp_cache_val: [wifi_hal_arp_bytes]u8 align(4) = @splat(0);
-var ipif_val: [11980]u8 align(4) = @splat(0);
-var bind = Ra8IpifWifi{};
+var ipif_val: nt.Ra8Ipif = .{};
+var bind: nt.Ra8IpifWifi = .{};
 
-const ipif_cfg = Ra8IpifCfg{
+const ipif_cfg = nt.Ra8IpifCfg{
     .name = "wifi_hal",
     .driver = null,
     .pool_mem = &pool_mem_val,
@@ -77,8 +46,8 @@ pub fn wifi_hal_ip_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const core.Ra8WifiMac, o
         .cfg = &ipif_cfg,
         .link = ctx,
     };
-    _ = ra8_ipif_down(&ipif_val);
-    const leased = ra8_ipif_wifi_bind(&bind, mac, out);
+    _ = nt.ra8_ipif_down(&ipif_val);
+    const leased = nt.ra8_ipif_wifi_bind(&bind, @ptrCast(mac), @ptrCast(out));
     if (leased != ok) return leased;
     out.bound = (out.ip != 0);
     return ok;

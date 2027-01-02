@@ -76,7 +76,7 @@ fn c6HostedReadSideband(label: []const u8, gpio_port: ?*anyopaque, gpio_pin: i32
 
 pub fn c6_hosted_print_banner(cpuclk_hz: u32, pclka_hz: u32) void {
     con.c6_hosted_puts("\r\nc6_hosted_init: EK-RA8D2 <-> ESP32-C6 esp-hosted port bring-up\r\n");
-    con.c6_hosted_puts("c6_hosted_init: port=port/esp-hosted (RA8D2 + ThreadX) driver=esp-hosted-mcu\r\n");
+    con.c6_hosted_puts("c6_hosted_init: port=port/esp-hosted (RA8D2 + fw_rtos) driver=esp-hosted-mcu\r\n");
     con.c6_hosted_puts("c6_hosted_init: cpuclk0_hz=");
     con.c6_hosted_put_u32(cpuclk_hz);
     con.c6_hosted_puts(" pclka_hz=");

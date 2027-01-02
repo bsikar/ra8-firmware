@@ -3,20 +3,12 @@
 //!
 //! fw_rtos + ra8_usb_core HID boot-mouse demo for EK-RA8D2 (USB-FS).
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const board = @import("ra8_board");
 const usb_rt = @import("ra8_usb_core_runtime");
-const ux_dcd = @import("ux_dcd_ra8_usb");
+const usb_dcd = @import("ra8_usb_dcd");
 const hal = @import("ra8_hal");
 const usb_pal = @import("ra8_usb_pal");
-
-const TxThread = extern struct {
-    words: [44]u32 = @splat(0),
-};
-
-const TxSemaphore = extern struct {
-    words: [7]u32 = @splat(0),
-};
 
 const Ra8UsbDescDevice = extern struct {
     vid: u16 = 0,
@@ -117,22 +109,8 @@ const Ra8UsbDeviceOpenCfg = extern struct {
     hs_device_framework_len: u32 = 0,
 };
 
-const UxSlaveClassHidEvent = extern struct {
-    ux_device_class_hid_event_report_id: u32 = 0,
-    ux_device_class_hid_event_report_type: u32 = 0,
-    ux_device_class_hid_event_length: u32 = 0,
-    ux_device_class_hid_event_buffer: [32]u8 = @splat(0),
-};
-
-const UxSlaveClassHidParameter = extern struct {
-    ux_slave_class_hid_instance_activate: ?*const fn (?*anyopaque) void = null,
-    ux_slave_class_hid_instance_deactivate: ?*const fn (?*anyopaque) void = null,
-    ux_device_class_hid_parameter_report_address: [*]const u8,
-    ux_device_class_hid_parameter_report_id: u32 = 0,
-    ux_device_class_hid_parameter_report_length: u32 = 0,
-    ux_device_class_hid_parameter_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) u32 = null,
-    ux_device_class_hid_parameter_get_callback: ?*const fn (?*anyopaque, *UxSlaveClassHidEvent) u32 = null,
-};
+const HidEvent = usb_rt.types.HidEvent;
+const HidConfig = usb_rt.types.HidConfig;
 
 const ok: u16 = 0;
 const invalid_arg: u16 = 259;
@@ -150,13 +128,11 @@ const ra8_usb_desc_framework_bytes_max: usize = 128;
 const ra8_usb_desc_strings_bytes_max: usize = 204;
 const ra8_usb_desc_langid_bytes: usize = 2;
 
-const TX_NO_TIME_SLICE: u32 = 0;
-const TX_AUTO_START: u32 = 1;
-const UX_SUCCESS: u32 = 0;
-const UX_DEVICE_CLASS_HID_REPORT_TYPE_INPUT: u32 = 1;
+const usb_status_ok: u32 = 0;
+const usb_hid_report_type_input: u32 = 1;
 
 const demo_thread_stack: u32 = 4096;
-const demo_usbx_pool_bytes: u32 = 32768;
+const demo_usb_pool_bytes: u32 = 32768;
 const demo_jiggle_period_ticks: u32 = 100;
 
 const demo_hid_report_bytes: usize = 3;
@@ -171,25 +147,25 @@ const DemoPhase = enum(u8) {
     up = 3,
 };
 
-fn ux_device_port_stack_ops() ?*const anyopaque {
-    return @ptrCast(ux_dcd.ux_device_port_stack_ops());
+fn usbDevicePortStackOps() ?*const anyopaque {
+    return @ptrCast(usb_dcd.portStackOps());
 }
-const ux_dcd_ra8_usb_initialize = ux_dcd.ux_dcd_ra8_usb_initialize;
-fn _ux_device_class_hid_entry(command: ?*anyopaque) u32 {
-    return usb_rt.cdc_hid._ux_device_class_hid_entry(@ptrCast(@alignCast(command)));
+const usbDcdInit = usb_dcd.ra8UsbDcdInit;
+fn usbHidClassEntry(command: ?*anyopaque) u32 {
+    return usb_rt.cdc_hid.hidClassEntry(@ptrCast(@alignCast(command)));
 }
-fn _ux_device_class_hid_event_set(hid: ?*anyopaque, hid_event: *UxSlaveClassHidEvent) u32 {
-    return usb_rt.cdc_hid._ux_device_class_hid_event_set(@ptrCast(@alignCast(hid)), @ptrCast(@alignCast(hid_event)));
+fn usbHidEventSet(hid: ?*anyopaque, hid_event: *HidEvent) u32 {
+    return usb_rt.cdc_hid.hidEventSet(@ptrCast(@alignCast(hid)), hid_event);
 }
 
 const hid_driver_val = Ra8UsbDeviceClassDriver{
-    .name = "ux_slave_class_hid",
-    .entry = _ux_device_class_hid_entry,
+    .name = "ra8_usb_class_hid",
+    .entry = usbHidClassEntry,
 };
 
-var demo_thread = TxThread{};
+var demo_thread: rtos_rt.Thread = .{};
 var demo_stack: [demo_thread_stack]u8 align(8) = @splat(0);
-var usbx_pool: [demo_usbx_pool_bytes]u8 align(8) = @splat(0);
+var usb_pool: [demo_usb_pool_bytes]u8 align(8) = @splat(0);
 var hid_class: ?*anyopaque = null;
 
 pub export var g_usb_hid_match: u32 = 0;
@@ -243,15 +219,15 @@ fn demoHidDeactivate(hid_instance: ?*anyopaque) void {
     @as(*volatile ?*anyopaque, &hid_class).* = null;
 }
 
-fn demoHidGetCallback(hid: ?*anyopaque, hid_event: *UxSlaveClassHidEvent) u32 {
+fn demoHidGetCallback(hid: ?*anyopaque, hid_event: *HidEvent) u32 {
     _ = hid;
-    hid_event.ux_device_class_hid_event_length = demo_hid_report_bytes;
-    hid_event.ux_device_class_hid_event_report_id = 0;
-    hid_event.ux_device_class_hid_event_report_type = UX_DEVICE_CLASS_HID_REPORT_TYPE_INPUT;
-    hid_event.ux_device_class_hid_event_buffer[demo_hid_idx_buttons] = 0;
-    hid_event.ux_device_class_hid_event_buffer[demo_hid_idx_dx] = 0;
-    hid_event.ux_device_class_hid_event_buffer[demo_hid_idx_dy] = 0;
-    return UX_SUCCESS;
+    hid_event.length = demo_hid_report_bytes;
+    hid_event.report_id = 0;
+    hid_event.report_type = usb_hid_report_type_input;
+    hid_event.buffer[demo_hid_idx_buttons] = 0;
+    hid_event.buffer[demo_hid_idx_dx] = 0;
+    hid_event.buffer[demo_hid_idx_dy] = 0;
+    return usb_status_ok;
 }
 
 fn demoBuildJiggle(phase: DemoPhase, report: *[32]u8) void {
@@ -309,24 +285,24 @@ fn demoUsbOpen() u16 {
         .langid_cap = language_id_framework.len,
         .langid_len = language_id_framework_len,
     };
-    var hid_params = UxSlaveClassHidParameter{
-        .ux_slave_class_hid_instance_activate = demoHidActivate,
-        .ux_slave_class_hid_instance_deactivate = demoHidDeactivate,
-        .ux_device_class_hid_parameter_report_address = &report_descriptor,
-        .ux_device_class_hid_parameter_report_id = 0,
-        .ux_device_class_hid_parameter_report_length = report_descriptor.len,
-        .ux_device_class_hid_parameter_callback = null,
-        .ux_device_class_hid_parameter_get_callback = demoHidGetCallback,
+    var hid_params = HidConfig{
+        .activate = demoHidActivate,
+        .deactivate = demoHidDeactivate,
+        .report_address = &report_descriptor,
+        .report_id = 0,
+        .report_length = report_descriptor.len,
+        .callback = null,
+        .get_callback = demoHidGetCallback,
     };
     const cfg = Ra8UsbDeviceOpenCfg{
         .port = ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = demo_usbx_pool_bytes,
-        .pool = &usbx_pool,
+        .pool_bytes = demo_usb_pool_bytes,
+        .pool = &usb_pool,
         .device_cfg = null,
         .frameworks = &fw,
-        .ops = ux_device_port_stack_ops(),
+        .ops = usbDevicePortStackOps(),
         .class_driver = &hid_driver_val,
         .class_param = &hid_params,
     };
@@ -338,13 +314,13 @@ fn demoJiggleSend(phase: *DemoPhase) void {
         @as(*volatile u32, &g_usb_hid_mismatch).* +%= 1;
         return;
     };
-    var hid_event = UxSlaveClassHidEvent{
-        .ux_device_class_hid_event_report_id = 0,
-        .ux_device_class_hid_event_report_type = UX_DEVICE_CLASS_HID_REPORT_TYPE_INPUT,
-        .ux_device_class_hid_event_length = demo_hid_report_bytes,
+    var hid_event = HidEvent{
+        .report_id = 0,
+        .report_type = usb_hid_report_type_input,
+        .length = demo_hid_report_bytes,
     };
-    demoBuildJiggle(phase.*, &hid_event.ux_device_class_hid_event_buffer);
-    const status: u16 = if (_ux_device_class_hid_event_set(hid, &hid_event) == UX_SUCCESS) ok else invalid_state;
+    demoBuildJiggle(phase.*, hid_event.buffer[0..32]);
+    const status: u16 = if (usbHidEventSet(hid, &hid_event) == usb_status_ok) ok else invalid_state;
     if (status == ok) {
         _ = board.leds.toggle(ra8_board_led1);
         phase.* = @fromBackingInt(@intCast((@backingInt(phase.*) + 1) % 4));
@@ -354,26 +330,25 @@ fn demoJiggleSend(phase: *DemoPhase) void {
     }
 }
 
-fn demoWorker(arg: u32) void {
+fn demoWorker(arg: usize) void {
     _ = arg;
     if (demoUsbOpen() != ok) return;
-    if (ux_dcd_ra8_usb_initialize(ra8_usb_speed_fs) != ok) return;
+    if (usbDcdInit(ra8_usb_speed_fs) != ok) return;
     if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_fs, true) != ok) return;
     var phase: DemoPhase = .right;
     while (true) {
         if (@as(*const volatile ?*anyopaque, &hid_class).* == null) {
-            _ = tx_rt._tx_thread_sleep(demo_jiggle_period_ticks);
+            rtos_rt.sleepTicks(demo_jiggle_period_ticks);
             continue;
         }
         demoJiggleSend(&phase);
-        _ = tx_rt._tx_thread_sleep(demo_jiggle_period_ticks);
+        rtos_rt.sleepTicks(demo_jiggle_period_ticks);
     }
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
-    var thread_name = "usb_hid_device".*;
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
-    _ = tx_rt._txe_thread_create(@ptrCast(@alignCast(&demo_thread)), &thread_name, @ptrCast(&demoWorker), 0, &demo_stack, demo_thread_stack, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
+    demo_thread.spawn(.{ .name = "usb_hid_device", .entry = &demoWorker, .stack = &demo_stack, .priority = 8 }) catch {};
 }
 
 fn demoPanicHalt() noreturn {
@@ -389,6 +364,6 @@ pub fn main() void {
     if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) demoPanicHalt();
     if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != ok) demoPanicHalt();
     hal.isr.enableGlobals();
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
 }

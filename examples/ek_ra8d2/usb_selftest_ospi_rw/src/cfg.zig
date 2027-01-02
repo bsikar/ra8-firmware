@@ -2,7 +2,7 @@
 
 pub const ospirw_thread_stack: u32 = 4096;
 pub const ospirw_host_stack: u32 = 8192;
-pub const ospirw_usbx_pool_bytes: u32 = 32768;
+pub const ospirw_usb_pool_bytes: u32 = 32768;
 pub const ospirw_idle_ticks: u32 = 50;
 pub const ospirw_boot_wait_ticks: u32 = 500;
 pub const ospirw_retry_ticks: u32 = 3000;

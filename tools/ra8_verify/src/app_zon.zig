@@ -3,7 +3,7 @@
 //!
 //! Native Zig `std.zon` parser for `<app>/app.zon` manifests.
 //! Extracts verification-relevant metadata (`name`, `board`, `stack_bytes`,
-//! `trust_zone`, `ns`, `cpu1`, `txm_manager`, and library dependencies) with
+//! `trust_zone`, `ns`, `cpu1`, `rtos_mod_manager`, and library dependencies) with
 //! zero regexes or custom ZON parsers.
 
 const std = @import("std");
@@ -21,7 +21,7 @@ pub const RawAppZon = struct {
     ns_inline_image: bool = false,
     cpu1_image: bool = false,
     cpu1: ?BlockMarker = null,
-    txm_manager: bool = false,
+    rtos_mod_manager: bool = false,
     libs: []const []const u8 = &.{},
     uses: []const []const u8 = &.{},
     zig_libraries: []const []const u8 = &.{},
@@ -38,7 +38,7 @@ pub const AppMeta = struct {
     has_ns: bool = false,
     has_ns_elf: bool = false,
     has_cpu1: bool = false,
-    txm_manager: bool = false,
+    rtos_mod_manager: bool = false,
     libs: []const []const u8 = &.{},
     extra_sources: []const []const u8 = &.{},
 };
@@ -69,11 +69,11 @@ pub fn parseAppZonSource(
     for (raw.extra_sources) |s| try appendUnique(arena, &src_list, s);
     fs_util.sortStrings(src_list.items);
 
-    var txm = raw.txm_manager;
-    if (!txm) {
+    var mod_mgr = raw.rtos_mod_manager;
+    if (!mod_mgr) {
         for (lib_list.items) |l| {
-            if (std.mem.eql(u8, l, "txm") or std.mem.eql(u8, l, "threadx_modules") or std.mem.indexOf(u8, l, "txm") != null) {
-                txm = true;
+            if (std.mem.eql(u8, l, "fw_app") or std.mem.indexOf(u8, l, "mod_manager") != null) {
+                mod_mgr = true;
                 break;
             }
         }
@@ -88,7 +88,7 @@ pub fn parseAppZonSource(
         .has_ns = (raw.ns != null) or raw.ns_inline_image,
         .has_ns_elf = raw.ns != null,
         .has_cpu1 = raw.cpu1_image or (raw.cpu1 != null),
-        .txm_manager = txm,
+        .rtos_mod_manager = mod_mgr,
         .libs = try lib_list.toOwnedSlice(arena),
         .extra_sources = try src_list.toOwnedSlice(arena),
     };

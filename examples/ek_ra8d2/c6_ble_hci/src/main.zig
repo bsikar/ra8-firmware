@@ -3,17 +3,13 @@
 //!
 //! BLE HCI over ESP32-C6 SPI exercise on EK-RA8D2 (fw_rtos worker).
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const core_fw = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const c6proto = @import("ra8_c6proto");
 const console = @import("c6_ble_console.zig");
 const core = @import("c6_ble_core.zig");
-
-const TxThread = extern struct {
-    words: [44]u32 = @splat(0),
-};
 
 const Ra8EspHostedPortCfg = extern struct {
     pclk_hz: u32 = 0,
@@ -36,9 +32,6 @@ const c6_ble_worker_stack: u32 = 8192;
 const c6_ble_worker_prio: u32 = 8;
 const c6_ble_arena_bytes: usize = 4096;
 
-const TX_NO_TIME_SLICE: u32 = 0;
-const TX_AUTO_START: u32 = 1;
-
 fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) u16 {
     return c6proto.esp_port.port.ra8_esp_hosted_port_init(@ptrCast(@alignCast(cfg)));
 }
@@ -50,8 +43,7 @@ const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
 var cpuclk_hz: u32 = 0;
 var pclka_hz_val: u32 = 0;
 var init_err: u16 = not_initialized;
-var worker = TxThread{};
-var worker_name = "c6_ble_hci".*;
+var worker: rtos_rt.Thread = .{};
 var worker_stack: [c6_ble_worker_stack]u8 align(8) = @splat(0);
 var arena_val: [c6_ble_arena_bytes]u8 align(8) = @splat(0);
 var link_val: [3392]u8 align(64) = @splat(0);
@@ -82,7 +74,7 @@ fn heartbeat(passed: bool) void {
         console.c6_ble_put_u32(beat);
         console.c6_ble_puts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
         beat +%= 1;
-        _ = tx_rt._tx_thread_sleep(c6_ble_heartbeat_ms);
+        rtos_rt.sleepMs(c6_ble_heartbeat_ms);
     }
 }
 
@@ -155,7 +147,7 @@ fn workerEntry(thread_input: u32) void {
     heartbeat(ok);
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     const cfg = Ra8EspHostedPortCfg{
         .pclk_hz = pclka_hz_val,
@@ -164,16 +156,16 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     init_err = ra8_esp_hosted_port_init(&cfg);
-    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&worker)), &worker_name, @ptrCast(&workerEntry), 0, &worker_stack, worker_stack.len, c6_ble_worker_prio, c6_ble_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != 0) {
+    worker.spawn(.{ .name = "c6_ble_hci", .entry = &workerEntry, .stack = &worker_stack, .priority = c6_ble_worker_prio }) catch {
         console.c6_ble_puts("c6_ble: worker thread creation failed\r\n");
-    }
+    };
 }
 
 pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
     console.c6_ble_print_banner(cpuclk_hz, pclka_hz_val);
-    console.c6_ble_puts("c6_ble: entering ThreadX; port init runs from tx_application_define\r\n");
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    console.c6_ble_puts("c6_ble: entering fw_rtos; port init runs from appDefine\r\n");
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
 }

@@ -92,7 +92,7 @@ const AppNode = struct {
     trust_zone: bool,
     has_ns: bool,
     has_cpu1: bool,
-    txm_manager: bool,
+    rtos_mod_manager: bool,
     has_fault_scenarios: bool,
 };
 
@@ -190,8 +190,7 @@ fn owningModule(arena: std.mem.Allocator, p: []const u8, modules: *const std.Str
 fn mapTier2ForModule(mod: []const u8, suites: *std.StringHashMap(void)) !void {
     const base = std.fs.path.basename(mod);
     if (std.mem.indexOf(u8, base, "rtos") != null or
-        std.mem.indexOf(u8, base, "threadx") != null or
-        std.mem.indexOf(u8, base, "txm") != null or
+        std.mem.indexOf(u8, base, "fw_app") != null or
         std.mem.indexOf(u8, base, "ipc") != null)
     {
         try suites.put("test-eil-rtos", {});
@@ -381,7 +380,7 @@ pub fn computeAffected(
             .trust_zone = meta.trust_zone,
             .has_ns = meta.has_ns,
             .has_cpu1 = meta.has_cpu1,
-            .txm_manager = meta.txm_manager,
+            .rtos_mod_manager = meta.rtos_mod_manager,
             .has_fault_scenarios = has_faults,
         });
     }
@@ -536,7 +535,7 @@ pub fn computeAffected(
         }
         if (!hit) continue;
 
-        if (node.txm_manager or node.has_cpu1) try tier2.put("test-eil-rtos", {});
+        if (node.rtos_mod_manager or node.has_cpu1) try tier2.put("test-eil-rtos", {});
         if (node.trust_zone or node.has_ns) try tier2.put("test-eil-security", {});
         if (node.has_fault_scenarios) try tier2.put("test-eil-faults", {});
 

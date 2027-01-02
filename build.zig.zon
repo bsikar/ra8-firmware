@@ -11,8 +11,8 @@
             .hash = "fw_rpc-0.1.3-FrPYnVpIAgCJk-pkp4FC97TUEAvlV4N5CxVTD0kdfEMG",
         },
         .ra8_target_model = .{
-            .url = "https://github.com/bsikar/ra8-target-model/archive/refs/tags/v0.1.3.tar.gz",
-            .hash = "ra8_target_model-0.1.3-Pd-ljcXUAgAR3RrX6pY3W0bAi7CnZ1S1TOyylp9w0XIE",
+            .url = "https://github.com/bsikar/ra8-target-model/archive/refs/tags/v0.1.5.tar.gz",
+            .hash = "ra8_target_model-0.1.5-Pd-ljfe0BABeaLBjLNEpt-0R1WenI5gvSj1afZmVEBTM",
         },
     },
     .paths = .{

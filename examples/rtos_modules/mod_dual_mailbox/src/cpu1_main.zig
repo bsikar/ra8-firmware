@@ -7,7 +7,7 @@ const std = @import("std");
 const cpu1_boot = @import("cpu1_boot");
 const rtos = @import("fw_rtos");
 const rpc = @import("fw_rpc");
-const rpc_tx = @import("fw_rpc_rtos");
+const rpc_rtos = @import("fw_rpc_rtos");
 const shared = @import("shared.zig");
 const service = @import("service.zig");
 const pump = @import("pump.zig");
@@ -31,7 +31,7 @@ var mod_id: ?rtos.ModuleId = null;
 var stack: [stack_bytes]u8 align(8) = undefined;
 var module_ram: [module_ram_bytes]u8 align(32) = undefined;
 
-extern const g_ra8_ls_cpu1_txm_module_start: u8;
+extern const g_ra8_ls_cpu1_mod_start: u8;
 
 fn poolSend(ctx: *anyopaque, qid: u32, src: [*]const u8, len: u32) i32 {
     const p: *Pool = @ptrCast(@alignCast(ctx));
@@ -62,10 +62,10 @@ fn moduleSlice(base: *const anyopaque) []const u8 {
 }
 
 fn loadAndStart(block: *volatile shared.Block) bool {
-    const blob = moduleSlice(&g_ra8_ls_cpu1_txm_module_start);
+    const blob = moduleSlice(&g_ra8_ls_cpu1_mod_start);
     mod_id = mgr.loadModuleInPlace(
         blob,
-        @intFromPtr(&g_ra8_ls_cpu1_txm_module_start),
+        @intFromPtr(&g_ra8_ls_cpu1_mod_start),
         &module_ram,
         @intFromPtr(&module_ram),
         rtos.grant.Capabilities.all_standard,
@@ -130,7 +130,7 @@ fn pumpOnce(block: *volatile shared.Block) void {
     while (pump.send(&ipc_pool, @ptrFromInt(tx_raw), &block.reply)) {}
 }
 
-const KernelQueue = rpc_tx.TxQueue(rpc_tx.kernel.api);
+const KernelQueue = rpc_rtos.RtosQueue(rpc_rtos.kernel.api);
 var gone_handle: ?*anyopaque = null;
 var gone: KernelQueue = undefined;
 var gone_tx_message: [service.message_bytes]u8 = undefined;
@@ -214,7 +214,7 @@ fn manager(_: usize) void {
 fn cpu1Main() void {
     Port.exportHandlers();
     Port.exportModuleFaultHandlers();
-    rpc_tx.kernel.bind(.{
+    rpc_rtos.kernel.bind(.{
         .ctx = &ipc_pool,
         .send = &poolSend,
         .receive = &poolRecv,

@@ -48,7 +48,7 @@ test "globMatch matches wildcards and exact section names" {
 
 test "packBinaryAsElf32Object creates valid ARM ET_REL and strip removes sections" {
     const payload = "RA8_TEST_BLOB";
-    const obj = try elf_tool.packBinaryAsElf32Object(std.testing.allocator, ".txm_module", payload);
+    const obj = try elf_tool.packBinaryAsElf32Object(std.testing.allocator, ".fw_module", payload);
     defer std.testing.allocator.free(obj);
 
     try std.testing.expectEqualStrings(elf.MAGIC, obj[0..4]);
@@ -58,7 +58,7 @@ test "packBinaryAsElf32Object creates valid ARM ET_REL and strip removes section
     try std.testing.expectEqual(elf.EM.ARM, ehdr.e_machine);
     try std.testing.expectEqual(@as(u16, 3), ehdr.e_shnum);
 
-    const stripped = try elf_tool.stripElf32ObjectSections(std.testing.allocator, obj, &.{".txm_module"});
+    const stripped = try elf_tool.stripElf32ObjectSections(std.testing.allocator, obj, &.{".fw_module"});
     defer std.testing.allocator.free(stripped);
     const sec1 = std.mem.bytesToValue(
         elf.Elf32_Shdr,

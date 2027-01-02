@@ -22,7 +22,7 @@ mod_helium_m85: Q0-Q7 and VPR kept across 10 switches PASS
   with its own lanes intact and the module's run count rising each time.
   A failure prints `FAIL load`, `FAIL kernel Q4-Q7` or `FAIL module
   stopped`.
-- `linker_append.ld`: `.txm_module` in MRAM, where the packed module sits.
+- `linker_append.ld`: `.fw_module` in MRAM, where the packed module sits.
 
 Build with `zig build arm`, which emits `mod_helium_m85.elf`. Not yet validated on hardware,
 hence `hw_pending`.

@@ -19,4 +19,4 @@ Two deliberate deviations from `wdt_window_demo`:
   read as a flaky test.
 
 Registration and start happen inside worker A's first action rather than in
-`tx_application_define`, so those APIs run with a valid thread context.
+`appDefine`, so those APIs run with a valid thread context.

@@ -206,30 +206,7 @@ fn probeVersion(ctx: *Context, comp: reg.Component) !?[]const u8 {
     const pf = comp.probe_file orelse return null;
     const rel = try std.fmt.allocPrint(ctx.alloc, "{s}/{s}", .{ comp.path, pf });
     const full = try fs_util.joinRel(ctx.alloc, ctx.root, rel);
-    const text = fs_util.readFileAlloc(ctx.alloc, ctx.io, full, 4 * 1024 * 1024) catch return null;
-
-    if (comp.probe_re) |pat| {
-        if (std.mem.indexOf(u8, pat, "MZ_VERSION") != null) {
-            if (std.mem.indexOf(u8, text, "MZ_VERSION")) |idx| {
-                const rest = text[idx + "MZ_VERSION".len ..];
-                if (std.mem.indexOfScalar(u8, rest, '"')) |q1| {
-                    if (std.mem.indexOfScalarPos(u8, rest, q1 + 1, '"')) |q2| {
-                        return rest[q1 + 1 .. q2];
-                    }
-                }
-            }
-            return null;
-        }
-        if (std.mem.indexOf(u8, pat, "stb_image - v") != null) {
-            if (std.mem.indexOf(u8, text, "stb_image - v")) |idx| {
-                const start = idx + "stb_image - v".len;
-                var end = start;
-                while (end < text.len and ((text[end] >= '0' and text[end] <= '9') or text[end] == '.')) : (end += 1) {}
-                if (end > start) return text[start..end];
-            }
-            return null;
-        }
-    }
+    _ = fs_util.readFileAlloc(ctx.alloc, ctx.io, full, 4 * 1024 * 1024) catch return null;
     return null;
 }
 

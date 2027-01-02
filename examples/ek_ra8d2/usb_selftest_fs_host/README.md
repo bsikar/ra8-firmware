@@ -14,7 +14,7 @@ returning the chip's flash byte for byte.
 
 ## The fix this app forced
 
-The HS DCD used to seed `ux_system_slave_speed`, and the current device
+The HS DCD used to seed `DeviceSystem.speed`, and the current device
 framework, to high speed at init -- before the link speed is knowable. Against
 an FS host the device then handed over a 512-byte-bulk-MPS descriptor on a
 full-speed link, the bulk pipes never carried a CBW, and the storage class

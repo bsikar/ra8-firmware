@@ -3,7 +3,7 @@
 //!
 //! Bring the esp-hosted RA8 port up against the ESP32-C6 over SPI.
 
-const tx_rt = @import("ra8_c6proto").tx_types;
+const rtos_rt = @import("rtos_runtime");
 const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
@@ -14,10 +14,6 @@ const rep = @import("c6_hosted_report.zig");
 const frm = @import("c6_hosted_frame.zig");
 
 pub const panic = std.debug.no_panic;
-
-const TxThread = extern struct {
-    words: [44]u32 = @splat(0),
-};
 
 const Ra8EspHostedPortCfg = extern struct {
     pclk_hz: u32 = 0,
@@ -38,10 +34,6 @@ const c6_hosted_heartbeat_ms: u32 = 2000;
 const c6_hosted_worker_stack: usize = 4096;
 const c6_hosted_worker_prio: u32 = 8;
 
-const TX_SUCCESS: u32 = 0;
-const TX_NO_TIME_SLICE: u32 = 0;
-const TX_AUTO_START: u32 = 1;
-
 fn ra8_esp_hosted_port_set_event_cb(cb: *const anyopaque, ctx: ?*anyopaque) u16 {
     return c6proto.esp_port.osi.ra8_esp_hosted_port_set_event_cb(@ptrCast(@alignCast(cb)), ctx);
 }
@@ -54,8 +46,7 @@ const ra8_esp_hosted_mem_dump = c6proto.esp_port.log.ra8_esp_hosted_mem_dump;
 var c6_hosted_cpuclk_hz: u32 = 0;
 var c6_hosted_pclka_hz: u32 = 0;
 var c6_hosted_init_err: u16 = not_initialized;
-var c6_hosted_worker = TxThread{};
-var c6_hosted_worker_name = "c6_hosted_init".*;
+var c6_hosted_worker: rtos_rt.Thread = .{};
 var c6_hosted_worker_stack_val: [c6_hosted_worker_stack]u8 align(8) = @splat(0);
 
 fn c6HostedPanicHalt() noreturn {
@@ -84,7 +75,7 @@ fn c6HostedHeartbeat() noreturn {
             con.c6_hosted_puts("c6_hosted_init: port down -- side-band cannot be read\r\n");
         }
         beat +%= 1;
-        _ = tx_rt._tx_thread_sleep(c6_hosted_heartbeat_ms);
+        rtos_rt.sleepMs(c6_hosted_heartbeat_ms);
     }
 }
 
@@ -104,7 +95,7 @@ fn c6HostedWorkerEntry(thread_input: u32) void {
     c6HostedHeartbeat();
 }
 
-fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
+fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     if (ra8_esp_hosted_port_set_event_cb(&rep.c6_hosted_on_event, null) != ok) {
         con.c6_hosted_puts("c6_hosted_init: event handler registration refused\r\n");
@@ -116,9 +107,9 @@ fn txApplicationDefine(first_unused_memory: ?*anyopaque) void {
         .sci_channel = ra8_board_pmod1_sci_channel,
     };
     c6_hosted_init_err = ra8_esp_hosted_port_init(&cfg);
-    if (tx_rt._txe_thread_create(@ptrCast(@alignCast(&c6_hosted_worker)), &c6_hosted_worker_name, @ptrCast(&c6HostedWorkerEntry), 0, &c6_hosted_worker_stack_val, c6_hosted_worker_stack_val.len, c6_hosted_worker_prio, c6_hosted_worker_prio, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread)) != TX_SUCCESS) {
+    c6_hosted_worker.spawn(.{ .name = "c6_hosted_init", .entry = &c6HostedWorkerEntry, .stack = &c6_hosted_worker_stack_val, .priority = c6_hosted_worker_prio }) catch {
         con.c6_hosted_puts("c6_hosted_init: worker thread creation failed\r\n");
-    }
+    };
 }
 
 pub fn main() void {
@@ -126,8 +117,8 @@ pub fn main() void {
     hal.isr.enableGlobals();
     rep.c6_hosted_print_banner(c6_hosted_cpuclk_hz, c6_hosted_pclka_hz);
     rep.c6_hosted_print_pin_map();
-    con.c6_hosted_puts("c6_hosted_init: entering ThreadX; port init runs from tx_application_define\r\n");
-    tx_rt.setAppDefine(&txApplicationDefine);
-    tx_rt._tx_initialize_kernel_enter();
+    con.c6_hosted_puts("c6_hosted_init: entering fw_rtos; port init runs from appDefine\r\n");
+    rtos_rt.setAppDefine(&appDefine);
+    rtos_rt.enterKernel();
     c6HostedPanicHalt();
 }

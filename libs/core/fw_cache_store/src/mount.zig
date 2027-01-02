@@ -12,8 +12,8 @@
 //! those helpers `extern`, so its tests can substitute a RAM medium at link
 //! time exactly as the shipped build substitutes this file.
 //!
-//! LevelX is reached through its public `lx_nor_flash_*` API, but those names
-//! wrap the LevelX NOR flash operations via the injected `fw_wl_nor` module.
+//! Wear-levelled NOR flash storage is reached through the native `ra8_wear_level_nor`
+//! partition bridge via the injected `fw_wl_nor` module.
 
 const builtin = @import("builtin");
 const std = @import("std");
@@ -58,13 +58,8 @@ pub const max_overprov: u8 = 90;
 /// Whole-percent denominator.
 pub const pct_full: u32 = 100;
 
-/// `LX_SUCCESS`.
-pub const lx_success: u32 = 0;
-/// `LX_SECTOR_NOT_FOUND`.
-pub const lx_sector_not_found: u32 = 3;
-
-/// Injected physical-flash bind (`fw_cache_store_nor_init_fn`).
-pub const NorInitFn = *const fn (?*anyopaque) u32;
+/// Injected NOR driver bring-up callback (`*const fn () wl.Error!wl_nor.DriverGeometry`).
+pub const NorInitFn = *const anyopaque;
 
 /// On-flash superblock at logical sector 0.
 pub const Super = extern struct {
@@ -132,35 +127,31 @@ comptime {
 }
 
 pub const NorOps = struct {
-    initialize: *const fn () u32 = defaultNorInitialize,
-    format: *const fn (?*anyopaque, ?[*:0]u8, ?NorInitFn, ?*anyopaque) u32 = defaultNorFormat,
-    open: *const fn (?*anyopaque, ?[*:0]u8, ?NorInitFn) u32 = defaultNorOpen,
-    close: *const fn (?*anyopaque) u32 = defaultNorClose,
-    sector_read: *const fn (?*anyopaque, u32, ?*anyopaque) u32 = defaultNorSectorRead,
-    sector_write: *const fn (?*anyopaque, u32, ?*anyopaque) u32 = defaultNorSectorWrite,
-    sector_release: *const fn (?*anyopaque, u32) u32 = defaultNorSectorRelease,
+    format: *const fn (?*anyopaque, ?NorInitFn) RawErr = defaultNorFormat,
+    open: *const fn (?*anyopaque, ?NorInitFn) RawErr = defaultNorOpen,
+    close: *const fn (?*anyopaque) RawErr = defaultNorClose,
+    sector_read: *const fn (?*anyopaque, u32, ?[*]u8) RawErr = defaultNorSectorRead,
+    sector_write: *const fn (?*anyopaque, u32, ?[*]const u8) RawErr = defaultNorSectorWrite,
+    sector_release: *const fn (?*anyopaque, u32) RawErr = defaultNorSectorRelease,
 };
 
-fn defaultNorInitialize() u32 {
-    return wl_nor.fw_wl_nor_initialize();
+fn defaultNorFormat(flash: ?*anyopaque, driver_init: ?NorInitFn) RawErr {
+    return wl_nor.formatPartition(flash, driver_init);
 }
-fn defaultNorFormat(flash: ?*anyopaque, name: ?[*:0]u8, driver_init: ?NorInitFn, info: ?*anyopaque) u32 {
-    return wl_nor.fw_wl_nor_format(@ptrCast(@alignCast(flash)), name, @ptrCast(driver_init), info);
+fn defaultNorOpen(flash: ?*anyopaque, driver_init: ?NorInitFn) RawErr {
+    return wl_nor.openPartition(flash, driver_init);
 }
-fn defaultNorOpen(flash: ?*anyopaque, name: ?[*:0]u8, driver_init: ?NorInitFn) u32 {
-    return wl_nor.fw_wl_nor_open(@ptrCast(@alignCast(flash)), name, @ptrCast(driver_init));
+fn defaultNorClose(flash: ?*anyopaque) RawErr {
+    return wl_nor.closePartition(flash);
 }
-fn defaultNorClose(flash: ?*anyopaque) u32 {
-    return wl_nor.fw_wl_nor_close(@ptrCast(@alignCast(flash)));
+fn defaultNorSectorRead(flash: ?*anyopaque, sector: u32, buffer: ?[*]u8) RawErr {
+    return wl_nor.readPartitionSector(flash, sector, buffer);
 }
-fn defaultNorSectorRead(flash: ?*anyopaque, sector: u32, buffer: ?*anyopaque) u32 {
-    return wl_nor.fw_wl_nor_sector_read(@ptrCast(@alignCast(flash)), sector, buffer);
+fn defaultNorSectorWrite(flash: ?*anyopaque, sector: u32, buffer: ?[*]const u8) RawErr {
+    return wl_nor.writePartitionSector(flash, sector, buffer);
 }
-fn defaultNorSectorWrite(flash: ?*anyopaque, sector: u32, buffer: ?*anyopaque) u32 {
-    return wl_nor.fw_wl_nor_sector_write(@ptrCast(@alignCast(flash)), sector, buffer);
-}
-fn defaultNorSectorRelease(flash: ?*anyopaque, sector: u32) u32 {
-    return wl_nor.fw_wl_nor_sector_release(@ptrCast(@alignCast(flash)), sector);
+fn defaultNorSectorRelease(flash: ?*anyopaque, sector: u32) RawErr {
+    return wl_nor.releasePartitionSector(flash, sector);
 }
 
 var nor_ops: NorOps = .{};
@@ -169,7 +160,7 @@ pub fn setNorOps(ops: NorOps) void {
     nor_ops = ops;
 }
 
-pub fn norClose(flash: ?*anyopaque) u32 {
+pub fn norClose(flash: ?*anyopaque) RawErr {
     return nor_ops.close(flash);
 }
 
@@ -182,10 +173,6 @@ fn ra8_log_emit_error_val(tag_: [*:0]const u8, msg_: [*:0]const u8, val_: u32) v
 }
 
 const tag: [*:0]const u8 = "fw_cache_store";
-
-/// One-shot latch so LevelX's global open-list is initialised once
-/// (`s_cs_lx_system_inited`).
-var lx_system_inited: bool = false;
 
 /// `RA8_CHECK_NULL_PTR`: log and hand back the code.
 fn reject(message: [*:0]const u8, code: RawErr) RawErr {
@@ -218,9 +205,9 @@ pub fn sectorRead(
 ) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const out = out512 orelse return reject("out512", abi.err_null_ptr);
-    const rc = nor_ops.sector_read(store.flash, sector, @ptrCast(out));
-    if (rc == lx_success) return abi.ok;
-    if (rc == lx_sector_not_found) return abi.err_not_found;
+    const rc = nor_ops.sector_read(store.flash, sector, out);
+    if (rc == abi.ok) return abi.ok;
+    if (rc == abi.err_not_found) return abi.err_not_found;
     return abi.err_hw_init_failed;
 }
 
@@ -232,20 +219,17 @@ pub fn sectorWrite(
 ) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const in = in512 orelse return reject("in512", abi.err_null_ptr);
-    // LevelX writes take a mutable buffer pointer but do not modify it.
-    const rc = nor_ops.sector_write(store.flash, sector, @ptrCast(@constCast(in)));
-    if (rc != lx_success) return abi.err_hw_init_failed;
+    const rc = nor_ops.sector_write(store.flash, sector, in);
+    if (rc != abi.ok) return abi.err_hw_init_failed;
     return abi.ok;
 }
 
-/// Release one logical sector back to LevelX.
-/// The `flash` guard here has no counterpart in read/write; that asymmetry is
-/// the C's and the MC/DC vectors depend on it.
+/// Release one logical sector back to the wear-levelled NOR partition.
 pub fn sectorRelease(store_arg: ?*Store, sector: u32) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const flash = store.flash orelse return reject("flash", abi.err_null_ptr);
     const rc = nor_ops.sector_release(flash, sector);
-    if (rc != lx_success) return abi.err_hw_init_failed;
+    if (rc != abi.ok) return abi.err_hw_init_failed;
     return abi.ok;
 }
 
@@ -552,27 +536,19 @@ pub fn geometry(store: *Store, cfg: *const Config) RawErr {
     return abi.ok;
 }
 
-/// Bring the injected LevelX NOR partition up: initialise once, format on
-/// request, open (`internal_open_levelx`).
-fn openLevelx(store: *Store, cfg: *const Config) RawErr {
-    if (!lx_system_inited) {
-        _ = nor_ops.initialize();
-        lx_system_inited = true;
-    }
-    // LevelX takes a mutable CHAR* name but never writes it.
-    const default_name: [*:0]const u8 = "ra8_cache";
-    const name: ?[*:0]u8 = @constCast(cfg.name orelse default_name);
+/// Bring the injected wear-levelled NOR partition up: format on request,
+/// then open.
+fn openNorPartition(store: *Store, cfg: *const Config) RawErr {
     if (cfg.format) {
-        if (nor_ops.format(store.flash, name, cfg.nor_driver_init, null) != lx_success) {
+        if (nor_ops.format(store.flash, cfg.nor_driver_init) != abi.ok) {
             return abi.err_hw_init_failed;
         }
     }
-    if (nor_ops.open(store.flash, name, cfg.nor_driver_init) != lx_success) {
+    if (nor_ops.open(store.flash, cfg.nor_driver_init) != abi.ok) {
         return abi.err_hw_init_failed;
     }
     // Stamp an empty clean superblock at format time so a fresh mount loads the
-    // (empty) checkpoint instead of scanning the whole -- as-yet unmapped -- log
-    // region, which on LevelX would allocate a physical sector per read.
+    // (empty) checkpoint instead of scanning the whole unmapped log region.
     if (cfg.format) {
         const wrote = superWrite(store, abi.clean_clean);
         if (propagate(wrote, "format super")) |code| return code;
@@ -620,15 +596,15 @@ fn initFields(store: *Store, cfg: *const Config) void {
     store.checkpoint_seq = 0;
 }
 
-/// Geometry, LevelX open, mount (`internal_bringup`).
+/// Geometry, NOR partition open, mount (`internal_bringup`).
 fn bringup(store: *Store, cfg: *const Config) RawErr {
     if (propagate(geometry(store, cfg), "geometry")) |code| return code;
-    if (propagate(openLevelx(store, cfg), "levelx open")) |code| return code;
+    if (propagate(openNorPartition(store, cfg), "nor open")) |code| return code;
     if (propagate(mountStore(store), "mount")) |code| return code;
     return abi.ok;
 }
 
-/// Mount the cache store over an injected LevelX NOR partition.
+/// Mount the cache store over an injected wear-levelled NOR partition.
 pub fn fw_cache_store_init(store_arg: ?*Store, cfg_arg: ?*const Config) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     if (propagate(validateCfg(cfg_arg), "cfg")) |code| return code;
@@ -1485,21 +1461,19 @@ fn CacheFakeFor(comptime mount_mod: type) type {
 
         const medium_sectors: u32 = 96;
 
-        // Fake LevelX medium
+        // Fake NOR medium
 
         var medium: [medium_sectors][sector_bytes]u8 = undefined;
         var present: [medium_sectors]bool = undefined;
-        var forced_read_rc: u32 = 0;
-        var forced_write_rc: u32 = 0;
-        var forced_release_rc: u32 = 0;
-        var forced_format_rc: u32 = 0;
-        var forced_open_rc: u32 = 0;
-        var initialize_calls: u32 = 0;
+        var forced_read_rc: RawErr = abi.ok;
+        var forced_write_rc: RawErr = abi.ok;
+        var forced_release_rc: RawErr = abi.ok;
+        var forced_format_rc: RawErr = abi.ok;
+        var forced_open_rc: RawErr = abi.ok;
         var driver_init_calls: u32 = 0;
 
         fn norOps() mount_mod.NorOps {
             return .{
-                .initialize = Exports.mockNorInitialize,
                 .format = Exports.mockNorFormat,
                 .open = Exports.mockNorOpen,
                 .close = Exports.mockNorClose,
@@ -1513,44 +1487,33 @@ fn CacheFakeFor(comptime mount_mod: type) type {
             mount_mod.setNorOps(norOps());
             for (&present) |*slot| slot.* = false;
             for (&medium) |*sector| @memset(sector, 0);
-            forced_read_rc = 0;
-            forced_write_rc = 0;
-            forced_release_rc = 0;
-            forced_format_rc = 0;
-            forced_open_rc = 0;
+            forced_read_rc = abi.ok;
+            forced_write_rc = abi.ok;
+            forced_release_rc = abi.ok;
+            forced_format_rc = abi.ok;
+            forced_open_rc = abi.ok;
             driver_init_calls = 0;
         }
 
         var log_lines: u32 = 0;
 
         const Exports = struct {
-            fn mockNorInitialize() u32 {
-                initialize_calls += 1;
-                return 0;
-            }
-
             fn mockNorFormat(
                 flash: ?*anyopaque,
-                name: ?[*:0]u8,
                 driver_init: ?mount_mod.NorInitFn,
-                driver_info: ?*anyopaque,
-            ) u32 {
+            ) RawErr {
                 _ = flash;
-                _ = name;
                 _ = driver_init;
-                _ = driver_info;
-                if (forced_format_rc != 0) return forced_format_rc;
+                if (forced_format_rc != abi.ok) return forced_format_rc;
                 for (&present) |*slot| slot.* = false;
-                return 0;
+                return abi.ok;
             }
 
             fn mockNorOpen(
                 flash: ?*anyopaque,
-                name: ?[*:0]u8,
                 driver_init: ?mount_mod.NorInitFn,
-            ) u32 {
+            ) RawErr {
                 _ = flash;
-                _ = name;
                 _ = driver_init;
                 return forced_open_rc;
             }
@@ -1558,56 +1521,52 @@ fn CacheFakeFor(comptime mount_mod: type) type {
             fn mockNorSectorRead(
                 flash: ?*anyopaque,
                 sector: u32,
-                buffer: ?*anyopaque,
-            ) u32 {
+                buffer: ?[*]u8,
+            ) RawErr {
                 _ = flash;
-                if (forced_read_rc != 0) return forced_read_rc;
+                if (forced_read_rc != abi.ok) return forced_read_rc;
                 const index: usize = @intCast(sector);
-                if (index >= medium_sectors) return mount_mod.lx_sector_not_found;
-                if (!present[index]) return mount_mod.lx_sector_not_found;
-                const out: [*]u8 = @ptrCast(buffer.?);
+                if (index >= medium_sectors) return abi.err_not_found;
+                if (!present[index]) return abi.err_not_found;
+                const out = buffer.?;
                 @memcpy(out[0..sector_bytes], &medium[index]);
-                return 0;
+                return abi.ok;
             }
 
             fn mockNorSectorWrite(
                 flash: ?*anyopaque,
                 sector: u32,
-                buffer: ?*anyopaque,
-            ) u32 {
+                buffer: ?[*]const u8,
+            ) RawErr {
                 _ = flash;
-                if (forced_write_rc != 0) return forced_write_rc;
+                if (forced_write_rc != abi.ok) return forced_write_rc;
                 const index: usize = @intCast(sector);
-                if (index >= medium_sectors) return 1;
-                const in: [*]const u8 = @ptrCast(buffer.?);
+                if (index >= medium_sectors) return abi.err_hw_init_failed;
+                const in = buffer.?;
                 @memcpy(&medium[index], in[0..sector_bytes]);
                 present[index] = true;
-                return 0;
+                return abi.ok;
             }
 
-            fn mockNorSectorRelease(flash: ?*anyopaque, sector: u32) u32 {
+            fn mockNorSectorRelease(flash: ?*anyopaque, sector: u32) RawErr {
                 _ = flash;
-                if (forced_release_rc != 0) return forced_release_rc;
+                if (forced_release_rc != abi.ok) return forced_release_rc;
                 const index: usize = @intCast(sector);
-                if (index >= medium_sectors) return 1;
+                if (index >= medium_sectors) return abi.err_hw_init_failed;
                 present[index] = false;
-                return 0;
+                return abi.ok;
             }
 
-            // The runtime half is compiled into this test binary through `mount_mod.zig`'s
-            // import of it, so its own externs need somewhere to land.
-            fn mockNorClose(flash: ?*anyopaque) u32 {
+            fn mockNorClose(flash: ?*anyopaque) RawErr {
                 _ = flash;
-                return 0;
+                return abi.ok;
             }
         };
 
         // Fixtures
 
-        fn driverInit(flash: ?*anyopaque) u32 {
-            _ = flash;
+        fn driverInit() void {
             driver_init_calls += 1;
-            return 0;
         }
 
         const Fixture = struct {
@@ -1628,7 +1587,7 @@ fn CacheFakeFor(comptime mount_mod: type) type {
             fn cfg(self: *@This(), logical_sectors: u32, format: bool) Config {
                 return .{
                     .nor_flash = @ptrCast(&self.flash_block),
-                    .nor_driver_init = &driverInit,
+                    .nor_driver_init = @ptrCast(&driverInit),
                     .name = null,
                     .index = &self.index,
                     .staging = &self.staging,

@@ -27,7 +27,7 @@ const ra8_usb_desc_framework_bytes_max: usize = 128;
 const ra8_usb_desc_strings_bytes_max: usize = 204;
 const ra8_usb_desc_langid_bytes: usize = 2;
 const ra8_usb_class_dfu: u8 = 4;
-const ux_success_val: u32 = 0;
+const usb_status_ok_val: u32 = 0;
 
 const phase_boot: u32 = 0;
 const phase_cfg_a: u32 = 1;
@@ -142,10 +142,10 @@ const ra8_cgc_usbhs_pll_enable = hal.abi.ra8_cgc_usbhs_pll_enable;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
-const _ux_system_initialize = usb_rt.system._ux_system_initialize;
-const _ux_device_stack_initialize = usb_rt.device._ux_device_stack_initialize;
+const usbSystemInit = usb_rt.system.init;
+const usbDeviceStackInit = usb_rt.device.init;
 
-var usbx_pool: [32768]u8 = @splat(0);
+var usb_pool: [32768]u8 = @splat(0);
 var device_framework: [ra8_usb_desc_framework_bytes_max]u8 = @splat(0);
 var string_framework: [ra8_usb_desc_strings_bytes_max]u8 = @splat(0);
 var langid_framework: [ra8_usb_desc_langid_bytes]u8 = @splat(0);
@@ -188,10 +188,10 @@ fn flipInitUsbxStack() Ra8Err {
     };
     const err = ra8_usb_device_compose(&cfg, &fw);
     if (err != ok) return err;
-    if (_ux_system_initialize(&usbx_pool, @intCast(usbx_pool.len), null, 0) != ux_success_val) {
+    if (usbSystemInit(&usb_pool, @intCast(usb_pool.len), null, 0) != usb_status_ok_val) {
         return invalid_state;
     }
-    if (_ux_device_stack_initialize(
+    if (usbDeviceStackInit(
         &device_framework,
         fw.device_len,
         &device_framework,
@@ -201,7 +201,7 @@ fn flipInitUsbxStack() Ra8Err {
         &langid_framework,
         fw.langid_len,
         null,
-    ) != ux_success_val) {
+    ) != usb_status_ok_val) {
         return invalid_state;
     }
     return ok;

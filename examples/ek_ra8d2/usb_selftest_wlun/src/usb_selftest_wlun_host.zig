@@ -185,16 +185,16 @@ fn wlunHostPass() u16 {
     return core.err.ok;
 }
 
-pub fn wlun_host_worker(arg: u32) void {
+pub fn wlun_host_worker(arg: usize) void {
     _ = arg;
-    _ = usb_types._tx_thread_sleep(wlun_boot_wait_ticks);
+    _ = usb_types.threadSleep(wlun_boot_wait_ticks);
     while (true) {
         if (wlunHostPass() == core.err.ok) {
             break;
         }
-        _ = usb_types._tx_thread_sleep(wlun_retry_ticks);
+        _ = usb_types.threadSleep(wlun_retry_ticks);
     }
     while (true) {
-        _ = usb_types._tx_thread_sleep(wlun_idle_ticks);
+        _ = usb_types.threadSleep(wlun_idle_ticks);
     }
 }

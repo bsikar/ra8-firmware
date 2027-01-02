@@ -17,7 +17,6 @@ extern fn ra8_nsc_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_nsc_cgc_get_clock_hz(id: u8, hz_out: *volatile u32) callconv(.c) u16;
 extern fn SVC_Handler() callconv(.c) void;
 extern fn PendSV_Handler() callconv(.c) void;
-const _tx_timer_interrupt = rtos_rt._tx_timer_interrupt;
 
 const rtos_rt = @import("rtos_runtime");
 const ns_usb = @import("ns_usb.zig");
@@ -94,14 +93,14 @@ pub export fn ns_reset_handler() linksection(".ns_text") callconv(.c) noreturn {
 
     arch.scb.setVtor(@intFromPtr(&g_ra8_ls_ns_run_start));
 
-    rtos_rt.setAppDefine(&ns_usb.txApplicationDefine);
-    rtos_rt._tx_initialize_kernel_enter();
+    rtos_rt.setAppDefine(&ns_usb.appDefine);
+    rtos_rt.enterKernel();
     nsPark();
 }
 
 export fn ns_systick_handler() linksection(".ns_text") callconv(.c) void {
     if (rtos_rt.isSystickReady()) {
-        _tx_timer_interrupt();
+        rtos_rt.timerInterrupt();
     }
 }
 

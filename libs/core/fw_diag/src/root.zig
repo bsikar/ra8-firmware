@@ -80,8 +80,8 @@ const MockBackend = struct {
         };
         @memcpy(fs.mount_buf[0..5], "/data");
         fs.mount_len = 5;
-        @memcpy(fs.fs_type_buf[0..7], "littlefs"[0..7]);
-        fs.fs_type_len = 7;
+        @memcpy(fs.fs_type_buf[0..5], "fat32");
+        fs.fs_type_len = 5;
         out[0] = fs;
         return 1;
     }

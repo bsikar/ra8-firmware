@@ -65,7 +65,7 @@ apply to the root invocation only.
 | `repo.zig` | Maps the `tests/`-relative source paths in the suite tables (`../` reaches the repository root) onto the root build, and resolves the repository root. |
 | `zig_libs.zig` | Instantiates all Zig static archives through the workspace (multi-artifact packages, prefixed freestanding/RA8P1 variants, test-helper `fw_modem_at`, `ra8_posix` with and without `posix_test`). |
 | `core_hal.zig` | Builds `ra8_fake_mmap.o` as a separate object so its constructor is unconditionally linked into every host test binary, and pins the Linux host image base (`0x70000000`). |
-| `mocks_support.zig` | Zig host mock and support libraries (`ra8_test_mocks`, `ra8_c6_model`, `ra8_support_*`, `lx_nor_fake_ram`, `ra8_fake_mmap`). |
+| `mocks_support.zig` | Zig host mock and support libraries (`ra8_test_mocks`, `ra8_c6_model`, `ra8_support_*`, `nor_fake_ram`, `ra8_fake_mmap`). |
 | `*_tests.zig` | Per-domain suite tables and wiring (`mocks`, `core_if`, `usb`, `graphics`, `hal`, `storage`, `fuzz`, `security`, `special`, `wireless_net`, `misc_*`, `shared_libs_*`, `ereader`). |
 | `fuzz_bench.zig` | Fuzz harness and benchmark wiring. |
 | `shard.zig`, `affected.zig` | Deterministic sharding and affected-test planning (with unit tests; `zig build host-unit-tests`). |

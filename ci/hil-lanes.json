@@ -92,7 +92,7 @@
           "description": "EK-RA8D2 ESP32-C6 wireless co-processor HIL tier.",
           "app_roots": [
             "examples/ek_ra8d2/c6_ble_hci",
-            "examples/ek_ra8d2/c6_ble_nimble",
+            "examples/ek_ra8d2/c6_ble_host",
             "examples/ek_ra8d2/c6_camera_livestream",
             "examples/ek_ra8d2/c6_camera_mjpeg",
             "examples/ek_ra8d2/c6_fw_version",

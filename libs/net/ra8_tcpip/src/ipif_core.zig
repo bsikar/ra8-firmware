@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared NetX Duo packet pool / IP / ARP / UDP / TCP / ICMP / DHCP bring-up.
+//! Shared `ra8_tcpip` packet pool / IP / ARP / UDP / TCP / ICMP / DHCP bring-up.
 
 const std = @import("std");
 const fw_core = @import("fw_core");
@@ -14,17 +14,17 @@ const pool_suffix = "_pool";
 const ip_suffix = "_ip";
 const dhcp_suffix = "_dhcp";
 
-fn composeName(dst: *[nt.ra8_ipif_name_max]nt.CHAR, base: []const u8, suffix: []const u8) void {
-    const out: []u8 = @ptrCast(dst);
-    if (suffix.len + 1 > out.len) {
-        out[0] = 0;
-        return;
+fn composeName(dst: *[nt.ra8_ipif_name_max]u8, base: []const u8, suffix: []const u8) []const u8 {
+    if (suffix.len + 1 > dst.len) {
+        dst[0] = 0;
+        return dst[0..0];
     }
-    const room = out.len - suffix.len - 1;
+    const room = dst.len - suffix.len - 1;
     const take = @min(room, base.len);
-    @memcpy(out[0..take], base[0..take]);
-    @memcpy(out[take..][0..suffix.len], suffix);
-    out[take + suffix.len] = 0;
+    @memcpy(dst[0..take], base[0..take]);
+    @memcpy(dst[take..][0..suffix.len], suffix);
+    dst[take + suffix.len] = 0;
+    return dst[0 .. take + suffix.len];
 }
 
 fn checkCfg(cfg: *const nt.Ra8IpifCfg) u16 {
@@ -43,47 +43,35 @@ fn checkCfg(cfg: *const nt.Ra8IpifCfg) u16 {
     return fw_core.err.ok;
 }
 
-fn enableProtocols(ipif: *nt.Ra8Ipif, cfg: *const nt.Ra8IpifCfg) nt.UINT {
-    var status = nt.nx_arp_enable(&ipif.ip, cfg.arp_cache, cfg.arp_bytes);
-    if (status != nt.NX_SUCCESS) return status;
+fn enableProtocols(ipif: *nt.Ra8Ipif, cfg: *const nt.Ra8IpifCfg) nt.NetError!void {
+    try ipif.ip.enableArp(cfg.arp_bytes);
     if (!cfg.disable_udp) {
-        status = nt.nx_udp_enable(&ipif.ip);
-        if (status != nt.NX_SUCCESS) return status;
+        try ipif.ip.enableUdp();
     }
     if (cfg.enable_tcp) {
-        status = nt.nx_tcp_enable(&ipif.ip);
-        if (status != nt.NX_SUCCESS) return status;
+        try ipif.ip.enableTcp();
     }
-    return nt.nx_icmp_enable(&ipif.ip);
+    try ipif.ip.enableIcmp();
 }
 
-fn createPoolAndIp(ipif: *nt.Ra8Ipif, cfg: *const nt.Ra8IpifCfg) bool {
-    var status = nt._nxe_packet_pool_create(
-        &ipif.pool,
-        @ptrCast(&ipif.pool_name),
-        cfg.pkt_payload,
-        cfg.pool_mem,
-        cfg.pool_bytes,
-        @intCast(@sizeOf(nt.NxPacketPool)),
-    );
-    if (status != nt.NX_SUCCESS) return false;
+fn createPoolAndIp(ipif: *nt.Ra8Ipif, cfg: *const nt.Ra8IpifCfg, pool_name: []const u8, ip_name: []const u8) bool {
+    const pool_mem = (cfg.pool_mem orelse return false)[0..cfg.pool_bytes];
+    const stack_mem = (cfg.ip_stack orelse return false)[0..cfg.ip_stack_bytes];
+    const driver = cfg.driver orelse return false;
 
-    status = nt._nxe_ip_create(
-        &ipif.ip,
-        @ptrCast(&ipif.ip_name),
-        cfg.ip_address,
-        cfg.ip_netmask,
-        &ipif.pool,
-        cfg.driver,
-        cfg.ip_stack,
-        cfg.ip_stack_bytes,
-        cfg.ip_prio,
-        @intCast(@sizeOf(nt.NxIp)),
-    );
-    if (status != nt.NX_SUCCESS) {
-        _ = nt.nx_packet_pool_delete(&ipif.pool);
+    ipif.pool.init(pool_name, cfg.pkt_payload, pool_mem) catch return false;
+    ipif.ip.init(.{
+        .name = ip_name,
+        .ip_address = cfg.ip_address,
+        .subnet_mask = cfg.ip_netmask,
+        .pool = &ipif.pool,
+        .driver = driver,
+        .worker_stack = stack_mem,
+        .worker_priority = cfg.ip_prio,
+    }) catch {
+        ipif.pool.deinit() catch {};
         return false;
-    }
+    };
     return true;
 }
 
@@ -96,19 +84,18 @@ pub fn ra8_ipif_up(ipif_opt: ?*nt.Ra8Ipif, cfg_opt: ?*const nt.Ra8IpifCfg) u16 {
     if (checked != fw_core.err.ok) return checked;
 
     const base: []const u8 = if (cfg.name) |n| std.mem.sliceTo(n, 0) else default_name;
-    composeName(&ipif.pool_name, base, pool_suffix);
-    composeName(&ipif.ip_name, base, ip_suffix);
-    composeName(&ipif.dhcp_name, base, dhcp_suffix);
+    const pool_name = composeName(&ipif.pool_name, base, pool_suffix);
+    const ip_name = composeName(&ipif.ip_name, base, ip_suffix);
+    _ = composeName(&ipif.dhcp_name, base, dhcp_suffix);
     ipif.dhcp_wait_ms = cfg.dhcp_wait_ms;
 
-    nt.nx_system_initialize();
-    if (!createPoolAndIp(ipif, cfg)) return fw_core.err.not_initialized;
+    if (!createPoolAndIp(ipif, cfg, pool_name, ip_name)) return fw_core.err.not_initialized;
 
-    if (enableProtocols(ipif, cfg) != nt.NX_SUCCESS) {
-        _ = nt.nx_ip_delete(&ipif.ip);
-        _ = nt.nx_packet_pool_delete(&ipif.pool);
+    enableProtocols(ipif, cfg) catch {
+        ipif.ip.deinit() catch {};
+        ipif.pool.deinit() catch {};
         return fw_core.err.not_initialized;
-    }
+    };
 
     ipif.up = true;
     return fw_core.err.ok;
@@ -121,36 +108,33 @@ pub fn ra8_ipif_dhcp(ipif_opt: ?*nt.Ra8Ipif, out_opt: ?*fw_wifi.Lease) u16 {
     if (!ipif.up) return fw_core.err.not_initialized;
     if (ipif.dhcp_started) return fw_core.err.invalid_state;
 
-    if (nt.nx_dhcp_create(&ipif.dhcp, &ipif.ip, @ptrCast(&ipif.dhcp_name)) != nt.NX_SUCCESS) {
-        return fw_core.err.timeout;
-    }
+    const dhcp_name = std.mem.sliceTo(&ipif.dhcp_name, 0);
+    ipif.dhcp.init(&ipif.ip, dhcp_name) catch return fw_core.err.timeout;
     ipif.dhcp_started = true;
 
-    var actual: nt.ULONG = 0;
-    if (nt.nx_dhcp_start(&ipif.dhcp) != nt.NX_SUCCESS or
-        nt.nx_ip_status_check(&ipif.ip, nt.NX_IP_ADDRESS_RESOLVED, &actual, ipif.dhcp_wait_ms) != nt.NX_SUCCESS)
-    {
-        _ = nt.nx_dhcp_delete(&ipif.dhcp);
+    ipif.dhcp.start() catch {
+        ipif.dhcp.deinit() catch {};
         ipif.dhcp_started = false;
         return fw_core.err.timeout;
-    }
+    };
+    _ = ipif.ip.waitStatus(.{ .address_resolved = true }, ipif.dhcp_wait_ms) catch {
+        ipif.dhcp.deinit() catch {};
+        ipif.dhcp_started = false;
+        return fw_core.err.timeout;
+    };
 
-    var ip: nt.ULONG = 0;
-    var mask: nt.ULONG = 0;
-    var gateway: nt.ULONG = 0;
-    var server: nt.ULONG = 0;
-    _ = nt.nx_ip_address_get(&ipif.ip, &ip, &mask);
-    _ = nt.nx_ip_gateway_address_get(&ipif.ip, &gateway);
-    _ = nt.nx_dhcp_server_address_get(&ipif.dhcp, &server);
+    const addr = ipif.ip.getAddress() catch nt.AddressInfo{};
+    const gateway = ipif.ip.getGateway() catch 0;
+    const server = ipif.dhcp.serverAddress() catch 0;
 
-    out.ip = @truncate(ip);
-    out.mask = @truncate(mask);
-    out.gateway = @truncate(gateway);
-    out.dhcp_server = @truncate(server);
+    out.ip = addr.ip;
+    out.mask = addr.mask;
+    out.gateway = gateway;
+    out.dhcp_server = server;
     out.bound = (out.ip != 0);
     if (!out.bound) {
         out.* = .{};
-        _ = nt.nx_dhcp_delete(&ipif.dhcp);
+        ipif.dhcp.deinit() catch {};
         ipif.dhcp_started = false;
         return fw_core.err.timeout;
     }
@@ -161,12 +145,18 @@ pub fn ra8_ipif_down(ipif_opt: ?*nt.Ra8Ipif) u16 {
     const ipif = ipif_opt orelse return fw_core.err.null_ptr;
     var refused = false;
     if (ipif.dhcp_started) {
-        if (nt.nx_dhcp_delete(&ipif.dhcp) != nt.NX_SUCCESS) refused = true;
+        ipif.dhcp.deinit() catch {
+            refused = true;
+        };
         ipif.dhcp_started = false;
     }
     if (ipif.up) {
-        if (nt.nx_ip_delete(&ipif.ip) != nt.NX_SUCCESS) refused = true;
-        if (nt.nx_packet_pool_delete(&ipif.pool) != nt.NX_SUCCESS) refused = true;
+        ipif.ip.deinit() catch {
+            refused = true;
+        };
+        ipif.pool.deinit() catch {
+            refused = true;
+        };
         ipif.up = false;
     }
     return if (refused) fw_core.err.busy else fw_core.err.ok;

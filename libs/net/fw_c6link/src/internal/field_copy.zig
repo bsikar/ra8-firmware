@@ -4,10 +4,8 @@
 //! How much of one incoming protobuf field may be taken into a fixed
 //! destination.
 //!
-//! Nothing here copies anything. The decoder's fields are owned by the
-//! protobuf-c arena and the destinations are fixed-capacity members of the
-//! public event and record types, so the copy itself stays at the C
-//! membrane. Only the two bounds that decide it live here: how many octets
+//! Pure sizing bounds for copying decoded RPC wire fields into fixed-capacity
+//! members of the public event and record types. Only the two bounds that decide it live here: how many octets
 //! of a text field fit a terminated buffer, and whether a binary field
 //! carries one hardware address.
 

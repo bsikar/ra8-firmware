@@ -1,4 +1,5 @@
-const lx = @import("lx_nor_ram.zig");
+const wl_nor = @import("ra8_wear_level_nor");
+const ram_nor = @import("ram_nor_driver.zig");
 const demo = @import("cache_store_demo.zig");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -29,7 +30,7 @@ const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 
-var nor_flash_state = lx.LxNorFlash{};
+var nor_partition: wl_nor.NorPartition = .{};
 var index_state: [rcs_index_cap]demo.Ra8CacheStoreEntry = @splat(demo.Ra8CacheStoreEntry{});
 var staging_state: [rcs_staging_bytes]u8 = @splat(0);
 var scratch_state: [rcs_scratch_bytes]u8 = @splat(0);
@@ -89,11 +90,11 @@ fn rcsReport(rc: u16, res: *const demo.CacheStoreDemoResult) void {
 pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
-    lx.lx_nor_ram_wipe();
+    ram_nor.wipe();
 
     const cfg = demo.CacheStoreDemoCfg{
-        .nor_flash = &nor_flash_state,
-        .nor_driver_init = lx.lx_nor_ram_init,
+        .nor_partition = &nor_partition,
+        .nor_driver_init = &ram_nor.init,
         .index = &index_state,
         .staging = &staging_state,
         .scratch = &scratch_state,

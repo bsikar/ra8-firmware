@@ -1,8 +1,8 @@
 # webp_decode_demo
 
-On-target smoke test for the vendored libwebp decoder and the `fw_webp` facade.
+On-target smoke test for the first-party Zig `fw_webp` decoder.
 It proves the WebP decode path cross-compiles, links and runs on the
-Cortex-M85 with **zero heap**: every libwebp allocation is served from the
+Cortex-M85 with **zero heap**: every decoder allocation is served from the
 caller-bound `fw_webp` bump arena, and `_sbrk` traps after init, so a decoder
 that reached for the heap would fault rather than quietly work.
 

@@ -20,7 +20,7 @@
           "examples/ek_ra8d2/battery_monitor_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
           "examples/ek_ra8d2/blink_m33_hal": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
           "examples/ek_ra8d2/c6_ble_hci": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
-          "examples/ek_ra8d2/c6_ble_nimble": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_ble_host": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
           "examples/ek_ra8d2/c6_camera_livestream": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
           "examples/ek_ra8d2/c6_camera_mjpeg": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
           "examples/ek_ra8d2/c6_fw_version": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",

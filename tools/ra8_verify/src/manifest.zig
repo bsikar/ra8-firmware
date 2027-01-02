@@ -291,11 +291,11 @@ fn writeCaseJson(arena: std.mem.Allocator, writer: *std.Io.Writer, c: ResolvedCa
     try fs_util.writeJsonOptString(writer, c.app_meta.board);
     try writer.writeAll(",\"stack_bytes\":");
     try writeOptU64(writer, c.app_meta.stack_bytes);
-    try writer.print(",\"trust_zone\":{},\"has_ns\":{},\"has_cpu1\":{},\"txm_manager\":{},\"libs\":", .{
+    try writer.print(",\"trust_zone\":{},\"has_ns\":{},\"has_cpu1\":{},\"rtos_mod_manager\":{},\"libs\":", .{
         c.app_meta.trust_zone,
         c.app_meta.has_ns,
         c.app_meta.has_cpu1,
-        c.app_meta.txm_manager,
+        c.app_meta.rtos_mod_manager,
     });
     try fs_util.writeJsonStringArray(writer, c.app_meta.libs);
     try writer.writeByte('}');

@@ -124,7 +124,7 @@ pub const State = struct {
 };
 
 const device = @This();
-const usbx = @import("usbx");
+const usb_stack = @import("usb_stack");
 
 const Call = struct { target: device.Slot, offset: u32, bytes: [device.block_bytes]u8, len: u32 };
 
@@ -239,9 +239,16 @@ test "set_target accepts only slot A or B" {
     try std.testing.expectEqual(device.Slot.a, state.target);
 }
 
-test "the USBX parameter block matches usize-aligned USBX C ABI" {
-    try std.testing.expectEqual(10 * @sizeOf(usize), @sizeOf(usbx.DfuParameter));
-    try std.testing.expectEqual(8 * @sizeOf(usize), @offsetOf(usbx.DfuParameter, "framework"));
+test "usb_stack DFU config carries framework slice and capability flags" {
+    var buf = [_]u8{ 1, 2, 3, 4 };
+    const cfg: usb_stack.DfuConfig = .{
+        .will_detach = 0,
+        .capabilities = usb_stack.capability_can_download | usb_stack.capability_can_upload,
+        .framework = &buf,
+        .framework_length = @intCast(buf.len),
+    };
+    try std.testing.expectEqual(@as(u32, 0x03), cfg.capabilities);
+    try std.testing.expectEqual(@as(u32, 4), cfg.framework_length);
 }
 
 test "device diagnostic fields start at zero and latch after blocks and manifest" {
