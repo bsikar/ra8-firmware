@@ -28,7 +28,7 @@ The SD hello-world module proof of concept. CPU0:
    was never given.
 
 The app sets `rtos_mod_manager` in the build table: it links
-`threadx_m85_modules` but packs no module, so the only copy that can run is
+`fw_rtos` in M85 module-manager mode without packing a built-in module, so the only copy that can run is
 the one read off the card.
 
 The card needs `mod_hello_m33.fwapp` and `mod_fault_m33.fwapp` in its

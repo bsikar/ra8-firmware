@@ -91,15 +91,14 @@ libs/                  Domain-grouped platform libraries, SoC registers, HAL, an
   boards/              Board profiles (`ra8_board_*`, `fw_board_rp2350`), vector tables, linker scripts
   core/                Core primitives (`fw_arch_armv8m/`, `fw_core/`, `fw_fs/`, `ra8_posix/`, `if/`)
   os/                  RTOS (`fw_rtos/`), fonts (`fw_fonts/`), graphics (`fw_gfx/`, `fw_widget/`), sync/OTA
-  drivers/             Display, camera, audio, USB, storage, sensor, and power drivers
+  drivers/             Display, camera, audio, USB, storage, sensor, power, and off-chip IC (`fw_drv_*`, `ra8_ext_ic`) drivers
   codecs/              Compression, image, font, and layout codecs
   net/                 TCP/IP (`ra8_tcpip/`), BLE (`ra8_ble_host/`), Wi-Fi, and URL policy (`fw_net_policy/`)
   security/            TLS 1.3 (`fw_tls/`), PSA crypto (`fw_crypto/`), DFU/RoT/TrustZone NSC
-apps/                  Standalone reference apps (never shared back into libs/)
 examples/              Flattened per-board demos (`ek_ra8d2/`, `fpb_ra8e1/`, `fpb_ra4t1/`, `ra8p1_foundation/`, `rtos_modules/`)
 tests/                 Host-side unit, integration, fuzz, EIL, and build-graph tests
 tools/                 Host tooling (`ra8_dev`, `ra8_gen`, `ra8_verify`, `ra8_size_gates`, `eil_harness`, `ra8_build_checks`)
-scripts/               builders/, checks/, ci/, dev/, emu/, gen/, git/, hil/, lib/, report/, secrets/
+scripts/               builders/, checks/, ci/, dev/, emu/, gen/, git/, hil/, lib/, secrets/
 coprocessor/           ESP32-C6 co-processor build recipe and pins
 docs/                  Durable reference docs, architecture, diagrams, SBOM, and vendor PDF index
 ```

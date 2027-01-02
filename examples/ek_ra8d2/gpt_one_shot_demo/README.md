@@ -17,7 +17,7 @@ divider back board timer 0 belongs to
 
 ## Bench status
 
-The `hw_validated/hil/` tier records a bench run of the app as it was before
+Earlier HIL runs validated this app on EK-RA8D2 before
 it moved onto the timer port. This version has not been run on the
 bench yet. Two things differ on the wire: the counter is now clocked at
 PCLKD/1 rather than PCLKD/4, so each one-shot is a quarter as long; and the

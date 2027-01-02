@@ -6,7 +6,7 @@ The HS host (J7) DFU_DNLOADs a bootable Slot-A image into the FS DFU device (J11
 
 ## Verification
 
-The gate is the app-root `hil.conf`; pass banner on the console: `USB SELFTEST DFU-BOOT COMMIT PASS`.
+The gate is the app-root `verify.zon`; pass banner on the console: `USB SELFTEST DFU-BOOT COMMIT PASS`.
 
 ## Build
 

@@ -1,7 +1,7 @@
 # c6_hosted_init
 
-First consumer of `libs/net/fw_c6link/`, the RA8D2 + RTOS transport for
-the vendored esp-hosted host driver, and its bring-up harness. It initialises
+First consumer of `libs/net/fw_c6link/` and `libs/net/ra8_c6proto/`, the RA8D2
++ `fw_rtos` ESP-Hosted SPI transport and its bring-up harness. It initialises
 the port, prints the pin map and interrupt routing the port itself resolved,
 reads both side-band lines through the OS-abstraction vtable, clocks exactly one
 full-duplex transaction and decodes the frame that comes back.
@@ -21,15 +21,15 @@ channel. That is the right way round, and not by luck:
   length of a chip-select assertion, so a poll can miss the pulse outright.
 - DATA_READY can be polled. The C6 holds it asserted until the host drains the
   queued frame, so a software edge detector on a bounded timer can be late but
-  cannot miss the condition. It raises the same callback, and the vendored
-  driver never sees the difference.
+  cannot miss the condition. It raises the same callback, and the protocol
+  layer never sees the difference.
 
 ## Where `fw_rtos` object creation has to happen
 
 `ra8_esp_hosted_port_init()` creates `fw_rtos` byte pools, mutexes and timers, so
 it cannot run before the kernel. `main()` does only the bare-metal half --
 clocks, module-stop, SysTick, console -- and then enters the kernel; port init
-runs from `tx_application_define()`, which registers the event handler first.
+runs from the `fw_rtos` application startup hook, which registers the event handler first.
 The worker thread is the earliest context that can print, so it reports the
 exact `ra8_err_t` the init returned.
 

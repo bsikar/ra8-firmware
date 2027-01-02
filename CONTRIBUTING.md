@@ -57,7 +57,7 @@ leaving backward-compatibility shims.
 
 Write every issue so a reader can reproduce it without guessing. Include
 firmware identity, verbatim commands, raw console output, expected vs. actual
-behavior, and what has been ruled out (plus bench topology, J-Link serial,
+behavior, and what has been ruled out (plus bench topology, debug probe serial (`ra8_probe list`),
 wiring, and HUM-cited register dumps for hardware/HIL bugs):
 
 ```markdown

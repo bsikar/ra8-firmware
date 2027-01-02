@@ -19,7 +19,7 @@ The ELC event is not a convenience: the DTC has **no software-start register**
 (HUM Ch 18.3, "The DTC is activated by an interrupt request"), so an event is
 the only way to kick it. LED1 toggles on success and LED2 on failure;
 `g_dtc_armed_ok`, `g_dtc_disarmed_ok`, `g_dtc_heartbeat` and `g_dtc_isr_count`
-mirror the result for headless J-Link probing. No external hardware required.
+mirror the result for headless SWD probing (`ra8_probe memprobe`). No external hardware required.
 
 ## Why a primitive
 

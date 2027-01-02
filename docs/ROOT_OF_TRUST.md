@@ -85,6 +85,6 @@ Pre-ship sign-off checklist:
 - [ ] **DFU device decryption key provisioned:** `scripts/ci/ra8_ci_tools.sh dfu-enc-key provision`
       has provisioned the per-device/SKU P-256 key into Extra-MRAM OTP
       (`0x02E076A0`) with no dev-key fallback (`-DRA8_PRODUCTION_BUILD`).
-- [ ] **No non-CSPRNG in security paths:** `libs/core/fw_core/src/internal/freestanding/rand.zig`
-      (xorshift32) is restricted exclusively to libc/non-crypto `rand()`/`srand()`
-      and never imported by TLS, crypto, RoT, or nonce callers.
+- [ ] **No non-CSPRNG in security paths:** Legacy libc `rand()`/`srand()`
+      stubs have been purged from `fw_core`; TLS, crypto, RoT, and nonce
+      callers must consume a verified CSPRNG / hardware entropy source only.

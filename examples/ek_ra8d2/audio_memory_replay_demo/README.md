@@ -6,7 +6,7 @@ Replays PCM from memory through the `fw_audio` source seam with no audio periphe
 
 ## Verification
 
-The gate is the app-root `hil.conf`; pass banner on the console: `audio_memory_replay_demo: memory replay PASS`.
+The gate is the app-root `verify.zon`; pass banner on the console: `audio_memory_replay_demo: memory replay PASS`.
 
 ## Build
 

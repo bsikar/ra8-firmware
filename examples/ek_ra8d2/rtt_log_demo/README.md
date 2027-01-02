@@ -5,9 +5,10 @@ writes numbered lines through the in-tree `rtt_write` shim, toggling LED1
 alongside each one.
 
 The output leaves over SWD, not UART. The J-Link OB CDC port stays silent, so
-anything that scrapes a serial console sees nothing at all here -- a host-side
-`JLinkRTTViewer` / `JLinkRTTLogger` is what captures it, and the automated
-check reads the up-buffer region out of memory over J-Link instead of a serial
+anything that scrapes a serial console sees nothing at all here -- host-side
+`ra8_probe rtt` (speaking the SEGGER RTT protocol over the on-board J-Link OB
+or CMSIS-DAP) captures it, and the automated `rtt_scrape` check reads the
+up-buffer region out of memory over SWD via `ra8_probe` instead of a serial
 port.
 
 The emulator models the host side of that protocol: it scans emulated SRAM for

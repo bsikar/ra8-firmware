@@ -46,7 +46,7 @@ Notes on the core memory layout:
   see `libs/hal/ra8_hal/src/internal/sdramc.zig`
   (`"sdramc_init (64 MiB @ 0x68000000)"`).
 - The xSPI / Octo-SPI memory-mapped (XIP) read windows are pinned as typed
-  constants (formerly in `ra8_target_model`): OSPI CS0 XIP base `0x80000000`
+  constants (aligned with `ra8_target_model` `v0.1.5`): OSPI CS0 XIP base `0x80000000`
   and CS1 XIP base `0x90000000`. The board layer
   names the populated part at CS0 (`k_ra8_board_xspi_flash_base` in
   `libs/boards/ra8_board_ek_ra8d2/src/`). The xSPI
@@ -162,9 +162,9 @@ the corresponding driver source under `libs/hal/ra8_hal/src/`.
 | SSIE0      | `0x4025D000`| Serial Sound full-dup | `ssie.zig`       |
 | SSIE1      | `0x4025D100`| Serial Sound half-dup | `ssie.zig`       |
 | PDM        | `0x40256000`| Pulse-density mic     | `internal/pdm.zig`        |
-| ADC_B      | `0x40338000`| FSP R_ADC_B0_BASE     | `adc.zig`           |
-| DAC_B0     | `0x40233000`| FSP R_DAC_B0_BASE     | `dac_b.zig`        |
-| DAC_B1     | `0x40233100`| FSP R_DAC_B1_BASE     | `dac_b.zig`        |
+| ADC_B      | `0x40338000`| ADC_B0 base (HUM)     | `adc.zig`           |
+| DAC_B0     | `0x40233000`| DAC_B0 base (HUM)     | `dac_b.zig`        |
+| DAC_B1     | `0x40233100`| DAC_B1 base (HUM)     | `dac_b.zig`        |
 | ACMPHS0    | `0x40236000`| Hi-speed comparator   | `internal/acmphs.zig` |
 
 ### 2.5 Crypto and external flash

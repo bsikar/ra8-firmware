@@ -77,7 +77,7 @@ using standard formats alongside `fw_audio`'s `lossless`, `lossy`, `dsp`, and
 Implemented in `libs/drivers/fw_audio/src/harness/sink.zig` and
 `libs/drivers/fw_audio/src/harness/sink_adapters.zig` (`RA8FW-1703`).
 
-### 5.1 C-ABI Struct Layouts (Compile-Time Asserted)
+### 5.1 `extern struct` ABI Layouts (Compile-Time Asserted)
 
 All ABI structs are `extern struct` with compile-time offset and size assertions
 enforced for both 64-bit host and 32-bit Armv8-M targets:
@@ -181,7 +181,7 @@ mathematical real-time cycle ceiling per 1024-sample stereo frame is:
 
 ### 7.1 Deterministic Harness Test Coverage (`libs/drivers/fw_audio/src/harness/`)
 
-- **`sink_adapters.zig`:** C-ABI struct layouts, null/uninitialized guards, bounded
+- **`sink_adapters.zig`:** `extern struct` ABI layouts, null/uninitialized guards, bounded
   `writeAllFrames` stall timeout (`err.hw_timeout`), `PcmCaptureSink` rate-switch/
   pause/underrun/overrun tracking, `WavSink` canonical 44-byte RIFF/WAVE header
   for PCM & IEEE float32 + mid-stream rate-switch rejection, `EmulatorTapSink`
@@ -239,7 +239,7 @@ zig build-obj -j1 -O ReleaseSmall \
 
 - **Board / MCU:** Renesas EK-RA8D2 v1 (`R7KA8D2KFLCAC`, Cortex-M85 @ up to 480 MHz with Helium MVE + FPU, 64 KiB ITCM, 64 KiB DTCM, 1,664 KiB ECC SRAM, 64 MiB external SDRAM).
 - **Audio Codec & Bus:** On-board Dialog **DA7212** connected via **SSIE0** (`P403` BCLK, `P404` WCLK, `P405` DATIN, `P406` DATOUT; 32-word TX FIFO + DMAC0 ping-pong) and **IIC** (`P511` SDA, `P512` SCL) per `libs/boards/ra8_board_ek_ra8d2/src/internal/audio_pins.zig`.
-- **Debug / Bench Runner:** `star-hil` runner with on-board SEGGER J-Link, Armv8-M DWT `CYCCNT` (`0xE000_1004`), and SWO/RTT telemetry log capture.
+- **Debug / Bench Runner:** `star-hil` runner using `ra8_probe` (`v0.1.5`) over on-board J-Link OB, Armv8-M DWT `CYCCNT` (`0xE000_1004`), and RTT/UART telemetry log capture.
 - **Build Profile:** `thumb-freestanding-eabihf`, `-mcpu cortex_m85+fp_armv8d16sp`, `-O ReleaseFast` for DSP/decoders (or `-O ReleaseSmall` for size-gated images).
 
 ### 8.2 Physical Silicon HIL Execution Procedure
@@ -255,7 +255,7 @@ zig build-obj -j1 -O ReleaseSmall \
 
 | Check ID | Validation Item | Acceptance Criterion | Host Status | Freestanding ARMv8-M Build | Emulator EIL | Physical EK-RA8D2 Silicon HIL |
 |---|---|---|---|---|---|---|
-| **HIL-AUD-01** | `AudioSink` / `ra8_audio_sink_ops` ABI & zero-heap adapters | 0 heap allocs, all C-ABI offset asserts pass, CRC-32 deterministic | **Verified** (`zig test -j1`) | **Verified** (`cortex_m85`) | Ready (`EmulatorTapSink`) | **Pending Physical Hardware** |
+| **HIL-AUD-01** | `AudioSink` / `ra8_audio_sink_ops` ABI & zero-heap adapters | 0 heap allocs, all `extern struct` ABI offset asserts pass, CRC-32 deterministic | **Verified** (`zig test -j1`) | **Verified** (`cortex_m85`) | Ready (`EmulatorTapSink`) | **Pending Physical Hardware** |
 | **HIL-AUD-02** | Gapless `FLAC -> Opus -> MP3 -> AAC` + active EQ/gain | `0` drops, `0` EQ resets, bit-exact WAV CRC-32 vs continuous ref | **Verified** (`zig test -j1`) | **Verified** (`cortex_m85`) | Ready (`EmulatorTapSink`) | **Pending Physical Hardware** |
 | **HIL-AUD-03** | Static memory footprint vs EK-RA8D2 DTCM/SRAM | DTCM hot state `< 64 KiB`, total pipeline `< 512 KiB` M85 SRAM | **Verified** (16,036 B harness) | **Verified** (`cortex_m85`) | Applicable | **Pending Physical Hardware** (`.map` ELF check on full app) |
 | **HIL-AUD-04** | Cortex-M85 Helium MVE vs scalar DSP parity & DWT `CYCCNT` | Bit-exact CRC-32 parity; MVE speedup measured via `DWT_CYCCNT` | **Verified** (host `@Vector(4)`: 1.56x-2.67x) | **Verified** (`cortex_m85`) | DWT `CYCCNT` ready | **Pending Physical Hardware** |

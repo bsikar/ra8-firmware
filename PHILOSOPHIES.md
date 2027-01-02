@@ -7,12 +7,12 @@ SPDX-License-Identifier: MIT
 
 > [!NOTE]
 > **Historical framing.** This essay was originally written when the tree was
-> freestanding C with vendored third-party SOUP. code is now 100%
+> freestanding C with vendored third-party SOUP. First-party code is now 100%
 > Zig built by `build.zig` (see
 > [`docs/adr/0023-first-party-zig-module-boundary.md`](docs/adr/0023-first-party-zig-module-boundary.md)
 > through [`docs/adr/0027-portable-libraries-fw-prefix.md`](docs/adr/0027-portable-libraries-fw-prefix.md)
 > and [`docs/third_party/`](docs/third_party/)), and portable libraries now carry the explicit
-> `fw_` prefix enforced by `tools/check_portability.py`. The underlying
+> `fw_` prefix enforced by `scripts/checks/check_portability_gate.py`. The underlying
 > architectural principles -- logic versus mechanism, library over framework,
 > ports and adapters, and safety-driven ownership -- remain the design core.
 
@@ -217,10 +217,10 @@ role and an automated gate:
 
 | Principle | Where it lives (by role) | What keeps it true |
 |---|---|---|
-| Library, not framework | Apps own `main()` and boot; libraries are only called downward | Ring boundaries ([`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md)) and `tools/check_portability.py` |
+| Library, not framework | Apps own `main()` and boot; libraries are only called downward | Ring boundaries ([`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md)) and `scripts/checks/check_portability_gate.py` |
 | Unix: one thing well | Small single-purpose `libs/` packages and `libs/core/if/` seams | Narrow vtable seams and package boundaries |
 | Mechanism, not policy | HAL drivers vs PAL seams vs application policy | Ring/world tags and injected PAL/port vtables |
 | Freestanding minimalism | Zero-heap Zig cores + thin target/host adapters | Host test suite and `scripts/checks/check_freestanding_runtime.py` |
 | Worse is better / own HAL | Hand-written `ra8_hal` registers and drivers (no FSP) | HUM citations ([`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md)) |
 | Own your core / bounded SOUP | Zig firmware + excluded off-MCU SOUP | SBOM and [`docs/third_party/`](docs/third_party/) |
-| Ports and adapters | `libs/core/if/` seams filled by `if_ra8_*`, `fw_board_*`, `ra8_posix` | `scripts/checks/check_portability_gate.py` and `tools/check_portability.py` |
+| Ports and adapters | `libs/core/if/` seams filled by `if_ra8_*`, `fw_board_*`, `ra8_posix` | `scripts/checks/check_portability_gate.py` and `scripts/checks/check_multiarch_ports.sh` |

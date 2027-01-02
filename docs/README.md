@@ -41,7 +41,7 @@ and `STYLE_GUIDE.md` before changing shipping code.
 - [`TOOLCHAIN.md`](TOOLCHAIN.md) -- pinned compilers, environment matrix, and local validation
 - [`PYTHON_ENVIRONMENTS.md`](PYTHON_ENVIRONMENTS.md) -- repository-local `uv`/`.venv` lock ownership
 - [`IDE.md`](IDE.md) -- VS Code and CLion integration
-- [`DEBUG.md`](DEBUG.md) -- J-Link, OpenOCD, and `ra8-emulator` debugging workflows
+- [`DEBUG.md`](DEBUG.md) -- `ra8_probe` (`v0.1.5`), OpenOCD, SEGGER Ozone, and `ra8-emulator` debugging workflows
 - [`HARDWARE_BRINGUP.md`](HARDWARE_BRINGUP.md) -- EK-RA8D2 hardware bring-up notes
 - [`PAIRED_HIL_EXAMPLES.md`](PAIRED_HIL_EXAMPLES.md) -- paired HIL example conventions
 - [`STACK_USAGE.md`](STACK_USAGE.md) -- static stack-frame budgets

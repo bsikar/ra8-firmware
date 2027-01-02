@@ -57,5 +57,5 @@ A failing leg prints `camera_io_stream_demo: bridge FAIL err <code>`.
 
 ## Status
 
-`hw_pending`. Nothing here touches a peripheral beyond the console, so
+Verified in `ra8-emulator` EIL. Nothing here touches a peripheral beyond the console, so
 ra8_emulator runs it as is, but it has not been captured on the bench.

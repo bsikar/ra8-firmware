@@ -20,7 +20,7 @@ path had happily ignored:
   `libs/drivers/ra8_usb_core/` that reports SPC-2 and serves VPD pages 0x00 and 0x80.
 - The device-controller bridge gained strand recovery for stashed bulk-IN
   transfers (a NAK PID with a bank already loaded) and a transactional BEMPSTS
-  acknowledgement for multi-packet IN streaming. The JLink-readable BOT event
+  acknowledgement for multi-packet IN streaming. The `ra8_probe memprobe`-readable BOT event
   trace ring added alongside is what made the failure visible at all.
 
 The identifiers follow the shared [USB identifier policy](../USB_IDS.md).

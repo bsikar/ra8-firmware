@@ -17,8 +17,7 @@ rather than of either chip.
 
 ## Bench evidence
 
-Measured on the repository rig, and the reason this app sits under
-`hw_validated/`:
+Measured on the physical EK-RA8D2 HIL rig:
 
 - Sensor-compressed capture completes in about 188 ms per frame. No RA8D2
   software JPEG pass and no heap allocation is involved.

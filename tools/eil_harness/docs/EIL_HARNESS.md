@@ -42,11 +42,11 @@ All targets compile with `.cpu_model = .baseline` for cross-VM cache portability
 
 Running with `--artifacts <dir>` writes:
 
-- `eil-report.json` — machine-readable case verdicts, instruction counts, and bundle paths
-- `eil-junit.xml` — JUnit XML test report
-- `eil-results.sarif` — SARIF 2.1.0 (`EIL001..EIL006`) for GitHub Code Scanning
-- `eil-flakes.json` — instability and quarantine candidates (`FLAKE`, `CRASH`, `TIMEOUT`)
-- `step-summary.md` — Markdown summary (also written to `$GITHUB_STEP_SUMMARY`)
+- `eil-report.json` -- machine-readable case verdicts, instruction counts, and bundle paths
+- `eil-junit.xml` -- JUnit XML test report
+- `eil-results.sarif` -- SARIF 2.1.0 (`EIL001..EIL006`) for GitHub Code Scanning
+- `eil-flakes.json` -- instability and quarantine candidates (`FLAKE`, `CRASH`, `TIMEOUT`)
+- `step-summary.md` -- Markdown summary (also written to `$GITHUB_STEP_SUMMARY`)
 
 ## CLI Usage
 

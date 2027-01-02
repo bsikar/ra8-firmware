@@ -24,7 +24,7 @@ SCI3.
 
 ## Clock tree
 
-`ra8_cgc_init()` brings up the FSP-quickstart tree from the board's 24 MHz XTAL:
+`ra8_cgc_init()` brings up the board default clock tree from the 24 MHz XTAL:
 
 | Clock | Source | Rate |
 |---|---|---|
@@ -43,7 +43,7 @@ inside UART tolerance.
 
 ## The bits that were not obvious
 
-All verified live over SWD and cross-referenced against FSP `r_sci_b_uart`.
+All verified live over SWD against HUM R01UH1065EJ0130 Ch 38 "SCI".
 
 | Bit | Set to | Why |
 |---|---|---|

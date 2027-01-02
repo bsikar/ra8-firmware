@@ -3,14 +3,14 @@
 An `fw_rtos` loadable module on each core of one image, and calls from one
 core's module answered by the other core's module.
 
-- The Cortex-M85 links `threadx_m85_modules` and carries mod_dual_client_m33,
+- The Cortex-M85 links `fw_rtos` in M85 module-manager mode and carries mod_dual_client_m33,
   the `fw_rpc` client module built from `src/client_module.zig`
   (it began as mod_rpc_cpu1's), in its own `.fw_module` in MRAM
   (`linker_append.ld`). Its Module Manager thread loads and starts it in
   place. The module creates two queues and attaches them through an
   application request, greets the server, then calls `add` ten times, a tick
   apart, and reports each sum. Then it calls `fault`.
-- CPU1, the Cortex-M33, links `threadx_m33_modules` and carries
+- CPU1, the Cortex-M33, links `fw_rtos` in CPU1 (M33) module-manager mode and carries
   mod_dual_server_m33 in `.fw_module` in MRAM_CPU1 (`linker_script_cpu1.ld`),
   built from `src/server_module.zig`. Its Module Manager
   thread loads and starts it. The module creates two queues in its own memory,
@@ -24,8 +24,8 @@ core's module answered by the other core's module.
   for the receiver's ack before writing the next, so `fw_rpc` frames cross
   untouched.
 - Each side checks the start thread's thread ID before trusting its run
-  count: instance + 0xC0 in the M85's threadx_m85_modules build,
-  instance + 0xD0 in CPU1's threadx_m33_modules build (measured, and what
+  count: instance + 0xC0 in the M85's `fw_rtos` module-manager build,
+  instance + 0xD0 in CPU1's `fw_rtos` module-manager build (measured, and what
   mod_manager_cpu1 reads). CPU1 rewrites the block's signature every tick.
 
 - `fault` asks CPU1's server module to store at 0x2210_0100, just past the
@@ -55,7 +55,7 @@ reported a failure or a wrong sum, or the run did not finish in 2000 ticks.
 
 - `src/main.zig`: the M85 application, its Module Manager thread and the
   module's application requests.
-- `src/cpu1_main.zig`: CPU1's `tx_application_define`, manager thread, the
+- `src/cpu1_main.zig`: CPU1's `fw_rtos` application entry, manager thread, the
   module's application requests, and the pump.
 - `src/server_module.zig`: mod_dual_server_m33's start thread, the server.
 - `src/client_module.zig`: mod_dual_client_m33's start thread, the client.
@@ -67,4 +67,4 @@ reported a failure or a wrong sum, or the run did not finish in 2000 ticks.
 Build with `zig build arm`; the pair is
 `zig-out/arm/mod_dual_mailbox.elf` and `mod_dual_mailbox_cpu1.elf`.
 
-Not yet validated on hardware, hence `hw_pending`.
+Not yet validated on physical hardware (verified in `ra8-emulator` EIL).

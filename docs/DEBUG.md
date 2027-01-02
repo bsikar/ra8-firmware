@@ -3,7 +3,7 @@
 All three physical boards (**EK-RA8D2**, **FPB-RA8E1**, and **FPB-RA4T1**)
 carry an on-board SEGGER J-Link OB and also accept external CMSIS-DAP probes.
 Physical flashing, RTT scraping, memory probing, and GDB debugging default to
-[`ra8_probe`](https://github.com/bsikar/ra8-probe), while emulated targets
+[`ra8_probe`](https://github.com/bsikar/ra8-probe) (`v0.1.5`), while emulated targets
 (including **RA8P1**) debug directly through `ra8_emulator`.
 
 ## Debug Paths
@@ -15,8 +15,9 @@ Physical flashing, RTT scraping, memory probing, and GDB debugging default to
   DLM safety fence by default before every non-volatile write. Configure
   `RA8_PROBE_BIN`, `RA8_PROBE_SERIAL`, and `RA8_TARGET` in `.env`
   (`.env.example`) when pinning a probe or target (`ra8_probe list`,
-  `ra8_probe targets`).
-- **OpenOCD + `arm-none-eabi-gdb` (optional):** GPL alternative for
+  `ra8_probe targets`, `ra8_probe flash`, `ra8_probe rtt`, `ra8_probe memprobe`,
+  `ra8_probe gdb`).
+- **OpenOCD + GDB (`gdb-multiarch` / `arm-none-eabi-gdb`, optional):** GPL alternative for
   RAM-resident debugging (`load` into SRAM), using
   `scripts/dev/openocd/ek-ra8d2.cfg` (`ocd=1` in `just apps::hardware`).
 - **SEGGER Ozone (optional GUI):** Standalone GUI debugger invoked via

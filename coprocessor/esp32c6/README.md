@@ -154,8 +154,9 @@ tier in triage order: `c6_spi_probe` (the wire), `c6_hosted_init` (the port),
 [`c6_spi_probe`](../../examples/ek_ra8d2/c6_spi_probe/README.md), [`c6_hosted_init`](../../examples/ek_ra8d2/c6_hosted_init/README.md), and [`c6_fw_version`](../../examples/ek_ra8d2/c6_fw_version/README.md).
 
 `c6_fw_version` is the app that settles "did the right firmware land". It sends
-a real esp-hosted RPC, decodes the response with the vendored protobuf codec,
-and asserts the co-processor's reported version against the version macros of
-the **vendored host driver** -- the same value `pins.env` pins. Bump the vendor pin without reflashing the C6, or
-reflash without bumping the pin, and that app goes red on purpose instead of the
-mismatch surfacing later as unexplained RPC timeouts.
+a real esp-hosted RPC, decodes the response with the native Zig `ra8_c6proto`
+wire codec (`libs/net/ra8_c6proto/`), and asserts the co-processor's reported
+version against the host protocol's pinned version -- the same value `pins.env`
+pins. Bump the co-processor pin without reflashing the C6, or reflash without
+bumping the pin, and that app goes red on purpose instead of the mismatch
+surfacing later as unexplained RPC timeouts.

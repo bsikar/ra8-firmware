@@ -1,4 +1,4 @@
-# `tools/eil_harness` (`ra8_eil`) — Isolated In-Process EIL Engine (RFC 0002 Rev 2)
+# `tools/eil_harness` (`ra8_eil`) -- Isolated In-Process EIL Engine (RFC 0002 Rev 2)
 
 Standalone Zig `0.17.0` sub-package holding the sole `ra8_emulator` pin for `ra8-firmware`:
 

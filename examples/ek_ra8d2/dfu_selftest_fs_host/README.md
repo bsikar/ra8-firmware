@@ -6,7 +6,7 @@ One image runs both roles, cabled J7 to J11: the J11 FS host DFU_DNLOADs a patte
 
 ## Verification
 
-The gate is the app-root `hil.conf`; pass banner on the console: `USB SELFTEST DFU CONFIG B PASS`.
+The gate is the app-root `verify.zon`; pass banner on the console: `USB SELFTEST DFU CONFIG B PASS`.
 
 ## Build
 

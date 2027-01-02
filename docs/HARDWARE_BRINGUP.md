@@ -17,7 +17,7 @@ scale, and it produced at least one false bug report (see "What a
 halt-PC sample proves", below).
 
 **Probing convention.** Bench diagnostics are `volatile` globals read
-over SWD after a halt (via `ra8_probe memprobe`). Always resolve the address
+over SWD after a halt (via `ra8_probe` `v0.1.5` `ra8_probe memprobe`). Always resolve the address
 with `llvm-nm` (or `nm` / `zig objdump`) against the `.elf` you actually
 flashed, or let `ra8_probe memprobe --elf <app.elf> --symbol <name>` resolve
 the symbol directly from the ELF; an address written down anywhere moves with

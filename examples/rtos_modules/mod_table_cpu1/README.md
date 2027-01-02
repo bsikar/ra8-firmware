@@ -25,11 +25,11 @@ address that was
 not rebased would not come back with these values.
 
 - `src/main.zig`: the M85 application.
-- `src/cpu1_main.zig`: CPU1's `tx_application_define`, the Module Manager
+- `src/cpu1_main.zig`: CPU1's `fw_rtos` application entry, the Module Manager
   thread, and `fw_rtos` module application-request handler, which works each
   value out for itself and records whether the module's matched. The vector
   table, reset path and SysTick retune come from the `rtos_cpu1` glue; the
-  kernel is `threadx_m33_modules`.
+  kernel uses `fw_rtos` CPU1 module-manager mode.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000. It records the
   first manager step that failed, how many values were reported, how many
   were wrong, and the first four.
@@ -44,4 +44,4 @@ Build with `zig build arm`, which emits
 `mod_table_cpu1.elf` (with CPU1's image embedded) and
 `mod_table_cpu1_cpu1.elf`.
 
-Not yet validated on hardware, hence `hw_pending`.
+Not yet validated on physical hardware (verified in `ra8-emulator` EIL).

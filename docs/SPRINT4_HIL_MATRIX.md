@@ -1,7 +1,7 @@
 # Sprint 4 Physical HIL Matrix (`star-hil`)
 
-This document defines the physical bench HIL targets, expected UART/J-Link
-pass/fail signatures, and `star-hil` runner integration for Sprint 4 firmware
+This document defines the physical bench HIL targets, expected UART /
+`ra8_probe memprobe` pass/fail signatures, and `star-hil` runner integration for Sprint 4 firmware
 fixes (`RA8FW-2664`, `RA8FW-2665`, `RA8FW-2666`, `RA8FW-2668`).
 
 ## Bench Targets & Pass/Fail Signatures

@@ -28,7 +28,7 @@ co-processor's boot event. That event fires once, when the *co-processor* boots,
 and the C6 has its own supply -- so resetting this board does not reboot it.
 Waiting for that event would therefore make readiness depend on power-cycle
 ordering. The identity that comes back is checked against
-the vendored host driver's own version, which makes it a host/co-processor
+the `ra8_c6proto` host protocol's pinned version, which makes it a host/co-processor
 version lock rather than a literal written down twice.
 
 ## Triage
@@ -51,7 +51,7 @@ ScanGetApRecords) rather than the radio environment.
 To record the exchange for the emulator's scan fixture:
 
 1. Flash the second C6 (C6-B) as a soft-AP with a fixed SSID and channel.
-2. Configure this app with `-DC6_WIFI_CAPTURE=ON` and flash it. The transport
+2. Enable the `fw_c6link` capture wrapper in the build and flash it. The transport
    is wrapped with `fw_c6link_capture_bind`, and every frame is printed as a
    `c6cap` line.
 3. Save the console log, find the transactions around the scan lines, and run

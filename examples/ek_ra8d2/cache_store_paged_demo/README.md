@@ -52,5 +52,4 @@ just zig::arm
 
 ## Status
 
-Not yet bench-validated: it compiles for the target and is self-checking, but it has not
-been run on the bench yet, so it carries no `hil.conf`.
+Compiles for the target and is self-checking; verification is declared in `verify.zon`.

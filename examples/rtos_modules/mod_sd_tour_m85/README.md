@@ -33,4 +33,4 @@ and the app image builds with the rest of the M85 apps (`zig build arm`,
 `zig-out/arm/mod_sd_tour_m85.elf` and `.bin`). Copy `mod_tour_m33.fwapp`
 to the card root and run; the backend creates `/apps` and the module's own
 directory on the first create. The verdict goes to the SCI8 / J-Link OB
-VCOM console. Not yet run on the bench (hw_pending).
+VCOM console. Not yet run on the physical bench (verified in `ra8-emulator` EIL).

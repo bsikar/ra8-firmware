@@ -35,20 +35,21 @@ Run `just` for the grouped target reference. Active development and PRs target `
 
 ## Consuming as a Zig Dependency
 
-Downstream Zig packages (such as `bsikar/ra8-dap-ereader`) can pin `ra8-firmware` in `build.zig.zon` and import any of its 8 exported modules via `b.dependency("ra8_firmware", .{}).module("<name>")`:
+Downstream Zig packages (such as `bsikar/ra8-dap-ereader`) can pin `ra8-firmware` in `build.zig.zon` and import any of its 60 exported modules (see `exported_modules` in `build.zig`) via `b.dependency("ra8_firmware", .{}).module("<name>")`:
 
-| Exported module | Source | Notes |
-|-----------------|--------|-------|
-| `fw_rpc` | re-exported from `bsikar/fw-rpc` | Target-agnostic RPC framing/session library |
-| `ra8_target_model` | re-exported from `bsikar/ra8-target-model` | RA8 memory-map, bus, IRQ, and board model |
-| `ra8_regs` | `libs/hal/ra8_hal` | Hand-written RA8 MMIO register definitions |
-| `fw_deflate` | `libs/codecs/fw_deflate` | Freestanding RFC 1951/1950/1952 DEFLATE/zlib/gzip and ZIP |
-| `fw_gfx` | `libs/os/fw_gfx` | Portable 2D graphics and host surface renderer |
-| `fw_widget` | `libs/os/fw_widget` | Portable widget library (callback-painted) |
-| `panel_paint` | `libs/os/fw_widget` | Panel paint adapter over `fw_gfx` |
-| `fw_widget_host` | `libs/os/fw_widget` | Host CPU canvas and widget desktop renderer |
+| Domain | Exported modules | Source |
+|--------|------------------|--------|
+| **Core, HAL, Target Model & RPC** | `ra8_hal`, `ra8_hal_options`, `ra8_regs`, `ra8_target_model`, `ra8_mpu`, `fw_rpc`, `fw_core`, `fw_arch_armv8m`, `fw_wdt_supervisor`, `fw_rtos` | `libs/hal/`, `libs/core/`, `libs/os/`, plus re-exports of `bsikar/ra8-target-model` (`v0.1.5`) and `bsikar/fw-rpc` (`v0.1.3`) |
+| **Boards** | `ra8_board_ek_ra8d2`, `ra8_board_ra8p1`, `ra8_board_fpb_ra8e1`, `ra8_board_fpb_ra4t1` | `libs/boards/` |
+| **Networking & Wireless** | `fw_c6link`, `ra8_c6proto`, `ra8_ble_host`, `ra8_tcpip`, `fw_wifi` | `libs/net/` |
+| **Security, OTA & DFU** | `fw_tls`, `fw_crypto`, `fw_ota`, `fw_update`, `ra8_dfu`, `ra8_rot` | `libs/security/`, `libs/os/` |
+| **I/O, Display, USB, Storage & Audio** | `ra8_display_pal`, `ra8_ext_ic`, `ra8_io`, `ra8_usb_core`, `ra8_wear_level`, `fw_fs`, `fw_audio` | `libs/drivers/`, `libs/core/` |
+| **UI, Graphics, Fonts & Apps** | `fw_app`, `fw_ttf`, `fw_gfx`, `fw_ui`, `fw_widget`, `panel_paint`, `fw_widget_host`, `fw_fonts` | `libs/os/`, `libs/codecs/` |
+| **Codecs & NPU** | `fw_deflate`, `fw_jpeg`, `fw_webp`, `fw_imgdec`, `fw_npu` | `libs/codecs/`, `libs/core/` |
+| **OS Services & Diagnostics** | `fw_os`, `fw_os_audio`, `fw_os_diagnostics`, `fw_os_security`, `fw_os_sync`, `fw_diag`, `fw_log` | `libs/os/`, `libs/core/` |
+| **External IC Drivers** | `fw_drv_audio`, `fw_drv_camera`, `fw_drv_comms`, `fw_drv_display`, `fw_drv_ext`, `fw_drv_power`, `fw_drv_rtc`, `fw_drv_sensors` | `libs/drivers/` |
 
-> **Diamond-dependency note:** `fw_rpc` and `ra8_target_model` are re-exported from standalone repositories (`bsikar/fw-rpc`, `bsikar/ra8-target-model`). If your package also imports either repository directly, import it from one source (or pin matching versions) so Zig comptime types stay identical across module boundaries.
+> **Diamond-dependency note:** `fw_rpc` (`v0.1.3`) and `ra8_target_model` (`v0.1.5`) are re-exported from standalone repositories (`bsikar/fw-rpc`, `bsikar/ra8-target-model`). If your package also imports either repository directly, import it from one source (or pin matching versions) so Zig comptime types stay identical across module boundaries.
 
 ```zig
 const ra8_fw = b.dependency("ra8_firmware", .{});
@@ -58,7 +59,7 @@ my_mod.addImport("fw_widget", ra8_fw.module("fw_widget"));
 
 ## Hardware
 
-Board profiles live under `libs/boards/` -- four Renesas RA targets (`ra8_board_ek_ra8d2`, `ra8_board_fpb_ra8e1`, `ra8_board_fpb_ra4t1`, `ra8_board_ra8p1`) plus a portable smoke profile (`fw_board_rp2350`) -- with detailed specs in [`docs/HARDWARE_BRINGUP.md`](docs/HARDWARE_BRINGUP.md) and [`docs/reference/ra8p1_vs_ra8d2.md`](docs/reference/ra8p1_vs_ra8d2.md). All three physical RA boards run across EIL and live HIL using [`bsikar/ra8-probe`](https://github.com/bsikar/ra8-probe) (`ra8_probe`) over on-board J-Link OB USB or CMSIS-DAP probes (with OpenOCD and SEGGER Ozone available as optional alternatives); configure probe settings in `.env` (`.env.example`) and run `just apps::hardware` for flashing and debug recipes.
+Board profiles live under `libs/boards/` -- four Renesas RA targets (`ra8_board_ek_ra8d2`, `ra8_board_fpb_ra8e1`, `ra8_board_fpb_ra4t1`, `ra8_board_ra8p1`) plus a portable smoke profile (`fw_board_rp2350`) -- with detailed specs in [`docs/HARDWARE_BRINGUP.md`](docs/HARDWARE_BRINGUP.md) and [`docs/reference/ra8p1_vs_ra8d2.md`](docs/reference/ra8p1_vs_ra8d2.md). All three physical RA boards run across EIL and live HIL using [`bsikar/ra8-probe`](https://github.com/bsikar/ra8-probe) (`ra8_probe` `v0.1.5`) over on-board J-Link OB USB or CMSIS-DAP probes (with OpenOCD and SEGGER Ozone available as optional alternatives); configure probe settings in `.env` (`.env.example`) and run `just apps::hardware` for flashing and debug recipes.
 
 Part of the [RA8 ecosystem](https://github.com/search?q=user%3Absikar+topic%3Ara8&type=repositories).
 

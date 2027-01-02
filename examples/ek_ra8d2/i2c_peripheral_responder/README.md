@@ -17,7 +17,7 @@ A single RA8D2 core cannot both clock a **blocking** controller transfer and
 service its own target at the same time, so a two-channel self-loopback would
 deadlock without target interrupts. Hence the polled dispatch path and an
 external controller on the bus. The RIIC RXI / TXI / STPI interrupt event numbers
-live in FSP ELC event definitions, which is not in this tree, so the fully
+are not yet wired in this standalone target-role responder, so the fully
 interrupt-driven single-board loopback is deliberately left until those event
 numbers are pinned down and bench-checked.
 

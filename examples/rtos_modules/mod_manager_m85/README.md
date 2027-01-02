@@ -11,9 +11,9 @@ mod_manager_m85: module ran 10 times PASS
 
 Everything is Zig:
 
-- `src/main.zig`: `main`, `tx_application_define` and the Module Manager
+- `src/main.zig`: `main`, `fw_rtos` application entry, and the Module Manager
   thread (initialize, object pool, in-place load, start). The kernel uses
-  `fw_rtos` module-manager mode (`threadx_m85_modules`, with the dual-core
+  `fw_rtos` M85 module-manager mode (with the dual-core
   scheduler and MPU budget).
 - `linker_append.ld`: `.fw_module` in MRAM, 1 KiB aligned, where the packed
   module sits.
@@ -25,4 +25,4 @@ CPU1 image.
 Build with `zig build arm`, which emits
 `mod_manager_m85.elf`.
 
-Not yet validated on hardware, hence `hw_pending`.
+Not yet validated on physical hardware (verified in `ra8-emulator` EIL).

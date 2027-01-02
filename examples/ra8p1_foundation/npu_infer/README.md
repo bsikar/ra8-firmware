@@ -1,17 +1,17 @@
 # npu_infer
 
 The inference-runtime companion to `npu_smoke`, which covers the bare
-command/queue driver. This app drives the pieces a real TensorFlow Lite for
-Microcontrollers Ethos-U runtime needs on top of that driver, and checks each
-end to end on the RA8P1:
+command/queue driver. This app drives the pieces the Zig `fw_npu` Ethos-U55
+inference runtime (`libs/core/fw_npu/`) needs on top of that driver, and checks
+each end to end on the RA8P1:
 
 - **Quantization both ways** -- a float input arena is quantized to the UINT8
   tensor the NPU reads, and the UINT8 result is dequantized back to float.
 - **IRQ-driven completion** -- the job is awaited on the NPU interrupt, cleared
   from the ISR, rather than busy-waited.
-- **The TFLite-Micro Ethos-U operator is really linked and registered**, which
-  makes this app the proof that the vendored TFLite-Micro runtime builds and
-  links end to end for the RA8P1.
+- **The Zig `fw_npu` Ethos-U55 runtime is linked and dispatched**, which
+  makes this app the proof that `libs/core/fw_npu/` builds and links end to end
+  for the RA8P1.
 
 ## Scope
 

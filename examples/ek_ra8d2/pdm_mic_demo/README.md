@@ -11,7 +11,7 @@ mic line reads as inactive; a PDM clock that never toggles leaves the FIFO
 empty and says so. That is a distinction "did the driver return ok?" cannot
 make. After the terminal verdict the firmware parks in a low-power wait so the
 bench and the emulator observe one stable result, and the verdict is also
-latched in the J-Link-probable global `g_pdm_mic_result`.
+latched in the `ra8_probe memprobe`-readable global `g_pdm_mic_result`.
 
 ## Hardware
 

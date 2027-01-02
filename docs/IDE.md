@@ -2,7 +2,7 @@
 
 The command line and Just recipes remain authoritative. Checked-in editor
 configs select Just/Zig targets dynamically so adding or renaming an app needs
-no launch-entry edit. See [`DEBUG.md`](DEBUG.md) for `ra8_probe`, OpenOCD,
+no launch-entry edit. See [`DEBUG.md`](DEBUG.md) for `ra8_probe` (`v0.1.5`), OpenOCD,
 SEGGER Ozone, and `ra8-emulator` (`--gdb`, `--debug`, `serve`) details.
 
 ## Build Configurations
@@ -32,7 +32,7 @@ checked-in launch configurations in `.vscode/launch.json`:
 - `RA8: firmware in emulator (debug emulator host)` -- runs
   `RA8: prepare emulator session` (builds the firmware app and resolves the
   emulator pinned in `tools/eil_harness/build.zig.zon` for `zig build eil`), then debugs the emulator host
-  process with CodeLLDB (attach `arm-none-eabi-gdb` to `--gdb <port>` to debug
+  process with CodeLLDB (attach `gdb-multiarch` or `arm-none-eabi-gdb` to `--gdb <port>` to debug
   guest firmware symbols).
 
 ## CLion

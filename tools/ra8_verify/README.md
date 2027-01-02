@@ -1,4 +1,4 @@
-# `ra8_verify` — Unified Declarative Verification Tooling (RFC 0002 Rev 2 §2)
+# `ra8_verify` -- Unified Declarative Verification Tooling (RFC 0002 Rev 2 Sec. 2)
 
 Standalone Zig `0.17.0` package (`.dependencies = .{}`) implementing:
 

@@ -17,7 +17,7 @@ Each round ships a sub-MPS payload, so the echo returns as a single short packet
 and there is no MPS-exact ZLP ambiguity on the host bulk-IN.
 
 The `s_dbg_*` globals publish phase, round count and the first mismatching round
-for a J-Link readout.
+for a `ra8_probe memprobe` readout.
 
 ## Pinout
 

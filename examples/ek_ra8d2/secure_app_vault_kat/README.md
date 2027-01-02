@@ -3,7 +3,7 @@
 Drives the whole `fw_secure_app` public API (`libs/security/fw_secure_app/src/internal/vault.zig` + `ota.zig`)
 once from a real firmware composition root and self-checks every return against
 what that function's own header promises. Closes the consumer gap:
-before this app, nothing under `apps/` or `examples/` included either header,
+before this app, nothing under `examples/` exercised either module,
 so the only callers were `tests/security/`, and nothing proved the API is
 usable from an application or caught an ABI or wiring regression the host
 fakes paper over.

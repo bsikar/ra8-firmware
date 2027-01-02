@@ -59,8 +59,8 @@ The USB-HS receptacle (J7) is unused here; an HS variant can follow
 
 `s_usb_msc_sdcard_blocks` latches the CSD capacity and reads 0 when no card is
 present; the `s_dbg_*` statics track SD bring-up result, worker progress, media
-errors, and read/write streak and block counts for a J-Link probe (re-resolve
-them with `arm-none-eabi-nm`).
+errors, and read/write streak and block counts for an SWD memory probe (`ra8_probe memprobe --elf`, or re-resolve
+them with `llvm-nm`).
 
 FS device pins: P4_07 VBUS sense, P5_00 VBUSEN GPIO low, P8_14/P8_15 data.
 microSD: Pmod2 SCI0 Simple-SPI with a GPIO chip select idling high. The device
