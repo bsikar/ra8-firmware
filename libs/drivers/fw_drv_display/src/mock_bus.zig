@@ -85,7 +85,7 @@ pub const MockClock = struct {
 
     pub fn interface(self: *MockClock) bus.Clock {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &.{
                 .nowMs = nowMsImpl,
                 .delayMs = delayMsImpl,
@@ -127,7 +127,7 @@ pub const MockGpio = struct {
 
     pub fn interface(self: *MockGpio) bus.GpioPin {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &.{
                 .write = writeImpl,
                 .read = readImpl,
@@ -135,7 +135,8 @@ pub const MockGpio = struct {
         };
     }
 
-    fn writeImpl(ctx: *anyopaque, high: bool) bus.GpioError!void {
+    fn writeImpl(ctx: *anyopaque, level: bus.GpioLevel) bus.GpioError!void {
+        const high = level == .high;
         const self: *MockGpio = @ptrCast(@alignCast(ctx));
         if (self.fail_write) |err| return err;
         self.state = high;
@@ -144,16 +145,16 @@ pub const MockGpio = struct {
         if (self.log) |l| l.push(.{ .gpio_write = .{ .id = self.id, .high = high, .ts_ms = ts } });
     }
 
-    fn readImpl(ctx: *anyopaque) bus.GpioError!bool {
+    fn readImpl(ctx: *anyopaque) bus.GpioError!bus.GpioLevel {
         const self: *MockGpio = @ptrCast(@alignCast(ctx));
         if (self.fail_read) |err| return err;
         if (self.read_seq_idx < self.read_seq_len) {
             const v = self.read_seq[self.read_seq_idx];
             self.read_seq_idx += 1;
             self.state = v;
-            return v;
+            return bus.GpioLevel.fromBool(v);
         }
-        return self.state;
+        return bus.GpioLevel.fromBool(self.state);
     }
 };
 
@@ -170,7 +171,7 @@ pub const MockPwm = struct {
 
     pub fn interface(self: *MockPwm) bus.PwmOut {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &.{
                 .setFrequencyHz = setFreqImpl,
                 .setDutyBps = setDutyImpl,
@@ -276,7 +277,7 @@ pub const MockI2c = struct {
 
     pub fn interface(self: *MockI2c) bus.I2cBus {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &.{
                 .write = writeImpl,
                 .read = readImpl,

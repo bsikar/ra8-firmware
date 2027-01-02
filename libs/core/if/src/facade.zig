@@ -18,6 +18,7 @@ pub const uart = api.uart;
 pub const i2c_bus_ops = @import("i2c_bus_ops.zig");
 pub const spi_bus_ops = @import("spi_bus_ops.zig");
 pub const blockdev = @import("blockdev.zig");
+pub const drv_bus = @import("drv_bus.zig");
 const api = @import("fw_if_api");
 pub const err_mod = api.err_mod;
 pub const Error = api.Error;
@@ -30,6 +31,7 @@ pub const Vfs = api.Vfs;
 test {
     _ = err_mod;
     _ = blockdev;
+    _ = drv_bus;
     _ = stream;
     _ = vfs;
     _ = unit_tests;

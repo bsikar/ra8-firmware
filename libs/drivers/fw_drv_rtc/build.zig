@@ -7,8 +7,11 @@
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
+    const fw_if_mod = b.dependency("if", .{}).module("fw_if");
+
     const mod = b.addModule("fw_drv_rtc", .{
         .root_source_file = b.path("src/root.zig"),
+        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
     });
 
     if (b.dep_prefix.len != 0) return;
@@ -20,6 +23,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
     });
     const unit_tests = b.addTest(.{
         .name = "fw_drv_rtc_tests",
@@ -39,6 +43,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = m85_target,
         .optimize = .ReleaseSmall,
+        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
     });
     const freestanding_obj = b.addObject(.{
         .name = "fw_drv_rtc_m85_check",

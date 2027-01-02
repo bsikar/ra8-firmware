@@ -58,7 +58,7 @@ pub const MockClock = struct {
 
     pub fn clock(self: *MockClock) bus.Clock {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &.{
                 .nowMs = nowMsFn,
                 .delayMs = delayMsFn,
@@ -96,7 +96,7 @@ pub const MockGpioPin = struct {
 
     pub fn pin(self: *MockGpioPin) bus.GpioPin {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &.{
                 .read = readFn,
                 .write = writeFn,
@@ -104,16 +104,17 @@ pub const MockGpioPin = struct {
         };
     }
 
-    fn readFn(ptr: *anyopaque) bus.GpioError!bool {
+    fn readFn(ptr: *anyopaque) bus.GpioError!bus.GpioLevel {
         const self: *MockGpioPin = @ptrCast(@alignCast(ptr));
         if (self.fail_read_after) |limit| {
             if (self.read_count >= limit) return error.IoError;
         }
         self.read_count += 1;
-        return self.level;
+        return bus.GpioLevel.fromBool(self.level);
     }
 
-    fn writeFn(ptr: *anyopaque, high: bool) bus.GpioError!void {
+    fn writeFn(ptr: *anyopaque, level: bus.GpioLevel) bus.GpioError!void {
+        const high = level == .high;
         const self: *MockGpioPin = @ptrCast(@alignCast(ptr));
         if (self.fail_write_after) |limit| {
             if (self.write_count >= limit) return error.IoError;
@@ -170,7 +171,7 @@ pub const MockI2cBus = struct {
 
     pub fn i2cBus(self: *MockI2cBus) bus.I2cBus {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &.{
                 .write = writeFn,
                 .read = readFn,
@@ -259,7 +260,7 @@ pub const MockUartBus = struct {
 
     pub fn uartBus(self: *MockUartBus) bus.UartBus {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &.{
                 .write = writeFn,
                 .read = readFn,

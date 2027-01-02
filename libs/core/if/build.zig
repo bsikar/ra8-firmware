@@ -14,12 +14,15 @@ pub fn build(b: *std.Build) void {
 
     const api_mod = b.addModule("fw_if_api", .{
         .root_source_file = b.path("src/fw_if_api.zig"),
-        .target = target,
-        .optimize = optimize,
     });
 
     _ = b.addModule("fw_if", .{
         .root_source_file = b.path("src/facade.zig"),
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
+    });
+
+    _ = b.addModule("drv_bus", .{
+        .root_source_file = b.path("src/drv_bus.zig"),
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
     });
 
@@ -80,6 +83,17 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
     });
+    const drv_bus_inline_mod = b.createModule(.{
+        .root_source_file = b.path("src/drv_bus.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
+    });
+    const api_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/fw_if_api.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const test_step = b.step("test", "Run Zig fw_if_fs tests");
     for ([_]*std.Build.Module{
@@ -89,7 +103,8 @@ pub fn build(b: *std.Build) void {
         abi_module,
         fw_os_module,
         blockdev_inline_mod,
-        api_mod,
+        drv_bus_inline_mod,
+        api_test_mod,
     }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }

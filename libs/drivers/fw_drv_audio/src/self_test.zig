@@ -203,7 +203,7 @@ fn checkRelayDrySafe(pins: amp_relays.Pins, hv_remained_off: *bool) bool {
     pins.hp_rail_sel.setLow() catch return false;
     pins.aux_en.setLow() catch return false;
 
-    const desk_level = pins.desk_en.read() catch {
+    const desk_level = pins.desk_en.readBool() catch {
         hv_remained_off.* = false;
         return false;
     };
@@ -213,20 +213,20 @@ fn checkRelayDrySafe(pins: amp_relays.Pins, hv_remained_off: *bool) bool {
     }
 
     // Verify hardware fault & thermal alert inputs are deasserted (HIGH = healthy).
-    const fault_n_high = pins.fault_n.read() catch return false;
-    const therm_n_high = pins.therm_alert_n.read() catch return false;
+    const fault_n_high = pins.fault_n.readBool() catch return false;
+    const therm_n_high = pins.therm_alert_n.readBool() catch return false;
     if (!fault_n_high or !therm_n_high) return false;
 
     // Dry-switch K404/K405 selector HIGH -> readback -> LOW -> readback while muted & HV off.
     pins.out_sel.setHigh() catch return false;
-    const sel_hi = pins.out_sel.read() catch return false;
+    const sel_hi = pins.out_sel.readBool() catch return false;
     pins.out_sel.setLow() catch return false;
-    const sel_lo = pins.out_sel.read() catch return false;
+    const sel_lo = pins.out_sel.readBool() catch return false;
     if (!sel_hi or sel_lo) return false;
 
     // Final invariant confirmation: mute still LOW and HV still LOW.
-    const mute_level = pins.mute_relay_n.read() catch return false;
-    const desk_after = pins.desk_en.read() catch {
+    const mute_level = pins.mute_relay_n.readBool() catch return false;
+    const desk_after = pins.desk_en.readBool() catch {
         hv_remained_off.* = false;
         return false;
     };

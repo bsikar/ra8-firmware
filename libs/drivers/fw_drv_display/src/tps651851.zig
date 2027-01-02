@@ -423,7 +423,7 @@ pub const Driver = struct {
             if (faults.hasFatalFault()) {
                 return classifyFault(faults);
             }
-            const pg_pin_high = try self.pwrgood.read();
+            const pg_pin_high = try self.pwrgood.readBool();
             if (pg_pin_high and faults.pg.allHvGood()) {
                 break;
             }
@@ -517,7 +517,7 @@ pub const Driver = struct {
     /// Verify both hardware `EPD_PWRGOOD` pin and I2C `PG` register report healthy rails.
     pub fn isPowerGood(self: *Driver) Error!bool {
         if (self.state != .active) return false;
-        const pin_ok = try self.pwrgood.read();
+        const pin_ok = try self.pwrgood.readBool();
         const pg = PgStatus{ .raw = try self.readReg(.pg) };
         return pin_ok and pg.allHvGood();
     }

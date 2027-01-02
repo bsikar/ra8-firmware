@@ -1,21 +1,20 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_drv_sensors`: standalone zero-dep Zig touch and
+//! Build graph for `fw_drv_sensors`: standalone Zig touch and
 //! environmental/motion sensor IC drivers (`TT21100`, `DRV5032` Hall cover,
-//! `OPT4001` ALS, `LIS2DTW12` 3-axis accelerometer). Host-testable via mock
-//! bus traits and freestanding Cortex-M85 compatible with zero dynamic allocation.
+//! `OPT4001` ALS, `LIS2DTW12` 3-axis accelerometer).
 
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
+    const fw_if_mod = b.dependency("if", .{}).module("fw_if");
+
     _ = b.addModule("fw_drv_sensors", .{
         .root_source_file = b.path("src/root.zig"),
+        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
     });
 
-    // When imported as a ZON dependency by another package (e.g. ra8-dap-ereader),
-    // expose only the target-agnostic module without installing artifacts or
-    // declaring host-only build options.
     if (b.dep_prefix.len != 0) return;
 
     const target = b.standardTargetOptions(.{});
@@ -25,6 +24,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
     });
 
     const library = b.addLibrary(.{
@@ -40,6 +40,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
     });
     const unit_tests = b.addTest(.{ .root_module = test_module });
     const run_unit_tests = b.addRunArtifact(unit_tests);
@@ -57,6 +58,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = m85_target,
         .optimize = .ReleaseSmall,
+        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
     });
     const m85_obj = b.addObject(.{
         .name = "fw_drv_sensors_m85",

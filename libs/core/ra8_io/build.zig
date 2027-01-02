@@ -133,6 +133,7 @@ pub fn build(b: *std.Build) void {
         "src/ra8_io_vfs.zig",
         "src/ra8_io_fsfmt.zig",
         "src/ra8_io_stream.zig",
+        "src/drv_bus_adapters.zig",
     };
     for (roots) |path| {
         const test_module = b.createModule(.{

@@ -3,7 +3,10 @@
     .version = "0.1.0",
     .fingerprint = 0xa07f440ee4f0eba6,
     .minimum_zig_version = "0.17.0",
-    .dependencies = .{},
+    .dependencies = .{
+        .@"if" = .{ .path = "../../core/if" },
+        .fw_drv_sensors = .{ .path = "../fw_drv_sensors" },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",

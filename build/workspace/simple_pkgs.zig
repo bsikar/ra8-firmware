@@ -73,6 +73,7 @@ const simple_table = [_]SimpleSpec{
         .extra_mod = .{
             .name = "fw_if_api",
             .src = "src/fw_if_api.zig",
+            .target_bound = false,
             .wire_into_mod = true,
         },
     },
@@ -273,23 +274,32 @@ const simple_table = [_]SimpleSpec{
         .name = "fw_drv_audio",
         .root = "libs/drivers/fw_drv_audio",
         .mod_src = "src/root.zig",
+        .mod_deps = &.{.{ .dep = "if", .mod = "fw_if" }},
+        .freestanding_check = true,
     },
     .{
         .name = "fw_drv_camera",
         .root = "libs/drivers/fw_drv_camera",
         .mod_src = "src/root.zig",
+        .mod_deps = &.{.{ .dep = "if", .mod = "fw_if" }},
         .freestanding_check = true,
     },
     .{
         .name = "fw_drv_comms",
         .root = "libs/drivers/fw_drv_comms",
         .mod_src = "src/root.zig",
+        .mod_deps = &.{.{ .dep = "if", .mod = "fw_if" }},
         .freestanding_check = true,
     },
     .{
         .name = "fw_drv_display",
         .root = "libs/drivers/fw_drv_display",
         .mod_src = "src/root.zig",
+        .mod_deps = &.{
+            .{ .dep = "if", .mod = "fw_if" },
+            .{ .dep = "fw_drv_sensors", .mod = "fw_drv_sensors" },
+        },
+        .freestanding_check = true,
     },
     .{
         .name = "fw_drv_ext",
@@ -301,18 +311,21 @@ const simple_table = [_]SimpleSpec{
         .name = "fw_drv_power",
         .root = "libs/drivers/fw_drv_power",
         .mod_src = "src/root.zig",
+        .mod_deps = &.{.{ .dep = "if", .mod = "fw_if" }},
         .freestanding_check = true,
     },
     .{
         .name = "fw_drv_rtc",
         .root = "libs/drivers/fw_drv_rtc",
         .mod_src = "src/root.zig",
+        .mod_deps = &.{.{ .dep = "if", .mod = "fw_if" }},
         .freestanding_check = true,
     },
     .{
         .name = "fw_drv_sensors",
         .root = "libs/drivers/fw_drv_sensors",
         .mod_src = "src/root.zig",
+        .mod_deps = &.{.{ .dep = "if", .mod = "fw_if" }},
         .freestanding_check = true,
     },
     // Boards
