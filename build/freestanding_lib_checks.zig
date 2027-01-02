@@ -67,6 +67,7 @@ pub const checks = [_]CheckSpec{
     .{ .pkg = "fw_touch_cal" },
     .{ .pkg = "ra8_devcfg" },
     .{ .pkg = "ra8_display_pal" },
+    .{ .pkg = "ra8_ext_ic" },
     .{ .pkg = "ra8_sdfont" },
     .{ .pkg = "ra8_sdmmc_spi" },
     .{ .pkg = "ra8_usb_core" },

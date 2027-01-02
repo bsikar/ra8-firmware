@@ -4,7 +4,7 @@
 //! HAL exports for BLE (RA8FW-759). Framing and dispatch are in internal/ble.zig; this file owns
 //! the one transport state, the callbacks and the log lines.
 
-const common = @import("hal_common.zig");
+const common = @import("common.zig");
 const ble = @import("internal/ble.zig");
 
 const tag = "BLE";

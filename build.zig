@@ -96,6 +96,7 @@ pub const exported_modules = [_]ExportSpec{
     .{ .name = "ra8_rot", .pkg = "ra8_rot" },
     // Platform I/O, display PAL, USB, storage, audio
     .{ .name = "ra8_display_pal", .pkg = "ra8_display_pal" },
+    .{ .name = "ra8_ext_ic", .pkg = "ra8_ext_ic" },
     .{ .name = "ra8_io", .pkg = "ra8_io" },
     .{ .name = "ra8_usb_core", .pkg = "ra8_usb_core" },
     .{ .name = "ra8_wear_level", .pkg = "ra8_wear_level" },

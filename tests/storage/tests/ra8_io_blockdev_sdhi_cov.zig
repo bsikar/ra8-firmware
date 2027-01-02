@@ -7,6 +7,7 @@ const std = @import("std");
 const fw_core = @import("fw_core");
 const ra8_io = @import("ra8_io");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const soc = @import("ra8_regs");
 const mocks = @import("ra8_test_mocks");
 
@@ -62,13 +63,13 @@ fn covPrep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
     _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_sdcard_deinit();
+    _ = ext_ic.abi.ra8_sdcard_deinit();
 }
 
 fn covCardUp() !void {
     try covHookArm(cov_sdhi_inst);
     const cfg: Ra8SdcardCfg = .{ .instance = cov_sdhi_inst };
-    const err = hal.abi.ra8_sdcard_init(&cfg);
+    const err = ext_ic.abi.ra8_sdcard_init(&cfg);
     covHookDisarm();
     try std.testing.expectEqual(fw_core.err.ok, err);
 }
@@ -114,7 +115,7 @@ test "sdhi_get_caps success snapshot" {
     try covCardUp();
 
     var blocks: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_get_capacity(&blocks));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_get_capacity(&blocks));
     try std.testing.expectEqual(cov_sdhi_expect_blocks, blocks);
 
     var bd: ra8_io.blockdev.Device = .{};
@@ -130,5 +131,5 @@ test "sdhi_get_caps success snapshot" {
     try std.testing.expect(!caps.must_erase_before_write);
     try std.testing.expect(!caps.read_only);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }

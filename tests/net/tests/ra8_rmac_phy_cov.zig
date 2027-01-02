@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const fw_core = @import("fw_core");
-const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const mocks = @import("ra8_test_mocks");
 const fw_err = fw_core.err;
 
@@ -93,7 +93,7 @@ fn busWrite(ctx: ?*anyopaque, phy: u8, reg: u8, data: u16) fw_err.Err {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_rmac_phy_close();
+    _ = ext_ic.abi.ra8_rmac_phy_close();
     test_io = .{};
 }
 
@@ -115,10 +115,10 @@ test "open propagates BMCR.RESET write failure" {
     test_io.write_fail_en = true;
     test_io.write_fail_reg = reg_control;
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.hw_error, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.hw_error, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     // opened rolled back -> re-open must succeed.
     test_io.write_fail_en = false;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 }
 
 test "open propagates reset-poll read failure" {
@@ -126,7 +126,7 @@ test "open propagates reset-poll read failure" {
     test_io.read_fail_en = true;
     test_io.read_fail_reg = reg_control;
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.hw_error, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.hw_error, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 }
 
 test "open propagates ANAR write failure" {
@@ -134,10 +134,10 @@ test "open propagates ANAR write failure" {
     test_io.write_fail_en = true;
     test_io.write_fail_reg = reg_an_advert;
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.hw_error, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.hw_error, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     // Rollback: re-open must succeed, proving opened==false.
     test_io.write_fail_en = false;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 }
 
 test "open propagates 1000T-CTRL write failure" {
@@ -145,27 +145,27 @@ test "open propagates 1000T-CTRL write failure" {
     test_io.write_fail_en = true;
     test_io.write_fail_reg = reg_1000t_ctrl;
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.hw_error, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.hw_error, ext_ic.abi.ra8_rmac_phy_open(&cfg));
 }
 
 test "link_status propagates BMSR read failure" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     test_io.read_fail_en = true;
     test_io.read_fail_reg = reg_status;
     var lk: RmacPhyLink = .{};
-    try std.testing.expectEqual(fw_err.hw_error, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.hw_error, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
 }
 
 test "link_status resolves 1000Base-T half-duplex from MSR" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     test_io.regs[reg_status] = bmsr_link_up | bmsr_an_complete;
     test_io.regs[reg_1000t_status] = msr_1000half;
     var lk: RmacPhyLink = .{};
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 1), lk.link_up);
     try std.testing.expectEqual(@as(u8, 5), lk.speed);
 }
@@ -173,12 +173,12 @@ test "link_status resolves 1000Base-T half-duplex from MSR" {
 test "link_status falls through MSR to LPA 100Base-TX full" {
     prep();
     const cfg = makeCfg();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     test_io.regs[reg_status] = bmsr_link_up | bmsr_an_complete;
     test_io.regs[reg_1000t_status] = 0x0000;
     test_io.regs[reg_an_partner] = lpa_100full;
     var lk: RmacPhyLink = .{};
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 4), lk.speed);
     try std.testing.expectEqual(lpa_100full, lk.partner_ability);
 }
@@ -187,11 +187,11 @@ test "link_status resolves LPA 10Base-T full-duplex" {
     prep();
     var cfg = makeCfg();
     cfg.gbit_advertise = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     test_io.regs[reg_status] = bmsr_link_up | bmsr_an_complete;
     test_io.regs[reg_an_partner] = lpa_10full;
     var lk: RmacPhyLink = .{};
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 2), lk.speed);
 }
 
@@ -199,10 +199,10 @@ test "link_status resolves LPA 10Base-T half-duplex" {
     prep();
     var cfg = makeCfg();
     cfg.gbit_advertise = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_open(&cfg));
     test_io.regs[reg_status] = bmsr_link_up | bmsr_an_complete;
     test_io.regs[reg_an_partner] = lpa_10half;
     var lk: RmacPhyLink = .{};
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_rmac_phy_link_status_get(&lk));
+    try std.testing.expectEqual(fw_err.ok, ext_ic.abi.ra8_rmac_phy_link_status_get(&lk));
     try std.testing.expectEqual(@as(u8, 1), lk.speed);
 }

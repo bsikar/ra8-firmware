@@ -8,8 +8,8 @@
 //! mismatched hand-written descriptor can no longer reach a silent frame
 //! timeout.
 
-const hal_options = @import("ra8_hal_options");
-const common = @import("hal_common.zig");
+const ext_options = @import("ra8_ext_ic_options");
+const common = @import("common.zig");
 const abi = @import("camera_abi_types");
 
 pub const err = abi.err;
@@ -34,7 +34,7 @@ pub fn setHooks(hooks: ?Hooks) void {
     s_hooks = hooks;
 }
 
-const has_fw_ov5640 = @hasDecl(hal_options, "has_fw_ov5640") and hal_options.has_fw_ov5640;
+const has_fw_ov5640 = @hasDecl(ext_options, "has_fw_ov5640") and ext_options.has_fw_ov5640;
 
 fn callProbe(dev: ?*anyopaque, out_id: ?*u16) u16 {
     if (s_hooks) |h| return h.probe(dev, out_id);
@@ -55,9 +55,7 @@ fn callConfigure(dev: ?*anyopaque, mode: Mode) u16 {
 fn callCeuInit(source: ?*Source, state: ?*anyopaque, cfg: ?*const anyopaque) u16 {
     if (s_hooks) |h| return h.ceu_init(source, state, cfg);
     if (comptime has_fw_ov5640) {
-        const target = @import("camera_source_ceu.zig").fw_camera_source_ceu_init;
-        const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-        return common.coerceRet(u16, target(common.coerceArg(P[0].?, source), common.coerceArg(P[1].?, state), common.coerceArg(P[2].?, cfg)));
+        return @import("ra8_hal").abi.fw_camera_source_ceu_init(source, state, cfg);
     }
     return err.not_supported;
 }

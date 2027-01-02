@@ -197,17 +197,16 @@ pub fn wireHalSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         .optimize = ctx.host_optimize,
     });
     const ov_opts = b.addOptions();
-    ov_opts.addOption([]const u8, "pkg_id", "test_ov5640_open");
+    ov_opts.addOption(bool, "off_target", true);
     ov_opts.addOption(bool, "has_core_arch", false);
-    ov_opts.addOption(bool, "periph_ns_alias", false);
     ov_opts.addOption(bool, "has_fw_ov5640", false);
     const ov5640_open_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "../libs/hal/ra8_hal/src/camera_ov5640_open.zig"),
+        .root_source_file = repo.path(b, "../libs/drivers/ra8_ext_ic/src/camera_ov5640_open.zig"),
         .target = ctx.target,
         .optimize = ctx.host_optimize,
     });
     ov5640_open_mod.addImport("camera_abi_types", cam_abi_mod);
-    ov5640_open_mod.addImport("ra8_hal_options", ov_opts.createModule());
+    ov5640_open_mod.addImport("ra8_ext_ic_options", ov_opts.createModule());
     count += wireStandaloneHalTest(b, ctx, "test_ra8_camera_ov5640_open", "hal/tests/ra8_camera_ov5640_open.zig", "ra8_camera_ov5640_open", ov5640_open_mod);
 
     return count;

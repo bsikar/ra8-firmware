@@ -4,7 +4,7 @@
 //! HAL exports for SD card (RA8FW-791). The SDHI driver lives in sdhi.zig
 //! and is reached through externs.
 
-const common = @import("hal_common.zig");
+const common = @import("common.zig");
 const sd = @import("internal/sdcard.zig");
 
 const tag = "SDCARD";
@@ -19,39 +19,25 @@ comptime {
 }
 
 inline fn ra8_sdhi_init(_p0: u8) u16 {
-    const target = @import("direct/sdhi.zig").ra8_sdhi_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("ra8_hal").direct.ra8_sdhi_init(_p0);
 }
 inline fn ra8_sdhi_deinit(_p0: u8) u16 {
-    const target = @import("direct/sdhi.zig").ra8_sdhi_deinit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("ra8_hal").direct.ra8_sdhi_deinit(_p0);
 }
 inline fn ra8_sdhi_send_command(_p0: u8, _p1: u32, _p2: u32, _p3: *[4]u32) u16 {
-    const target = @import("direct/sdhi.zig").ra8_sdhi_send_command;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+    return @import("ra8_hal").direct.ra8_sdhi_send_command(_p0, _p1, _p2, _p3);
 }
 inline fn ra8_sdhi_set_clock(_p0: u8, _p1: u32) u16 {
-    const target = @import("direct/sdhi.zig").ra8_sdhi_set_clock;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+    return @import("ra8_hal").direct.ra8_sdhi_set_clock(_p0, _p1);
 }
 inline fn ra8_sdhi_set_bus_width_4bit(_p0: u8, _p1: u16) u16 {
-    const target = @import("direct/sdhi.zig").ra8_sdhi_set_bus_width_4bit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
+    return @import("ra8_hal").direct.ra8_sdhi_set_bus_width_4bit(_p0, _p1);
 }
 inline fn ra8_sdhi_read_block(_p0: u8, _p1: u32, _p2: [*]u8, _p3: u32) u16 {
-    const target = @import("direct/sdhi.zig").ra8_sdhi_read_block;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+    return @import("ra8_hal").direct.ra8_sdhi_read_block(_p0, _p1, _p2, _p3);
 }
 inline fn ra8_sdhi_write_block(_p0: u8, _p1: u32, _p2: [*]const u8, _p3: u32) u16 {
-    const target = @import("direct/sdhi.zig").ra8_sdhi_write_block;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
+    return @import("ra8_hal").direct.ra8_sdhi_write_block(_p0, _p1, _p2, _p3);
 }
 
 const State = struct {

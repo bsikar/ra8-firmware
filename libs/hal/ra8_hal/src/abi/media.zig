@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `ra8_hal.abi` forwarders for VIN, CEU, DRW, GLCDC, e-paper, MIPI, touch, and camera.
+//! `ra8_hal.abi` forwarders for VIN, CEU, DRW, GLCDC, MIPI, and CEU camera.
 
 const hal_common = @import("../hal_common.zig");
 const Err = u16;
@@ -9,16 +9,10 @@ const direct = @import("../direct.zig");
 const root = @import("../ra8_hal.zig");
 const glcdc = root.glcdc;
 const drw = root.drw;
-const epaper = root.epaper;
 pub inline fn fw_camera_source_ceu_init(_p0: ?*anyopaque, _p1: ?*anyopaque, _p2: ?*const anyopaque) Err {
     const target = @import("../camera_source_ceu.zig").fw_camera_source_ceu_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn fw_camera_ov5640_open(_p0: ?*anyopaque, _p1: ?*anyopaque, _p2: ?*anyopaque, _p3: u8, _p4: ?*const anyopaque) Err {
-    const target = @import("../camera_ov5640_open.zig").fw_camera_ov5640_open;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3), hal_common.coerceArg(P[4].?, _p4)));
 }
 pub inline fn ra8_glcdc_set_background_color(argb: u32) Err {
     return direct.ra8_glcdc_set_background_color(argb);
@@ -28,19 +22,6 @@ pub inline fn ra8_glcdc_start(_p0: bool) Err {
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
-pub inline fn ra8_epaper_init(cfg: ?*const anyopaque) Err {
-    return epaper.ra8_epaper_init(@ptrCast(@alignCast(cfg)));
-}
-pub inline fn ra8_epaper_image_bytes(area: ?*const anyopaque, pf: u8, out_bytes: *usize) Err {
-    return epaper.ra8_epaper_image_bytes(@ptrCast(@alignCast(area)), pf, out_bytes);
-}
-pub inline fn ra8_epaper_load_image(area: ?*const anyopaque, buf: ?[*]const u8, buf_len: usize, pf: u8, endian: u8) Err {
-    return epaper.ra8_epaper_load_image(@ptrCast(@alignCast(area)), buf, buf_len, pf, endian);
-}
-pub inline fn ra8_epaper_display_area(area: ?*const anyopaque, waveform: u8) Err {
-    return epaper.ra8_epaper_display_area(@ptrCast(@alignCast(area)), waveform);
-}
-pub const ra8_epaper_sleep = epaper.ra8_epaper_sleep;
 pub inline fn ra8_glcdc_init(_p0: ?*const anyopaque) Err {
     const target = @import("../direct/glcdc.zig").ra8_glcdc_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
@@ -99,16 +80,6 @@ pub inline fn ra8_drw_wait_idle(_p0: u32) Err {
 pub inline fn ra8_drw_deinit() Err {
     const target = @import("../drw.zig").ra8_drw_deinit;
     return hal_common.coerceRet(Err, target());
-}
-pub inline fn ra8_touch_open(_p0: ?*const anyopaque) Err {
-    const target = @import("../touch.zig").ra8_touch_open;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_touch_read(_p0: ?*anyopaque, _p1: u8, _p2: ?*u8) Err {
-    const target = @import("../touch.zig").ra8_touch_read;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
 }
 pub inline fn ra8_mipi_phy_init(_p0: ?*const anyopaque) Err {
     const target = @import("../direct/mipi_phy.zig").ra8_mipi_phy_init;
@@ -344,28 +315,6 @@ pub inline fn ra8_drw_set_texture(_p0: ?*const anyopaque) Err {
     const target = @import("../drw.zig").ra8_drw_set_texture;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_touch_attach_handler(_p0: ?*const anyopaque, _p1: ?*anyopaque) Err {
-    const target = @import("../touch.zig").ra8_touch_attach_handler;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_touch_calibrate() Err {
-    const target = @import("../touch.zig").ra8_touch_calibrate;
-    return hal_common.coerceRet(Err, target());
-}
-pub inline fn ra8_touch_close() Err {
-    const target = @import("../touch.zig").ra8_touch_close;
-    return hal_common.coerceRet(Err, target());
-}
-pub inline fn ra8_touch_dispatch_irq() void {
-    const target = @import("../touch.zig").ra8_touch_dispatch_irq;
-    target();
-}
-pub inline fn ra8_touch_test_decode(_p0: ?*const anyopaque, _p1: u8, _p2: ?*anyopaque, _p3: u8, _p4: ?*anyopaque) Err {
-    const target = @import("../touch.zig").testDecode;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3), hal_common.coerceArg(P[4].?, _p4)));
 }
 pub inline fn ra8_vin_attach_frame_handler(_p0: ?*const anyopaque, _p1: ?*anyopaque) Err {
     const target = @import("../vin.zig").ra8_vin_attach_frame_handler;

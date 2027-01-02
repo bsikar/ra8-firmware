@@ -2,8 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Canonical Zig register package for all RA8 SoC peripherals.
 
-const ext = @import("ra8_ext");
-
 pub const common = @import("common.zig");
 pub const device_map = @import("device_map.zig");
 pub const adc12 = @import("adc12.zig");
@@ -41,7 +39,6 @@ pub const elc = @import("elc.zig");
 pub const etha = @import("etha.zig");
 pub const ether = @import("ether.zig");
 pub const flash = @import("flash.zig");
-pub const fuelgauge_max17048 = ext.fuelgauge_max17048;
 pub const glcdc = @import("glcdc.zig");
 pub const gpt = @import("gpt.zig");
 pub const i2c = @import("i2c.zig");
@@ -79,7 +76,6 @@ pub const spi = @import("spi.zig");
 pub const sram = @import("sram.zig");
 pub const ssie = @import("ssie.zig");
 pub const system = @import("system.zig");
-pub const touch_gt911 = ext.touch_gt911;
 pub const tsn = @import("tsn.zig");
 pub const ulpt = @import("ulpt.zig");
 pub const usb = @import("usb.zig");
@@ -221,7 +217,6 @@ test "ra8_regs extern structs and zero-arg MMIO pointers uphold ABI invariants" 
         soc.etha,
         soc.ether,
         soc.flash,
-        soc.fuelgauge_max17048,
         soc.glcdc,
         soc.gpt,
         soc.i2c,
@@ -260,7 +255,6 @@ test "ra8_regs extern structs and zero-arg MMIO pointers uphold ABI invariants" 
         soc.sram,
         soc.ssie,
         soc.system,
-        soc.touch_gt911,
         soc.tsn,
         soc.ulpt,
         soc.usb,

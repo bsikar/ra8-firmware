@@ -33,12 +33,8 @@ pub fn build(b: *std.Build) void {
     // bit[28]=1 alias (`periph_ns_alias`, RA8FW-833). Units read it
     // as `@import("ra8_hal_options").periph_ns_alias` at comptime, so the
     // default archive is unchanged.
-    const ra8_ext_mod = b.addModule("ra8_ext", .{
-        .root_source_file = b.path("src/ext/root.zig"),
-    });
     const ra8_regs_mod = b.addModule("ra8_regs", .{
         .root_source_file = b.path("src/regs/root.zig"),
-        .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
     });
 
     const McuVariant = enum { ra8d2, ra8p1, ra8e1, ra4t1 };
@@ -144,11 +140,9 @@ pub fn build(b: *std.Build) void {
         .{ .name = "npu_quant", .source = "src/internal/npu_quant.zig", .root = null },
         .{ .name = "glcdc_gamma", .source = "src/internal/glcdc_gamma.zig", .root = null },
         .{ .name = "elc", .source = "src/internal/elc.zig", .root = null },
-        .{ .name = "epaper_devinfo", .source = "src/internal/epaper_devinfo.zig", .root = null },
         .{ .name = "eth_coma", .source = "src/internal/eth_coma.zig", .root = null },
         .{ .name = "bscan", .source = "src/internal/bscan.zig", .root = null },
         .{ .name = "eth_mfwd", .source = "src/internal/eth_mfwd.zig", .root = null },
-        .{ .name = "fuelgauge", .source = "src/internal/fuelgauge.zig", .root = null },
         .{ .name = "sram_security", .source = "src/internal/sram_security.zig", .root = null },
         .{ .name = "bkup_security", .source = "src/internal/bkup_security.zig", .root = null },
         .{ .name = "lpm_graphics", .source = "src/internal/lpm_graphics.zig", .root = null },
@@ -163,11 +157,9 @@ pub fn build(b: *std.Build) void {
         .{ .name = "periph_alias", .source = "src/internal/periph_alias.zig", .root = null },
         .{ .name = "isr_globals", .source = "src/internal/isr_globals.zig", .root = null },
         .{ .name = "exit_stop", .source = "src/internal/exit_stop.zig", .root = null },
-        .{ .name = "ether_phy", .source = "src/internal/ether_phy.zig", .root = null },
         .{ .name = "mpc", .source = "src/internal/mpc.zig", .root = null },
         .{ .name = "doc", .source = "src/internal/doc.zig", .root = null },
         .{ .name = "cac", .source = "src/internal/cac.zig", .root = null },
-        .{ .name = "epaper_geom", .source = "src/internal/epaper_geom.zig", .root = null },
         .{ .name = "pwr", .source = "src/internal/pwr.zig", .root = null },
         .{ .name = "sau", .source = "src/internal/sau.zig", .root = null },
         .{ .name = "ethosu", .source = "src/internal/ethosu.zig", .root = null },
@@ -289,10 +281,8 @@ pub fn build(b: *std.Build) void {
         .{ .name = "usb_haud", .source = "src/internal/usb_haud.zig", .root = null },
         .{ .name = "flash_irq", .source = "src/internal/flash_irq.zig", .root = null },
         .{ .name = "usb_pmsc", .source = "src/internal/usb_pmsc.zig", .root = null },
-        .{ .name = "ble", .source = "src/internal/ble.zig", .root = null },
         .{ .name = "gpio_pins", .source = "src/internal/gpio_pins.zig", .root = null },
         .{ .name = "isr", .source = "src/internal/isr.zig", .root = null },
-        .{ .name = "rmac_phy_drv", .source = "src/internal/rmac_phy_drv.zig", .root = null },
         .{ .name = "mipi_csi_irq", .source = "src/internal/mipi_csi_irq.zig", .root = null },
         .{ .name = "mipi_dsi_cmd", .source = "src/internal/mipi_dsi_cmd.zig", .root = null },
         .{ .name = "mipi_csi_status", .source = "src/internal/mipi_csi_status.zig", .root = null },
@@ -315,8 +305,6 @@ pub fn build(b: *std.Build) void {
         .{ .name = "vreg", .source = "src/internal/vreg.zig", .root = null },
         .{ .name = "rsip_devsec", .source = "src/internal/rsip_devsec.zig", .root = null },
         .{ .name = "rsip_protected", .source = "src/internal/rsip_protected.zig", .root = null },
-        .{ .name = "touch", .source = "src/internal/touch.zig", .root = null },
-        .{ .name = "sdcard", .source = "src/internal/sdcard.zig", .root = null },
         .{ .name = "sdhi", .source = "src/internal/sdhi.zig", .root = null },
         .{ .name = "lpm", .source = "src/internal/lpm.zig", .root = null },
         .{ .name = "cnecc", .source = "src/internal/cnecc.zig", .root = null },
@@ -342,7 +330,6 @@ pub fn build(b: *std.Build) void {
         .{ .name = "glcdc", .source = "src/internal/glcdc.zig", .root = null },
         .{ .name = "mipi_phy", .source = "src/internal/mipi_phy.zig", .root = null },
         .{ .name = "mipi_phy_timing", .source = "src/internal/mipi_phy_timing.zig", .root = null },
-        .{ .name = "epaper", .source = "src/internal/epaper.zig", .root = null },
         .{ .name = "sci", .source = "src/internal/sci.zig", .root = null },
         .{ .name = "i3c_i2c", .source = "src/internal/i3c_i2c.zig", .root = null },
         .{ .name = "ssie", .source = "src/internal/ssie.zig", .root = null },
@@ -358,7 +345,6 @@ pub fn build(b: *std.Build) void {
         .{ .name = "audio_source_pdm", .source = "src/audio_source_pdm.zig", .root = null },
         .{ .name = "audio_source_pdm_policy", .source = "src/internal/audio_source_pdm.zig", .root = null },
         .{ .name = "camera_source_ceu", .source = "src/camera_source_ceu.zig", .root = null },
-        .{ .name = "camera_ov5640_open", .source = "src/camera_ov5640_open.zig", .root = null },
         .{ .name = "rmpu", .source = "src/internal/rmpu.zig", .root = null },
         .{ .name = "bus", .source = "src/internal/bus.zig", .root = null },
         .{ .name = "cache_m33", .source = "src/internal/cache_m33.zig", .root = null },
@@ -410,7 +396,6 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/regs/root.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
     });
     const regs_tests = b.addTest(.{ .root_module = regs_test_mod });
     test_step.dependOn(&b.addRunArtifact(regs_tests).step);

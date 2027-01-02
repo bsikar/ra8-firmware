@@ -6,6 +6,7 @@
 const err = @import("fw_core").err;
 const common = @import("hal_mock_common.zig");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const board = @import("ra8_board_ek_ra8d2");
 const fw_if_api = @import("fw_if_api");
 const ra8_io = @import("ra8_io");
@@ -53,7 +54,7 @@ pub const ra8_i2c_init = hal.abi.ra8_i2c_init;
 pub const ra8_pdm_init = hal.abi.ra8_pdm_init;
 pub const ra8_pdm_deinit = hal.abi.ra8_pdm_deinit;
 pub const ra8_pdm_configure = hal.abi.ra8_pdm_configure;
-pub const ra8_touch_close = hal.abi.ra8_touch_close;
+pub const ra8_touch_close = ext_ic.abi.ra8_touch_close;
 
 // Port, GPIO, Time, Bit Constants, CGC, ISR, Fake IRQ, Exception
 pub const Ra8Port = common.Ra8Port;

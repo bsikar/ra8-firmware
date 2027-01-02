@@ -3,7 +3,7 @@
 //!
 //! HAL exports for the RA8D2 per-port RMAC driver (RA8FW-1528).
 //! Management counters/status stay in rmac_mgmt.zig; PHY helpers stay in
-//! rmac_phy.zig and rmac_phy_drv.zig.
+//! rmac_phy.zig.
 
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");

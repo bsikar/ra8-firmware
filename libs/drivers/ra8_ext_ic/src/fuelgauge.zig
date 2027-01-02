@@ -4,8 +4,8 @@
 //! HAL exports for ra8_fuelgauge_* (internal/fuelgauge.zig, RA8FW-553).
 //! Built as its own object in libra8_hal.a (RA8FW-542).
 
-const common = @import("../hal_common.zig");
-const fg = @import("../internal/fuelgauge.zig");
+const common = @import("common.zig");
+const fg = @import("internal/fuelgauge.zig");
 const val_err_null_ptr = common.err_null_ptr;
 const ra8_log_emit_error = common.logError;
 

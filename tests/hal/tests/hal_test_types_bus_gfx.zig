@@ -6,6 +6,7 @@
 
 const fw_core = @import("fw_core");
 const soc = @import("ra8_regs");
+const ext_ic = @import("ra8_ext_ic");
 const core = @import("hal_test_types_core.zig");
 
 const Ra8Err = fw_core.err.Err;
@@ -100,7 +101,7 @@ pub const Ra8I2cBusOps = extern struct {
     ctx: ?*anyopaque = null,
 };
 pub const Ra8FuelgaugeAddr = u8;
-pub const ra8_fuelgauge_default_addr_7b: Ra8FuelgaugeAddr = @intCast(soc.fuelgauge_max17048.ra8_fuelgauge_max17048_addr_7b);
+pub const ra8_fuelgauge_default_addr_7b: Ra8FuelgaugeAddr = @intCast(ext_ic.regs.fuelgauge_max17048.ra8_fuelgauge_max17048_addr_7b);
 pub const Ra8FuelgaugeCfg = extern struct {
     bus: Ra8I2cBusOps = .{},
     target_7b: u8 = 0,

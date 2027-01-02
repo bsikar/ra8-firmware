@@ -2,6 +2,7 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const display_pal = @import("ra8_display_pal");
 const touch_cal = @import("fw_touch_cal");
 
@@ -202,7 +203,7 @@ fn tcReadRaw(ctx_opt: ?*anyopaque, out_raw: *Ra8TouchCalPoint) u16 {
     var i: u32 = 0;
     while (i < tc_poll_max) : (i += 1) {
         var got: u8 = 0;
-        const rc = hal.abi.ra8_touch_read(&pts, tc_max_points, &got);
+        const rc = ext_ic.abi.ra8_touch_read(&pts, tc_max_points, &got);
         if (rc == core.err.ok and got >= 1) {
             out_raw.x = pts[0].x;
             out_raw.y = pts[0].y;

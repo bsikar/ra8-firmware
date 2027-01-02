@@ -4,7 +4,6 @@
 //! IT8951 I80-over-SPI e-paper controller logic (INV-VCOM-1, busy/LUT polls).
 //! Parameterized over `hw`; HAL export exports live in `epaper.zig`.
 
-const mmio_bus = @import("mmio_bus.zig");
 const common = struct {
     pub const ok: u16 = 0;
     pub const err_invalid_arg: u16 = 0x103;
@@ -413,8 +412,8 @@ const MockHw = struct {
     pub fn pollLut(self: *MockHw, _: ?*anyopaque, _: u32, _: bool) bool {
         return !self.lut_fail;
     }
-    pub const logInfo = mmio_bus.NoopOps.logInfo;
-    pub const logWarn = mmio_bus.NoopOps.logWarn;
+    pub fn logInfo(_: *MockHw, _: [:0]const u8) void {}
+    pub fn logWarn(_: *MockHw, _: [:0]const u8) void {}
     pub fn logErr(_: *MockHw, _: [:0]const u8) void {}
 };
 

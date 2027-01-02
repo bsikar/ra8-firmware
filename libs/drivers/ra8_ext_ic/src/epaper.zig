@@ -4,15 +4,15 @@
 //! HAL exports for IT8951 e-paper. Dev-info and geometry helpers stay in `epaper_devinfo.zig`
 //! and `epaper_geom.zig`.
 
-const common = @import("hal_common.zig");
+const common = @import("common.zig");
 const geom = @import("internal/epaper_geom.zig");
 const devinfo = @import("internal/epaper_devinfo.zig");
 const epaper = @import("internal/epaper.zig");
 
 const tag: [:0]const u8 = "EPAPER";
 
-const ra8_gpio_write = @import("direct/gpio_pins.zig").ra8_gpio_write;
-const ra8_gpio_read = @import("direct/gpio_pins.zig").ra8_gpio_read;
+const ra8_gpio_write = @import("ra8_hal").direct.ra8_gpio_write;
+const ra8_gpio_read = @import("ra8_hal").direct.ra8_gpio_read;
 const ra8_delay_ms = common.delayMs;
 
 var panel: epaper.Panel = .{};

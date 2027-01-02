@@ -564,7 +564,6 @@ pub const eth = struct {
     pub const coma = eth_api.coma;
     pub const gptp = eth_api.gptp;
     pub const mfwd = eth_api.mfwd;
-    pub const rmacPhySpeedOk = eth_api.rmacPhySpeedOk;
     const impl = @import("internal/eth.zig");
     const rmac_impl = @import("internal/rmac.zig");
     const etha_impl = @import("internal/etha_life.zig");
@@ -626,18 +625,17 @@ pub const sau = struct {
 
 pub const FakeMmioHooks = hal_common.FakeMmioHooks;
 pub const setFakeMmioHooks = hal_common.setFakeMmioHooks;
+pub const waitEval = hal_common.waitEval;
 
 pub const abi = @import("abi.zig");
 
 pub const bkup = @import("zig_api/bkup.zig");
-pub const ble = @import("zig_api/ble.zig");
 pub const bscan = @import("zig_api/bscan.zig");
 pub const cac = @import("zig_api/cac.zig");
 pub const cnecc = @import("zig_api/cnecc.zig");
 pub const dotf = @import("zig_api/dotf.zig");
 pub const drw = @import("zig_api/drw.zig");
 pub const dtc = @import("zig_api/dtc.zig");
-pub const epaper = @import("zig_api/epaper.zig");
 pub const eth_gwca = @import("zig_api/eth_gwca.zig");
 pub const etha = @import("zig_api/etha.zig");
 pub const flash = @import("zig_api/flash.zig");

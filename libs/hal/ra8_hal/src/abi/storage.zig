@@ -1,33 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `ra8_hal.abi` forwarders for MRAM flash, xSPI, SDCard, and SDRAMC.
+//! `ra8_hal.abi` forwarders for MRAM flash, xSPI, and SDRAMC.
 
 const hal_common = @import("../hal_common.zig");
 const Err = u16;
 const direct = @import("../direct.zig");
 const root = @import("../ra8_hal.zig");
 const flash = root.flash;
-pub inline fn ra8_sdcard_init(_p0: ?*const anyopaque) Err {
-    const target = @import("../sdcard.zig").ra8_sdcard_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_sdcard_read_blocks(_p0: u32, _p1: ?[*]u8, _p2: u32) Err {
-    const target = @import("../sdcard.zig").ra8_sdcard_read_blocks;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_sdcard_write_blocks(_p0: u32, _p1: ?[*]const u8, _p2: u32) Err {
-    const target = @import("../sdcard.zig").ra8_sdcard_write_blocks;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_sdcard_get_capacity(_p0: ?*u32) Err {
-    const target = @import("../sdcard.zig").ra8_sdcard_get_capacity;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
 pub inline fn ra8_flash_init(_p0: ?*const anyopaque) Err {
     const target = @import("../flash.zig").ra8_flash_init;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
@@ -238,13 +218,4 @@ pub inline fn ra8_flash_write(_p0: usize, _p1: ?*const anyopaque, _p2: u32) Err 
 pub inline fn ra8_flash_zeroize_huk() Err {
     const target = @import("../flash_ctl.zig").ra8_flash_zeroize_huk;
     return hal_common.coerceRet(Err, target());
-}
-pub inline fn ra8_sdcard_deinit() Err {
-    const target = @import("../sdcard.zig").ra8_sdcard_deinit;
-    return hal_common.coerceRet(Err, target());
-}
-pub inline fn ra8_sdcard_get_type(_p0: ?*anyopaque) Err {
-    const target = @import("../sdcard.zig").ra8_sdcard_get_type;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }

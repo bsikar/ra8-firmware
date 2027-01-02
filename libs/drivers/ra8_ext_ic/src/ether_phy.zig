@@ -5,8 +5,8 @@
 //! RA8FW-558). Built as its own object in libra8_hal.a (RA8FW-542). Owns
 //! the single module state the deleted ra8_ether_phy kept in s_state.
 
-const common = @import("../hal_common.zig");
-const phy = @import("../internal/ether_phy.zig");
+const common = @import("common.zig");
+const phy = @import("internal/ether_phy.zig");
 const val_ok = common.ok;
 const val_err_null_ptr = common.err_null_ptr;
 

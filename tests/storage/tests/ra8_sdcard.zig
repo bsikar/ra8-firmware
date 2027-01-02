@@ -15,6 +15,7 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const soc = @import("ra8_regs");
 const mocks = @import("ra8_test_mocks");
 
@@ -125,7 +126,7 @@ fn prep() void {
     decline_4bit = false;
     // Force the driver back to clean state in case a prior test left it
     // initialized.
-    _ = hal.abi.ra8_sdcard_deinit();
+    _ = ext_ic.abi.ra8_sdcard_deinit();
 }
 
 fn defaultCfg() Ra8SdcardCfg {
@@ -134,49 +135,49 @@ fn defaultCfg() Ra8SdcardCfg {
 
 test "sdcard init: null cfg rejected" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_sdcard_init(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, ext_ic.abi.ra8_sdcard_init(null));
 }
 
 test "sdcard deinit before init is a no-op" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }
 
 test "sdcard init: full SD init sequence succeeds" {
     prep();
     sdcardHookArm(ra8_sdcard_test_inst);
     const cfg = defaultCfg();
-    const err = hal.abi.ra8_sdcard_init(&cfg);
+    const err = ext_ic.abi.ra8_sdcard_init(&cfg);
     sdcardHookDisarm();
     try std.testing.expectEqual(fw_core.err.ok, err);
 
     var blocks: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_get_capacity(&blocks));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_get_capacity(&blocks));
     try std.testing.expectEqual(ra8_sdcard_test_expected_blocks, blocks);
 
     var card_type: Ra8SdcardCardType = ra8_sdcard_type_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_get_type(&card_type));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_get_type(&card_type));
     try std.testing.expect(card_type == ra8_sdcard_type_sdhc or card_type == ra8_sdcard_type_sdxc);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }
 
 test "sdcard init: double init returns invalid_state" {
     prep();
     sdcardHookArm(ra8_sdcard_test_inst);
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_init(&cfg));
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_state, ext_ic.abi.ra8_sdcard_init(&cfg));
     sdcardHookDisarm();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }
 
 test "sdcard init: bad instance" {
     prep();
     const cfg: Ra8SdcardCfg = .{ .instance = ra8_sdcard_test_bad_inst };
     // SDHI init rejects out-of-range instances with ra8_err_null_ptr.
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.null_ptr, ext_ic.abi.ra8_sdcard_init(&cfg));
 }
 
 test "sdcard init: no RSPEND -> SDHI propagates timeout" {
@@ -185,69 +186,69 @@ test "sdcard init: no RSPEND -> SDHI propagates timeout" {
     // send_command spin budget eventually exits with hw_timeout. Proves the
     // driver propagates underlying SDHI failures rather than masking them.
     const cfg = defaultCfg();
-    try std.testing.expect(hal.abi.ra8_sdcard_init(&cfg) != fw_core.err.ok);
+    try std.testing.expect(ext_ic.abi.ra8_sdcard_init(&cfg) != fw_core.err.ok);
 }
 
 test "sdcard read/write before init rejected" {
     prep();
     var buf: [t_block_len]u8 = @splat(0);
     var blocks: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.abi.ra8_sdcard_read_blocks(0, &buf, 1));
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.abi.ra8_sdcard_write_blocks(0, &buf, 1));
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.abi.ra8_sdcard_get_capacity(&blocks));
+    try std.testing.expectEqual(fw_core.err.invalid_state, ext_ic.abi.ra8_sdcard_read_blocks(0, &buf, 1));
+    try std.testing.expectEqual(fw_core.err.invalid_state, ext_ic.abi.ra8_sdcard_write_blocks(0, &buf, 1));
+    try std.testing.expectEqual(fw_core.err.invalid_state, ext_ic.abi.ra8_sdcard_get_capacity(&blocks));
     var card_type: Ra8SdcardCardType = ra8_sdcard_type_unknown;
-    try std.testing.expectEqual(fw_core.err.invalid_state, hal.abi.ra8_sdcard_get_type(&card_type));
+    try std.testing.expectEqual(fw_core.err.invalid_state, ext_ic.abi.ra8_sdcard_get_type(&card_type));
 }
 
 test "sdcard read/write null args rejected" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_sdcard_read_blocks(0, null, 1));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_sdcard_write_blocks(0, null, 1));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_sdcard_get_capacity(null));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_sdcard_get_type(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, ext_ic.abi.ra8_sdcard_read_blocks(0, null, 1));
+    try std.testing.expectEqual(fw_core.err.null_ptr, ext_ic.abi.ra8_sdcard_write_blocks(0, null, 1));
+    try std.testing.expectEqual(fw_core.err.null_ptr, ext_ic.abi.ra8_sdcard_get_capacity(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, ext_ic.abi.ra8_sdcard_get_type(null));
 }
 
 test "sdcard read/write count=0 rejected" {
     prep();
     var buf: [1]u8 = @splat(0);
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_sdcard_read_blocks(0, &buf, 0));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_sdcard_write_blocks(0, &buf, 0));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, ext_ic.abi.ra8_sdcard_read_blocks(0, &buf, 0));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, ext_ic.abi.ra8_sdcard_write_blocks(0, &buf, 0));
 }
 
 test "sdcard read/write after init: pass through to SDHI" {
     prep();
     sdcardHookArm(ra8_sdcard_test_inst);
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_init(&cfg));
 
     // Single block read at LBA 0. The SDHI mock returns whatever SD_BUF0
     // holds; only the return code matters here.
     var buf: [t_block_len]u8 = @splat(0);
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_read_blocks(0, &buf, 1));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_read_blocks(0, &buf, 1));
 
     // Single block write.
     for (&buf, 0..) |*b, i| b.* = @truncate(i);
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_write_blocks(1, &buf, 1));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_write_blocks(1, &buf, 1));
 
     sdcardHookDisarm();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }
 
 test "sdcard read/write past capacity rejected" {
     prep();
     sdcardHookArm(ra8_sdcard_test_inst);
     const cfg = defaultCfg();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_init(&cfg));
     sdcardHookDisarm();
 
     var buf: [t_block_len]u8 = @splat(0);
     // Capacity is ra8_sdcard_test_expected_blocks. Reading from the very
     // last block with a span of 2 must overflow.
     const lba: u32 = ra8_sdcard_test_expected_blocks - 1;
-    try std.testing.expectEqual(fw_core.err.out_of_range, hal.abi.ra8_sdcard_read_blocks(lba, &buf, 2));
-    try std.testing.expectEqual(fw_core.err.out_of_range, hal.abi.ra8_sdcard_write_blocks(lba, &buf, 2));
+    try std.testing.expectEqual(fw_core.err.out_of_range, ext_ic.abi.ra8_sdcard_read_blocks(lba, &buf, 2));
+    try std.testing.expectEqual(fw_core.err.out_of_range, ext_ic.abi.ra8_sdcard_write_blocks(lba, &buf, 2));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }
 
 test "sdcard init: 4-bit config knob widens host via ACMD6" {
@@ -257,7 +258,7 @@ test "sdcard init: 4-bit config knob widens host via ACMD6" {
         .instance = ra8_sdcard_test_inst,
         .bus_width = ra8_sdhi_bus_width_4bit,
     };
-    const err = hal.abi.ra8_sdcard_init(&cfg);
+    const err = ext_ic.abi.ra8_sdcard_init(&cfg);
     sdcardHookDisarm();
     try std.testing.expectEqual(fw_core.err.ok, err);
     // Host SD_OPTION switched to the 4-bit encoding.
@@ -265,7 +266,7 @@ test "sdcard init: 4-bit config knob widens host via ACMD6" {
         @as(u32, soc.sdhi.ra8_sdhi_option_bus_4bit),
         soc.sdhi.ra8_sdhi(ra8_sdcard_test_inst).?.*.SD_OPTION,
     );
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }
 
 test "sdcard init: declined 4-bit falls back to 1-bit, init ok" {
@@ -276,7 +277,7 @@ test "sdcard init: declined 4-bit falls back to 1-bit, init ok" {
         .instance = ra8_sdcard_test_inst,
         .bus_width = ra8_sdhi_bus_width_4bit,
     };
-    const err = hal.abi.ra8_sdcard_init(&cfg);
+    const err = ext_ic.abi.ra8_sdcard_init(&cfg);
     sdcardHookDisarm();
     // Best-effort: init still succeeds even though the card declined.
     try std.testing.expectEqual(fw_core.err.ok, err);
@@ -285,5 +286,5 @@ test "sdcard init: declined 4-bit falls back to 1-bit, init ok" {
         @as(u32, soc.sdhi.ra8_sdhi_option_bus_1bit),
         soc.sdhi.ra8_sdhi(ra8_sdcard_test_inst).?.*.SD_OPTION,
     );
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_sdcard_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, ext_ic.abi.ra8_sdcard_deinit());
 }

@@ -1,0 +1,43 @@
+{
+  "test_roots": [
+    "src/internal/ble.zig",
+    "src/internal/epaper_devinfo.zig",
+    "src/internal/epaper_geom.zig",
+    "src/internal/epaper.zig",
+    "src/internal/ether_phy.zig",
+    "src/internal/fuelgauge.zig",
+    "src/internal/rmac_phy_drv.zig",
+    "src/internal/sdcard.zig",
+    "src/internal/touch.zig",
+    "src/camera_ov5640_open.zig",
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/abi.zig",
+    "src/ble.zig",
+    "src/camera_ov5640_open.zig",
+    "src/common.zig",
+    "src/epaper.zig",
+    "src/epaper_devinfo.zig",
+    "src/epaper_geom.zig",
+    "src/ether_phy.zig",
+    "src/fuelgauge.zig",
+    "src/internal/ble.zig",
+    "src/internal/epaper.zig",
+    "src/internal/epaper_devinfo.zig",
+    "src/internal/epaper_geom.zig",
+    "src/internal/ether_phy.zig",
+    "src/internal/fuelgauge.zig",
+    "src/internal/rmac_phy_drv.zig",
+    "src/internal/sdcard.zig",
+    "src/internal/touch.zig",
+    "src/regs/fuelgauge_max17048.zig",
+    "src/regs/root.zig",
+    "src/regs/touch_gt911.zig",
+    "src/rmac_phy_drv.zig",
+    "src/root.zig",
+    "src/sdcard.zig",
+    "src/touch.zig"
+  ],
+  "minimum_tests": 70
+}

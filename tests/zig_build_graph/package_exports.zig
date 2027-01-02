@@ -90,6 +90,7 @@ test "all required consumer modules are exported by build.zig" {
         "ra8_dfu",
         "ra8_rot",
         "ra8_display_pal",
+        "ra8_ext_ic",
         "ra8_io",
         "ra8_usb_core",
         "ra8_wear_level",

@@ -39,6 +39,7 @@ pub fn build(b: *std.Build) void {
 
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const ext_ic_mod = b.dependency("ra8_ext_ic", .{ .target = target, .optimize = optimize }).module("ra8_ext_ic");
     const board_mod = b.dependency("ra8_board_ek_ra8d2", .{ .target = target, .optimize = optimize }).module("ra8_board_ek_ra8d2");
     const net_pal_mod = b.dependency("ra8_net_pal", .{ .target = target, .optimize = optimize }).module("ra8_net_pal");
     const secure_app_mod = b.dependency("fw_secure_app", .{ .target = target, .optimize = optimize }).module("fw_secure_app");
@@ -47,6 +48,7 @@ pub fn build(b: *std.Build) void {
     const nsc_imports = &[_]std.Build.Module.Import{
         .{ .name = "fw_core", .module = core_mod },
         .{ .name = "ra8_hal", .module = hal_mod },
+        .{ .name = "ra8_ext_ic", .module = ext_ic_mod },
         .{ .name = "ra8_board_ek_ra8d2", .module = board_mod },
         .{ .name = "ra8_net_pal", .module = net_pal_mod },
         .{ .name = "fw_secure_app", .module = secure_app_mod },

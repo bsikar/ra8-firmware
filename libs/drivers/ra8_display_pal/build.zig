@@ -21,9 +21,11 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
+    const ext_ic_mod = b.dependency("ra8_ext_ic", .{ .target = target, .optimize = optimize }).module("ra8_ext_ic");
     const pal_imports = &[_]std.Build.Module.Import{
         .{ .name = "fw_core", .module = core_mod },
         .{ .name = "ra8_hal", .module = hal_mod },
+        .{ .name = "ra8_ext_ic", .module = ext_ic_mod },
     };
 
     const off_target = b.option(

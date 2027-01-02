@@ -1,14 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `ra8_hal.abi` forwarders for Ethernet, RMAC, ETHA, Layer3 switch, and BLE.
+//! `ra8_hal.abi` forwarders for Ethernet, RMAC, ETHA, and Layer3 switch.
 
 const hal_common = @import("../hal_common.zig");
 const Err = u16;
 const eth_api = @import("../zig_api/eth.zig");
 const root = @import("../ra8_hal.zig");
 const eth = root.eth;
-const ble = root.ble;
 const etha = root.etha;
 pub inline fn ra8_eth_init() Err {
     const target = @import("../eth_core.zig").ra8_eth_init;
@@ -71,73 +70,6 @@ pub inline fn ra8_rmac_mdio_c22_write(_p0: u8, _p1: u8, _p2: u8, _p3: u16) Err {
     const target = @import("../rmac.zig").ra8_rmac_mdio_c22_write;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3)));
-}
-pub inline fn ra8_ble_attach_acl_handler(_p0: ?*const anyopaque, _p1: ?*anyopaque) Err {
-    const target = @import("../ble.zig").ra8_ble_attach_acl_handler;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_ble_attach_event_handler(_p0: ?*const anyopaque, _p1: ?*anyopaque) Err {
-    const target = @import("../ble.zig").ra8_ble_attach_event_handler;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_ble_bind_transport(_p0: ?*const anyopaque) Err {
-    const target = @import("../ble.zig").ra8_ble_bind_transport;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_ble_close() Err {
-    const target = @import("../ble.zig").ra8_ble_close;
-    return hal_common.coerceRet(Err, target());
-}
-pub inline fn ra8_ble_dispatch() Err {
-    const target = @import("../ble.zig").ra8_ble_dispatch;
-    return hal_common.coerceRet(Err, target());
-}
-pub inline fn ra8_ble_hci_send_acl_data(_p0: u16, _p1: ?*const anyopaque, _p2: u16) Err {
-    const target = @import("../ble.zig").ra8_ble_hci_send_acl_data;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_ble_hci_send_command(_p0: u16, _p1: ?*const anyopaque, _p2: u8) Err {
-    const target = @import("../ble.zig").ra8_ble_hci_send_command;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_ble_open(_p0: ?*const anyopaque) Err {
-    const target = @import("../ble.zig").ra8_ble_open;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_ble_rx_push(_p0: ?*const anyopaque, _p1: u16) Err {
-    const target = @import("../ble.zig").ra8_ble_rx_push;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_ble_scan_start(_p0: u8, _p1: u16, _p2: u16) Err {
-    const target = @import("../ble.zig").ra8_ble_scan_start;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_ble_set_advertising_data(_p0: ?*const anyopaque, _p1: u8) Err {
-    const target = @import("../ble.zig").ra8_ble_set_advertising_data;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_ble_set_advertising_enable(_p0: u8) Err {
-    const target = @import("../ble.zig").ra8_ble_set_advertising_enable;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_ble_set_random_address(_p0: ?*const anyopaque) Err {
-    const target = @import("../ble.zig").ra8_ble_set_random_address;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_ble_unbind_transport() Err {
-    const target = @import("../ble.zig").ra8_ble_unbind_transport;
-    return hal_common.coerceRet(Err, target());
 }
 pub inline fn ra8_eth_clear_status(_p0: u32) Err {
     const target = @import("../eth_core.zig").ra8_eth_clear_status;
@@ -246,43 +178,10 @@ pub inline fn ra8_rmac_phy_auto_neg_wait(_p0: u8, _p1: u8, _p2: u32, _p3: ?*anyo
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3)));
 }
-pub inline fn ra8_rmac_phy_auto_negotiate_start() Err {
-    const target = @import("../rmac_phy_drv.zig").ra8_rmac_phy_auto_negotiate_start;
-    return hal_common.coerceRet(Err, target());
-}
-pub inline fn ra8_rmac_phy_close() Err {
-    const target = @import("../rmac_phy_drv.zig").ra8_rmac_phy_close;
-    return hal_common.coerceRet(Err, target());
-}
 pub inline fn ra8_rmac_phy_link_status(_p0: u8, _p1: u8, _p2: ?*anyopaque) Err {
     const target = @import("../rmac_phy.zig").ra8_rmac_phy_link_status;
     const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
     return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_rmac_phy_link_status_get(_p0: ?*anyopaque) Err {
-    const target = @import("../rmac_phy_drv.zig").ra8_rmac_phy_link_status_get;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_rmac_phy_lsi_get(_p0: ?*anyopaque) Err {
-    const target = @import("../rmac_phy_drv.zig").ra8_rmac_phy_lsi_get;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_rmac_phy_mdio_read(_p0: u8, _p1: ?*anyopaque) Err {
-    const target = @import("../rmac_phy_drv.zig").ra8_rmac_phy_mdio_read;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_rmac_phy_mdio_write(_p0: u8, _p1: u16) Err {
-    const target = @import("../rmac_phy_drv.zig").ra8_rmac_phy_mdio_write;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_rmac_phy_open(_p0: ?*const anyopaque) Err {
-    const target = @import("../rmac_phy_drv.zig").ra8_rmac_phy_open;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(Err, target(hal_common.coerceArg(P[0].?, _p0)));
 }
 pub inline fn ra8_rmac_phy_reset(_p0: u8, _p1: u8) Err {
     const target = @import("../rmac_phy.zig").ra8_rmac_phy_reset;

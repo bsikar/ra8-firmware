@@ -8,6 +8,7 @@
         .if_ra8_cgc = .{ .path = "../../hal/if_ra8_cgc" },
         .@"if" = .{ .path = "../../core/if" },
         .ra8_hal = .{ .path = "../../hal/ra8_hal" },
+        .ra8_ext_ic = .{ .path = "../../drivers/ra8_ext_ic" },
         .fw_core = .{ .path = "../../core/fw_core" },
         .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },

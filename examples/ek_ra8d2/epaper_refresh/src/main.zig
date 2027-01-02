@@ -7,6 +7,7 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const io = @import("ra8_io");
 const display_pal = @import("ra8_display_pal");
 const epd_cal = @import("fw_epd_cal");
@@ -267,19 +268,19 @@ fn epBringupPanelBus(pclka_hz: u32) void {
     epaper_cfg.busy_pin = ep_hrdy_pin;
     epaper_cfg.panel_width = ep_panel_w;
     epaper_cfg.panel_height = ep_panel_h;
-    if (hal.epaper.ra8_epaper_waveform_cfg_for_lut("M641".ptr, @ptrCast(&epaper_cfg.waveform)) != ok) {
+    if (ext_ic.epaper.ra8_epaper_waveform_cfg_for_lut("M641".ptr, @ptrCast(&epaper_cfg.waveform)) != ok) {
         epPanicHalt();
     }
 }
 
 fn epVcomGet(ctx: ?*anyopaque, out_mv: *u16) u16 {
     _ = ctx;
-    return hal.epaper.ra8_epaper_get_vcom(out_mv);
+    return ext_ic.epaper.ra8_epaper_get_vcom(out_mv);
 }
 
 fn epVcomSet(ctx: ?*anyopaque, mv: u16) u16 {
     _ = ctx;
-    return hal.epaper.ra8_epaper_set_vcom(mv);
+    return ext_ic.epaper.ra8_epaper_set_vcom(mv);
 }
 
 fn epCalibrateVcom() bool {

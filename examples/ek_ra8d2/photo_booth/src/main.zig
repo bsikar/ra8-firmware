@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const board = @import("ra8_board");
 const core = @import("fw_core");
 const fw_gfx = @import("fw_gfx");
@@ -380,7 +381,7 @@ fn pollInputs() booth.InputEvent {
     if (r2) return .shutter;
     var pt: TouchPt = .{};
     var got: u8 = 0;
-    if (hal.abi.ra8_touch_read(&pt, 1, &got) == ra8_ok and got > 0) {
+    if (ext_ic.abi.ra8_touch_read(&pt, 1, &got) == ra8_ok and got > 0) {
         if (pt.y < 80 and pt.x < 340) return .next_effect;
         if (pt.y < 80 and pt.x >= 680) return .toggle_mode;
         return .shutter;

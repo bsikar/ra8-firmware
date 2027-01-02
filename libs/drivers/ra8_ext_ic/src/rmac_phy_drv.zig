@@ -4,7 +4,7 @@
 //! HAL exports for the callback-driven PHY driver in ra8_rmac_phy (RA8FW-765),
 //! which replaces ra8_rmac_phy. Logic is in internal/rmac_phy_drv.zig.
 
-const common = @import("hal_common.zig");
+const common = @import("common.zig");
 const drv = @import("internal/rmac_phy_drv.zig");
 
 const tag = "RMPHY";

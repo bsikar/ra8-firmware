@@ -31,6 +31,7 @@ pub const universal_firmware_modules = [_]ModuleBinding{
     sameMod("if_ra8_vfs"),
     sameMod("ra8_hal"),
     .{ .import_name = "ra8_regs", .pkg_name = "ra8_hal", .module_name = "ra8_regs" },
+    sameMod("ra8_ext_ic"),
     sameMod("ra8_io"),
     sameMod("fw_rtos"),
     .{ .import_name = "rtos_runtime", .pkg_name = "fw_rtos", .module_name = "rtos_runtime" },
@@ -150,6 +151,7 @@ fn addExampleHelpersImport(
         sameMod("fw_core"),
         .{ .import_name = "fw_if_api", .pkg_name = "if", .module_name = "fw_if_api" },
         sameMod("ra8_hal"),
+        sameMod("ra8_ext_ic"),
         sameMod("ra8_io"),
         sameMod("fw_fs"),
         sameMod("fw_app"),
@@ -361,7 +363,7 @@ pub fn zigEntryWithBoot(
         options.addOption([]const []const u8, "modules", nsc_opts.modules);
         options.addOption(bool, "has_ra8_io", true);
         nsc_mod.addOptions("nsc_options", options);
-        for ([_][]const u8{ "fw_core", "ra8_hal", "ra8_io", "ra8_board_ek_ra8d2", "ra8_net_pal", "fw_secure_app", "fw_wdt_supervisor" }) |name| {
+        for ([_][]const u8{ "fw_core", "ra8_hal", "ra8_ext_ic", "ra8_io", "ra8_board_ek_ra8d2", "ra8_net_pal", "fw_secure_app", "fw_wdt_supervisor" }) |name| {
             nsc_mod.addImport(name, workspace.dependency(b, name, dep_args).module(name));
         }
         entry_mod.addImport("ra8_nsc_unit", nsc_mod);
