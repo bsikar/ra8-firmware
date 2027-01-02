@@ -57,8 +57,9 @@ pub fn thresholdAt(x: i32, y: i32) u8 {
 /// The flat quantise rule: the even 17-per-level palette, rounded up when the
 /// pixel's threshold falls inside the remainder. The test is the exact integer
 /// form `thr * step < rem * 256`, so it never clamps and never biases.
-pub fn quantise(gray8: u8, thr: u8) u8 {
-    const base = gray8 / dither.step;
+pub inline fn quantise(gray8: u8, thr: u8) u8 {
+    // Exact division by 17 for all u8 in 0..255: (gray8 * 241) >> 12 == gray8 / 17.
+    const base: u8 = @intCast((@as(u32, gray8) * 241) >> 12);
     const rem = gray8 - (base * dither.step);
     const rounds_up = (@as(u32, thr) * dither.step) < (@as(u32, rem) * dither.byte_levels);
     return if (rounds_up) base + 1 else base;
@@ -93,6 +94,49 @@ pub fn packedBytes(w: u32, h: u32) u32 {
 /// Quantise a gray8 tile into packed gray4, high nibble first. `origin` is the
 /// tile's absolute panel position, which is what keeps the mask phase
 /// continuous across tiles.
+fn packTileImpl(
+    comptime has_map: bool,
+    map: ?*const tone_impl.Map,
+    src: []const u8,
+    w: usize,
+    h: usize,
+    origin_x: u32,
+    origin_y: u32,
+    out: []u8,
+) void {
+    const mask_mask = dither.mask_index_mask;
+    var row: usize = 0;
+    while (row < h) : (row += 1) {
+        const my = (origin_y +% @as(u32, @intCast(row))) & mask_mask;
+        const mask_row = mask[my * dither.mask_dim ..][0..dither.mask_dim];
+        const row_base = row * w;
+        var col: usize = 0;
+
+        if (((row_base) & 1) == 1 and col < w) {
+            const thr = mask_row[(origin_x +% @as(u32, @intCast(col))) & mask_mask];
+            const lvl = if (has_map) tone_impl.quantise(map.?, src[row_base], thr) else quantise(src[row_base], thr);
+            out[row_base >> 1] |= lvl;
+            col += 1;
+        }
+
+        while (col + 1 < w) : (col += 2) {
+            const i = row_base + col;
+            const mx0 = (origin_x +% @as(u32, @intCast(col))) & mask_mask;
+            const mx1 = (mx0 +% 1) & mask_mask;
+            const hi = if (has_map) tone_impl.quantise(map.?, src[i], mask_row[mx0]) else quantise(src[i], mask_row[mx0]);
+            const lo = if (has_map) tone_impl.quantise(map.?, src[i + 1], mask_row[mx1]) else quantise(src[i + 1], mask_row[mx1]);
+            out[i >> 1] = (hi << dither.nib_shift) | lo;
+        }
+
+        if (col < w) {
+            const i = row_base + col;
+            const thr = mask_row[(origin_x +% @as(u32, @intCast(col))) & mask_mask];
+            const lvl = if (has_map) tone_impl.quantise(map.?, src[i], thr) else quantise(src[i], thr);
+            out[i >> 1] = lvl << dither.nib_shift;
+        }
+    }
+}
+
 pub fn packTile(
     map: ?*const tone_impl.Map,
     src: []const u8,
@@ -102,19 +146,15 @@ pub fn packTile(
     origin_y: i32,
     out: []u8,
 ) void {
-    var row: i32 = 0;
-    while (row < h) : (row += 1) {
-        var col: i32 = 0;
-        while (col < w) : (col += 1) {
-            const i = (@as(usize, @intCast(row)) * @as(usize, @intCast(w))) + @as(usize, @intCast(col));
-            const level = quantiseAny(map, src[i], thresholdAt(origin_x +% col, origin_y +% row));
-            const byte_index = i / dither.ppb;
-            if ((i & 1) == 0) {
-                out[byte_index] = level << dither.nib_shift;
-            } else {
-                out[byte_index] |= level;
-            }
-        }
+    if (w <= 0 or h <= 0) return;
+    const wu: usize = @intCast(w);
+    const hu: usize = @intCast(h);
+    const ox: u32 = @bitCast(origin_x);
+    const oy: u32 = @bitCast(origin_y);
+    if (map != null) {
+        packTileImpl(true, map, src, wu, hu, ox, oy, out);
+    } else {
+        packTileImpl(false, null, src, wu, hu, ox, oy, out);
     }
 }
 
@@ -282,4 +322,39 @@ test "tile phase is continuous across abutting tiles" {
     dither_self.packTile(null, flat[0..16], 4, 4, 60, 0, &left);
     dither_self.packTile(null, flat[0..16], 4, 4, 124, 0, &right);
     try std.testing.expectEqualSlices(u8, &left, &right);
+}
+
+test "division-free quantise and pair-packed packTile match reference for all gray8/thr values and odd widths" {
+    for (0..256) |g| {
+        const gray8: u8 = @intCast(g);
+        const ref_base = gray8 / dither.step;
+        const ref_rem = gray8 - (ref_base * dither.step);
+        for (0..256) |t| {
+            const thr: u8 = @intCast(t);
+            const ref_up = (@as(u32, thr) * dither.step) < (@as(u32, ref_rem) * dither.byte_levels);
+            const expected: u8 = if (ref_up) ref_base + 1 else ref_base;
+            try std.testing.expectEqual(expected, quantise(gray8, thr));
+        }
+    }
+
+    // Verify odd width (7x5) with negative origin wraps identically to per-pixel nibble packing.
+    const w: usize = 7;
+    const h: usize = 5;
+    var src: [w * h]u8 = undefined;
+    for (&src, 0..) |*px, idx| px.* = @truncate(idx * 37 + 11);
+    var got: [(w * h + 1) / 2]u8 = @splat(0xAA);
+    var expect: [(w * h + 1) / 2]u8 = @splat(0);
+    packTile(null, &src, w, h, -3, -5, &got);
+    for (0..h) |r| {
+        for (0..w) |c| {
+            const i = r * w + c;
+            const lvl = quantise(src[i], thresholdAt(-3 + @as(i32, @intCast(c)), -5 + @as(i32, @intCast(r))));
+            if ((i & 1) == 0) {
+                expect[i >> 1] = lvl << dither.nib_shift;
+            } else {
+                expect[i >> 1] |= lvl;
+            }
+        }
+    }
+    try std.testing.expectEqualSlices(u8, &expect, &got);
 }

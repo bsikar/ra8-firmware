@@ -106,8 +106,8 @@ const eoc_write_fat32: u32 = @intCast(c.cluster_eoc_write_fat32);
 const Geom = c.FsFmtGeom;
 const Backend = c.FsBackend;
 
-/// All-zero source for the chunked FAT/root wipe (read-only, in flash).
-const zero_chunk: [16384]u8 = @splat(0);
+/// All-zero source for the chunked FAT/root wipe (read-only, in flash; 4 KiB = 8 sectors).
+const zero_chunk: [4096]u8 = @splat(0);
 
 pub fn fmt_reserved_for(vol_type: c.FsType) u32 {
     return if (vol_type == c.ra8_fs_type_fat32) resv_f32 else resv_f16;

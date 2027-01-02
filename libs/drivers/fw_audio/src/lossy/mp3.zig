@@ -681,14 +681,39 @@ fn applyAntialias(gi: GranuleInfo, xr: *[576]f32) void {
 }
 
 /// 36-point IMDCT with Layer III windowing (block_type 0, 1, or 3).
+/// Exploits IMDCT half-mirror symmetry (`raw[17 - i] = -raw[i]`,
+/// `raw[35 - i] = raw[18 + i]`) and skips silent subbands, cutting f32 MACs in half.
 pub fn imdct36(in18: *const [18]f32, block_type: usize, out36: *[36]f32) void {
-    const win = tbl.imdct_win36[if (block_type < 4) block_type else 0];
-    for (0..36) |i| {
-        var sum: f32 = 0.0;
-        for (0..18) |k| {
-            sum += in18[k] * tbl.imdct36_cos[i][k];
+    var nonzero = false;
+    for (in18) |v| {
+        if (v != 0.0) {
+            nonzero = true;
+            break;
         }
-        out36[i] = sum * win[i] * (2.0 / 18.0);
+    }
+    if (!nonzero) {
+        @memset(out36, 0.0);
+        return;
+    }
+
+    const win = tbl.imdct_win36[if (block_type < 4) block_type else 0];
+    const scale: f32 = 2.0 / 18.0;
+    for (0..9) |i| {
+        var sum_lo: f32 = 0.0;
+        var sum_hi: f32 = 0.0;
+        const cos_lo = tbl.imdct36_cos[i];
+        const cos_hi = tbl.imdct36_cos[18 + i];
+        for (0..18) |k| {
+            const v = in18[k];
+            sum_lo += v * cos_lo[k];
+            sum_hi += v * cos_hi[k];
+        }
+        const s_lo = sum_lo * scale;
+        const s_hi = sum_hi * scale;
+        out36[i] = s_lo * win[i];
+        out36[17 - i] = -s_lo * win[17 - i];
+        out36[18 + i] = s_hi * win[18 + i];
+        out36[35 - i] = s_hi * win[35 - i];
     }
 }
 
@@ -868,6 +893,29 @@ test "MP3 synthPolyphaseRing matches synthPolyphase bit-for-bit across ring wrap
         synthPolyphaseRing(&v_ring, &ring_off, &sb, &out_ring);
         for (0..32) |j| {
             try std.testing.expectEqual(out_shift[j], out_ring[j]);
+        }
+    }
+}
+
+test "symmetric imdct36 matches direct 36x18 transform and skips silent subbands" {
+    var zero_in: [18]f32 = @splat(0.0);
+    var zero_out: [36]f32 = @splat(99.0);
+    imdct36(&zero_in, 0, &zero_out);
+    for (zero_out) |v| try std.testing.expectEqual(@as(f32, 0.0), v);
+
+    var input: [18]f32 = undefined;
+    for (&input, 0..) |*slot, k| {
+        slot.* = @as(f32, @floatFromInt(@as(i32, @intCast(k)) - 9)) * 0.17;
+    }
+    for (0..4) |bt| {
+        var got: [36]f32 = undefined;
+        imdct36(&input, bt, &got);
+        const win = tbl.imdct_win36[bt];
+        for (0..36) |i| {
+            var sum: f32 = 0.0;
+            for (0..18) |k| sum += input[k] * tbl.imdct36_cos[i][k];
+            const expected = sum * win[i] * (2.0 / 18.0);
+            try std.testing.expectApproxEqAbs(expected, got[i], 1e-5);
         }
     }
 }
