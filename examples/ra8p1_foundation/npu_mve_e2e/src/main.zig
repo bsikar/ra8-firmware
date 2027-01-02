@@ -35,7 +35,7 @@ const lanes_s8: usize = 16;
 
 const expect_id: u32 = 0x1006_0000;
 const expect_cfg: u32 = 0x0000_3008;
-const expect_prot: u32 = 0x0000_0000;
+const expect_prot: u32 = 0x0000_0001; // Privileged Secure (CPL=1, CSL=0) per RA8FW-2466
 const fnv_offset: u32 = 0x811C_9DC5;
 const fnv_prime: u32 = 0x0100_0193;
 const expect_fnv: u32 = 0x54E8_D0A4;
