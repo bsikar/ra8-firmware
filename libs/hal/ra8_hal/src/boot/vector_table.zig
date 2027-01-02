@@ -385,12 +385,22 @@ pub fn ForDevice(comptime dev_map: anytype) type {
                     // Step 2: zero BSS.
                     zeroWords32(@intFromPtr(&g_ra8_ls_sbss), @intFromPtr(&g_ra8_ls_ebss));
 
-                    // Step 3: copy optional `.sram_text` into SRAM (weak symbols -> 0 if absent).
-                    copyWords32(
-                        weakAddr("g_ra8_ls_sram_text_load"),
-                        weakAddr("g_ra8_ls_ssram_text"),
-                        weakAddr("g_ra8_ls_esram_text"),
-                    );
+                    // Step 3: copy optional `.sram_text` into ITCM/SRAM (weak symbols -> 0 if absent).
+                    // Cortex-M85 ITCM uses 64-bit ECC words, so copy with 64-bit stores and sync before fetch.
+                    if (comptime has_dtcm) {
+                        copyDtcm64(
+                            weakAddr("g_ra8_ls_sram_text_load"),
+                            weakAddr("g_ra8_ls_ssram_text"),
+                            weakAddr("g_ra8_ls_esram_text"),
+                        );
+                    } else {
+                        copyWords32(
+                            weakAddr("g_ra8_ls_sram_text_load"),
+                            weakAddr("g_ra8_ls_ssram_text"),
+                            weakAddr("g_ra8_ls_esram_text"),
+                        );
+                    }
+                    asm volatile ("dsb sy\nisb" ::: .{ .memory = true });
 
                     // Step 3b: copy `.dtcm_data` and zero `.dtcm_bss` with 64-bit stores on
                     // parts with ECC-backed DTCM (RA8D2/RA8P1/RA8E1; omitted on RA4T1).

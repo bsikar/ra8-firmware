@@ -6,15 +6,17 @@ const wdt_sup = @import("fw_wdt_supervisor");
 const board = @import("ra8_board");
 
 const ok: u32 = 0;
-const ra8_wdt_timeout_1024: u8 = 0;
-const ra8_wdt_clkdiv_4: u8 = 1;
+const ra8_wdt_timeout_16384: u8 = 3;
+const ra8_wdt_clkdiv_8192: u8 = 8;
 const ra8_wdt_window_start_100: u8 = 3;
 const ra8_wdt_window_end_0: u8 = 3;
 const ra8_wdt_on_expiry_nmi: u8 = 0;
 const ra8_wdt_sleep_stop_count: u8 = 1;
+const dbgstop_wdt0_mask: u32 = 1 << 1;
 
 const stack_bytes: u32 = 1024;
 const priority_val: rtos.Priority = 5;
+const sup_fw_os_priority: u32 = 2;
 const worker_a_period_ms: u32 = 100;
 const worker_b_period_ms: u32 = 250;
 const worker_a_deadline_ms: u32 = 500;
@@ -112,9 +114,12 @@ fn halt() noreturn {
 }
 
 fn bringUp() void {
+    const dbgstopcr: *volatile u32 = @ptrFromInt(hal.regs.dlm.ra8_cpu_dbg_dbgstopcr_addr);
+    dbgstopcr.* &= ~dbgstop_wdt0_mask;
+
     const wdt_cfg: WdtCfg = .{
-        .timeout = ra8_wdt_timeout_1024,
-        .clock_div = ra8_wdt_clkdiv_4,
+        .timeout = ra8_wdt_timeout_16384,
+        .clock_div = ra8_wdt_clkdiv_8192,
         .window_start = ra8_wdt_window_start_100,
         .window_end = ra8_wdt_window_end_0,
         .on_expiry = ra8_wdt_on_expiry_nmi,
@@ -140,7 +145,7 @@ fn bringUp() void {
     });
     const sup_cfg: wdt_sup.Cfg = .{
         .stack = &sup_stack,
-        .priority = priority_val + 1,
+        .priority = sup_fw_os_priority,
         .refresh_period_ms = sup_period_ms,
         .refresh = refreshWdt,
     };

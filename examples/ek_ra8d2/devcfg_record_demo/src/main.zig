@@ -93,7 +93,24 @@ const demo_pubkey = [32]u8{
     0x2f, 0x44, 0x8f, 0x7f, 0x48, 0x4a, 0x59, 0x4c,
 };
 
+var demo_prng_state: u64 = 0x9E37_79B9_7F4A_7C15;
+
+fn demoEntropy(out: [*]u8, len: u32) devcfg.RawErr {
+    var i: usize = 0;
+    while (i < len) : (i += 1) {
+        demo_prng_state +%= 0x9E37_79B9_7F4A_7C15;
+        var z = demo_prng_state;
+        z = (z ^ (z >> 30)) *% 0xBF58_476D_1CE4_E5B9;
+        z = (z ^ (z >> 27)) *% 0x94D0_49BB_1331_11EB;
+        z ^= z >> 31;
+        out[i] = @truncate(z);
+    }
+    return core.err.ok;
+}
+
 fn roundTrip() u16 {
+    devcfg.devcfg.setEntropyFn(demoEntropy);
+    defer devcfg.devcfg.setEntropyFn(null);
     @memset(&medium, blank_byte);
     devcfg.abi.ra8_devcfg_reset();
     _ = devcfg.abi.ra8_devcfg_load(&ram_store);

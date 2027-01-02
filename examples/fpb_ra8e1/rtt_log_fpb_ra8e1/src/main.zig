@@ -10,7 +10,7 @@ const hal = @import("ra8_hal");
 const ok: u16 = core.err.ok;
 const rtt_up_buf_bytes: usize = 1024;
 const rtt_down_buf_bytes: usize = 32;
-const rtt_period_ms: u32 = 25;
+const rtt_period_ms: u32 = 500;
 
 const RttBuf = extern struct {
     name: ?[*:0]const u8 = null,

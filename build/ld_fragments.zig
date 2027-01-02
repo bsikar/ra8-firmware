@@ -41,7 +41,8 @@ pub fn preText(b: *std.Build, app: CrossApp) []const u8 {
         \\        g_ra8_ls_ssram_text = .;
         \\        *(.sram_text)
         \\        *(.sram_text.*)
-        \\{s}        g_ra8_ls_esram_text = .;
+        \\{s}        . = ALIGN(8);
+        \\        g_ra8_ls_esram_text = .;
         \\    }} > ITCM AT > MRAM
         \\    g_ra8_ls_sram_text_load = LOADADDR(.sram_text);
         \\

@@ -117,6 +117,29 @@ class VerifyManifestAdapterTests(unittest.TestCase):
             "unexpected recovery_elf",
         )
 
+    def test_propagates_expect_short_ok(self) -> None:
+        verify_doc = {
+            "schema_version": 1,
+            "cases": [
+                {
+                    "id": "examples/ek_ra8d2/spi_loopback",
+                    "board": "ek-ra8d2",
+                    "app": "spi_loopback",
+                    "elf_rel": "zig-out/arm/spi_loopback.elf",
+                    "excluded": None,
+                    "shared": {
+                        "lanes": ["ek-ra8d2"],
+                        "mode": "uart_scrape",
+                        "expect": "spi: pass",
+                        "expect_short_ok": True,
+                        "hil_timeout_s": 10,
+                    },
+                }
+            ],
+        }
+        out = adapter.adapt_verify_manifest(verify_doc, board="ek-ra8d2")
+        _expect_eq(out["cases"][0].get("expect_short_ok"), True)
+
 
 if __name__ == "__main__":
     unittest.main()
