@@ -123,6 +123,7 @@ pub const exported_modules = [_]ExportSpec{
     .{ .name = "fw_drv_camera", .pkg = "fw_drv_camera" },
     .{ .name = "fw_drv_comms", .pkg = "fw_drv_comms" },
     .{ .name = "fw_drv_display", .pkg = "fw_drv_display" },
+    .{ .name = "fw_drv_ext", .pkg = "fw_drv_ext" },
     .{ .name = "fw_drv_power", .pkg = "fw_drv_power" },
     .{ .name = "fw_drv_rtc", .pkg = "fw_drv_rtc" },
     .{ .name = "fw_drv_sensors", .pkg = "fw_drv_sensors" },

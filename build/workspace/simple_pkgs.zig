@@ -292,6 +292,12 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/root.zig",
     },
     .{
+        .name = "fw_drv_ext",
+        .root = "libs/drivers/fw_drv_ext",
+        .mod_src = "src/root.zig",
+        .freestanding_check = true,
+    },
+    .{
         .name = "fw_drv_power",
         .root = "libs/drivers/fw_drv_power",
         .mod_src = "src/root.zig",
