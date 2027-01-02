@@ -49,7 +49,7 @@ fn park() noreturn {
 
 /// Hands the event to CPU1 and starts GPT0; false if the timer refused.
 fn fire() bool {
-    shared.intselr().* |= shared.intselrBit();
+    shared.routeEventToCpu1();
     const cfg = GptCfg{ .mode = saw_pwm, .prescaler = div_1, .period = period, .duty_a = 0, .duty_b = 0, .auto_start = false };
     if (hal.abi.ra8_gpt_init(gpt0, &cfg) != ok_err) return false;
     return ra8_gpt_start_free_run(gpt0, period) == ok_err;

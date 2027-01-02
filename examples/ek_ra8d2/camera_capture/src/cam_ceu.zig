@@ -12,10 +12,6 @@ const null_ptr: u16 = 0x0504;
 const hw_error: u16 = 0x0204;
 const gpio_conflict: u16 = 0x0205;
 
-const ra8_port0_base_addr: usize = 0x40400000;
-const ra8_port_stride: usize = 0x20;
-const port_pcntr2_off: usize = 0x04;
-
 const ra8_pull_none: u8 = 0;
 
 const cam_sync_samples: u32 = 2000000;
@@ -101,7 +97,7 @@ inline fn ra8Pin(port: u8, pin: u8) u16 {
 }
 
 inline fn pcntr2Ptr(port: u8) *volatile u32 {
-    return @ptrFromInt(ra8_port0_base_addr + @as(usize, port) * ra8_port_stride + port_pcntr2_off);
+    return &hal.regs.port.ra8_port(port).?.PCNTR2;
 }
 
 fn releaseProbePins(count: usize) void {

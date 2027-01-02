@@ -3,19 +3,12 @@
 
 //! One-iteration LED1 blink step for the HAL-based M33 example.
 
+const hal = @import("ra8_hal");
+
 const ra8_level_low: u8 = 0;
 const ra8_level_high: u8 = 1;
 const ra8_pin_led1: u16 = 0x0600;
-const ra8_port0_base: usize = 0x4040_0000;
-const ra8_port_stride: usize = 0x20;
-const ra8_pcntr_high_half_shift: u5 = 16;
-
-const PortRegs = extern struct {
-    PCNTR1: u32,
-    PCNTR2: u32,
-    PCNTR3: u32,
-    PCNTR4: u32,
-};
+const ra8_pcntr_high_half_shift: u5 = hal.regs.port.ra8_pcntr_high_half_shift;
 
 fn pinPort(pin: u16) u8 {
     return @intCast((pin >> 8) & 0xFF);
@@ -26,8 +19,7 @@ fn pinPin(pin: u16) u8 {
 }
 
 fn pcntrSetOutput(port: u8, pin: u8, level: u8) void {
-    const addr: usize = ra8_port0_base + (@as(usize, port) * ra8_port_stride);
-    const port_regs: *volatile PortRegs = @ptrFromInt(addr);
+    const port_regs = hal.regs.port.ra8_port(port) orelse return;
     const pdr_mask: u32 = @as(u32, 1) << @as(u5, @intCast(pin));
     const podr_mask: u32 = pdr_mask << ra8_pcntr_high_half_shift;
     var pcntr1 = port_regs.PCNTR1;

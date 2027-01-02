@@ -8,7 +8,6 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
 const Ra8Err = core.err.Err;
-const hw_timeout: Ra8Err = 0x0203;
 const hw_error: Ra8Err = 0x0204;
 
 const dma_coh_baud: u32 = 115200;
@@ -19,46 +18,13 @@ const dma_coh_channel: u8 = 0;
 const dma_coh_byte_sh: u5 = 8;
 const dma_coh_align: usize = 32;
 
-const ra8_dmac0_base_addr: usize = 0x4000A000;
-const ra8_dmac_channel_stride: usize = 0x40;
 const ra8_dmac_width_word: u8 = 2;
-const ra8_dmreq_swreq_mask: u8 = 0x1;
-const ra8_dmsts_act_mask: u8 = 1 << 7;
-
-const RDmacChannelRegs = extern struct {
-    DMSAR: u32,
-    DMDAR: u32,
-    DMCRA: u32,
-    DMCRB: u32,
-    DMTMD: u16,
-    _r0: u8,
-    DMINT: u8,
-    DMAMD: u16,
-    _r1: u16,
-    DMOFR: u32,
-    DMCNT: u8,
-    DMREQ: u8,
-    DMSTS: u8,
-    _r2: u8,
-    DMSRR: u32,
-    DMDRR: u32,
-    DMSBS: u32,
-    DMDBS: u32,
-    DMBWR: u8,
-    _r3: u8,
-    _r4: u16,
-    _r5: [12]u8,
-};
 
 const dma_coh_pass_banner = "dma_coherency_hil: dma coherent PASS\r\n";
 const dma_coh_fail_banner = "dma_coherency_hil: dma coherent FAIL\r\n";
 
 var src_state: [dma_coh_buf_words]u32 align(dma_coh_align) = @splat(0);
 var dst_state: [dma_coh_buf_words]u32 align(dma_coh_align) = @splat(0);
-
-fn ra8_dmac(channel: u8) *volatile RDmacChannelRegs {
-    return @ptrFromInt(ra8_dmac0_base_addr + @as(usize, channel) * ra8_dmac_channel_stride);
-}
 
 fn park() noreturn {
     while (true) {
@@ -109,19 +75,15 @@ fn run_copy() Ra8Err {
     var err = hal.abi.ra8_dmac_start_block(dma_coh_channel, &cfg);
     if (err != core.err.ok) return err;
 
-    const reg = ra8_dmac(dma_coh_channel);
-    reg.DMREQ = ra8_dmreq_swreq_mask;
-
-    var done = false;
-    var i: u32 = 0;
-    while (i < dma_coh_poll_limit) : (i += 1) {
-        if ((reg.DMSTS & ra8_dmsts_act_mask) == 0) {
-            done = true;
-            break;
-        }
+    err = hal.abi.ra8_dmac_software_trigger(dma_coh_channel);
+    if (err != core.err.ok) {
+        _ = hal.abi.ra8_dmac_stop(dma_coh_channel);
+        return err;
     }
+
+    const wait_err = hal.abi.ra8_dmac_wait_idle(dma_coh_channel, dma_coh_poll_limit);
     err = hal.abi.ra8_dmac_stop(dma_coh_channel);
-    if (!done) return hw_timeout;
+    if (wait_err != core.err.ok) return wait_err;
     if (err != core.err.ok) return err;
 
     if (hal.sys.cache.ra8_cache_dcache_invalidate_by_addr(&dst_state, @intCast(@sizeOf(@TypeOf(dst_state)))) != core.err.ok) {

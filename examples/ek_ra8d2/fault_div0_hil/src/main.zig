@@ -3,6 +3,7 @@
 //!
 //! Prove CCR.DIV_0_TRP: a zero divisor raises a decoded UsageFault.
 
+const arch = @import("fw_arch_armv8m");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -11,8 +12,6 @@ const ok: u16 = 0;
 const fd_uart_baud: u32 = 115_200;
 const fd_dividend: u32 = 100;
 const fd_divisor: u32 = 0;
-const fd_scb_ccr_addr: usize = 0xE000_ED14;
-const fd_ccr_div_0_trp: u32 = 1 << 4;
 
 const msg_boot = "fault-div0: boot\r\n";
 const msg_fail = "fault-div0: FAIL init\r\n";
@@ -82,8 +81,7 @@ pub fn main() void {
     core.log.setByteSink(logSink, null);
     printStr(msg_boot);
 
-    const ccr = @as(*const volatile u32, @ptrFromInt(fd_scb_ccr_addr)).*;
-    if ((ccr & fd_ccr_div_0_trp) == 0) {
+    if (!arch.scb.divZeroTrapEnabled()) {
         panicHalt(msg_unarmed);
     }
     printStr(msg_armed);

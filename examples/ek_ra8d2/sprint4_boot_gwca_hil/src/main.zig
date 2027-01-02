@@ -8,7 +8,6 @@ const hal = @import("ra8_hal");
 const mpu = @import("ra8_mpu");
 
 const ok: u16 = 0;
-const sau_type_addr: usize = 0xE000_EDD4;
 
 const GwcaDesc = hal.eth_gwca.Desc;
 
@@ -41,7 +40,7 @@ pub fn main() void {
 
     all_ok = logStep("mpu_boot_active", mpu.isEnabled() != 0) and all_ok;
 
-    const sau_regions = @as(*const volatile u32, @ptrFromInt(sau_type_addr)).* & 0xFF;
+    const sau_regions = hal.direct.ra8_sau_region_count();
     all_ok = logStep("sau_present", sau_regions <= 16) and all_ok;
 
     var flash_st: u32 = 0;

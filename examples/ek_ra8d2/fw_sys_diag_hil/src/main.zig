@@ -11,6 +11,7 @@ const std = @import("std");
 const fw_log = @import("fw_log");
 const fw_diag = @import("fw_diag");
 const board = @import("ra8_board");
+const arch = @import("fw_arch_armv8m");
 const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
@@ -24,10 +25,6 @@ fn ra8_fpu_dp_madd(a: f64, b: f64, c: f64) f64 {
 
 pub export var g_sysdiag_dlm_lifecycle: u32 = 0;
 pub export var g_sysdiag_hw_probe: u32 = 0;
-
-const demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
-const dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
-const dwt_cyccnt: *volatile u32 = @ptrFromInt(0xE000_1004);
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -63,9 +60,8 @@ fn emitU32(val_in: u32) void {
 }
 
 fn dwtEnable() void {
-    demcr.* |= (1 << 24);
-    dwt_cyccnt.* = 0;
-    dwt_ctrl.* |= 1;
+    arch.systick.dwtCyccntEnable();
+    arch.systick.dwtCyccntReset();
     asm volatile ("dsb sy\nisb" ::: .{ .memory = true });
 }
 
@@ -94,7 +90,7 @@ fn noopSleep(_: ?*anyopaque, _: fw_log.PowerState) void {}
 
 fn runSysDiagChecks(cpu_hz: u32) bool {
     dwtEnable();
-    const t0 = dwt_cyccnt.*;
+    const t0 = arch.systick.dwtCyccntRead();
 
     // 1. Ring log + panic-flush encode/parse round-trip
     ring.clear();
@@ -151,7 +147,7 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
     @as(*volatile u32, &g_sysdiag_hw_probe).* = mrcpfb ^ pwpr ^ p0_in ^ rstsr1;
     if (ra8_fpu_dp_madd(2.0, 3.0, 1.0) != 7.0) return false;
 
-    const total_cyc = dwt_cyccnt.* -% t0;
+    const total_cyc = arch.systick.dwtCyccntRead() -% t0;
     emit("SYSDIAG_METRIC|cpu_hz=");
     emitU32(cpu_hz);
     emit("|ring_entries=");
