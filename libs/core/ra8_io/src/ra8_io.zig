@@ -75,6 +75,10 @@ pub const VfsStat = extern struct {
 
 pub const err = @import("err.zig");
 pub const hooks = @import("io_hooks.zig");
+
+comptime {
+    hooks.assertPlatformReady();
+}
 pub const log_mod = @import("ra8_io_log.zig");
 pub const stream_mod = @import("ra8_io_stream.zig");
 pub const stream_ram_mod = @import("ra8_io_stream_ram.zig");

@@ -315,6 +315,10 @@ const display_cfg: display_pal.Config = .{
 };
 
 fn panelUp() bool {
+    display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
+        board.abi.ra8_board_lcd_panel_power_on,
+        board.abi.ra8_board_glcdc_init,
+    ));
     if (display_pal.display_init(&display_cfg, &display) != core.err.ok or display == null) return false;
     var fb: display_pal.Fb = .{};
     if (display_pal.display_get_framebuffer(display, &fb) != core.err.ok) return false;

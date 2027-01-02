@@ -182,6 +182,10 @@ fn initPanel() bool {
         .pixfmt = disp_pixfmt_rgb565,
         .panel_timing = &panel_timing_val,
     };
+    display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
+        board.abi.ra8_board_lcd_panel_power_on,
+        board.abi.ra8_board_glcdc_init,
+    ));
     if (display_pal.abi.display_init(@ptrCast(@alignCast(&cfg)), @ptrCast(&display)) != ra8_ok) return false;
     const disp = display orelse return false;
     if (display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(disp)), @ptrCast(@alignCast(&fb))) != ra8_ok) return false;

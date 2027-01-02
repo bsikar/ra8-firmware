@@ -40,6 +40,7 @@ pub const fsfmt = @import("ra8_io_fsfmt.zig");
 pub const drv_bus_adapters = @import("drv_bus_adapters.zig");
 
 comptime {
+    hooks.assertPlatformReady();
     std.debug.assert(@sizeOf(types.stream.Stream) == @sizeOf(fw_if.stream.Stream));
     std.debug.assert(@sizeOf(types.stream.Iface) == @sizeOf(fw_if.stream.Iface));
     std.debug.assert(@sizeOf(types.blockdev.Device) == @sizeOf(fw_if.blockdev.Device));

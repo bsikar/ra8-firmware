@@ -109,6 +109,10 @@ fn lcdBringupClocks() void {
 
 fn lcdBringupPanel() void {
     var d: ?*display_pal.Handle = null;
+    display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
+        board.abi.ra8_board_lcd_panel_power_on,
+        board.abi.ra8_board_glcdc_init,
+    ));
     if (display_pal.abi.display_pal_bind_glcdc(&d, @ptrCast(&lcd_draw_x_fb_cfg), @ptrCast(&panel_ek_ra8d2_timing)) != ok) {
         lcdPanicHalt();
     }

@@ -8,12 +8,41 @@
 //! `ra8_hal`, `ra8_sdmmc_spi`, `ra8_usb_pal`, `ra8_net_pal`)
 //! when built in the workspace (`io_options.has_io_platform == true`).
 
+const builtin = @import("builtin");
+const std = @import("std");
 const io_options = @import("io_options");
 const io_err = @import("err.zig");
 const has_platform = io_options.has_io_platform;
 
+/// Compile-time guard invoked by `ra8_io` entry points (`root.zig`, `ra8_io.zig`)
+/// so freestanding builds without platform bindings fail loudly rather than
+/// silently compiling 50+ `err_not_supported` stub fallbacks.
+pub fn assertPlatformReady() void {
+    if (comptime builtin.os.tag == .freestanding and !has_platform) {
+        @compileError(
+            "ra8_io built for a freestanding target without platform bindings " ++
+                "(io_options.has_io_platform == false); bind via the workspace build " ++
+                "to prevent silent err_not_supported hook fallthrough",
+        );
+    }
+}
+
+comptime {
+    assertPlatformReady();
+}
+
 pub const err_not_supported: u16 = io_err.not_supported;
 pub const err_ok: u16 = io_err.ok;
+
+/// Explicit host-only fallback used when `ra8_io` unit tests run in standalone
+/// host mode (`has_io_platform == false`). Freestanding builds are rejected at
+/// compile time above so production firmware can never silently hit this path.
+inline fn unboundHostFallback() u16 {
+    if (comptime builtin.os.tag == .freestanding) {
+        @compileError("ra8_io freestanding target cannot use unbound host fallback hooks");
+    }
+    return err_not_supported;
+}
 
 pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) void;
 
@@ -62,84 +91,84 @@ pub const FsHooks = struct {
             out_type.* = t;
             return rc;
         }
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultMount(backend: *const anyopaque, out_handle: *?*anyopaque) u16 {
         if (comptime has_platform) {
             const fw_fs = @import("fw_fs");
             return fw_fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
         }
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultUnmount(handle: ?*anyopaque) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_unmount(handle);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultOpen(handle: ?*anyopaque, path: [*:0]const u8, mode: i32, out_file: *?*anyopaque) u16 {
         if (comptime has_platform) {
             return @import("fw_fs").abi.ra8_fs_open(handle, path, @intCast(mode), @ptrCast(out_file));
         }
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultClose(file: ?*anyopaque) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_close(@ptrCast(@alignCast(file)));
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultRead(file: ?*anyopaque, buf: *anyopaque, bytes: u32, out_read: *u32) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_read(@ptrCast(@alignCast(file)), @ptrCast(buf), bytes, out_read);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultWrite(file: ?*anyopaque, buf: *const anyopaque, bytes: u32) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_write(@ptrCast(@alignCast(file)), @ptrCast(buf), bytes);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultSeek(file: ?*anyopaque, offset: u64) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_seek(@ptrCast(@alignCast(file)), offset);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultTell(file: ?*const anyopaque, out_offset: *u64) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_tell(@ptrCast(@alignCast(file)), out_offset);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultSize(file: ?*const anyopaque, out_bytes: *u64) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_size(@ptrCast(@alignCast(file)), out_bytes);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultStat(handle: ?*anyopaque, path: [*:0]const u8, out: *anyopaque) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_stat(handle, path, @ptrCast(@alignCast(out)));
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultDirOpen(handle: ?*anyopaque, path: [*:0]const u8, dir: *anyopaque) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_dir_open(handle, path, @ptrCast(@alignCast(dir)));
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultDirNext(dir: *anyopaque, out: *anyopaque, out_entry: *bool) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_dir_next(@ptrCast(@alignCast(dir)), @ptrCast(@alignCast(out)), out_entry);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultDirClose(dir: *anyopaque) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_dir_close(@ptrCast(@alignCast(dir)));
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultUnlink(handle: ?*anyopaque, path: [*:0]const u8) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_unlink(handle, path);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultRename(handle: ?*anyopaque, old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_rename(handle, old_path, new_path);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultMkdir(handle: ?*anyopaque, path: [*:0]const u8) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_mkdir(handle, path);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultRmdir(handle: ?*anyopaque, path: [*:0]const u8) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_rmdir(handle, path);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultFreeSpace(handle: ?*anyopaque, out: *anyopaque) u16 {
         if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_free_space(handle, @ptrCast(@alignCast(out)));
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -150,15 +179,15 @@ pub const I2cHooks = struct {
 
     fn defaultWrite(ch: u8, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_i2c_write(ch, addr, data, len, send_stop);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultRead(ch: u8, addr: u8, data: ?[*]u8, len: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_i2c_read(ch, addr, data, len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultTransfer(ch: u8, addr: u8, tx: ?[*]const u8, tx_len: u32, rx: ?[*]u8, rx_len: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_i2c_transfer(ch, addr, @ptrCast(tx), tx_len, @ptrCast(rx), rx_len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -169,15 +198,15 @@ pub const I3cHooks = struct {
 
     fn defaultWrite(ch: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_i3c_write(ch, addr, data, len, restart);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultRead(ch: u8, addr: u8, data: ?[*]u8, len: u32, restart: bool) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_i3c_read(ch, addr, data, len, restart);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultTransfer(ch: u8, addr: u8, tx: ?[*]const u8, tx_len: u32, rx: ?[*]u8, rx_len: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_i3c_transfer(ch, addr, @ptrCast(tx), tx_len, @ptrCast(rx), rx_len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -188,15 +217,15 @@ pub const SpiBHooks = struct {
 
     fn defaultXfer8(ch: u8, tx: u8, rx: ?*u8) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_spi_xfer8(ch, tx, rx);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultWriteRead(ch: u8, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, bit_width: u8) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_spi_write_read(ch, tx, rx, len, bit_width);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultSetClock(ch: u8, baud_hz: u32, pclka_hz: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_spi_set_clock(ch, baud_hz, pclka_hz);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -207,15 +236,15 @@ pub const SciSpiHooks = struct {
 
     fn defaultXfer8(ch: u8, tx: u8, rx: ?*u8) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_spi_xfer8(ch, tx, rx);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultXfer(ch: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_spi_xfer(ch, tx, rx, len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultSetClock(ch: u8, baud_hz: u32, pclk_hz: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_spi_set_clock(ch, baud_hz, pclk_hz);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -225,11 +254,11 @@ pub const UartHooks = struct {
 
     fn defaultWrite(ch: u8, data: [*]const u8, len: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_write_polling(ch, data, len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultFlush(ch: u8) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_flush(ch);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -238,7 +267,7 @@ pub const UsbCdcHooks = struct {
 
     fn defaultSend(ep: u8, data: [*]const u8, len: u16) u16 {
         if (comptime has_platform) return @import("ra8_usb_pal").abi.ra8_usb_pal_ep_send(ep, data, len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -248,11 +277,11 @@ pub const NetPalHooks = struct {
 
     fn defaultSend(frame: ?[*]const u8, len: u16) u16 {
         if (comptime has_platform) return @import("ra8_net_pal").abi.ra8_net_pal_send_frame(frame, len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultRecv(buf: ?[*]u8, inout_len: ?*u16) u16 {
         if (comptime has_platform) return @import("ra8_net_pal").abi.ra8_net_pal_recv_frame(buf, inout_len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -264,19 +293,19 @@ pub const SdSpiHooks = struct {
 
     fn defaultRead(lba: u32, buf: [*]u8, count: u32) u16 {
         if (comptime has_platform) return @import("ra8_sdmmc_spi").abi.ra8_sdmmc_spi_read_blocks(lba, buf, count);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultWrite(lba: u32, buf: [*]const u8, count: u32) u16 {
         if (comptime has_platform) return @import("ra8_sdmmc_spi").abi.ra8_sdmmc_spi_write_blocks(lba, buf, count);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultErase(lba: u32, count: u32) u16 {
         if (comptime has_platform) return @import("ra8_sdmmc_spi").abi.ra8_sdmmc_spi_erase_blocks(lba, count);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultCap(out: *u32) u16 {
         if (comptime has_platform) return @import("ra8_sdmmc_spi").abi.ra8_sdmmc_spi_get_capacity(out);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -287,15 +316,15 @@ pub const SdhiHooks = struct {
 
     fn defaultRead(lba: u32, buf: [*]u8, count: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_sdcard_read_blocks(lba, buf, count);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultWrite(lba: u32, buf: [*]const u8, count: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_sdcard_write_blocks(lba, buf, count);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultCap(out: *u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_sdcard_get_capacity(out);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -306,15 +335,15 @@ pub const XspiHooks = struct {
 
     fn defaultRead(inst: u8, off: u32, dst: ?[*]u8, len: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_xspi_flash_read(inst, off, dst, len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultProgram(inst: u8, off: u32, data: ?[*]const u8, len: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_xspi_flash_program(inst, off, data, len);
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultErase(inst: u8, off: u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_xspi_flash_erase_sector(inst, off);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -325,15 +354,15 @@ pub const UsbMscHooks = struct {
 
     fn defaultRead10(lun: u8, lba: u32, blocks: u16, buf: ?[*]u8) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_usb_hmsc_read10(lun, lba, blocks, @ptrCast(buf));
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultWrite10(lun: u8, lba: u32, blocks: u16, buf: ?[*]const u8) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_usb_hmsc_write10(lun, lba, blocks, @ptrCast(buf));
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultCap(lun: u8, out_blocks: *u32, out_bs: *u32) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_usb_hmsc_read_capacity(lun, @ptrCast(out_blocks), @ptrCast(out_bs));
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -342,7 +371,7 @@ pub const MramHooks = struct {
 
     fn defaultWrite(addr: u32, data: [*]const u8, len: u32, flags: u8) u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_flash_write_block(addr, data, len, flags);
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -351,7 +380,7 @@ pub const SdramHooks = struct {
 
     fn defaultInit() u16 {
         if (comptime has_platform) return @import("ra8_hal").abi.ra8_sdramc_init();
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -381,7 +410,7 @@ pub const VfsCompressHooks = struct {
                 out_blob_len,
             );
         }
-        return err_not_supported;
+        return unboundHostFallback();
     }
     fn defaultRead(
         path: ?[*:0]const u8,
@@ -401,7 +430,7 @@ pub const VfsCompressHooks = struct {
                 out_len,
             );
         }
-        return err_not_supported;
+        return unboundHostFallback();
     }
 };
 
@@ -446,4 +475,25 @@ pub fn resetAll() void {
     net_pal_bound = false;
     usbcdc_bound = false;
     sdspi_bound = false;
+}
+
+test "io_hooks host standalone defaults and resetAll" {
+    resetAll();
+    try std.testing.expect(!net_pal_bound);
+    try std.testing.expect(!usbcdc_bound);
+    try std.testing.expect(!sdspi_bound);
+    if (comptime !has_platform) {
+        var cap: u32 = 0;
+        try std.testing.expectEqual(err_not_supported, sdspi.get_capacity(&cap));
+        try std.testing.expectEqual(err_not_supported, sdhi.get_capacity(&cap));
+        try std.testing.expectEqual(err_not_supported, sdram.init());
+        try std.testing.expectEqual(err_not_supported, uart.flush(0));
+    }
+    net_pal_bound = true;
+    usbcdc_bound = true;
+    sdspi_bound = true;
+    resetAll();
+    try std.testing.expect(!net_pal_bound);
+    try std.testing.expect(!usbcdc_bound);
+    try std.testing.expect(!sdspi_bound);
 }

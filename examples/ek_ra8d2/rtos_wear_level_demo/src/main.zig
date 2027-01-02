@@ -34,6 +34,10 @@ comptime {
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) u32 {
+    lx_xspi.setBoardHooks(.{
+        .io_expander_set_octospi_active = board.io_expander.setOctospiActive,
+        .xspi_pins_init = board.pins.xspiInit,
+    });
     return lx_xspi.lx_nor_driver_ra8_xspi_initialize(@ptrCast(nor_flash));
 }
 inline fn fw_wl_nor_initialize() u32 {

@@ -400,7 +400,7 @@ const unit_tests = struct {
     const io = @import("test_root.zig");
     const fsfmt = io.fsfmt;
     const ut_ns = io.vfs_namespace;
-    const fs = @import("fs_stubs.zig");
+    const fs = @import("fs_stubs").Make(fsfmt.FsDir, fsfmt.FsDirent, ut_ns.err_not_supported);
     var errors_logged: u32 = 0;
     var backend: [5]usize = @splat(0);
 
@@ -449,7 +449,7 @@ const unit_tests = struct {
     fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
     fn ut_ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
     fn reset() !void {
-        fs.reset();
+        fs.reset(&io.hooks.fs);
         try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_init());
         errors_logged = 0;
     }
@@ -570,11 +570,6 @@ const unit_tests = struct {
         var mount: ?*anyopaque = null;
         const mount_fn: *align(1) const fn (*const anyopaque, *?*anyopaque) u16 = @ptrCast(ops.mount.?);
         try std.testing.expectEqual(ut_ns.err_not_supported, mount_fn(&backend, &mount));
-    }
-
-    comptime {
-        _ = @import("fs_stubs.zig");
-        _ = @import("fs_stubs.zig").Exports;
     }
 
     fn installTestHooks() void {

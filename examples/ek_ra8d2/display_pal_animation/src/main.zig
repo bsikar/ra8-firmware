@@ -101,6 +101,10 @@ fn appBringupClocks() void {
 }
 
 fn appBringupDisplay() void {
+    display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
+        board.abi.ra8_board_lcd_panel_power_on,
+        board.abi.ra8_board_glcdc_init,
+    ));
     if (display_pal.abi.display_init(&app_display_cfg, &display) != ok) appPanicHalt();
     if (display_pal.abi.display_get_caps(display, &caps) != ok) appPanicHalt();
     if (display_pal.abi.display_get_framebuffer(display, &fb) != ok) appPanicHalt();

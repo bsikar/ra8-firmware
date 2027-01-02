@@ -614,11 +614,6 @@ const unit_tests = struct {
         try std.testing.expectEqual(ut_ns.err_not_supported, vfs.ra8_io_vfs_free_space("sd", &space));
     }
 
-    comptime {
-        _ = @import("fs_stubs.zig");
-        _ = @import("fs_stubs.zig").Exports;
-    }
-
     fn installTestHooks() void {
         io.hooks.log.emit_error = ut_ra8_log_emit_error;
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;

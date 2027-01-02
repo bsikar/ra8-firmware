@@ -1,11 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! exFAT mutation helpers, first half (RA8FW-1124): locate a directory-entry
-//! set on the volume, free a file's clusters and their bitmap bits, rewrite
-//! or retire the set's entries, and unlink a file by name. Ported from the
-//! first half of sibling modules; the rename and listdir half
-//! stays C until the next slice.
+//! exFAT mutation helpers: locate directory-entry sets on the volume, free
+//! cluster runs and bitmap bits, rewrite or retire entry sets, unlink files,
+//! rename/move entries within or across directories with I/O error rollback,
+//! and list directory contents.
 
 const std = @import("std");
 const c = @import("standalone_fs_types.zig");
@@ -28,7 +27,6 @@ const no_mem: u16 = c.ra8_err_no_mem;
 const invalid_arg: u16 = c.ra8_err_invalid_arg;
 const access_denied: u16 = c.ra8_err_access_denied;
 const protocol_error: u16 = c.ra8_err_protocol_error;
-const not_supported: u16 = @intCast(c.ra8_err_not_supported);
 const invalid_size: u16 = c.ra8_err_invalid_size;
 const exists: u16 = c.ra8_err_exists;
 const hash_off: u32 = @intCast(c.exfat_off_strm_hash);
@@ -61,8 +59,6 @@ const off_file_csum: u32 = @intCast(c.exfat_off_file_csum);
 const name_off: u32 = @intCast(c.exfat_name_off);
 const name_u8_cap: u32 = @intCast(c.exfat_name_u8_cap);
 const max_set_bytes: u32 = @intCast(c.exfat_max_set_bytes);
-
-// C helpers that stay C for now (the bytes, alloc and dir halves).
 
 inline fn rd32(p: [*]const u8, at: u32) u32 {
     return @as(u32, p[at]) | (@as(u32, p[at + 1]) << 8) |
@@ -217,8 +213,7 @@ pub fn exfat_find_set(m: *const c.FsMount, dir: *const c.ExfatDir, path: [*:0]co
 }
 
 /// Rewrite one 32-byte directory entry at a recorded position. Thin wrapper
-/// over `exfat_write_dir_set` for a single entry; the rename half
-/// (still C) drives it through the header prototype.
+/// over `exfat_write_dir_set` for a single entry.
 pub fn exfat_put_entry(m: *const c.FsMount, where: *const c.ExfatSetPos, entry: [*]const u8) u16 {
     return fs_exfat_write.exfat_write_dir_set(m, where.cluster, where.index, entry, entry_bytes);
 }
@@ -389,12 +384,19 @@ pub fn exfat_build_rename_set(set: [*]u8, file_e: [*]const u8, strm_e: [*]const 
     return total;
 }
 
-/// Resolve a rename's two paths to one shared parent plus two leaves.
-/// Resolves both parents and requires them to be the same directory: this
-/// rename rewrites an entry set where it lies, so it cannot move one
-/// between directories. Both leaves must be real names -- the volume root
+/// Resolve a rename's two paths to their source and destination parent
+/// directories plus both leaves. Supports both same-directory renames and
+/// cross-directory moves. Both leaves must be real names -- the volume root
 /// is neither renameable nor a legal destination.
-pub fn exfat_rename_prepare(m: *const c.FsMount, old_path: [*:0]const u8, new_path: [*:0]const u8, out_parent: *c.ExfatDir, out_old: *?[*:0]const u8, out_new: *?[*:0]const u8) u16 {
+pub fn exfat_rename_prepare(
+    m: *const c.FsMount,
+    old_path: [*:0]const u8,
+    new_path: [*:0]const u8,
+    out_old_parent: *c.ExfatDir,
+    out_new_parent: *c.ExfatDir,
+    out_old: *?[*:0]const u8,
+    out_new: *?[*:0]const u8,
+) u16 {
     var op: c.ExfatDir = .{};
     var ol: ?[*:0]const u8 = null;
     const e1 = fs_exfat_dir.exfat_resolve_parent(m, old_path, &op, &ol);
@@ -407,9 +409,6 @@ pub fn exfat_rename_prepare(m: *const c.FsMount, old_path: [*:0]const u8, new_pa
     if (e2 != ok) {
         return e2;
     }
-    if (op.cluster != np.cluster) {
-        return not_supported;
-    }
     const ol_ptr = ol orelse return invalid_arg;
     const nl_ptr = nl orelse return invalid_arg;
     if (fs_exfat_read.strlen(ol_ptr) == 0) {
@@ -418,26 +417,155 @@ pub fn exfat_rename_prepare(m: *const c.FsMount, old_path: [*:0]const u8, new_pa
     if (fs_exfat_read.strlen(nl_ptr) == 0) {
         return invalid_arg;
     }
-    out_parent.* = op;
+    out_old_parent.* = op;
+    out_new_parent.* = np;
     out_old.* = ol_ptr;
     out_new.* = nl_ptr;
     return ok;
 }
 
-/// Write a rebuilt rename set, in place when it fits, else by relocation.
-/// When the new set has the SAME entry count as the old one, every slot is
-/// rewritten where it already sits -- the cheap path a same-length rename
-/// keeps. Otherwise the set changed length: a fresh run of new_count free
-/// slots is located (growing the directory if it must), the whole set is
-/// written there, and only THEN is the old set retired by clearing the
-/// in-use bit of each of its type bytes. That order is the crash-safe one:
-/// the new set names the same clusters as the old, so a failure after the
-/// write but before the drop leaves two names for one file -- a transient
-/// the next scan resolves -- whereas dropping first would orphan the
-/// clusters if the write never completed.
-pub fn exfat_place_rename(m: *const c.FsMount, parent: *const c.ExfatDir, pos: [*]const c.ExfatSetPos, old_count: u32, set: [*]const u8, bytes: u32) u16 {
+/// Check whether `target_path`'s parent chain passes through `ancestor_cluster`.
+/// Prevents moving a directory into itself or into one of its descendants,
+/// which would detach the subtree into a cycle and orphan its clusters.
+fn exfat_path_has_ancestor(m: *const c.FsMount, ancestor_cluster: u32, target_path: [*:0]const u8, out_found: *bool) u16 {
+    out_found.* = false;
+    if (ancestor_cluster < first_data) return ok;
+    var p = target_path;
+    while (p[0] == '/') p += 1;
+    var cur: c.ExfatDir = .{};
+    fs_exfat_read.exfat_dir_root(m, &cur);
+    const path_depth: u32 = @intCast(c.exfat_path_depth);
+    var depth: u32 = 0;
+    while (depth < path_depth) : (depth += 1) {
+        var end = p;
+        var nlen: u32 = 0;
+        while (end[0] != 0 and end[0] != '/') {
+            end += 1;
+            nlen += 1;
+        }
+        if (end[0] == 0) return ok;
+        if (nlen == 0 or nlen >= name_u8_cap) return invalid_arg;
+        var seg: [name_u8_cap]u8 = @splat(0);
+        @memcpy(seg[0..nlen], p[0..nlen]);
+        seg[nlen] = 0;
+        var strm: [entry_bytes]u8 = @splat(0);
+        var attr: u8 = 0;
+        const fe = fs_exfat_read.exfat_find(m, &cur, @ptrCast(&seg), &strm, &attr);
+        if (fe != ok) return fe;
+        if ((attr & attr_directory) == 0) return not_found;
+        var next: c.ExfatDir = .{};
+        fs_exfat_read.exfat_dir_from_set(m, &strm, &next);
+        if (next.cluster == ancestor_cluster) {
+            out_found.* = true;
+            return ok;
+        }
+        cur = next;
+        p = end;
+        while (p[0] == '/') p += 1;
+    }
+    return invalid_arg;
+}
+
+/// Best-effort rollback for a partially or fully written entry set: clears the
+/// in-use bit of any slot in `pos[0..count]` that currently carries it, leaving
+/// EOD markers (0x00) untouched.
+fn exfat_rollback_written_set(m: *const c.FsMount, pos: [*]const c.ExfatSetPos, count: u32) void {
+    var k: u32 = 0;
+    while (k < count) : (k += 1) {
+        var one: c.ExfatCursor = .{
+            .cluster = pos[k].cluster,
+            .entry_in_cluster = pos[k].index,
+            .scanned = 0,
+            .contig_end = 0,
+        };
+        var entry: [entry_bytes]u8 = @splat(0);
+        if (fs_exfat_read.exfat_next_entry(m, &one, &entry) != ok) continue;
+        if ((entry[0] & inuse_bit) == 0) continue;
+        entry[0] &= ~inuse_bit;
+        _ = exfat_put_entry(m, &pos[k], &entry);
+    }
+}
+
+/// Restore the in-use bit on `pos[0..count]` during rollback of a partial drop.
+fn exfat_restore_set(m: *const c.FsMount, pos: [*]const c.ExfatSetPos, count: u32) u16 {
+    var k: u32 = 0;
+    while (k < count) : (k += 1) {
+        var one: c.ExfatCursor = .{
+            .cluster = pos[k].cluster,
+            .entry_in_cluster = pos[k].index,
+            .scanned = 0,
+            .contig_end = 0,
+        };
+        var entry: [entry_bytes]u8 = @splat(0);
+        const re = fs_exfat_read.exfat_next_entry(m, &one, &entry);
+        if (re != ok) return re;
+        entry[0] |= inuse_bit;
+        const we = exfat_put_entry(m, &pos[k], &entry);
+        if (we != ok) return we;
+    }
+    return ok;
+}
+
+/// Retire `old_pos[0..old_count]` with rollback of `new_pos[0..new_count]` if
+/// retiring the source set fails on I/O. If a failure happens after retiring
+/// `k > 0` source entries, the already-retired source entries are first restored
+/// (re-setting the in-use bit); only if that restore succeeds is the newly
+/// written destination set rolled back, guaranteeing the file's clusters are
+/// neither duplicated nor orphaned.
+fn exfat_drop_old_with_rollback(
+    m: *const c.FsMount,
+    old_pos: [*]const c.ExfatSetPos,
+    old_count: u32,
+    new_pos: [*]const c.ExfatSetPos,
+    new_count: u32,
+) u16 {
+    var k: u32 = 0;
+    while (k < old_count) : (k += 1) {
+        var one: c.ExfatCursor = .{
+            .cluster = old_pos[k].cluster,
+            .entry_in_cluster = old_pos[k].index,
+            .scanned = 0,
+            .contig_end = 0,
+        };
+        var entry: [entry_bytes]u8 = @splat(0);
+        const re = fs_exfat_read.exfat_next_entry(m, &one, &entry);
+        if (re != ok) {
+            if (exfat_restore_set(m, old_pos, k) == ok) {
+                exfat_rollback_written_set(m, new_pos, new_count);
+            }
+            return re;
+        }
+        entry[0] &= ~inuse_bit;
+        const we = exfat_put_entry(m, &old_pos[k], &entry);
+        if (we != ok) {
+            if (exfat_restore_set(m, old_pos, k) == ok) {
+                exfat_rollback_written_set(m, new_pos, new_count);
+            }
+            return we;
+        }
+    }
+    return ok;
+}
+
+/// Write a rebuilt rename set, in place when staying in the same directory with
+/// the same entry count, else by relocating into `new_parent` and retiring the
+/// source set in `old_parent`. On relocation, a write failure while laying down
+/// the new set rolls back any partially written destination slots while leaving
+/// the source set intact; a failure while retiring the source set restores the
+/// source and rolls back the destination so clusters are never duplicated or
+/// orphaned.
+pub fn exfat_place_rename(
+    m: *const c.FsMount,
+    old_parent: *const c.ExfatDir,
+    new_parent: *const c.ExfatDir,
+    pos: [*]const c.ExfatSetPos,
+    old_count: u32,
+    set: [*]const u8,
+    bytes: u32,
+) u16 {
     const new_count: u32 = bytes / entry_bytes;
-    if (new_count == old_count) {
+    if (new_count == 0 or new_count > set_max_entries) return no_mem;
+    if (old_parent.cluster == new_parent.cluster and new_count == old_count) {
         var k: u32 = 0;
         while (k < new_count) : (k += 1) {
             const e = exfat_put_entry(m, &pos[k], set[k * entry_bytes ..][0..entry_bytes]);
@@ -449,30 +577,37 @@ pub fn exfat_place_rename(m: *const c.FsMount, parent: *const c.ExfatDir, pos: [
     }
     var nclus: u32 = 0;
     var nidx: u32 = 0;
-    const se = fs_exfat_write.exfat_find_dir_space(m, parent, new_count, &nclus, &nidx);
+    const se = fs_exfat_write.exfat_find_dir_space(m, new_parent, new_count, &nclus, &nidx);
     if (se != ok) {
         return se;
     }
+    var new_pos: [set_max_entries]c.ExfatSetPos = @splat(.{});
+    var i: u32 = 0;
+    while (i < new_count) : (i += 1) {
+        new_pos[i] = .{ .cluster = nclus, .index = nidx + i };
+    }
     const we = fs_exfat_write.exfat_write_dir_set(m, nclus, nidx, set, bytes);
     if (we != ok) {
+        exfat_rollback_written_set(m, &new_pos, new_count);
         return we;
     }
-    return exfat_drop_set(m, pos, old_count);
+    return exfat_drop_old_with_rollback(m, pos, old_count, &new_pos, new_count);
 }
 
-/// Rename a file or directory within one parent directory. The new leaf is
-/// converted to UTF-16 up front: the built Name entries and the NameHash
-/// both count CODE UNITS, and a UTF-8 argument of the same unit count can
-/// be three times as many bytes. A name over the cap is an argument fault,
-/// not a full disk. The old leaf stays UTF-8: find_set converts it itself,
-/// and the entry count it reports is all the placement below needs. The
-/// read-only attribute is honored from the File entry find_set read back,
-/// and an existing entry under the new name refuses the rename outright.
+/// Rename or move a file or directory within one parent directory or across
+/// directories. The new leaf is converted to UTF-16 up front: the built Name
+/// entries and the NameHash both count CODE UNITS, and a UTF-8 argument of the
+/// same unit count can be three times as many bytes. A name over the cap is an
+/// argument fault, not a full disk. The read-only attribute is honored from the
+/// File entry `exfat_find_set` read back, an existing entry under the new name
+/// refuses the rename outright, and moving a directory into itself or any of
+/// its descendants is rejected with `invalid_arg`.
 pub fn exfat_rename(m: *const c.FsMount, old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
-    var parent: c.ExfatDir = .{};
+    var old_parent: c.ExfatDir = .{};
+    var new_parent: c.ExfatDir = .{};
     var old_name: ?[*:0]const u8 = null;
     var new_name: ?[*:0]const u8 = null;
-    const pe = exfat_rename_prepare(m, old_path, new_path, &parent, &old_name, &new_name);
+    const pe = exfat_rename_prepare(m, old_path, new_path, &old_parent, &new_parent, &old_name, &new_name);
     if (pe != ok) {
         return pe;
     }
@@ -487,27 +622,33 @@ pub fn exfat_rename(m: *const c.FsMount, old_path: [*:0]const u8, new_path: [*:0
     if (new_len == 0 or new_len > name_cap) return invalid_arg;
     var e_strm: [entry_bytes]u8 = @splat(0);
     var e_attr: u8 = 0;
-    const probe_e = fs_exfat_read.exfat_find(m, &parent, new_n, &e_strm, &e_attr);
+    const probe_e = fs_exfat_read.exfat_find(m, &new_parent, new_n, &e_strm, &e_attr);
     if (probe_e == ok) return exists;
     if (probe_e != c.ra8_err_not_found) return probe_e;
     var pos: [set_max_entries]c.ExfatSetPos = @splat(.{});
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
     var strm_e: [entry_bytes]u8 = @splat(0);
-    const fe = exfat_find_set(m, &parent, old_n, &pos, set_max_entries, &count, &file_e, &strm_e);
+    const fe = exfat_find_set(m, &old_parent, old_n, &pos, set_max_entries, &count, &file_e, &strm_e);
     if (fe != ok) {
         return fe;
     }
-    // Honor the read-only attribute. file_e is the File entry read back by
-    // find_set above, so its FileAttributes low byte carries the read-only
-    // bit; a read-only file is refused before the rename set is rebuilt or
-    // placed.
+    // Honor the read-only attribute before rebuilding or placing the set.
     if ((file_e[off_file_attr] & attr_read_only) != 0) {
         return access_denied;
     }
+    // Reject moving a directory into itself or any of its descendants.
+    if (old_parent.cluster != new_parent.cluster and (file_e[off_file_attr] & attr_directory) != 0) {
+        const dir_clus: u32 = rd32(&strm_e, strm_off_clus);
+        if (dir_clus == new_parent.cluster) return invalid_arg;
+        var is_desc: bool = false;
+        const ce = exfat_path_has_ancestor(m, dir_clus, new_path, &is_desc);
+        if (ce != ok) return ce;
+        if (is_desc) return invalid_arg;
+    }
     var set: [max_set_bytes]u8 = @splat(0);
     const bytes = exfat_build_rename_set(&set, &file_e, &strm_e, &new_units, new_len);
-    return exfat_place_rename(m, &parent, &pos, count, &set, bytes);
+    return exfat_place_rename(m, &old_parent, &new_parent, &pos, count, &set, bytes);
 }
 
 /// Consume a set's Name entries and assemble the name as UTF-8.
@@ -657,7 +798,7 @@ test {
 
 const unit_tests = struct {
     //
-    // exFAT mutation helpers, first half (RA8FW-1124): bitmap clearing with
+    // exFAT mutation helpers: bitmap clearing with
     // the scan hint, set consumption and lookup through a scripted directory
     // cursor, entry rewrite, cluster freeing (contiguous run and FAT chain),
     // the entry-set drop and the unlink guards -- against a scripted backend.
@@ -690,6 +831,10 @@ const unit_tests = struct {
     var last_write_lba: u64 = 0;
     var write_count: u32 = 0;
     var write_err: u16 = 0;
+    var write_fail_at: ?u32 = null;
+    var write_lbas: [16]u64 = @splat(0);
+    var use_cluster_mem: bool = false;
+    var cluster_mem: [16][bps]u8 = @splat(@splat(0));
     var bmp_lba_calls: u32 = 0;
 
     var script: [12][ut_entry_bytes]u8 = undefined;
@@ -707,6 +852,10 @@ const unit_tests = struct {
         last_write_lba = 0;
         write_count = 0;
         write_err = 0;
+        write_fail_at = null;
+        write_lbas = @splat(0);
+        use_cluster_mem = false;
+        for (&cluster_mem) |*s| s.* = @splat(0);
         bmp_lba_calls = 0;
         script_len = 0;
         script_idx = 0;
@@ -790,18 +939,35 @@ const unit_tests = struct {
             return 0;
         }
         if (script_err != 0) return script_err;
+        if (use_cluster_mem and lba < cluster_mem.len) {
+            @memcpy(buf[0..bps], &cluster_mem[@intCast(lba)]);
+            return 0;
+        }
         fillScript(lba, buf[0..bps]);
         return 0;
     }
 
     fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) u16 {
         _ = .{ ctx, count };
-        if (write_err != 0) return write_err;
+        if (write_fail_at) |target| {
+            if (write_count == target) {
+                write_fail_at = null;
+                return if (write_err != 0) write_err else c.ra8_err_hw_error;
+            }
+        } else if (write_err != 0) {
+            return write_err;
+        }
         if (write_count < last_writes.len) {
             @memcpy(&last_writes[write_count], buf[0..bps]);
         }
+        if (write_count < write_lbas.len) {
+            write_lbas[write_count] = lba;
+        }
         write_count += 1;
         last_write_lba = lba;
+        if (use_cluster_mem and lba < cluster_mem.len) {
+            @memcpy(&cluster_mem[@intCast(lba)], buf[0..bps]);
+        }
         if (lba >= bmp_lba and lba < bmp_lba + 4) {
             @memcpy(&bmp_store[@intCast(lba - bmp_lba)], buf[0..bps]);
         }
@@ -1185,7 +1351,6 @@ const unit_tests = struct {
     // rename / listdir state
 
     const ut_exists: u16 = c.ra8_err_exists;
-    const ut_not_supported: u16 = c.ra8_err_not_supported;
     const ut_invalid_size: u16 = c.ra8_err_invalid_size;
 
     const entry_file_b: u8 = @intCast(c.exfat_entry_file);
@@ -1299,36 +1464,34 @@ const unit_tests = struct {
         try std.testing.expectEqual(@as(u8, 0), set[3 * ut_entry_bytes + name_off_i + 4 * 2]);
     }
 
-    test "rename prepare resolves a shared parent and both leaves" {
+    test "rename prepare resolves same and cross-directory parents and refuses empty leaves" {
         reset();
         root_tree = true;
-        var parent: c.ExfatDir = .{};
+        var old_p: c.ExfatDir = .{};
+        var new_p: c.ExfatDir = .{};
         var ol: ?[*:0]const u8 = null;
         var nl: ?[*:0]const u8 = null;
-        const e = mu.exfat_rename_prepare(&m0, "/d/AB", "/d/XY", &parent, &ol, &nl);
+        const e = mu.exfat_rename_prepare(&m0, "/d/AB", "/d/XY", &old_p, &new_p, &ol, &nl);
         try std.testing.expectEqual(ut_ok, e);
+        try std.testing.expectEqual(@as(u32, 8), old_p.cluster);
+        try std.testing.expectEqual(@as(u32, 8), new_p.cluster);
         try std.testing.expectEqualStrings("AB", std.mem.sliceTo(ol.?, 0));
         try std.testing.expectEqualStrings("XY", std.mem.sliceTo(nl.?, 0));
-    }
 
-    test "rename prepare refuses different parents and empty leaves" {
-        reset();
-        root_tree = true;
-        var parent: c.ExfatDir = .{};
-        var ol: ?[*:0]const u8 = null;
-        var nl: ?[*:0]const u8 = null;
-        const e = mu.exfat_rename_prepare(&m0, "/d/AB", "/dir/XY", &parent, &ol, &nl);
-        try std.testing.expectEqual(ut_not_supported, e);
+        const e_cross = mu.exfat_rename_prepare(&m0, "/d/AB", "/dir/XY", &old_p, &new_p, &ol, &nl);
+        try std.testing.expectEqual(ut_ok, e_cross);
+        try std.testing.expectEqual(@as(u32, 8), old_p.cluster);
+        try std.testing.expectEqual(@as(u32, dir_cluster), new_p.cluster);
+        try std.testing.expectEqualStrings("AB", std.mem.sliceTo(ol.?, 0));
+        try std.testing.expectEqualStrings("XY", std.mem.sliceTo(nl.?, 0));
 
-        const e2 = mu.exfat_rename_prepare(&m0, "/d/AB", "/d/", &parent, &ol, &nl);
+        const e2 = mu.exfat_rename_prepare(&m0, "/d/AB", "/d/", &old_p, &new_p, &ol, &nl);
         try std.testing.expectEqual(ut_invalid_arg, e2);
     }
 
-    test "place rename rewrites every slot when the entry count is unchanged" {
+    test "place rename rewrites every slot when the entry count and parent are unchanged" {
         reset();
         var pos: [3]c.ExfatSetPos = undefined;
-        // The old set lives in the dir cluster the new scan runs against, so the
-        // retire writes and the fresh set land on the same cluster.
         pos[0] = .{ .cluster = dir_cluster, .index = 0 };
         pos[1] = .{ .cluster = dir_cluster, .index = 1 };
         pos[2] = .{ .cluster = dir_cluster, .index = 2 };
@@ -1337,9 +1500,9 @@ const unit_tests = struct {
         set[32] = entry_stream_b;
         set[64] = entry_name_b;
         const dir = dirDummy();
-        const e = mu.exfat_place_rename(&m0, &dir, &pos, 3, &set, 96);
+        const e = mu.exfat_place_rename(&m0, &dir, &dir, &pos, 3, &set, 96);
         try std.testing.expectEqual(ut_ok, e);
-        try std.testing.expectEqual(@as(u32, 3), write_count); // dir cluster -> LBA 7
+        try std.testing.expectEqual(@as(u32, 3), write_count);
         try std.testing.expectEqual(@as(u64, dir_cluster), last_write_lba);
         const fresh: [3]u8 = .{ entry_file_b, entry_stream_b, entry_name_b };
         var k: usize = 0;
@@ -1356,23 +1519,17 @@ const unit_tests = struct {
         script[2] = mkName(units[0..2]);
         script_len = 3;
         var pos: [3]c.ExfatSetPos = undefined;
-        // The old set lives in the dir cluster the new scan runs against, so the
-        // retire writes and the fresh set land on the same cluster.
         pos[0] = .{ .cluster = dir_cluster, .index = 0 };
         pos[1] = .{ .cluster = dir_cluster, .index = 1 };
         pos[2] = .{ .cluster = dir_cluster, .index = 2 };
         var set: [128]u8 = @splat(0);
         set[0] = 0x99;
         const dir = dirDummy();
-        const e = mu.exfat_place_rename(&m0, &dir, &pos, 3, &set, 128);
+        const e = mu.exfat_place_rename(&m0, &dir, &dir, &pos, 3, &set, 128);
         try std.testing.expectEqual(ut_ok, e);
-        // The real allocator finds the first free run: the old set sits at
-        // slots 0-2 of the dir cluster, so four free slots start at index 3 of
-        // that same cluster -- no grow needed. Four set writes plus the three
-        // retire writes.
         try std.testing.expectEqual(@as(u32, 7), write_count);
-        try std.testing.expectEqual(@as(u64, dir_cluster), last_write_lba); // dir cluster -> LBA 7
-        try std.testing.expectEqual(@as(u8, 0x99), last_writes[0][3 * ut_entry_bytes]); // the run opens at index 3
+        try std.testing.expectEqual(@as(u64, dir_cluster), last_write_lba);
+        try std.testing.expectEqual(@as(u8, 0x99), last_writes[0][3 * ut_entry_bytes]);
         const dropped: [3]u8 = .{ entry_file_b, entry_stream_b, entry_name_b };
         var k: usize = 0;
         while (k < 3) : (k += 1) {
@@ -1382,27 +1539,84 @@ const unit_tests = struct {
 
     test "place rename propagates the free-slot failure" {
         reset();
-        // The dir read itself fails, so the free-slot scan dies before it can
-        // look: the real place_rename reports that error untouched.
         script_err = c.ra8_err_not_supported;
         var pos: [3]c.ExfatSetPos = undefined;
-        // The old set lives in the dir cluster the new scan runs against, so the
-        // retire writes and the fresh set land on the same cluster.
         pos[0] = .{ .cluster = dir_cluster, .index = 0 };
         pos[1] = .{ .cluster = dir_cluster, .index = 1 };
         pos[2] = .{ .cluster = dir_cluster, .index = 2 };
         var set: [128]u8 = @splat(0);
         const dir = dirDummy();
-        const e = mu.exfat_place_rename(&m0, &dir, &pos, 3, &set, 128);
+        const e = mu.exfat_place_rename(&m0, &dir, &dir, &pos, 3, &set, 128);
         try std.testing.expectEqual(c.ra8_err_not_supported, e);
         try std.testing.expectEqual(@as(u32, 0), write_count);
+    }
+
+    test "place rename cross-dir rolls back partial destination write on I/O error" {
+        reset();
+        use_cluster_mem = true;
+        const src_clus: u32 = 8;
+        const dst_clus: u32 = dir_cluster;
+        const units = mkUnits("AB");
+        @memcpy(cluster_mem[src_clus][0..ut_entry_bytes], &mkFile(2, 0x20));
+        @memcpy(cluster_mem[src_clus][ut_entry_bytes .. 2 * ut_entry_bytes], &mkStream(2, 5, 1024, true));
+        @memcpy(cluster_mem[src_clus][2 * ut_entry_bytes .. 3 * ut_entry_bytes], &mkName(units[0..2]));
+        var pos: [3]c.ExfatSetPos = .{
+            .{ .cluster = src_clus, .index = 0 },
+            .{ .cluster = src_clus, .index = 1 },
+            .{ .cluster = src_clus, .index = 2 },
+        };
+        var set: [96]u8 = @splat(0);
+        @memcpy(set[0..ut_entry_bytes], &mkFile(2, 0x20));
+        @memcpy(set[ut_entry_bytes .. 2 * ut_entry_bytes], &mkStream(2, 5, 1024, true));
+        @memcpy(set[2 * ut_entry_bytes .. 3 * ut_entry_bytes], &mkName(mkUnits("XY")[0..2]));
+        const old_dir: c.ExfatDir = .{ .cluster = src_clus };
+        const new_dir: c.ExfatDir = .{ .cluster = dst_clus };
+
+        write_fail_at = 1;
+        const e = mu.exfat_place_rename(&m0, &old_dir, &new_dir, &pos, 3, &set, 96);
+        try std.testing.expectEqual(@as(u16, c.ra8_err_hw_error), e);
+        try std.testing.expectEqual(@as(u8, 0), cluster_mem[dst_clus][0] & inuse);
+        try std.testing.expectEqual(entry_file_b, cluster_mem[src_clus][0]);
+        try std.testing.expectEqual(entry_stream_b, cluster_mem[src_clus][ut_entry_bytes]);
+        try std.testing.expectEqual(entry_name_b, cluster_mem[src_clus][2 * ut_entry_bytes]);
+    }
+
+    test "place rename cross-dir rolls back destination and restores source if source drop fails" {
+        reset();
+        use_cluster_mem = true;
+        const src_clus: u32 = 8;
+        const dst_clus: u32 = dir_cluster;
+        const units = mkUnits("AB");
+        @memcpy(cluster_mem[src_clus][0..ut_entry_bytes], &mkFile(2, 0x20));
+        @memcpy(cluster_mem[src_clus][ut_entry_bytes .. 2 * ut_entry_bytes], &mkStream(2, 5, 1024, true));
+        @memcpy(cluster_mem[src_clus][2 * ut_entry_bytes .. 3 * ut_entry_bytes], &mkName(units[0..2]));
+        var pos: [3]c.ExfatSetPos = .{
+            .{ .cluster = src_clus, .index = 0 },
+            .{ .cluster = src_clus, .index = 1 },
+            .{ .cluster = src_clus, .index = 2 },
+        };
+        var set: [96]u8 = @splat(0);
+        @memcpy(set[0..ut_entry_bytes], &mkFile(2, 0x20));
+        @memcpy(set[ut_entry_bytes .. 2 * ut_entry_bytes], &mkStream(2, 5, 1024, true));
+        @memcpy(set[2 * ut_entry_bytes .. 3 * ut_entry_bytes], &mkName(mkUnits("XY")[0..2]));
+        const old_dir: c.ExfatDir = .{ .cluster = src_clus };
+        const new_dir: c.ExfatDir = .{ .cluster = dst_clus };
+
+        write_fail_at = 4;
+        const e = mu.exfat_place_rename(&m0, &old_dir, &new_dir, &pos, 3, &set, 96);
+        try std.testing.expectEqual(@as(u16, c.ra8_err_hw_error), e);
+        try std.testing.expectEqual(entry_file_b, cluster_mem[src_clus][0]);
+        try std.testing.expectEqual(entry_stream_b, cluster_mem[src_clus][ut_entry_bytes]);
+        try std.testing.expectEqual(entry_name_b, cluster_mem[src_clus][2 * ut_entry_bytes]);
+        try std.testing.expectEqual(@as(u8, 0), cluster_mem[dst_clus][0] & inuse);
+        try std.testing.expectEqual(@as(u8, 0), cluster_mem[dst_clus][ut_entry_bytes] & inuse);
+        try std.testing.expectEqual(@as(u8, 0), cluster_mem[dst_clus][2 * ut_entry_bytes] & inuse);
     }
 
     test "rename refuses an existing new name before anything is written" {
         reset();
         root_tree = true;
         const units = mkUnits("AB");
-        // The dir holds both sets: the old "AB" and an existing "XY".
         script[0] = mkFile(2, 0x20);
         script[1] = mkStream(2, 5, 1024, false);
         script[2] = mkName(units[0..2]);
@@ -1415,12 +1629,30 @@ const unit_tests = struct {
         try std.testing.expectEqual(@as(u32, 0), write_count);
     }
 
-    test "rename refuses different parents" {
+    test "rename moves a file across directories and rejects directory cycles" {
         reset();
-        root_tree = true;
+        use_cluster_mem = true;
+        const dn_dir = [_]u16{ 'd', 'i', 'r' };
+        const dn_d = [_]u16{'d'};
+        layDirSet(&cluster_mem[0], 0, &dn_dir, dir_cluster);
+        layDirSet(&cluster_mem[0], 3, &dn_d, 8);
+        const units = mkUnits("AB");
+        @memcpy(cluster_mem[8][0..ut_entry_bytes], &mkFile(2, 0x20));
+        @memcpy(cluster_mem[8][ut_entry_bytes .. 2 * ut_entry_bytes], &mkStream(2, 5, 1024, true));
+        @memcpy(cluster_mem[8][2 * ut_entry_bytes .. 3 * ut_entry_bytes], &mkName(units[0..2]));
+
         const e = mu.exfat_rename(&m0, "/d/AB", "/dir/XY");
-        try std.testing.expectEqual(ut_not_supported, e);
-        try std.testing.expectEqual(@as(u32, 0), write_count);
+        try std.testing.expectEqual(ut_ok, e);
+        try std.testing.expectEqual(@as(u8, 0), cluster_mem[8][0] & inuse);
+        try std.testing.expectEqual(entry_file_b, cluster_mem[dir_cluster][0]);
+        try std.testing.expectEqual(entry_stream_b, cluster_mem[dir_cluster][ut_entry_bytes]);
+        try std.testing.expectEqual(entry_name_b, cluster_mem[dir_cluster][2 * ut_entry_bytes]);
+        try std.testing.expectEqual(@as(u8, 'X'), cluster_mem[dir_cluster][2 * ut_entry_bytes + name_off_i]);
+        try std.testing.expectEqual(@as(u8, 'Y'), cluster_mem[dir_cluster][2 * ut_entry_bytes + name_off_i + 2]);
+        try std.testing.expectEqual(@as(u32, 5), rd32v(&cluster_mem[dir_cluster], ut_entry_bytes + @as(usize, @intCast(c.exfat_strm_off_clus))));
+
+        const cycle_e = mu.exfat_rename(&m0, "/d", "/d/SELF");
+        try std.testing.expectEqual(ut_invalid_arg, cycle_e);
     }
 
     test "rename honors the read-only attribute" {

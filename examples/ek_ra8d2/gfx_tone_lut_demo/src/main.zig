@@ -113,6 +113,10 @@ fn bringupDisplay() void {
     };
     core.time.delayMs(tone_settle_ms);
     _ = hal.abi.ra8_sdramc_init();
+    display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
+        board.abi.ra8_board_lcd_panel_power_on,
+        board.abi.ra8_board_glcdc_init,
+    ));
     _ = display_pal.abi.display_init(&cfg, &display);
     if (display) |d| _ = display_pal.abi.display_get_framebuffer(d, &fb_val);
     _ = display_bind_gfx(&fb_val);
