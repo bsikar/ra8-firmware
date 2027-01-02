@@ -13,6 +13,7 @@ pub const ra8_icu_num_irqs: Ra8IcuLimits = 32;
 pub const ra8_icu_irqcra_count: Ra8IcuLimits = 16;
 pub const ra8_icu_irqcrb_first: Ra8IcuLimits = 16;
 pub const ra8_icu_irqcrb_offset: Ra8IcuLimits = 4;
+pub const ra8_icu_intselr_count: Ra8IcuLimits = 32;
 
 pub const Ra8IcuOff = u32;
 pub const ra8_icu_off_irqcra0: Ra8IcuOff = 0x0000;
@@ -101,6 +102,12 @@ pub inline fn ra8_icu_ielsr_off_for(dev: common.Ra8Device) Ra8IcuOff {
 pub inline fn ra8_icu_ielsr_for(dev: common.Ra8Device, index: u16) ?*volatile u32 {
     if (@as(u32, @intCast(index)) >= @as(u32, @intCast(ra8_icu_num_ielsr))) return null;
     return @ptrFromInt(ra8_icu_base_addr + @as(usize, ra8_icu_ielsr_off_for(dev)) + (@as(usize, index) * @sizeOf(u32)));
+}
+
+/// COMMON_ICU.INTSELRn word pointer (`0x4000_6040 + 4 * word_index`, `word_index < 32`).
+pub inline fn ra8_icu_intselr(word_index: u8) ?*volatile u32 {
+    if (@as(u16, word_index) >= ra8_icu_intselr_count) return null;
+    return @ptrFromInt(ra8_icu_base_addr + @as(usize, ra8_icu_off_intselr) + (@as(usize, word_index) * @sizeOf(u32)));
 }
 
 pub inline fn ra8_icu_irqcr(irq_num: u8) ?*volatile u8 {

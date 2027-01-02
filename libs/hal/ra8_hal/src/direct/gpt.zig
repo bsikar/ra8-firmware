@@ -5,6 +5,7 @@
 //! the per-channel handler state, the three-phase state and the one-shot
 //! GTCLKCR enable.
 
+const std = @import("std");
 const common = @import("../hal_common.zig");
 const gpt = @import("../internal/gpt.zig");
 const dma = @import("../internal/dma.zig");
@@ -345,4 +346,49 @@ pub fn ra8_gpt_dispatch_ccra(channel: u8) void {
 
 pub fn ra8_gpt_dispatch_ccrb(channel: u8) void {
     dispatch(channel, gpt.status_ccrb);
+}
+
+// ---- GPT_OPS (3-phase BLDC) and GPT_ODC (HR-PWM DLL) ------------------
+
+pub const OpsCfg = gpt.OpsCfg;
+pub const encodeOpscr = gpt.encodeOpscr;
+
+pub fn ra8_gpt_ops_configure(cfg: ?*const gpt.OpsCfg) u16 {
+    const c = cfg orelse return nullFail("ops cfg must not be nullptr");
+    clockInit();
+    gpt.configureOps(hw, c.*);
+    return ok;
+}
+
+pub fn ra8_gpt_ops_read(out_opscr: ?*u32) u16 {
+    const o = out_opscr orelse return nullFail("out_opscr must not be nullptr");
+    o.* = gpt.readOpscr(hw);
+    return ok;
+}
+
+pub fn ra8_gpt_odc_enable_dll() u16 {
+    clockInit();
+    gpt.hrPwmEnableDll(hw);
+    return ok;
+}
+
+pub fn ra8_gpt_odc_disable_dll() u16 {
+    gpt.hrPwmDisableDll(hw);
+    return ok;
+}
+
+pub fn ra8_gpt_odc_set_delay(channel: u8, pin_b: bool, rise_steps: u8, fall_steps: u8) u16 {
+    return gpt.hrPwmSetDelay(hw, channel, pin_b, rise_steps, fall_steps);
+}
+
+test "direct GPT_OPS and GPT_ODC exports validate inputs and encode OPSCR" {
+    try std.testing.expectEqual(gpt.codes.null_ptr, ra8_gpt_ops_configure(null));
+    try std.testing.expectEqual(gpt.codes.null_ptr, ra8_gpt_ops_read(null));
+    try std.testing.expectEqual(invalid_arg, ra8_gpt_odc_set_delay(4, false, 0, 0));
+    try std.testing.expectEqual(invalid_arg, ra8_gpt_odc_set_delay(0, true, 32, 0));
+    try std.testing.expectEqual(invalid_arg, ra8_gpt_odc_set_delay(0, true, 0, 32));
+    try std.testing.expectEqual(
+        @as(u32, 0b011 | (1 << 8) | (1 << 16) | (1 << 17) | (1 << 18) | (1 << 24)),
+        encodeOpscr(.{ .soft_phase_uvw = 0b011, .poeg_group = 1 }),
+    );
 }

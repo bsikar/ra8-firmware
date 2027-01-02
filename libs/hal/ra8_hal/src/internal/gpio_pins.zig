@@ -49,9 +49,19 @@ pub fn mask(p: Pin) u32 {
     return @as(u32, 1) << @intCast(p.bit);
 }
 
+/// Pack `(port, pin)` into the 16-bit `Ra8Pin` identifier `(port << 8) | pin`.
+pub fn encodePin(port: u8, pin: u8) u16 {
+    return (@as(u16, port) << 8) | @as(u16, pin);
+}
+
 /// PCNTR3 value: POSR (low half) sets the pin, PORR (high half) clears it.
 pub fn writeValue(p: Pin, high: bool) u32 {
     return if (high) mask(p) else mask(p) << high_half;
+}
+
+/// Atomic port-wide PCNTR3 value: low 16 bits = POSR (`set_mask`), high 16 bits = PORR (`clear_mask`).
+pub fn portWriteMaskedValue(set_mask: u16, clear_mask: u16) u32 {
+    return @as(u32, set_mask) | (@as(u32, clear_mask) << high_half);
 }
 
 /// Toggle from the current PCNTR1 (PODR is bits 31:16).
@@ -87,11 +97,25 @@ pub fn lock(hw: anytype) void {
 pub const pfs_podr: u32 = 0x0000_0001;
 pub const pfs_pdr: u32 = 0x0000_0004;
 pub const pfs_pcr: u32 = 0x0000_0010;
+pub const pfs_ncodr: u32 = 0x0000_0040;
+pub const pfs_isel: u32 = 0x0000_4000;
+pub const pfs_asel: u32 = 0x0000_8000;
 pub const pfs_pmr: u32 = 0x0001_0000;
 pub const psel_shift: u5 = 24;
+pub const psel_mask: u32 = 0x1F00_0000;
 pub const pull_up: u8 = 1;
 pub const irq_num_max: u8 = 15;
 pub const irq_event_base: u16 = 1;
+
+/// Extended peripheral pin configuration flags for PmnPFS (HUM Ch 20.2.4).
+pub const PeripheralOpts = struct {
+    /// NMOS open-drain output (`NCODR`, bit 6) — e.g. I2C SDA/SCL.
+    open_drain: bool = false,
+    /// Internal pull-up resistor (`PCR`, bit 4).
+    pull_up: bool = false,
+    /// Drive capacity control (`DSCR`, bits 11:10; 0=low, 1=middle, 2=high-speed/mid, 3=high).
+    drive_strength: u2 = 0,
+};
 
 /// Output: PDR, plus PODR when the initial level is high.
 pub fn outputValue(high: bool) u32 {
@@ -103,10 +127,24 @@ pub fn inputValue(pull: u8) u32 {
     return if (pull == pull_up) pfs_pcr else 0;
 }
 
+/// Analog pin configuration: ASEL=1, PMR=0, PDR=0, PCR=0 (HUM Ch 20.2.4).
+pub fn analogValue() u32 {
+    return pfs_asel;
+}
+
 /// HUM 20.2.4: clear PMR, write PSEL with PMR = 0, then set PMR.
 pub fn routeSteps(psel: u8) [3]u32 {
-    const sel = @as(u32, psel) << psel_shift;
+    const sel = (@as(u32, psel) << psel_shift) & psel_mask;
     return .{ 0, sel, pfs_pmr | sel };
+}
+
+/// HUM 20.2.4 safe peripheral transition with optional NCODR / PCR / DSCR flags.
+pub fn routeStepsEx(psel: u8, opts: PeripheralOpts) [3]u32 {
+    var cfg: u32 = (@as(u32, psel) << psel_shift) & psel_mask;
+    if (opts.pull_up) cfg |= pfs_pcr;
+    if (opts.open_drain) cfg |= pfs_ncodr;
+    cfg |= @as(u32, opts.drive_strength) << dscr_shift;
+    return .{ 0, cfg, pfs_pmr | cfg };
 }
 
 /// ELC event for external IRQn (IRQ0 is event 1).
@@ -233,4 +271,30 @@ test "program writes between unlock and lock" {
     gp.program(&f, 0x4040_0804, &gp.routeSteps(0x04));
     try std.testing.expectEqualSlices(u8, &.{ 8, 8, 8, 8, 32, 32, 32, 8, 8, 8, 8 }, f.order[0..f.n]);
     try std.testing.expectEqualSlices(u32, &.{ 0, 0x0400_0000, 0x0401_0000 }, f.vals[0..f.n32]);
+}
+
+test "portWriteMaskedValue packs POSR (low 16) and PORR (high 16) for atomic PCNTR3" {
+    // Port 9 parallel EPD bus: set bits 0x01A5 (D0,D2,D5,D7,SPH) while clearing 0x005A
+    try std.testing.expectEqual(@as(u32, 0x005A_01A5), gp.portWriteMaskedValue(0x01A5, 0x005A));
+    try std.testing.expectEqual(@as(usize, 0x4040_0128), gp.portReg(9, gp.off_pcntr3));
+    try std.testing.expectEqual(@as(u16, 0x0905), gp.encodePin(9, 5));
+}
+
+test "analogValue and routeStepsEx encode ASEL, NCODR, PCR, and DSCR safely" {
+    try std.testing.expectEqual(@as(u32, 0x0000_8000), gp.analogValue());
+
+    // Default options match classic routeSteps
+    try std.testing.expectEqualSlices(u32, &gp.routeSteps(0x07), &gp.routeStepsEx(0x07, .{}));
+
+    // I2C pin: PSEL=0x07, open-drain (NCODR=0x40), pull-up (PCR=0x10), mid drive (DSCR=1 -> 0x400)
+    const i2c_steps = gp.routeStepsEx(0x07, .{ .open_drain = true, .pull_up = true, .drive_strength = 1 });
+    try std.testing.expectEqualSlices(u32, &.{ 0, 0x0700_0450, 0x0701_0450 }, &i2c_steps);
+
+    // High-speed SPI/SDHI pin: PSEL=0x15, high drive (DSCR=3 -> 0xC00)
+    const spi_steps = gp.routeStepsEx(0x15, .{ .drive_strength = 3 });
+    try std.testing.expectEqualSlices(u32, &.{ 0, 0x1500_0C00, 0x1501_0C00 }, &spi_steps);
+
+    var f = Pfs{};
+    gp.program(&f, 0x4040_0804, &i2c_steps);
+    try std.testing.expectEqualSlices(u32, &i2c_steps, f.vals[0..f.n32]);
 }

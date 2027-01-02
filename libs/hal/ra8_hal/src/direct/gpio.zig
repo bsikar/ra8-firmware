@@ -6,6 +6,7 @@
 //! the default pin interface. Pin-level ops are in gpio_pins.zig and
 //! ra8_gpio_release in forwarders.zig. Logic is in internal/gpio_pins.zig.
 
+const std = @import("std");
 const common = @import("../hal_common.zig");
 const gp = @import("../internal/gpio_pins.zig");
 
@@ -84,6 +85,8 @@ pub fn ra8_gpio_input_init(pin: u16, pull: u8) u16 {
     return initPin(pin, gp.inputValue(pull), "input init pin");
 }
 
+pub const PeripheralOpts = gp.PeripheralOpts;
+
 pub fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: ?[*:0]const u8) u16 {
     const who = owner orelse return common.nullPtr(tag, "owner must not be nullptr");
     const d = decode(pin);
@@ -96,6 +99,45 @@ pub fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: ?[*:0]const u8) u16 {
     const steps = gp.routeSteps(psel);
     gp.program(Hw{}, gp.pfsAddr(d.pin), &steps);
     common.logInfoVal(tag, "peripheral route pin", pin);
+    return ok;
+}
+
+/// Configure `(port, pin)` as an analog input (`ASEL = 1`, `PMR = 0`, `PDR = 0`, `PCR = 0`).
+pub fn ra8_pfs_set_analog(port: u8, pin: u8) u16 {
+    if (port > gp.port_max) return 0x206;
+    if (pin > gp.pin_max) return 0x207;
+    const p = gp.Pin{ .port = port, .bit = pin };
+    gp.program(Hw{}, gp.pfsAddr(p), &.{gp.analogValue()});
+    common.logInfoVal(tag, "analog pin", gp.encodePin(port, pin));
+    return ok;
+}
+
+/// Route `(port, pin)` to peripheral `psel` with optional `NCODR` (open-drain),
+/// `PCR` (pull-up), and `DSCR` (drive-strength) flags using the HUM 20.2.4 safe sequence.
+pub fn ra8_pfs_set_peripheral_ex(port: u8, pin: u8, psel: u8, opts: PeripheralOpts) u16 {
+    if (port > gp.port_max) return 0x206;
+    if (pin > gp.pin_max) return 0x207;
+    const p = gp.Pin{ .port = port, .bit = pin };
+    const steps = gp.routeStepsEx(psel, opts);
+    gp.program(Hw{}, gp.pfsAddr(p), &steps);
+    common.logInfoVal(tag, "peripheral route ex pin", gp.encodePin(port, pin));
+    return ok;
+}
+
+/// Claim packed `pin` (`(port << 8) | bit`) for `owner` and route to peripheral `psel`
+/// with optional `NCODR` / `PCR` / `DSCR` flags.
+pub fn ra8_pfs_route_peripheral_ex(pin: u16, psel: u8, opts: PeripheralOpts, owner: ?[*:0]const u8) u16 {
+    const who = owner orelse return common.nullPtr(tag, "owner must not be nullptr");
+    const d = decode(pin);
+    if (d == .err) return d.err;
+    const err = ra8_pin_validator_claim(pin, who);
+    if (err != ok) {
+        common.logErrorVal(tag, "peripheral claim failed", err);
+        return err;
+    }
+    const steps = gp.routeStepsEx(psel, opts);
+    gp.program(Hw{}, gp.pfsAddr(d.pin), &steps);
+    common.logInfoVal(tag, "peripheral route ex pin", pin);
     return ok;
 }
 
@@ -174,4 +216,14 @@ pub const default_pin_interface: PinInterface = .{
 
 pub fn ra8_pin_interface_default() *const PinInterface {
     return &default_pin_interface;
+}
+
+test "direct gpio PFS analog and extended peripheral routing range checks" {
+    try std.testing.expectEqual(@as(u16, 0x206), ra8_pfs_set_analog(15, 0));
+    try std.testing.expectEqual(@as(u16, 0x207), ra8_pfs_set_analog(0, 16));
+    try std.testing.expectEqual(@as(u16, 0x206), ra8_pfs_set_peripheral_ex(15, 0, 0x07, .{}));
+    try std.testing.expectEqual(@as(u16, 0x207), ra8_pfs_set_peripheral_ex(0, 16, 0x07, .{ .open_drain = true }));
+    try std.testing.expectEqual(common.err_null_ptr, ra8_pfs_route_peripheral_ex(0x0401, 0x07, .{}, null));
+    try std.testing.expectEqual(@as(u16, 0x206), ra8_pfs_route_peripheral_ex(0x0F00, 0x07, .{}, "I2C"));
+    try std.testing.expectEqual(@as(u16, 0x207), ra8_pfs_route_peripheral_ex(0x0410, 0x07, .{}, "I2C"));
 }

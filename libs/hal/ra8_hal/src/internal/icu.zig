@@ -8,6 +8,7 @@
 pub const base: usize = 0x4000_6000;
 pub const off_irqcra0: usize = 0x0000;
 pub const off_irqcrb0: usize = 0x0014;
+pub const off_intselr: usize = 0x0040;
 const off_nmier: usize = 0x6100;
 pub const off_nmiclr: usize = 0x6110;
 pub const off_nmisr: usize = 0x6120;
@@ -16,6 +17,8 @@ pub const off_wupen1: usize = 0x61A4;
 
 pub const num_irqs: u8 = 32;
 pub const irqcra_count: u8 = 16;
+pub const intselr_word_count: u16 = 32;
+pub const max_event: u16 = intselr_word_count * 32 - 1;
 const nmiclr_all: u32 = 0xFFFF_FFFF;
 
 pub const irqcr_mask_irqmd: u8 = 0x03;
@@ -30,7 +33,7 @@ pub const Cfg = extern struct {
     filter_en: bool,
 };
 
-pub const Error = error{InvalidIrq};
+pub const Error = error{ InvalidIrq, InvalidEvent };
 
 /// The ICU register block. `hardware()` targets the real base; tests pass
 /// the address of a fake buffer.
@@ -101,6 +104,37 @@ pub fn nmiStatus(w: Window) u32 {
     return w.reg32(off_nmisr).*;
 }
 
+/// Byte offset of the `COMMON_ICU.INTSELRn` word carrying `event` (1..1023).
+pub fn intselrOffset(event: u16) Error!usize {
+    if (event == 0 or event > max_event) return error.InvalidEvent;
+    return off_intselr + @as(usize, event / 32) * @sizeOf(u32);
+}
+
+/// Bit mask of `event` within its `COMMON_ICU.INTSELRn` word.
+pub fn intselrBit(event: u16) u32 {
+    return @as(u32, 1) << @intCast(event % 32);
+}
+
+/// Delegate `event` (1..1023) from CPU0 to CPU1 by setting its bit in `COMMON_ICU.INTSELR`.
+pub fn routeEventToCpu1(w: Window, event: u16) Error!void {
+    const off = try intselrOffset(event);
+    const reg = w.reg32(off);
+    reg.* = reg.* | intselrBit(event);
+}
+
+/// Return `event` (1..1023) to CPU0 by clearing its bit in `COMMON_ICU.INTSELR`.
+pub fn routeEventToCpu0(w: Window, event: u16) Error!void {
+    const off = try intselrOffset(event);
+    const reg = w.reg32(off);
+    reg.* = reg.* & ~intselrBit(event);
+}
+
+/// Query whether `event` (1..1023) is currently routed to CPU1 in `COMMON_ICU.INTSELR`.
+pub fn isEventRoutedToCpu1(w: Window, event: u16) Error!bool {
+    const off = try intselrOffset(event);
+    return (w.reg32(off).* & intselrBit(event)) != 0;
+}
+
 const std = @import("std");
 const icu = @This();
 
@@ -168,4 +202,36 @@ test "NMI enable and disable read-modify-write NMIER; clear and status hit their
 test "Cfg matches the 3-byte ra8_icu_irq_cfg_t" {
     try std.testing.expectEqual(@as(usize, 3), @sizeOf(icu.Cfg));
     try std.testing.expectEqual(@as(usize, 2), @offsetOf(icu.Cfg, "filter_en"));
+}
+
+test "INTSELR maps ELC events to COMMON_ICU 0x0040+4*(ev/32) and delegates CPU0<->CPU1" {
+    try std.testing.expectEqual(@as(usize, 0x0040), try icu.intselrOffset(0x001));
+    try std.testing.expectEqual(@as(u32, 1 << 1), icu.intselrBit(0x001));
+    // GPT0_COUNTER_OVERFLOW (0xC1 = 193): word 6 (+0x18 -> 0x0058), bit 1
+    try std.testing.expectEqual(@as(usize, 0x0058), try icu.intselrOffset(0x0C1));
+    try std.testing.expectEqual(@as(u32, 1 << 1), icu.intselrBit(0x0C1));
+    // High event 0x339 (825): word 25 (+0x64 -> 0x00A4), bit 25
+    try std.testing.expectEqual(@as(usize, 0x00A4), try icu.intselrOffset(0x339));
+    try std.testing.expectEqual(@as(u32, 1 << 25), icu.intselrBit(0x339));
+    try std.testing.expectEqual(@as(usize, 0x00BC), try icu.intselrOffset(0x3FF));
+    try std.testing.expectError(error.InvalidEvent, icu.intselrOffset(0));
+    try std.testing.expectError(error.InvalidEvent, icu.intselrOffset(1024));
+
+    const w = fake();
+    w.reg32(0x0058).* = 0;
+    try std.testing.expect(!(try icu.isEventRoutedToCpu1(w, 0x0C1)));
+    try icu.routeEventToCpu1(w, 0x0C1);
+    try icu.routeEventToCpu1(w, 0x0C2);
+    try std.testing.expectEqual(@as(u32, (1 << 1) | (1 << 2)), word(0x0058));
+    try std.testing.expect(try icu.isEventRoutedToCpu1(w, 0x0C1));
+    try std.testing.expect(try icu.isEventRoutedToCpu1(w, 0x0C2));
+
+    try icu.routeEventToCpu0(w, 0x0C1);
+    try std.testing.expectEqual(@as(u32, 1 << 2), word(0x0058));
+    try std.testing.expect(!(try icu.isEventRoutedToCpu1(w, 0x0C1)));
+    try std.testing.expect(try icu.isEventRoutedToCpu1(w, 0x0C2));
+
+    try std.testing.expectError(error.InvalidEvent, icu.routeEventToCpu1(w, 0));
+    try std.testing.expectError(error.InvalidEvent, icu.routeEventToCpu0(w, 1024));
+    try std.testing.expectError(error.InvalidEvent, icu.isEventRoutedToCpu1(w, 0));
 }

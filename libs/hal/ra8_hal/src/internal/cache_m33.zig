@@ -5,6 +5,14 @@
 
 const std = @import("std");
 const r = @import("ra8_regs").cache_m33;
+const mmio_bus = @import("mmio_bus.zig");
+
+pub const base_addr: usize = r.ra8_cache_m33_base_addr;
+pub const DefaultHw = mmio_bus.FixedMmio(base_addr);
+
+pub fn defaultHw() DefaultHw {
+    return .{};
+}
 
 pub const ok: u16 = 0;
 pub const hw_timeout: u16 = 0x203;
@@ -61,6 +69,38 @@ pub fn flushAll(hw: anytype) u16 {
     return flushSCache(hw);
 }
 
+pub fn flushCCacheHw() u16 {
+    return flushCCache(defaultHw());
+}
+
+pub fn flushSCacheHw() u16 {
+    return flushSCache(defaultHw());
+}
+
+pub fn enableCCacheHw() u16 {
+    return enableCCache(defaultHw());
+}
+
+pub fn disableCCacheHw() void {
+    disableCCache(defaultHw());
+}
+
+pub fn enableSCacheHw() u16 {
+    return enableSCache(defaultHw());
+}
+
+pub fn disableSCacheHw() void {
+    disableSCache(defaultHw());
+}
+
+pub fn enableAllHw() u16 {
+    return enableAll(defaultHw());
+}
+
+pub fn flushAllHw() u16 {
+    return flushAll(defaultHw());
+}
+
 const MockHw = struct {
     regs: [0x30]u32 = @splat(0),
     auto_clear_flush: bool = true,
@@ -90,4 +130,12 @@ test "cache_m33 flushes before enabling C-Cache and S-Cache" {
     disableSCache(&hw);
     try std.testing.expectEqual(@as(u32, 0), hw.read32(r.off_ccactl));
     try std.testing.expectEqual(@as(u32, 0), hw.read32(r.off_scactl));
+}
+
+test "cache_m33 default MMIO binder exposes canonical base and zero-size FixedMmio" {
+    try std.testing.expectEqual(@as(usize, 0x4001_C000), base_addr);
+    try std.testing.expectEqual(@as(usize, 0), @sizeOf(DefaultHw));
+    _ = defaultHw();
+    try std.testing.expect(@hasDecl(@This(), "enableAllHw"));
+    try std.testing.expect(@hasDecl(@This(), "flushAllHw"));
 }

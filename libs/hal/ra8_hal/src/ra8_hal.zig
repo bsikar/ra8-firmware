@@ -3,23 +3,119 @@
 //!
 //! Typed Zig module facade for `ra8_hal` (zero `export fn` emissions).
 
+const std = @import("std");
 const hal_common = @import("hal_common.zig");
 pub const Err = u16;
 
 pub const regs = @import("ra8_regs");
 pub const mmio = @import("internal/mmio_bus.zig");
 
+pub const gpio = struct {
+    const gp = @import("internal/gpio_pins.zig");
+    const d_gpio = @import("direct/gpio.zig");
+    const d_pins = @import("direct/gpio_pins.zig");
+    const d_mpc = @import("direct/mpc.zig");
+    const d_fwd = @import("direct/forwarders.zig");
+
+    pub const Pin = gp.Pin;
+    pub const IrqCfg = d_gpio.IrqCfg;
+    pub const Handler = d_gpio.Handler;
+    pub const PinInterface = d_gpio.PinInterface;
+    pub const PeripheralOpts = d_gpio.PeripheralOpts;
+    pub const default_pin_interface = d_gpio.default_pin_interface;
+    pub const encodePin = gp.encodePin;
+
+    pub const outputInit = d_gpio.ra8_gpio_output_init;
+    pub const inputInit = d_gpio.ra8_gpio_input_init;
+    pub const write = d_pins.ra8_gpio_write;
+    pub const read = d_pins.ra8_gpio_read;
+    pub const toggle = d_pins.ra8_gpio_toggle;
+    pub const release = d_fwd.ra8_gpio_release;
+    pub const portWriteMasked = d_pins.ra8_gpio_port_write_masked;
+    pub const portRead = d_pins.ra8_gpio_port_read;
+    pub const attachIrq = d_gpio.ra8_gpio_attach_irq;
+    pub const detachIrq = d_gpio.ra8_gpio_detach_irq;
+    pub const pinInterfaceDefault = d_gpio.ra8_pin_interface_default;
+
+    pub const pfsRoutePeripheral = d_gpio.ra8_pfs_route_peripheral;
+    pub const pfsRoutePeripheralEx = d_gpio.ra8_pfs_route_peripheral_ex;
+    pub const pfsSetPeripheralEx = d_gpio.ra8_pfs_set_peripheral_ex;
+    pub const pfsSetAnalog = d_gpio.ra8_pfs_set_analog;
+    pub const pfsSetDriveStrength = d_pins.ra8_pfs_set_drive_strength;
+
+    pub const mpcRoutePeripheral = d_mpc.ra8_mpc_route_peripheral;
+    pub const mpcSetGpio = d_mpc.ra8_mpc_set_gpio;
+    pub const mpcSetAnalog = d_mpc.ra8_mpc_set_analog;
+    pub const mpcSetIrq = d_mpc.ra8_mpc_set_irq;
+    pub const mpcSetPull = d_mpc.ra8_mpc_set_pull;
+    pub const mpcSetOpenDrain = d_mpc.ra8_mpc_set_open_drain;
+    pub const mpcReadPfs = d_mpc.ra8_mpc_read_pfs;
+};
+
 pub const dmac = struct {
     const impl = @import("internal/dma.zig");
+    const dmac_int = @import("internal/dmac.zig");
+    const d_dmac = @import("direct/dmac.zig");
+    const dma_unit = @import("dma.zig");
+
     pub const Config = impl.Config;
     pub const Request = impl.Request;
+    pub const CallbackFn = dmac_int.CallbackFn;
+    pub const channel_count = dmac_int.channel_count;
+    pub const dmac0_channel_count = dmac_int.dmac0_channel_count;
+    pub const dmac1_channel_count = dmac_int.dmac1_channel_count;
+    pub const channelAddr = dmac_int.channelAddr;
+    pub const dmastAddr = dmac_int.dmastAddr;
+    pub const delsrAddr = dmac_int.delsrAddr;
+    pub const mstpIdForChannel = dmac_int.mstpIdForChannel;
+
+    pub const start = d_dmac.ra8_dmac_any_start;
+    pub const startTriggered = d_dmac.ra8_dmac_any_start_triggered;
+    pub const stop = d_dmac.ra8_dmac_any_stop;
+    pub const startRepeat = d_dmac.ra8_dmac_any_start_repeat;
+    pub const startBlock = d_dmac.ra8_dmac_any_start_block;
+    pub const setAddressMode = d_dmac.ra8_dmac_any_set_address_mode;
+    pub const attachHalfCompleteHandler = d_dmac.ra8_dmac_any_attach_half_complete_handler;
+    pub const attachCallback = d_dmac.ra8_dmac_any_attach_callback;
+    pub const dispatch = d_dmac.ra8_dmac_any_dispatch;
+    pub const dispatchHalf = d_dmac.ra8_dmac_any_dispatch_half;
+    pub const softwareTrigger = d_dmac.ra8_dmac_any_software_trigger;
+    pub const isActive = d_dmac.ra8_dmac_any_is_active;
+    pub const waitIdle = d_dmac.ra8_dmac_any_wait_idle;
+
+    pub const dmac1 = struct {
+        pub const start = d_dmac.ra8_dmac1_start;
+        pub const startTriggered = d_dmac.ra8_dmac1_start_triggered;
+        pub const stop = d_dmac.ra8_dmac1_stop;
+        pub const startRepeat = d_dmac.ra8_dmac1_start_repeat;
+        pub const startBlock = d_dmac.ra8_dmac1_start_block;
+        pub const setAddressMode = d_dmac.ra8_dmac1_set_address_mode;
+        pub const attachHalfCompleteHandler = d_dmac.ra8_dmac1_attach_half_complete_handler;
+        pub const attachCallback = d_dmac.ra8_dmac1_attach_callback;
+        pub const dispatch = d_dmac.ra8_dmac1_dispatch;
+        pub const dispatchHalf = d_dmac.ra8_dmac1_dispatch_half;
+        pub const softwareTrigger = d_dmac.ra8_dmac1_software_trigger;
+        pub const isActive = d_dmac.ra8_dmac1_is_active;
+        pub const waitIdle = d_dmac.ra8_dmac1_wait_idle;
+    };
+
+    pub const dmaInit = dma_unit.ra8_dma_init;
+    pub const dmaDeinit = dma_unit.ra8_dma_deinit;
+    pub const dmaRequest = dma_unit.ra8_dma_request;
+    pub const dmaRelease = dma_unit.ra8_dma_release;
+    pub const dmaChannelIsBusy = dma_unit.ra8_dma_channel_is_busy;
+    pub const dmaDispatchComplete = dma_unit.ra8_dma_dispatch_complete;
 };
 
 pub const gpt = struct {
     const impl = @import("internal/gpt.zig");
+    const d_gpt = @import("direct/gpt.zig");
+
     pub const Cfg = impl.Cfg;
     pub const PinCfg = impl.PinCfg;
     pub const ThreePhaseCfg = impl.ThreePhaseCfg;
+    pub const OpsCfg = impl.OpsCfg;
+    pub const encodeOpscr = impl.encodeOpscr;
     pub const Mode = struct {
         pub const saw_pwm: u8 = 0;
         pub const saw_one_shot: u8 = 1;
@@ -62,26 +158,145 @@ pub const gpt = struct {
             .auto_start = false,
         };
     }
+
+    pub const init = d_gpt.ra8_gpt_init;
+    pub const deinit = d_gpt.ra8_gpt_deinit;
+    pub const start = d_gpt.ra8_gpt_start;
+    pub const stop = d_gpt.ra8_gpt_stop;
+    pub const startFreeRun = d_gpt.ra8_gpt_start_free_run;
+    pub const read = d_gpt.ra8_gpt_read;
+    pub const setPeriod = d_gpt.ra8_gpt_set_period;
+    pub const periodSet = d_gpt.ra8_gpt_period_set;
+    pub const setDuty = d_gpt.ra8_gpt_set_duty;
+    pub const dutyCycleSet = d_gpt.ra8_gpt_duty_cycle_set;
+    pub const counterSet = d_gpt.ra8_gpt_counter_set;
+    pub const getStatus = d_gpt.ra8_gpt_get_status;
+    pub const clearStatus = d_gpt.ra8_gpt_clear_status;
+    pub const attachHandler = d_gpt.ra8_gpt_attach_handler;
+    pub const enterStop = d_gpt.ra8_gpt_enter_stop;
+    pub const exitStop = d_gpt.ra8_gpt_exit_stop;
+    pub const writeDma = d_gpt.ra8_gpt_write_dma;
+    pub const readDma = d_gpt.ra8_gpt_read_dma;
+    pub const captureConfigure = d_gpt.ra8_gpt_capture_configure;
+    pub const captureRead = d_gpt.ra8_gpt_capture_read;
+    pub const eventCountConfigure = d_gpt.ra8_gpt_event_count_configure;
+    pub const pwmPinConfigure = d_gpt.ra8_gpt_pwm_pin_configure;
+    pub const deadTimeSet = d_gpt.ra8_gpt_dead_time_set;
+    pub const poegBind = d_gpt.ra8_gpt_poeg_bind;
+    pub const threePhaseOpen = d_gpt.ra8_gpt_three_phase_open;
+    pub const threePhaseSetDuty = d_gpt.ra8_gpt_three_phase_set_duty;
+    pub const threePhaseClose = d_gpt.ra8_gpt_three_phase_close;
+    pub const opsConfigure = d_gpt.ra8_gpt_ops_configure;
+    pub const opsRead = d_gpt.ra8_gpt_ops_read;
+    pub const odcEnableDll = d_gpt.ra8_gpt_odc_enable_dll;
+    pub const odcDisableDll = d_gpt.ra8_gpt_odc_disable_dll;
+    pub const odcSetDelay = d_gpt.ra8_gpt_odc_set_delay;
+    pub const dispatchOvf = d_gpt.ra8_gpt_dispatch_ovf;
+    pub const dispatchUnd = d_gpt.ra8_gpt_dispatch_und;
+    pub const dispatchCcra = d_gpt.ra8_gpt_dispatch_ccra;
+    pub const dispatchCcrb = d_gpt.ra8_gpt_dispatch_ccrb;
 };
 
 pub const i2c = struct {
-    pub const Cfg = extern struct {
-        bus_hz: u32,
-        pclkb_hz: u32,
-    };
+    const cfg_unit = @import("i2c_config.zig");
+    const xfer_unit = @import("i2c_xfer.zig");
+    const tgt_unit = @import("i2c_target.zig");
+    const clk_unit = @import("direct/i2c_clock.zig");
+    const st_unit = @import("direct/i2c_status.zig");
+
+    pub const Cfg = cfg_unit.Cfg;
+
+    pub const init = cfg_unit.ra8_i2c_init;
+    pub const deinit = cfg_unit.ra8_i2c_deinit;
+    pub const setClock = clk_unit.ra8_i2c_set_clock;
+    pub const getErrors = st_unit.ra8_i2c_get_errors;
+    pub const clearErrors = st_unit.ra8_i2c_clear_errors;
+    pub const write = xfer_unit.ra8_i2c_write;
+    pub const read = xfer_unit.ra8_i2c_read;
+    pub const transfer = xfer_unit.ra8_i2c_transfer;
+    pub const scan = xfer_unit.ra8_i2c_scan;
+    pub const peripheralInit = tgt_unit.ra8_i2c_peripheral_init;
+    pub const peripheralDeinit = tgt_unit.ra8_i2c_peripheral_deinit;
+    pub const peripheralPoll = tgt_unit.ra8_i2c_peripheral_poll;
+    pub const peripheralReceive = tgt_unit.ra8_i2c_peripheral_receive;
+    pub const peripheralTransmit = tgt_unit.ra8_i2c_peripheral_transmit;
+    pub const peripheralAttachHandler = tgt_unit.ra8_i2c_peripheral_attach_handler;
+    pub const peripheralDispatch = tgt_unit.ra8_i2c_peripheral_dispatch;
 };
 
 pub const spi = struct {
     const impl = @import("internal/spi_b_setup.zig");
+    const d_setup = @import("direct/spi_b_setup.zig");
+    const d_clk = @import("direct/spi_b_clock.zig");
+    const d_xfer = @import("direct/spi_b_xfer.zig");
+    const d_dma = @import("direct/spi_b_dma.zig");
+    const d_ev = @import("direct/spi_b_events.zig");
+    const d_tgt = @import("direct/spi_b_target.zig");
+
     pub const Cfg = impl.Cfg;
+
+    pub const init = d_setup.ra8_spi_init;
+    pub const deinit = d_setup.ra8_spi_deinit;
+    pub const controllerInit = d_setup.ra8_spi_controller_init;
+    pub const setClock = d_clk.ra8_spi_set_clock;
+    pub const getErrors = d_clk.ra8_spi_get_errors;
+    pub const clearErrors = d_clk.ra8_spi_clear_errors;
+    pub const xfer8 = d_xfer.ra8_spi_xfer8;
+    pub const write = d_xfer.ra8_spi_write;
+    pub const read = d_xfer.ra8_spi_read;
+    pub const writeRead = d_xfer.ra8_spi_write_read;
+    pub const writeDma = d_dma.ra8_spi_write_dma;
+    pub const readDma = d_dma.ra8_spi_read_dma;
+    pub const attachTransferHandler = d_ev.ra8_spi_attach_transfer_handler;
+    pub const enterStop = d_ev.ra8_spi_enter_stop;
+    pub const exitStop = d_ev.ra8_spi_exit_stop;
+    pub const dispatchSpti = d_ev.ra8_spi_dispatch_spti;
+    pub const dispatchSpri = d_ev.ra8_spi_dispatch_spri;
+    pub const dispatchSpei = d_ev.ra8_spi_dispatch_spei;
+    pub const targetInit = d_tgt.ra8_spi_b_target_init;
+    pub const targetXfer = d_tgt.ra8_spi_b_target_xfer;
 };
 
 pub const sci = struct {
     const impl = @import("internal/sci_cfg.zig");
+    const d_sci = @import("direct/sci.zig");
+    const d_cfg = @import("direct/sci_cfg.zig");
+    const d_ctl = @import("direct/sci_ctl.zig");
+    const d_dma = @import("direct/sci_dma_isr.zig");
+
     pub const Cfg = impl.Cfg;
+
+    pub const init = d_sci.ra8_sci_init;
+    pub const deinit = d_sci.ra8_sci_deinit;
+    pub const putcPolling = d_sci.ra8_sci_putc_polling;
+    pub const getcPolling = d_sci.ra8_sci_getc_polling;
+    pub const writePolling = d_sci.ra8_sci_write_polling;
+    pub const flush = d_sci.ra8_sci_flush;
+    pub const setBaud = d_sci.ra8_sci_set_baud;
+    pub const baudCalculate = d_cfg.ra8_sci_baud_calculate;
+    pub const write = d_sci.ra8_sci_write;
+    pub const read = d_sci.ra8_sci_read;
+    pub const abort = d_sci.ra8_sci_abort;
+    pub const readStop = d_sci.ra8_sci_read_stop;
+    pub const receiveSuspend = d_sci.ra8_sci_receive_suspend;
+    pub const receiveResume = d_sci.ra8_sci_receive_resume;
+    pub const attachRxHandler = d_ctl.ra8_sci_attach_rx_handler;
+    pub const attachTxHandler = d_ctl.ra8_sci_attach_tx_handler;
+    pub const getErrors = d_ctl.ra8_sci_get_errors;
+    pub const clearErrors = d_ctl.ra8_sci_clear_errors;
+    pub const enterStop = d_ctl.ra8_sci_enter_stop;
+    pub const exitStop = d_ctl.ra8_sci_exit_stop;
+    pub const writeDma = d_dma.ra8_sci_write_dma;
+    pub const readDma = d_dma.ra8_sci_read_dma;
+    pub const dispatchTxi = d_dma.ra8_sci_dispatch_txi;
+    pub const dispatchRxi = d_dma.ra8_sci_dispatch_rxi;
+    pub const dispatchEri = d_dma.ra8_sci_dispatch_eri;
 };
 
 pub const sci_spi = struct {
+    const d_ss = @import("direct/sci_spi.zig");
+    const d_coerced = @import("direct/coerced.zig");
+
     pub const Mode = enum(u8) {
         cpol0_cpha0 = 0,
         cpol0_cpha1 = 1,
@@ -94,10 +309,251 @@ pub const sci_spi = struct {
         mode: Mode,
         lsb_first: bool,
     };
+
+    pub const init = d_coerced.ra8_sci_spi_init;
+    pub const deinit = d_ss.ra8_sci_spi_deinit;
+    pub const setClock = d_ss.ra8_sci_spi_set_clock;
+    pub const xfer8 = d_ss.ra8_sci_spi_xfer8;
+    pub const xfer = d_ss.ra8_sci_spi_xfer;
 };
 
 pub const pfs = struct {
-    pub const PinInterface = @import("direct/gpio.zig").PinInterface;
+    const d_gpio = @import("direct/gpio.zig");
+    const d_pins = @import("direct/gpio_pins.zig");
+
+    pub const PinInterface = d_gpio.PinInterface;
+    pub const PeripheralOpts = d_gpio.PeripheralOpts;
+    pub const routePeripheral = d_gpio.ra8_pfs_route_peripheral;
+    pub const routePeripheralEx = d_gpio.ra8_pfs_route_peripheral_ex;
+    pub const setPeripheralEx = d_gpio.ra8_pfs_set_peripheral_ex;
+    pub const setAnalog = d_gpio.ra8_pfs_set_analog;
+    pub const setDriveStrength = d_pins.ra8_pfs_set_drive_strength;
+};
+
+pub const icu = struct {
+    const impl = @import("internal/icu.zig");
+    const d_icu = @import("direct/icu.zig");
+
+    pub const Cfg = impl.Cfg;
+    pub const intselrAddr = d_icu.intselrAddr;
+    pub const init = d_icu.ra8_icu_init;
+    pub const configureIrqPin = d_icu.ra8_icu_configure_irq_pin;
+    pub const readIrqcr = d_icu.ra8_icu_read_irqcr;
+    pub const nmiEnable = d_icu.ra8_icu_nmi_enable;
+    pub const nmiDisable = d_icu.ra8_icu_nmi_disable;
+    pub const nmiClear = d_icu.ra8_icu_nmi_clear;
+    pub const nmiStatus = d_icu.ra8_icu_nmi_status;
+    pub const routeEventToCpu1 = d_icu.ra8_icu_route_event_to_cpu1;
+    pub const routeEventToCpu0 = d_icu.ra8_icu_route_event_to_cpu0;
+    pub const eventIsRoutedToCpu1 = d_icu.ra8_icu_event_is_routed_to_cpu1;
+};
+
+pub const sdhi = struct {
+    const d_sdhi = @import("direct/sdhi.zig");
+
+    pub const init = d_sdhi.ra8_sdhi_init;
+    pub const deinit = d_sdhi.ra8_sdhi_deinit;
+    pub const sendCommand = d_sdhi.ra8_sdhi_send_command;
+    pub const setClock = d_sdhi.ra8_sdhi_set_clock;
+    pub const setBusWidth = d_sdhi.ra8_sdhi_set_bus_width;
+    pub const setBusWidth4Bit = d_sdhi.ra8_sdhi_set_bus_width_4bit;
+    pub const setBusWidth8Bit = d_sdhi.ra8_sdhi_set_bus_width_8bit;
+    pub const getStatus = d_sdhi.ra8_sdhi_get_status;
+    pub const clearStatus = d_sdhi.ra8_sdhi_clear_status;
+    pub const attachHandler = d_sdhi.ra8_sdhi_attach_handler;
+    pub const dispatch = d_sdhi.ra8_sdhi_dispatch;
+    pub const enterStop = d_sdhi.ra8_sdhi_enter_stop;
+    pub const exitStop = d_sdhi.ra8_sdhi_exit_stop;
+    pub const readBlock = d_sdhi.ra8_sdhi_read_block;
+    pub const writeBlock = d_sdhi.ra8_sdhi_write_block;
+    pub const attachDma = d_sdhi.ra8_sdhi_attach_dma;
+};
+
+pub const ssie = struct {
+    const impl = @import("internal/ssie.zig");
+    const stream_impl = @import("internal/ssie_stream.zig");
+    const unit = @import("ssie.zig");
+    const stream_unit = @import("ssie_stream.zig");
+    const fwd = @import("direct/forwarders.zig");
+
+    pub const Cfg = impl.Cfg;
+    pub const Status = impl.Status;
+    pub const EventFn = impl.EventFn;
+    pub const DmaCfg = stream_impl.DmaCfg;
+
+    pub const init = unit.ra8_ssie_init;
+    pub const deinit = unit.ra8_ssie_deinit;
+    pub const start = unit.ra8_ssie_start;
+    pub const stop = unit.ra8_ssie_stop;
+    pub const startRecovery = unit.ra8_ssie_start_recovery;
+    pub const mute = unit.ra8_ssie_mute;
+    pub const setThresholds = unit.ra8_ssie_set_thresholds;
+    pub const setFifoThreshold = fwd.ra8_ssie_set_fifo_threshold;
+    pub const writeSample = unit.ra8_ssie_write_sample;
+    pub const readSample = unit.ra8_ssie_read_sample;
+    pub const writeBuffer = unit.ra8_ssie_write_buffer;
+    pub const readBuffer = unit.ra8_ssie_read_buffer;
+    pub const getStatus = unit.ra8_ssie_get_status;
+    pub const clearStatus = unit.ra8_ssie_clear_status;
+    pub const setIrqEnable = unit.ra8_ssie_set_irq_enable;
+    pub const attachHandler = unit.ra8_ssie_attach_handler;
+    pub const dispatch = unit.ra8_ssie_dispatch;
+    pub const enterStop = unit.ra8_ssie_enter_stop;
+    pub const exitStop = unit.ra8_ssie_exit_stop;
+    pub const attachDma = stream_unit.ra8_ssie_attach_dma;
+    pub const detachDma = stream_unit.ra8_ssie_detach_dma;
+    pub const attachDmaPair = stream_unit.ra8_ssie_attach_dma_pair;
+    pub const sendIso = stream_unit.ra8_ssie_send_iso;
+    pub const recvIso = stream_unit.ra8_ssie_recv_iso;
+};
+
+pub const vin = struct {
+    const impl = @import("internal/vin.zig");
+    const unit = @import("vin.zig");
+
+    pub const Config = impl.Config;
+    pub const Preclip = impl.Preclip;
+    pub const UdsScale = impl.UdsScale;
+    pub const UdsCtrl = impl.UdsCtrl;
+    pub const YcToRgb = impl.YcToRgb;
+    pub const RgbToYcChan = impl.RgbToYcChan;
+    pub const DataMode = impl.DataMode;
+    pub const CsiInput = impl.CsiInput;
+    pub const FieldDetect = impl.FieldDetect;
+    pub const ModuleStatus = impl.ModuleStatus;
+    pub const EventFn = impl.EventFn;
+    pub const FrameFn = impl.FrameFn;
+
+    pub const init = unit.ra8_vin_init;
+    pub const deinit = unit.ra8_vin_deinit;
+    pub const reset = unit.ra8_vin_reset;
+    pub const captureArm = unit.ra8_vin_capture_arm;
+    pub const captureDisarm = unit.ra8_vin_capture_disarm;
+    pub const captureStart = unit.ra8_vin_capture_start;
+    pub const captureStop = unit.ra8_vin_capture_stop;
+    pub const setWindow = unit.ra8_vin_set_window;
+    pub const setPreclip = unit.ra8_vin_set_preclip;
+    pub const setUdsScale = unit.ra8_vin_set_uds_scale;
+    pub const setUdsPassband = unit.ra8_vin_set_uds_passband;
+    pub const setUdsClip = unit.ra8_vin_set_uds_clip;
+    pub const setUdsCtrl = unit.ra8_vin_set_uds_ctrl;
+    pub const enableScaling = unit.ra8_vin_enable_scaling;
+    pub const lutProgram = unit.ra8_vin_lut_program;
+    pub const setYcToRgb = unit.ra8_vin_set_yc_to_rgb;
+    pub const setRgbToYc = unit.ra8_vin_set_rgb_to_yc;
+    pub const setDithering = unit.ra8_vin_set_dithering;
+    pub const setYuv444Mode = unit.ra8_vin_set_yuv444_mode;
+    pub const setInterlaceMode = unit.ra8_vin_set_interlace_mode;
+    pub const setDataMode = unit.ra8_vin_set_data_mode;
+    pub const setCsiInput = unit.ra8_vin_set_csi_input;
+    pub const setFieldDetect = unit.ra8_vin_set_field_detect;
+    pub const setFramebuffers = unit.ra8_vin_set_framebuffers;
+    pub const setUvOffset = unit.ra8_vin_set_uv_offset;
+    pub const getStatus = unit.ra8_vin_get_status;
+    pub const clearStatus = unit.ra8_vin_clear_status;
+    pub const getModuleStatus = unit.ra8_vin_get_module_status;
+    pub const getLineCount = unit.ra8_vin_get_line_count;
+    pub const getActiveBuffer = unit.ra8_vin_get_active_buffer;
+    pub const setInterruptEnable = unit.ra8_vin_set_interrupt_enable;
+    pub const setScanlineCompare = unit.ra8_vin_set_scanline_compare;
+    pub const attachHandler = unit.ra8_vin_attach_handler;
+    pub const attachFrameHandler = unit.ra8_vin_attach_frame_handler;
+    pub const dispatch = unit.ra8_vin_dispatch;
+    pub const enterStop = unit.ra8_vin_enter_stop;
+    pub const exitStop = unit.ra8_vin_exit_stop;
+};
+
+pub const adc = struct {
+    const impl = @import("internal/adc.zig");
+    const d_adc = @import("direct/adc.zig");
+    const d_diag = @import("direct/adc_selfdiag.zig");
+    const d_exit = @import("direct/exit_stop.zig");
+
+    pub const AdcCfg = impl.AdcCfg;
+    pub const ScanGroupCfg = impl.ScanGroupCfg;
+    pub const CompleteFn = impl.CompleteFn;
+    pub const PgaGain = impl.PgaGain;
+
+    pub const init = d_adc.ra8_adc_init;
+    pub const initConfigured = d_adc.ra8_adc_init_configured;
+    pub const deinit = d_adc.ra8_adc_deinit;
+    pub const readChannel = d_adc.ra8_adc_read_channel;
+    pub const setResolution = d_adc.ra8_adc_set_resolution;
+    pub const getStatus = d_adc.ra8_adc_get_status;
+    pub const clearStatus = d_adc.ra8_adc_clear_status;
+    pub const attachHandler = d_adc.ra8_adc_attach_handler;
+    pub const enterStop = d_adc.ra8_adc_enter_stop;
+    pub const exitStop = d_exit.ra8_adc_exit_stop;
+    pub const dispatchCnvEnd = d_adc.ra8_adc_dispatch_cnv_end;
+    pub const configureScanGroup = d_adc.ra8_adc_configure_scan_group;
+    pub const startGroup = d_adc.ra8_adc_start_group;
+    pub const stopGroup = d_adc.ra8_adc_stop_group;
+    pub const readGroupResults = d_adc.ra8_adc_read_group_results;
+    pub const setContinuousScan = d_adc.ra8_adc_set_continuous_scan;
+    pub const setCompareWindow = d_adc.ra8_adc_set_compare_window;
+    pub const setOversampling = d_adc.ra8_adc_set_oversampling;
+    pub const selfDiagnose = d_diag.ra8_adc_self_diagnose;
+    pub const readInternalChannel = d_diag.ra8_adc_read_internal_channel;
+};
+
+pub const wdt = struct {
+    const d_ctrl = @import("direct/wdt_ctrl.zig");
+    const d_ofs = @import("direct/wdt_ofs.zig");
+    const d_subs = @import("direct/wdt_subs.zig");
+    const d_timing = @import("direct/wdt_timing.zig");
+
+    pub const Cfg = d_ctrl.Cfg;
+
+    pub const init = d_ctrl.ra8_wdt_init;
+    pub const initFor = d_ctrl.ra8_wdt_init_for;
+    pub const deinit = d_subs.ra8_wdt_deinit;
+    pub const refreshDeferred = d_ctrl.ra8_wdt_refresh_deferred;
+    pub const refreshFor = d_ctrl.ra8_wdt_refresh_for;
+    pub const getStatus = d_ctrl.ra8_wdt_get_status;
+    pub const getStatusFor = d_ctrl.ra8_wdt_get_status_for;
+    pub const clearStatus = d_ctrl.ra8_wdt_clear_status;
+    pub const clearStatusFor = d_ctrl.ra8_wdt_clear_status_for;
+    pub const clearStatusBlocking = d_ctrl.ra8_wdt_clear_status_blocking;
+    pub const clearStatusBlockingFor = d_ctrl.ra8_wdt_clear_status_blocking_for;
+    pub const getCounter = d_ctrl.ra8_wdt_get_counter;
+    pub const getCounterFor = d_ctrl.ra8_wdt_get_counter_for;
+    pub const ofsReaderSet = d_ofs.ra8_wdt_ofs_reader_set;
+    pub const ofsGet = d_ofs.ra8_wdt_ofs_get;
+    pub const attachHandler = d_subs.ra8_wdt_attach_handler;
+    pub const subscribe = d_subs.ra8_wdt_subscribe;
+    pub const unsubscribe = d_subs.ra8_wdt_unsubscribe;
+    pub const subscriberCount = d_subs.ra8_wdt_subscriber_count;
+    pub const dispatch = d_subs.ra8_wdt_dispatch;
+    pub const installNmi = d_subs.ra8_wdt_install_nmi;
+    pub const uninstallNmi = d_subs.ra8_wdt_uninstall_nmi;
+    pub const enterStop = d_subs.ra8_wdt_enter_stop;
+    pub const exitStop = d_subs.ra8_wdt_exit_stop;
+    pub const timeoutCyclesGet = d_timing.ra8_wdt_timeout_cycles_get;
+    pub const pclkbDivisor = d_timing.ra8_wdt_pclkb_divisor;
+    pub const totalPclkbCycles = d_timing.ra8_wdt_total_pclkb_cycles;
+};
+
+pub const iwdt = struct {
+    const impl = @import("internal/iwdt.zig");
+    const d_iwdt = @import("direct/iwdt.zig");
+
+    pub const EventFn = impl.EventFn;
+    pub const init = d_iwdt.ra8_iwdt_init;
+    pub const refreshDeferred = d_iwdt.ra8_iwdt_refresh_deferred;
+    pub const getStatus = d_iwdt.ra8_iwdt_get_status;
+    pub const clearStatus = d_iwdt.ra8_iwdt_clear_status;
+    pub const getCounter = d_iwdt.ra8_iwdt_get_counter;
+    pub const attachHandler = d_iwdt.ra8_iwdt_attach_handler;
+    pub const dispatch = d_iwdt.ra8_iwdt_dispatch;
+};
+
+pub const dual_core = struct {
+    const unit = @import("dual_core.zig");
+
+    pub const release = unit.ra8_cpu1_release;
+    pub const halt = unit.ra8_cpu1_halt;
+    pub const isRunning = unit.ra8_cpu1_is_running;
+    pub const actcsrTestKey = unit.actcsrTestKey;
 };
 
 const eth_api = @import("zig_api/eth.zig");
@@ -120,8 +576,38 @@ pub const eth = struct {
 
 pub const glcdc = struct {
     const impl = @import("internal/glcdc.zig");
+    const layer_impl = @import("internal/glcdc_layer.zig");
+    const d_glcdc = @import("direct/glcdc.zig");
+    const d_gamma = @import("direct/glcdc_gamma.zig");
+    const d_layer = @import("direct/glcdc_layer.zig");
+    const d_exit = @import("direct/exit_stop.zig");
+
     pub const Timing = impl.Timing;
     pub const Config = impl.Config;
+    pub const EventFn = impl.EventFn;
+    pub const Layer2Cfg = layer_impl.Layer2Cfg;
+
+    pub const init = d_glcdc.ra8_glcdc_init;
+    pub const start = d_glcdc.ra8_glcdc_start;
+    pub const deinit = d_glcdc.ra8_glcdc_deinit;
+    pub const setDithering = d_glcdc.ra8_glcdc_set_dithering;
+    pub const setBrightness = d_glcdc.ra8_glcdc_set_brightness;
+    pub const setContrast = d_glcdc.ra8_glcdc_set_contrast;
+    pub const getStatus = d_glcdc.ra8_glcdc_get_status;
+    pub const clearStatus = d_glcdc.ra8_glcdc_clear_status;
+    pub const attachHandler = d_glcdc.ra8_glcdc_attach_handler;
+    pub const dispatch = d_glcdc.ra8_glcdc_dispatch;
+    pub const enterStop = d_glcdc.ra8_glcdc_enter_stop;
+    pub const exitStop = d_exit.ra8_glcdc_exit_stop;
+    pub const setGamma = d_gamma.ra8_glcdc_set_gamma;
+    pub const gammaEnable = d_gamma.ra8_glcdc_gamma_enable;
+    pub const setLayer2 = d_layer.ra8_glcdc_set_layer2;
+    pub const setBlend = d_layer.ra8_glcdc_set_blend;
+    pub const setBackgroundColor = d_layer.ra8_glcdc_set_background_color;
+    pub const layer1Show = d_layer.ra8_glcdc_layer1_show;
+    pub const layer2ChromaKeyEnable = d_layer.ra8_glcdc_layer2_chroma_key_enable;
+    pub const layer2Show = d_layer.ra8_glcdc_layer2_show;
+    pub const setClutDoubleBuffered = d_layer.ra8_glcdc_set_clut_double_buffered;
 };
 
 pub const pdm = struct {
@@ -176,16 +662,133 @@ pub const helpers = @import("direct_helpers.zig");
 
 pub const direct = @import("direct.zig");
 
-// Wave 9 silicon & multi-MCU drivers (`RA8FW-2468`, `RA8FW-2469`, `RA8FW-2470`, `RA8FW-2471`, `RA8FW-2475`).
 pub const rmpu = @import("internal/rmpu.zig");
 pub const bus = @import("internal/bus.zig");
 pub const cache_m33 = @import("internal/cache_m33.zig");
 pub const tcm = @import("internal/tcm.zig");
 pub const cpu_ocd = @import("internal/cpu_ocd.zig");
-pub const periph_dma = @import("internal/periph_dma.zig");
+pub const periph_dma = struct {
+    const impl = @import("internal/periph_dma.zig");
+    const d_dmac = @import("direct/dmac.zig");
+
+    pub const ok = impl.ok;
+    pub const invalid_arg = impl.invalid_arg;
+    pub const invalid_state = impl.invalid_state;
+    pub const Peripheral = impl.Peripheral;
+    pub const TransferSize = impl.TransferSize;
+    pub const Direction = impl.Direction;
+    pub const Endpoint = impl.Endpoint;
+    pub const endpointFor = impl.endpointFor;
+    pub const TransferPlan = impl.TransferPlan;
+    pub const buildPlan = impl.buildPlan;
+    pub const toDmacConfig = impl.toDmacConfig;
+    pub const startTransfer = impl.startTransfer;
+
+    /// Default MMIO + DMAC0/DMAC1 hardware binder for `startTransfer`.
+    pub const DefaultHw = struct {
+        pub fn writePeriph32(_: DefaultHw, addr: usize, val: u32) void {
+            mmio.AbsMmio.write32(.{}, addr, val);
+        }
+
+        pub fn configureAndStartDmac(_: DefaultHw, plan: TransferPlan) u16 {
+            const cfg = impl.toDmacConfig(plan);
+            return d_dmac.ra8_dmac_any_start_triggered(plan.dmac_channel, &cfg, plan.elc_event);
+        }
+    };
+
+    pub fn defaultHw() DefaultHw {
+        return .{};
+    }
+
+    pub fn startTransferHw(plan: TransferPlan) u16 {
+        return impl.startTransfer(defaultHw(), plan);
+    }
+};
 pub const faci = @import("internal/faci.zig");
 pub const sci_classic = @import("internal/sci_classic.zig");
 pub const adc12 = @import("internal/adc12.zig");
 pub const etherc0 = @import("internal/etherc0.zig");
 pub const tfu = @import("internal/tfu.zig");
 pub const fcache = @import("internal/fcache.zig");
+
+test "ra8_hal exposes typed convenience facades and default MMIO binders" {
+    const Self = @This();
+    inline for (.{
+        "gpio", "i2c",   "spi",  "sci",  "gpt",       "dmac",
+        "icu",  "sdhi",  "ssie", "vin",  "adc",       "wdt",
+        "iwdt", "glcdc", "drw",  "bkup", "dual_core", "flash",
+    }) |ns| {
+        try std.testing.expect(@hasDecl(Self, ns));
+    }
+
+    try std.testing.expectEqual(@as(?usize, 0x4000_A400), dmac.channelAddr(8));
+    try std.testing.expectEqual(@as(?usize, 0x4000_A880), dmac.dmastAddr(8));
+    try std.testing.expectEqual(@as(?usize, 0x4000_C2A0), dmac.delsrAddr(8));
+    try std.testing.expectEqual(@as(?usize, 0x4000_6058), icu.intselrAddr(0x0C1));
+    try std.testing.expect(@hasDecl(gpio, "portWriteMasked"));
+    try std.testing.expect(@hasDecl(gpio, "pfsSetAnalog"));
+    try std.testing.expect(@hasDecl(gpio, "pfsSetPeripheralEx"));
+    try std.testing.expect(@hasDecl(gpt, "opsConfigure"));
+    try std.testing.expect(@hasDecl(gpt, "odcEnableDll"));
+    try std.testing.expect(@hasDecl(gpt, "odcSetDelay"));
+
+    try std.testing.expect(@hasDecl(i2c, "init") and @hasDecl(i2c, "transfer"));
+    try std.testing.expect(@hasDecl(spi, "init") and @hasDecl(spi, "writeRead"));
+    try std.testing.expect(@hasDecl(sci, "init") and @hasDecl(sci, "writePolling"));
+    try std.testing.expect(@hasDecl(sdhi, "init") and @hasDecl(sdhi, "readBlock"));
+    try std.testing.expect(@hasDecl(ssie, "init") and @hasDecl(ssie, "writeBuffer"));
+    try std.testing.expect(@hasDecl(vin, "init") and @hasDecl(vin, "captureStart"));
+    try std.testing.expect(@hasDecl(adc, "init") and @hasDecl(adc, "readChannel"));
+    try std.testing.expect(@hasDecl(wdt, "init") and @hasDecl(wdt, "refreshDeferred"));
+    try std.testing.expect(@hasDecl(iwdt, "init") and @hasDecl(iwdt, "refreshDeferred"));
+    try std.testing.expect(@hasDecl(glcdc, "init") and @hasDecl(glcdc, "layer1Show"));
+    try std.testing.expect(@hasDecl(drw, "init") and @hasDecl(drw, "fillRect"));
+    try std.testing.expect(@hasDecl(bkup, "init") and @hasDecl(bkup, "writeWord"));
+    try std.testing.expect(@hasDecl(dual_core, "release") and @hasDecl(dual_core, "halt"));
+    try std.testing.expect(@hasDecl(flash, "init") and @hasDecl(flash, "writeBlock"));
+
+    try std.testing.expect(@hasDecl(periph_dma, "DefaultHw") and @hasDecl(periph_dma, "startTransferHw"));
+    try std.testing.expect(@hasDecl(cache_m33, "DefaultHw") and @hasDecl(cache_m33, "enableAllHw"));
+    try std.testing.expect(@hasDecl(tcm, "DefaultHw") and @hasDecl(tcm, "setWaitStatesHw"));
+    try std.testing.expect(@hasDecl(rmpu, "DefaultHw") and @hasDecl(rmpu, "configureRegionHw"));
+
+    try std.testing.expect(@hasDecl(direct, "ra8_dmac_start_triggered"));
+    try std.testing.expect(@hasDecl(direct, "ra8_icu_route_event_to_cpu1"));
+    try std.testing.expect(@hasDecl(direct, "ra8_gpio_port_write_masked"));
+    try std.testing.expect(@hasDecl(direct, "ra8_pfs_set_analog"));
+    try std.testing.expect(@hasDecl(direct, "ra8_pfs_set_peripheral_ex"));
+    try std.testing.expect(@hasDecl(direct, "ra8_gpt_ops_configure"));
+    try std.testing.expect(@hasDecl(direct, "ra8_gpt_odc_set_delay"));
+    try std.testing.expect(@hasDecl(abi, "ra8_dmac_stop"));
+
+    // Force semantic analysis of every facade decl and run direct unit tests
+    std.testing.refAllDecls(gpio);
+    std.testing.refAllDecls(pfs);
+    std.testing.refAllDecls(i2c);
+    std.testing.refAllDecls(spi);
+    std.testing.refAllDecls(sci);
+    std.testing.refAllDecls(sci_spi);
+    std.testing.refAllDecls(gpt);
+    std.testing.refAllDecls(dmac);
+    std.testing.refAllDecls(icu);
+    std.testing.refAllDecls(sdhi);
+    std.testing.refAllDecls(ssie);
+    std.testing.refAllDecls(vin);
+    std.testing.refAllDecls(adc);
+    std.testing.refAllDecls(wdt);
+    std.testing.refAllDecls(iwdt);
+    std.testing.refAllDecls(glcdc);
+    std.testing.refAllDecls(drw);
+    std.testing.refAllDecls(bkup);
+    std.testing.refAllDecls(dual_core);
+    std.testing.refAllDecls(flash);
+    std.testing.refAllDecls(periph_dma);
+    std.testing.refAllDecls(cache_m33);
+    std.testing.refAllDecls(tcm);
+    std.testing.refAllDecls(rmpu);
+    std.testing.refAllDecls(@import("direct/dmac.zig"));
+    std.testing.refAllDecls(@import("direct/icu.zig"));
+    std.testing.refAllDecls(@import("direct/gpio_pins.zig"));
+    std.testing.refAllDecls(@import("direct/gpio.zig"));
+    std.testing.refAllDecls(@import("direct/gpt.zig"));
+}

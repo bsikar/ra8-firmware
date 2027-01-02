@@ -5,6 +5,14 @@
 
 const std = @import("std");
 const r = @import("ra8_regs").rmpu;
+const mmio_bus = @import("mmio_bus.zig");
+
+pub const base_addr: usize = r.ra8_rmpu_base_addr;
+pub const DefaultHw = mmio_bus.FixedMmio(base_addr);
+
+pub fn defaultHw() DefaultHw {
+    return .{};
+}
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
@@ -49,6 +57,18 @@ pub fn setMasterEnabled(hw: anytype, master: Master, enabled: bool) void {
 pub fn setSecurityAttribution(hw: anytype, mmpusara: u32, mmpusarb: u32) void {
     hw.write32(r.off_mmpusara, mmpusara);
     hw.write32(r.off_mmpusarb, mmpusarb);
+}
+
+pub fn configureRegionHw(cfg: RegionCfg) u16 {
+    return configureRegion(defaultHw(), cfg);
+}
+
+pub fn setMasterEnabledHw(master: Master, enabled: bool) void {
+    setMasterEnabled(defaultHw(), master, enabled);
+}
+
+pub fn setSecurityAttributionHw(mmpusara: u32, mmpusarb: u32) void {
+    setSecurityAttribution(defaultHw(), mmpusara, mmpusarb);
 }
 
 const MockHw = struct {
@@ -105,4 +125,21 @@ test "rmpu configures all 8 bus masters, bounds checks, and MMPUSARA/B" {
     setSecurityAttribution(&hw, 0x0000_00FF, 0x0000_000F);
     try std.testing.expectEqual(@as(u32, 0x0000_00FF), hw.mem32[r.off_mmpusara / 4]);
     try std.testing.expectEqual(@as(u32, 0x0000_000F), hw.mem32[r.off_mmpusarb / 4]);
+}
+
+test "rmpu default MMIO binder targets canonical base and validates before MMIO" {
+    try std.testing.expectEqual(@as(usize, 0x4000_0000), base_addr);
+    const hw = defaultHw();
+    try std.testing.expectEqual(invalid_arg, configureRegion(hw, .{
+        .master = .mipi_dsi,
+        .region = 1,
+        .start_addr = 0x2200_0000,
+        .end_addr = 0x2200_FFFF,
+    }));
+    try std.testing.expectEqual(invalid_arg, configureRegionHw(.{
+        .master = .dmac0,
+        .region = 0,
+        .start_addr = 0x2200_0004,
+        .end_addr = 0x2200_FFFF,
+    }));
 }
