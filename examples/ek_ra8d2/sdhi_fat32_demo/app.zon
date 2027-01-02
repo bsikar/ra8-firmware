@@ -1,0 +1,6 @@
+.{
+    .name = "sdhi_fat32_demo",
+    .stack_bytes = 8192,
+    .description = "Native 4-bit SDHI + FAT32 filesystem round-trip demo for EK-RA8D2",
+    .libs = .{ "fw_fs", "ra8_board_ek_ra8d2" },
+}

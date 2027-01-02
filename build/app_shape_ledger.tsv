@@ -44,7 +44,7 @@ app	compress_demo	examples/ek_ra8d2/compress_demo/app.zon	ek_ra8d2	-	-	4096
 app	cpu1_pingpong	examples/ek_ra8d2/cpu1_pingpong/app.zon	ek_ra8d2	-	aux_srcs,cpu1_image	2200
 app	cpu1_pingpong_ipc	examples/ek_ra8d2/cpu1_pingpong_ipc/app.zon	ek_ra8d2	-	no_nsc,aux_srcs,cpu1_image,ns_inline_image,mram_length	2200
 app	crc_demo	examples/ek_ra8d2/crc_demo/app.zon	ek_ra8d2	-	-	2200
-app	crypto_aes_demo	examples/ek_ra8d2/crypto_aes_demo/app.zon	ek_ra8d2	-	off_target_libs	2200
+app	crypto_aes_demo	examples/ek_ra8d2/crypto_aes_demo/app.zon	ek_ra8d2	-	-	2200
 app	dac_b_demo	examples/ek_ra8d2/dac_b_demo/app.zon	ek_ra8d2	-	-	2200
 app	dac_waveform	examples/ek_ra8d2/dac_waveform/app.zon	ek_ra8d2	-	-	2200
 app	devcfg_record_demo	examples/ek_ra8d2/devcfg_record_demo/app.zon	ek_ra8d2	-	-	4096
@@ -57,6 +57,7 @@ app	display_pal_animation	examples/ek_ra8d2/display_pal_animation/app.zon	ek_ra8
 app	dma_coherency_hil	examples/ek_ra8d2/dma_coherency_hil/app.zon	ek_ra8d2	-	-	2200
 app	dma_memcopy_demo	examples/ek_ra8d2/dma_memcopy_demo/app.zon	ek_ra8d2	-	-	2200
 app	dma_memcopy_hal	examples/ek_ra8d2/dma_memcopy_hal/app.zon	ek_ra8d2	-	-	2200
+app	dmac_elc_chain_demo	examples/ek_ra8d2/dmac_elc_chain_demo/app.zon	ek_ra8d2	-	-	4096
 app	doc_demo	examples/ek_ra8d2/doc_demo/app.zon	ek_ra8d2	-	-	2200
 app	dotf_selftest_demo	examples/ek_ra8d2/dotf_selftest_demo/app.zon	ek_ra8d2	-	-	2200
 app	drw_blend_demo	examples/ek_ra8d2/drw_blend_demo/app.zon	ek_ra8d2	-	-	2200
@@ -89,6 +90,7 @@ app	fw_rtos_latency_hil	examples/ek_ra8d2/fw_rtos_latency_hil/app.zon	ek_ra8d2	-
 app	fw_sys_diag_hil	examples/ek_ra8d2/fw_sys_diag_hil/app.zon	ek_ra8d2	-	-	8192
 app	fw_tls_endurance_hil	examples/ek_ra8d2/fw_tls_endurance_hil/app.zon	ek_ra8d2	-	-	32768
 app	gfx_tone_lut_demo	examples/ek_ra8d2/gfx_tone_lut_demo/app.zon	ek_ra8d2	-	-	4096
+app	glcdc_drw_compositor	examples/ek_ra8d2/glcdc_drw_compositor/app.zon	ek_ra8d2	-	-	4096
 app	glcdc_render	examples/ek_ra8d2/glcdc_render/app.zon	ek_ra8d2	-	-	4096
 app	gpio_input_demo	examples/ek_ra8d2/gpio_input_demo/app.zon	ek_ra8d2	-	-	2200
 app	gpt_capture_input	examples/ek_ra8d2/gpt_capture_input/app.zon	ek_ra8d2	-	-	2200
@@ -127,6 +129,7 @@ app	lpm_wake_matrix_demo	examples/ek_ra8d2/lpm_wake_matrix_demo/app.zon	ek_ra8d2
 app	lvd_monitor_demo	examples/ek_ra8d2/lvd_monitor_demo/app.zon	ek_ra8d2	-	-	2200
 app	mem_ecc_fault_demo	examples/ek_ra8d2/mem_ecc_fault_demo/app.zon	ek_ra8d2	-	-	2200
 app	mem_subsystem	examples/ek_ra8d2/mem_subsystem/app.zon	ek_ra8d2	-	-	4096
+app	mipi_csi_capture	examples/ek_ra8d2/mipi_csi_capture/app.zon	ek_ra8d2	-	-	4096
 app	mipi_dsi_probe	examples/ek_ra8d2/mipi_dsi_probe/app.zon	ek_ra8d2	-	-	4096
 app	modem_at_demo	examples/ek_ra8d2/modem_at_demo/app.zon	ek_ra8d2	-	-	4096
 app	mpu_boot_map_hal	examples/ek_ra8d2/mpu_boot_map_hal/app.zon	ek_ra8d2	-	-	2200
@@ -155,7 +158,7 @@ app	ra8_io_swap_demo	examples/ek_ra8d2/ra8_io_swap_demo/app.zon	ek_ra8d2	-	-	409
 app	ra8_io_xspi_demo	examples/ek_ra8d2/ra8_io_xspi_demo/app.zon	ek_ra8d2	-	-	4096
 app	ra8_sdhi_card_demo	examples/ek_ra8d2/ra8_sdhi_card_demo/app.zon	ek_ra8d2	-	-	4096
 app	reset_cause_demo	examples/ek_ra8d2/reset_cause_demo/app.zon	ek_ra8d2	-	-	2200
-app	rng_demo	examples/ek_ra8d2/rng_demo/app.zon	ek_ra8d2	-	off_target_libs	2200
+app	rng_demo	examples/ek_ra8d2/rng_demo/app.zon	ek_ra8d2	-	-	2200
 app	rot_verify_hil	examples/ek_ra8d2/rot_verify_hil/app.zon	ek_ra8d2	-	-	32768
 app	rsip_sha256_kat	examples/ek_ra8d2/rsip_sha256_kat/app.zon	ek_ra8d2	-	-	4096
 app	rtc_alarm	examples/ek_ra8d2/rtc_alarm/app.zon	ek_ra8d2	-	-	2200
@@ -172,6 +175,7 @@ app	rtos_usb_cdc_demo	examples/ek_ra8d2/rtos_usb_cdc_demo/app.zon	ek_ra8d2	fw_rt
 app	rtos_wear_level_demo	examples/ek_ra8d2/rtos_wear_level_demo/app.zon	ek_ra8d2	fw_rtos,ra8_wear_level	no_nsc,rtos_heap	2200
 app	rtt_log_demo	examples/ek_ra8d2/rtt_log_demo/app.zon	ek_ra8d2	-	-	2200
 app	scb_diag_demo	examples/ek_ra8d2/scb_diag_demo/app.zon	ek_ra8d2	-	-	2048
+app	sdhi_fat32_demo	examples/ek_ra8d2/sdhi_fat32_demo/app.zon	ek_ra8d2	-	-	8192
 app	sdram_benchmark	examples/ek_ra8d2/sdram_benchmark/app.zon	ek_ra8d2	-	-	2200
 app	secure_app_vault_demo	examples/ek_ra8d2/secure_app_vault_demo/app.zon	ek_ra8d2	-	-	4096
 app	secure_app_vault_kat	examples/ek_ra8d2/secure_app_vault_kat/app.zon	ek_ra8d2	-	-	2200
@@ -222,6 +226,7 @@ app	usb_selftest_ospi	examples/ek_ra8d2/usb_selftest_ospi/app.zon	ek_ra8d2	fw_rt
 app	usb_selftest_ospi_rw	examples/ek_ra8d2/usb_selftest_ospi_rw/app.zon	ek_ra8d2	fw_rtos,ra8_usb_core	rtos_heap	4000
 app	usb_selftest_soak	examples/ek_ra8d2/usb_selftest_soak/app.zon	ek_ra8d2	fw_rtos,ra8_usb_core	rtos_heap	4000
 app	usb_selftest_wlun	examples/ek_ra8d2/usb_selftest_wlun/app.zon	ek_ra8d2	fw_rtos,ra8_usb_core	rtos_heap	4000
+app	usbhs_audio_uac2	examples/ek_ra8d2/usbhs_audio_uac2/app.zon	ek_ra8d2	-	-	4096
 app	vfs_port_demo	examples/ek_ra8d2/vfs_port_demo/app.zon	ek_ra8d2	-	-	4096
 app	vin_capture_demo	examples/ek_ra8d2/vin_capture_demo/app.zon	ek_ra8d2	-	-	4096
 app	vreg_demo	examples/ek_ra8d2/vreg_demo/app.zon	ek_ra8d2	-	-	2200

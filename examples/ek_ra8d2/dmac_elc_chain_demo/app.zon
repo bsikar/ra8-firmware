@@ -1,0 +1,6 @@
+.{
+    .name = "dmac_elc_chain_demo",
+    .stack_bytes = 4096,
+    .description = "GPT0 -> ELC -> DMAC0 zero-CPU hardware-triggered transfer chain demo for EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

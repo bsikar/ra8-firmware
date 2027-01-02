@@ -1,0 +1,6 @@
+.{
+    .name = "mipi_csi_capture",
+    .stack_bytes = 4096,
+    .description = "MIPI-CSI-2 + VIN triple-buffered camera capture pipeline demo for EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}
