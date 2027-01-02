@@ -278,8 +278,14 @@ fn routeSciclk(regs: anytype) u16 {
 fn initProtected(regs: anytype, ops: anytype) u16 {
     var err = startMainOsc(regs);
     if (err != ok) return err;
-    regs.writeSys8(off_vscr, vscr_vscm);
-    err = waitSysFlag8(regs, off_vscr, vscr_vscmtsf, false);
+    {
+        // Quiesce Cortex-M85 L1 caches and MSCR.{ICACTIVE,DCACTIVE} across the
+        // VSCR voltage-scaling transition (Renesas TN-RA*-A0151B/E).
+        const saved_caches = ops.quiesceCachesForVscr();
+        defer ops.restoreCachesAfterVscr(saved_caches);
+        regs.writeSys8(off_vscr, vscr_vscm);
+        err = waitSysFlag8(regs, off_vscr, vscr_vscmtsf, false);
+    }
     if (err != ok) return err;
     err = stopPll1(regs);
     if (err != ok) return err;
@@ -475,12 +481,18 @@ const Regs = struct {
     scick_calls: u32 = 0,
     prcr: [8]u16 = @splat(0),
     np: usize = 0,
+    ops_ref: ?*const Ops = null,
+    vscr_wrote_while_quiesced: bool = false,
+    vscr_polled_while_quiesced: bool = false,
 
     pub fn readSys8(self: *Regs, off: usize) u8 {
         return self.sys[off];
     }
     pub fn writeSys8(self: *Regs, off: usize, val: u8) void {
         self.sys[off] = val;
+        if (off == test_sut.off_vscr) {
+            if (self.ops_ref) |o| self.vscr_wrote_while_quiesced = o.vscr_quiesced;
+        }
     }
     pub fn readSys16(self: *Regs, off: usize) u16 {
         return std.mem.readInt(u16, self.sys[off..][0..2], .little);
@@ -500,7 +512,10 @@ const Regs = struct {
     }
     pub fn evalSys8(self: *Regs, off: usize, iter: u32, cond: bool) bool {
         if (off == test_sut.off_oscsf) return !self.stuck_oscsf and iter == 0;
-        if (off == test_sut.off_vscr) return !self.stuck_vscr and iter == 0;
+        if (off == test_sut.off_vscr) {
+            if (self.ops_ref) |o| self.vscr_polled_while_quiesced = o.vscr_quiesced;
+            return !self.stuck_vscr and iter == 0;
+        }
         if (off == test_sut.off_scickcr) {
             if (iter == 0) self.scick_calls += 1;
             if (self.stuck_scick_phase) |p| {
@@ -532,7 +547,20 @@ const Ops = struct {
     sram_err: u16 = 0,
     infos: usize = 0,
     errs: usize = 0,
+    vscr_quiesced: bool = false,
+    quiesce_calls: usize = 0,
+    restore_calls: usize = 0,
 
+    pub fn quiesceCachesForVscr(self: *Ops) bool {
+        self.vscr_quiesced = true;
+        self.quiesce_calls += 1;
+        return true;
+    }
+    pub fn restoreCachesAfterVscr(self: *Ops, saved: bool) void {
+        std.debug.assert(saved);
+        self.vscr_quiesced = false;
+        self.restore_calls += 1;
+    }
     pub fn sramWaitState(self: *Ops, _: u32, _: u32) u16 {
         return self.sram_err;
     }
@@ -553,8 +581,8 @@ fn testOstdCb(ctx: ?*anyopaque) void {
 }
 
 test "cgc init configures PLL1 tree, MRMS, PFB, and publishes clocks" {
-    var regs = Regs{};
     var ops = Ops{};
+    var regs = Regs{ .ops_ref = &ops };
     var state = test_sut.State{};
     regs.writeMrm32(test_sut.off_mrcfreq, 250);
     try std.testing.expectEqual(test_sut.ok, test_sut.init(&regs, &ops, &state));
@@ -573,6 +601,11 @@ test "cgc init configures PLL1 tree, MRMS, PFB, and publishes clocks" {
     try std.testing.expectEqual(@as(u8, 0), regs.readSys8(test_sut.off_vscr + 1));
     const want_prcr = [_]u16{ 0xA503, 0xA500, 0xA501, 0xA500 };
     try std.testing.expectEqualSlices(u16, &want_prcr, regs.prcr[0..regs.np]);
+    try std.testing.expectEqual(@as(usize, 1), ops.quiesce_calls);
+    try std.testing.expectEqual(@as(usize, 1), ops.restore_calls);
+    try std.testing.expect(regs.vscr_wrote_while_quiesced);
+    try std.testing.expect(regs.vscr_polled_while_quiesced);
+    try std.testing.expect(!ops.vscr_quiesced);
 }
 
 test "cgc init timeouts propagate and re-lock PRCR" {
@@ -581,6 +614,9 @@ test "cgc init timeouts propagate and re-lock PRCR" {
     var state = test_sut.State{};
     try std.testing.expectEqual(test_sut.hw_timeout, test_sut.init(&regs, &ops, &state));
     try std.testing.expectEqual(@as(u16, 0xA500), regs.prcr[regs.np - 1]);
+    try std.testing.expectEqual(@as(usize, 1), ops.quiesce_calls);
+    try std.testing.expectEqual(@as(usize, 1), ops.restore_calls);
+    try std.testing.expect(!ops.vscr_quiesced);
 
     regs = Regs{ .stuck_mrm_off = test_sut.off_mrefreq };
     try std.testing.expectEqual(test_sut.hw_timeout, test_sut.init(&regs, &ops, &state));

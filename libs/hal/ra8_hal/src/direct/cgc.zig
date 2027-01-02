@@ -4,10 +4,14 @@
 //! HAL exports for core CGC clock bring-up and oscillation-stop hooks (RA8FW-1530).
 //! Shares waitOscsf{set,clear} with cgc_usb.zig.
 
+const builtin = @import("builtin");
 const common = @import("../hal_common.zig");
+const hw_cache = @import("../hw_cache.zig");
+const cache = @import("../internal/cache.zig");
 const cgc = @import("../internal/cgc.zig");
 
 const tag = "CGC";
+const is_freestanding_arm = builtin.os.tag == .freestanding and builtin.cpu.arch.isArm();
 
 inline fn ra8_sram_set_wait_state_for_clock(_p0: u32, _p1: u32) u16 {
     const target = @import("../sram.zig").ra8_sram_set_wait_state_for_clock;
@@ -60,6 +64,14 @@ const Regs = struct {
 };
 
 const Ops = struct {
+    pub fn quiesceCachesForVscr(_: Ops) cache.VoltageScalingState {
+        if (comptime !is_freestanding_arm) return .{};
+        return cache.quiesceForVoltageScaling(hw_cache.Hw{});
+    }
+    pub fn restoreCachesAfterVscr(_: Ops, saved: cache.VoltageScalingState) void {
+        if (comptime !is_freestanding_arm) return;
+        cache.restoreAfterVoltageScaling(hw_cache.Hw{}, saved);
+    }
     pub fn sramWaitState(_: Ops, iclk_hz: u32, iclk_max_hz: u32) u16 {
         return ra8_sram_set_wait_state_for_clock(iclk_hz, iclk_max_hz);
     }
