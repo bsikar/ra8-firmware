@@ -155,6 +155,10 @@ fn tcGlcdcBringup(out_disp: *?*display_pal.Handle) bool {
         .panel_timing = &ra8_panel_ek_ra8d2_timing,
     };
     var d_opt: ?*display_pal.Handle = null;
+    display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
+        board.abi.ra8_board_lcd_panel_power_on,
+        board.abi.ra8_board_glcdc_init,
+    ));
     if (display_pal.abi.display_init(&cfg, &d_opt) != core.err.ok) return false;
     const d = d_opt orelse return false;
     var fb = display_pal.Fb{};

@@ -62,7 +62,7 @@
     "src/root.zig",
     "src/root_stream.zig",
     "tests/driver_stubs.zig",
-    "src/fs_stubs.zig",
+    "tests/fs_stubs.zig",
     "tests/netif_stubs.zig",
     "tests/xspi_stubs.zig",
     "src/err.zig",

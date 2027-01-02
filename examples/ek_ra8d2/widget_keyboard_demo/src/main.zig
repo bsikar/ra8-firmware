@@ -138,6 +138,10 @@ const ra8_sci_flush = hal.abi.ra8_sci_flush;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
 inline fn display_pal_bind_glcdc(out: *?*DisplayHandle, fb: *const DisplayFbCfg, timing: *const Ra8GlcdcTiming) Ra8Err {
+    display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
+        board.abi.ra8_board_lcd_panel_power_on,
+        board.abi.ra8_board_glcdc_init,
+    ));
     return display_pal.abi.display_pal_bind_glcdc(@ptrCast(out), @ptrCast(fb), @ptrCast(timing));
 }
 inline fn display_get_framebuffer(d: ?*const DisplayHandle, out: *DisplayFb) Ra8Err {

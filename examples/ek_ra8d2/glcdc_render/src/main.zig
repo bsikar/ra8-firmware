@@ -150,6 +150,10 @@ fn glcdcProgrammed() bool {
         .panel_timing = @ptrCast(&panel_timing_val),
     };
     var d: ?*DisplayHandle = null;
+    display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
+        board.abi.ra8_board_lcd_panel_power_on,
+        board.abi.ra8_board_glcdc_init,
+    ));
     if (display_pal.abi.display_init(&cfg, &d) != ok) return false;
     const disp = d orelse return false;
     var fb = DisplayFb{};

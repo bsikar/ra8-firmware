@@ -102,10 +102,17 @@ pub fn build(b: *std.Build) void {
     vfs_library.bundle_compiler_rt = false;
     b.installArtifact(vfs_library);
 
+    const fs_stubs_mod = b.createModule(.{
+        .root_source_file = b.path("tests/fs_stubs.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
     const test_step = b.step("test", "Run Zig ra8_io tests");
-    const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize, .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "ra8_usb_pal", .module = usb_pal_mod }, .{ .name = "ra8_net_pal", .module = net_pal_mod } } }) });
+    const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize, .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "ra8_usb_pal", .module = usb_pal_mod }, .{ .name = "ra8_net_pal", .module = net_pal_mod }, .{ .name = "fs_stubs", .module = fs_stubs_mod } } }) });
     test_step.dependOn(&b.addRunArtifact(ra8_io_facade_tests).step);
     const roots = [_][]const u8{
+        "src/io_hooks.zig",
         "src/ra8_io_log.zig",
         "src/ra8_io_stream_ram.zig",
         "src/ra8_io_stream_uart.zig",
@@ -147,6 +154,7 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "ra8_usb_pal", .module = usb_pal_mod },
 
                 .{ .name = "ra8_net_pal", .module = net_pal_mod },
+                .{ .name = "fs_stubs", .module = fs_stubs_mod },
             },
         });
         const tests = b.addTest(.{ .root_module = test_module });
@@ -170,6 +178,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     vfs_test_under.addImport("vfs_stubs", vfs_stub_module);
+    vfs_test_under.addImport("fs_stubs", fs_stubs_mod);
     const vfs_test = b.addTest(.{ .root_module = vfs_test_under });
     test_step.dependOn(&b.addRunArtifact(vfs_test).step);
 }

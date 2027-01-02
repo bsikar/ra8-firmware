@@ -321,7 +321,7 @@ test "exfat dirs: repeated write_file inside a directory replaces" {
     try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
 
-test "exfat dirs: rename inside a directory, never across one" {
+test "exfat dirs: rename inside a directory and move across directories" {
     defer mut_util.freeVolume();
     mut_util.buildExfatVolume();
     const h = try mountFixture();
@@ -329,17 +329,76 @@ test "exfat dirs: rename inside a directory, never across one" {
     try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/SRC"));
     try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/DST"));
     try writeSeeded(h, "/SRC/OLD.BIN", dirs_payload, dirs_seed_a);
+    const used_before = mut_util.allocBitmapUsed(h);
 
     try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, "/SRC/OLD.BIN", "/SRC/NEW.BIN"));
     var st: c.Ra8FsStat = .{};
     try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(h, "/SRC/OLD.BIN", &st));
     try expectSeeded(h, "/SRC/NEW.BIN", dirs_payload, dirs_seed_a);
+    try std.testing.expectEqual(used_before, mut_util.allocBitmapUsed(h));
 
-    try std.testing.expectEqual(c.not_supported, c.ra8_fs_rename(h, "/SRC/NEW.BIN", "/DST/NEW.BIN"));
-    try expectSeeded(h, "/SRC/NEW.BIN", dirs_payload, dirs_seed_a);
-    var dst: list_util.NameCtx = .{};
-    try std.testing.expectEqual(dirs_none, list_util.listNames(h, "/DST", &dst));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, "/SRC/NEW.BIN", "/DST/MOVED_LONG_FILENAME_1234.BIN"));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(h, "/SRC/NEW.BIN", &st));
+    try expectSeeded(h, "/DST/MOVED_LONG_FILENAME_1234.BIN", dirs_payload, dirs_seed_a);
+    try std.testing.expectEqual(used_before, mut_util.allocBitmapUsed(h));
 
-    dir_util.exfatVerify(h, "rename_within_a_subdirectory");
+    var src_list: list_util.NameCtx = .{};
+    try std.testing.expectEqual(dirs_none, list_util.listNames(h, "/SRC", &src_list));
+    var dst_list: list_util.NameCtx = .{};
+    try std.testing.expectEqual(dirs_one, list_util.listNames(h, "/DST", &dst_list));
+
+    try writeSeeded(h, "/SRC/OTHER.BIN", dirs_payload, dirs_seed_b);
+    try std.testing.expectEqual(c.exists, c.ra8_fs_rename(h, "/SRC/OTHER.BIN", "/DST/MOVED_LONG_FILENAME_1234.BIN"));
+    try expectSeeded(h, "/SRC/OTHER.BIN", dirs_payload, dirs_seed_b);
+    try expectSeeded(h, "/DST/MOVED_LONG_FILENAME_1234.BIN", dirs_payload, dirs_seed_a);
+
+    dir_util.exfatVerify(h, "rename_within_and_across_subdirectories");
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+}
+
+test "exfat dirs: cross-directory directory move preserves children and rejects cycles" {
+    defer mut_util.freeVolume();
+    mut_util.buildExfatVolume();
+    const h = try mountFixture();
+
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/A"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/A/SUB"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/B"));
+    try writeSeeded(h, "/A/SUB/FILE.BIN", dirs_payload, dirs_seed_a);
+    const used_before = mut_util.allocBitmapUsed(h);
+
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_rename(h, "/A", "/A/SELF"));
+    try std.testing.expectEqual(c.invalid_arg, c.ra8_fs_rename(h, "/A", "/A/SUB/NESTED"));
+
+    try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, "/A/SUB", "/B/SUB_MOVED"));
+    var st: c.Ra8FsStat = .{};
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(h, "/A/SUB", &st));
+    try expectSeeded(h, "/B/SUB_MOVED/FILE.BIN", dirs_payload, dirs_seed_a);
+    try std.testing.expectEqual(used_before, mut_util.allocBitmapUsed(h));
+
+    dir_util.exfatVerify(h, "cross_dir_directory_move");
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
+}
+
+test "exfat dirs: cross-directory rename rolls back cleanly on write I/O fault" {
+    defer mut_util.freeVolume();
+    mut_util.buildExfatVolume();
+    const h = try mountFixture();
+
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/SRC"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_mkdir(h, "/DST"));
+    try writeSeeded(h, "/SRC/KEEP.BIN", dirs_payload, dirs_seed_a);
+    const used_before = mut_util.allocBitmapUsed(h);
+
+    mut_util.mut_wr_fail_in = 1;
+    try std.testing.expectEqual(c.out_of_range, c.ra8_fs_rename(h, "/SRC/KEEP.BIN", "/DST/KEEP.BIN"));
+    mut_util.mut_wr_fail_in = mut_util.mut_fault_never;
+
+    try expectSeeded(h, "/SRC/KEEP.BIN", dirs_payload, dirs_seed_a);
+    var st: c.Ra8FsStat = .{};
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(h, "/DST/KEEP.BIN", &st));
+    try std.testing.expectEqual(used_before, mut_util.allocBitmapUsed(h));
+
+    dir_util.exfatVerify(h, "cross_dir_rename_io_rollback");
     try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }

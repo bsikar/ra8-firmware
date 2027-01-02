@@ -21,11 +21,9 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
-    const board_mod = b.dependency("ra8_board_ek_ra8d2", .{ .target = target, .optimize = optimize }).module("ra8_board_ek_ra8d2");
     const pal_imports = &[_]std.Build.Module.Import{
         .{ .name = "fw_core", .module = core_mod },
         .{ .name = "ra8_hal", .module = hal_mod },
-        .{ .name = "ra8_board_ek_ra8d2", .module = board_mod },
     };
 
     const off_target = b.option(
@@ -69,15 +67,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const test_board_mod = b.createModule(.{
-        .root_source_file = b.path("tests/test_ra8_board.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
     const test_pal_imports = &[_]std.Build.Module.Import{
         .{ .name = "fw_core", .module = test_core_mod },
         .{ .name = "ra8_hal", .module = test_hal_mod },
-        .{ .name = "ra8_board_ek_ra8d2", .module = test_board_mod },
     };
 
     const abi_module = b.createModule(.{

@@ -29,7 +29,13 @@ pub const display_deinit = pal.display_deinit;
 pub const display_full_rect = pal.display_full_rect;
 pub const display_policy_init = pal.display_policy_init;
 pub const display_policy_decide = pal.display_policy_decide;
+pub const LcdBoardHooks = lcd.LcdBoardHooks;
+pub const GlcdcTiming = lcd.GlcdcTiming;
+pub const er_tft070_6_timing = lcd.er_tft070_6_timing;
+pub const GptPwmAdapter = backlight.GptPwmAdapter;
+pub const GptBacklightCfg = backlight.GptBacklightCfg;
 pub const display_pal_bind_glcdc = lcd.display_pal_bind_glcdc;
+pub const display_pal_bind_glcdc_with_hooks = lcd.display_pal_bind_glcdc_with_hooks;
 pub const ra8_display_pal_eink_luma_from_rgb565 = eink.ra8_display_pal_eink_luma_from_rgb565;
 
 pub const abi = struct {
