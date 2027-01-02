@@ -14,6 +14,8 @@ const mock = @import("mock.zig");
 
 pub const default_addr: u7 = 0x24;
 pub const touch_report_id: u8 = 0x01;
+pub const report_id_touch: u8 = touch_report_id;
+pub const report_id_button: u8 = 0x03;
 pub const max_contacts: usize = 10;
 pub const default_panel_width: u16 = 1072;
 pub const default_panel_height: u16 = 1448;
@@ -27,8 +29,45 @@ pub const Error = bus.BusError || bus.GpioError || error{
     UnsupportedReportId,
 };
 
+pub const TouchType = enum(u3) {
+    standard_finger = 0,
+    gloved_finger = 1,
+    stylus = 2,
+    proximity = 3,
+    hover = 4,
+    reserved5 = 5,
+    reserved6 = 6,
+    reserved7 = 7,
+};
+
+pub const EventId = enum(u2) {
+    no_event = 0,
+    touchdown = 1,
+    move = 2,
+    liftoff = 3,
+};
+
+pub const BoundsPolicy = enum {
+    clamp,
+    reject,
+};
+
+pub const DecodeConfig = struct {
+    panel_width: u16 = default_panel_width,
+    panel_height: u16 = default_panel_height,
+    bounds_policy: BoundsPolicy = .clamp,
+    palm_major_threshold: u8 = 0,
+    suppress_contacts_on_palm: bool = false,
+    swap_xy: bool = false,
+    invert_x: bool = false,
+    invert_y: bool = false,
+};
+
 pub const Contact = struct {
     id: u8 = 0,
+    touch_type: TouchType = .standard_finger,
+    event_id: EventId = .no_event,
+    tip_down: bool = true,
     x: u16 = 0,
     y: u16 = 0,
     pressure: u8 = 0,
@@ -39,12 +78,18 @@ pub const Contact = struct {
 
 pub const TouchFrame = struct {
     timestamp: u16 = 0,
+    scan_time: u8 = 0,
     count: u8 = 0,
+    out_of_bounds_dropped: u8 = 0,
     contacts: [max_contacts]Contact = @splat(.{}),
     palm_rejected: bool = false,
 
     pub fn activeSlice(self: *const TouchFrame) []const Contact {
         return self.contacts[0..self.count];
+    }
+
+    pub fn slice(self: *const TouchFrame) []const Contact {
+        return self.activeSlice();
     }
 };
 
@@ -149,43 +194,90 @@ pub fn encodeReport(contacts: []const Contact, timestamp: u16, out: []u8) Error!
     return total;
 }
 
-/// Decode a bounded TT21100 HID touch report with coordinate clamping and validation.
-pub fn decodeReport(raw: []const u8, panel_w: u16, panel_h: u16) Error!?TouchFrame {
+/// Decode a bounded TT21100 HID touch report with configurable coordinate
+/// transforms, bounds policy, hardware palm flag, and button-report filtering.
+pub fn decodeReportWithConfig(raw: []const u8, cfg: DecodeConfig) Error!?TouchFrame {
     if (raw.len < 2) return Error.MalformedReport;
     const total_len: u16 = @as(u16, raw[0]) | (@as(u16, raw[1]) << 8);
-    if (total_len == 0) return null;
-    if (total_len < header_bytes or total_len > raw.len) return Error.MalformedReport;
+    if (total_len == 0 or total_len == 2) return null;
+    if (total_len < 3 or total_len > raw.len) return Error.MalformedReport;
+    if (raw[2] == report_id_button) return null;
+    if (total_len < header_bytes) return Error.MalformedReport;
     if (raw[2] != touch_report_id) return Error.UnsupportedReportId;
 
-    const declared_count: usize = raw[6];
+    const record_flags = raw[5];
+    const hw_palm = (record_flags & 0x20) != 0;
+    const flag_count: usize = record_flags & 0x1F;
+    const declared_count: usize = if (flag_count != 0) flag_count else raw[6];
     if (declared_count > max_contacts) return Error.MalformedReport;
     if (header_bytes + declared_count * record_bytes > total_len) return Error.MalformedReport;
 
     var frame: TouchFrame = .{
         .timestamp = @as(u16, raw[3]) | (@as(u16, raw[4]) << 8),
-        .count = @intCast(declared_count),
+        .scan_time = raw[6],
+        .palm_rejected = hw_palm,
     };
 
-    const max_x: u16 = if (panel_w > 0) panel_w - 1 else 0;
-    const max_y: u16 = if (panel_h > 0) panel_h - 1 else 0;
+    const max_x: u16 = if (cfg.panel_width > 0) cfg.panel_width - 1 else 0;
+    const max_y: u16 = if (cfg.panel_height > 0) cfg.panel_height - 1 else 0;
 
     var pos: usize = header_bytes;
-    for (0..declared_count) |i| {
+    for (0..declared_count) |_| {
         const rec = raw[pos .. pos + record_bytes];
-        const rx: u16 = @as(u16, rec[2]) | (@as(u16, rec[3]) << 8);
-        const ry: u16 = @as(u16, rec[4]) | (@as(u16, rec[5]) << 8);
-        frame.contacts[i] = .{
+        const major = rec[7];
+        if (cfg.palm_major_threshold > 0 and major >= cfg.palm_major_threshold) {
+            frame.palm_rejected = true;
+        }
+        const raw_x: u16 = @as(u16, rec[2]) | (@as(u16, rec[3]) << 8);
+        const raw_y: u16 = @as(u16, rec[4]) | (@as(u16, rec[5]) << 8);
+        var x = if (cfg.swap_xy) raw_y else raw_x;
+        var y = if (cfg.swap_xy) raw_x else raw_y;
+
+        if (x >= cfg.panel_width or y >= cfg.panel_height) {
+            switch (cfg.bounds_policy) {
+                .reject => {
+                    frame.out_of_bounds_dropped += 1;
+                    pos += record_bytes;
+                    continue;
+                },
+                .clamp => {
+                    x = @min(x, max_x);
+                    y = @min(y, max_y);
+                },
+            }
+        }
+        if (cfg.invert_x and cfg.panel_width > 0) x = max_x - x;
+        if (cfg.invert_y and cfg.panel_height > 0) y = max_y - y;
+
+        frame.contacts[frame.count] = .{
             .id = rec[1] & 0x1F,
-            .x = @min(rx, max_x),
-            .y = @min(ry, max_y),
+            .touch_type = @fromBackingInt(@as(u3, @truncate(rec[0] & 0x07))),
+            .event_id = @fromBackingInt(@as(u2, @truncate((rec[1] >> 5) & 0x03))),
+            .tip_down = (rec[1] & 0x80) != 0,
+            .x = x,
+            .y = y,
             .pressure = rec[6],
-            .major = rec[7],
+            .major = major,
             .minor = rec[8],
             .orientation = rec[9],
         };
+        frame.count += 1;
         pos += record_bytes;
     }
+
+    if (frame.palm_rejected and cfg.suppress_contacts_on_palm) {
+        frame.count = 0;
+    }
     return frame;
+}
+
+/// Decode a bounded TT21100 HID touch report with coordinate clamping and validation.
+pub fn decodeReport(raw: []const u8, panel_w: u16, panel_h: u16) Error!?TouchFrame {
+    return decodeReportWithConfig(raw, .{
+        .panel_width = panel_w,
+        .panel_height = panel_h,
+        .bounds_policy = .clamp,
+    });
 }
 
 fn absDiffU16(a: u16, b: u16) u16 {
@@ -482,6 +574,7 @@ pub const Tt21100 = struct {
     xres_n: ?bus.GpioPin = null,
     int_n: ?bus.GpioPin = null,
     powered: bool = false,
+    irq_pending: bool = false,
     gestures: GestureRecognizer = .{},
 
     pub fn init(
@@ -540,6 +633,45 @@ pub const Tt21100 = struct {
         return frame;
     }
 
+    /// Pulse `TP_XRES_N` while rails remain powered.
+    pub fn hardReset(self: *Tt21100) Error!void {
+        if (!self.powered) return Error.PoweredOff;
+        if (self.xres_n) |pin| try pin.write(.low);
+        self.clock.delayMs(5);
+        if (self.xres_n) |pin| try pin.write(.high);
+        self.clock.delayMs(50);
+        self.irq_pending = false;
+        self.gestures.cancelAllTracking();
+    }
+
+    /// ISR-safe edge notification latching a pending touch interrupt for deferred service.
+    pub fn onIrqEdge(self: *Tt21100) void {
+        self.irq_pending = true;
+    }
+
+    /// Drain up to `min(out_frames.len, max_drain_packets)` pending IRQ frames.
+    pub fn handleIrq(self: *Tt21100, out_frames: []TouchFrame) Error!usize {
+        if (!self.powered) return Error.PoweredOff;
+        if (out_frames.len == 0) return 0;
+
+        var produced: usize = 0;
+        var attempts: usize = 0;
+        const max_drain: usize = 8;
+        const limit = @min(out_frames.len, max_drain);
+
+        while (attempts < max_drain and produced < limit) : (attempts += 1) {
+            const asserted = try self.hasInterrupt();
+            if (!asserted and !self.irq_pending) break;
+            self.irq_pending = false;
+
+            if (try self.readFrame()) |frame| {
+                out_frames[produced] = frame;
+                produced += 1;
+            }
+        }
+        return produced;
+    }
+
     /// Poll I2C when `TP_INT_N` is asserted (or unpinned) and advance gesture state.
     pub fn pollGesture(self: *Tt21100) Error!GestureEvent {
         if (!(try self.hasInterrupt())) return .{};
@@ -547,6 +679,9 @@ pub const Tt21100 = struct {
         return self.gestures.processFrame(frame, self.clock.nowMs());
     }
 };
+
+/// Compatibility alias for consumers importing `tt21100.Driver`.
+pub const Driver = Tt21100;
 
 test "tt21100 encodes and decodes emulator-compatible 10-contact HID reports with bounds clamping" {
     const in_contacts = [_]Contact{
@@ -674,4 +809,48 @@ test "tt21100 driver enforces powerOn/powerOff I_off sequence and polls mock I2C
     try tp.powerOff();
     try std.testing.expectEqual(bus.GpioLevel.low, xres_n.level);
     try std.testing.expectEqual(bus.GpioLevel.low, pwr_en.level);
+}
+
+test "tt21100 canonical decoder supports bounds reject, coordinate transforms, button skip, hw palm bit, and hardReset" {
+    var pkt: [max_report_bytes]u8 = @splat(0);
+    const n = try encodeReport(&.{
+        .{ .id = 1, .x = 100, .y = 200, .pressure = 50, .major = 10, .minor = 8 },
+        .{ .id = 2, .x = 2000, .y = 3000, .pressure = 40, .major = 8, .minor = 8 },
+    }, 0x42, &pkt);
+
+    const rejected = (try decodeReportWithConfig(pkt[0..n], .{
+        .panel_width = 1072,
+        .panel_height = 1448,
+        .bounds_policy = .reject,
+        .invert_x = true,
+        .invert_y = true,
+    })).?;
+    try std.testing.expectEqual(@as(u8, 1), rejected.count);
+    try std.testing.expectEqual(@as(u8, 1), rejected.out_of_bounds_dropped);
+    try std.testing.expectEqual(@as(u16, 971), rejected.contacts[0].x);
+    try std.testing.expectEqual(@as(u16, 1247), rejected.contacts[0].y);
+
+    // Hardware palm flag bit (bit 5 of byte 5) suppresses contacts when configured.
+    pkt[5] |= 0x20;
+    const palm_frame = (try decodeReportWithConfig(pkt[0..n], .{
+        .suppress_contacts_on_palm = true,
+    })).?;
+    try std.testing.expect(palm_frame.palm_rejected);
+    try std.testing.expectEqual(@as(u8, 0), palm_frame.count);
+
+    // Button report (0x03) returns null cleanly.
+    try std.testing.expectEqual(@as(?TouchFrame, null), try decodeReport(&.{ 0x05, 0x00, report_id_button, 0x01, 0x00 }, 1072, 1448));
+
+    // hardReset fails while powered off and succeeds once powered on.
+    var m = mock.MockI2c{};
+    _ = m.addDevice(default_addr);
+    var pwr_en = mock.MockGpio{ .level = .low };
+    var xres_n = mock.MockGpio{ .level = .low };
+    var int_n = mock.MockGpio{ .level = .high };
+    var clk = mock.MockClock{};
+    var tp = Tt21100.init(m.interface(), clk.interface(), default_addr, pwr_en.interface(), xres_n.interface(), int_n.interface(), .{});
+    try std.testing.expectError(Error.PoweredOff, tp.hardReset());
+    try tp.powerOn();
+    try tp.hardReset();
+    try std.testing.expectEqual(bus.GpioLevel.high, xres_n.level);
 }

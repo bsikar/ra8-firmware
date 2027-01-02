@@ -15,7 +15,7 @@ const http_mod = @import("http_client.zig");
 const tls_pin = @import("tls_pin.zig");
 const wifi_policy = @import("wifi_policy.zig");
 
-const BusError = bus_mod.BusError;
+const UartError = bus_mod.UartError;
 const LinkTransport = bus_mod.LinkTransport;
 const GpioPin = bus_mod.GpioPin;
 const Clock = bus_mod.Clock;
@@ -126,11 +126,11 @@ pub const Esp32C6 = struct {
 
     /// Power up ESP32-C6 rail, pulse `RADIO_RESET_REQ_N`, wait settle, and verify `AT` OK.
     pub fn powerUp(self: *Esp32C6) WifiError!void {
-        self.cfg.reset_n.setHigh(self.cfg.reset_n.ptr, false);
-        self.cfg.pwr_en.setHigh(self.cfg.pwr_en.ptr, true);
-        self.cfg.clock.sleepMs(self.cfg.clock.ptr, self.cfg.reset_pulse_ms);
-        self.cfg.reset_n.setHigh(self.cfg.reset_n.ptr, true);
-        self.cfg.clock.sleepMs(self.cfg.clock.ptr, self.cfg.boot_settle_ms);
+        self.cfg.reset_n.setLow() catch {};
+        self.cfg.pwr_en.setHigh() catch {};
+        self.cfg.clock.delayMs(self.cfg.reset_pulse_ms);
+        self.cfg.reset_n.setHigh() catch {};
+        self.cfg.clock.delayMs(self.cfg.boot_settle_ms);
 
         try self.sendCommandExpectOk("AT\r\n");
         try self.sendCommandExpectOk("ATE0\r\n");
@@ -146,8 +146,8 @@ pub const Esp32C6 = struct {
         self.state = .off;
         self.connected_ssid_len = 0;
         self.ipv4 = .{ 0, 0, 0, 0 };
-        self.cfg.reset_n.setHigh(self.cfg.reset_n.ptr, false);
-        self.cfg.pwr_en.setHigh(self.cfg.pwr_en.ptr, false);
+        self.cfg.reset_n.setLow() catch {};
+        self.cfg.pwr_en.setLow() catch {};
     }
 
     /// Validate SSID and WPA2/WPA3 passphrase against length & AT-command injection rules.
@@ -175,7 +175,7 @@ pub const Esp32C6 = struct {
         if (self.state == .off) return WifiError.NotPowered;
         self.cfg.link.writeAll("AT+CWLAP\r\n") catch |err| return self.mapBusError(err);
 
-        const start_ms = self.cfg.clock.nowMs(self.cfg.clock.ptr);
+        const start_ms = self.cfg.clock.nowMs();
         var line_buf: [128]u8 = undefined;
         var len: usize = 0;
         var idle_polls: u32 = 0;
@@ -183,7 +183,7 @@ pub const Esp32C6 = struct {
 
         scan_loop: while (true) {
             if (len >= line_buf.len) return WifiError.BufferTooSmall;
-            const n = self.cfg.link.read(self.cfg.link.ptr, line_buf[len..]) catch |err|
+            const n = self.cfg.link.read(line_buf[len..]) catch |err|
                 return self.mapBusError(err);
             if (n > 0) {
                 len += n;
@@ -211,8 +211,8 @@ pub const Esp32C6 = struct {
                 }
             } else {
                 idle_polls += 1;
-                self.cfg.clock.sleepMs(self.cfg.clock.ptr, 5);
-                if (self.cfg.clock.nowMs(self.cfg.clock.ptr) - start_ms >= self.cfg.cmd_timeout_ms or idle_polls > 400) {
+                self.cfg.clock.delayMs(5);
+                if (self.cfg.clock.nowMs() - start_ms >= self.cfg.cmd_timeout_ms or idle_polls > 400) {
                     self.timeout_count += 1;
                     return WifiError.Timeout;
                 }
@@ -257,7 +257,7 @@ pub const Esp32C6 = struct {
         security: SecurityMode,
         backoff: *wifi_policy.ReconnectBackoff,
     ) WifiError!void {
-        const now_ms = self.cfg.clock.nowMs(self.cfg.clock.ptr);
+        const now_ms = self.cfg.clock.nowMs();
         if (backoff.isExhausted()) return WifiError.BackoffExhausted;
         if (!backoff.canAttempt(now_ms)) return WifiError.BackoffActive;
 
@@ -378,7 +378,7 @@ pub const Esp32C6 = struct {
 
     pub fn recvSocket(self: *Esp32C6, out: []u8) WifiError!usize {
         if (self.socket_state != .tls_open) return WifiError.SocketNotOpen;
-        const n = self.cfg.link.read(self.cfg.link.ptr, out) catch |err| return self.mapBusError(err);
+        const n = self.cfg.link.read(out) catch |err| return self.mapBusError(err);
         return n;
     }
 
@@ -404,12 +404,12 @@ pub const Esp32C6 = struct {
         self.socket_state = .closed;
         self.connected_ssid_len = 0;
         self.state = .faulted;
-        if (self.cfg.link.flush) |f| f(self.cfg.link.ptr);
+        self.cfg.link.flush() catch {};
 
-        self.cfg.reset_n.setHigh(self.cfg.reset_n.ptr, false);
-        self.cfg.clock.sleepMs(self.cfg.clock.ptr, self.cfg.reset_pulse_ms);
-        self.cfg.reset_n.setHigh(self.cfg.reset_n.ptr, true);
-        self.cfg.clock.sleepMs(self.cfg.clock.ptr, self.cfg.boot_settle_ms);
+        self.cfg.reset_n.setLow() catch {};
+        self.cfg.clock.delayMs(self.cfg.reset_pulse_ms);
+        self.cfg.reset_n.setHigh() catch {};
+        self.cfg.clock.delayMs(self.cfg.boot_settle_ms);
 
         try self.sendCommandExpectOk("AT\r\n");
         try self.sendCommandExpectOk("ATE0\r\n");
@@ -438,13 +438,13 @@ pub const Esp32C6 = struct {
     }
 
     fn readUntilTerminal(self: *Esp32C6, out: []u8) WifiError![]const u8 {
-        const start_ms = self.cfg.clock.nowMs(self.cfg.clock.ptr);
+        const start_ms = self.cfg.clock.nowMs();
         var len: usize = 0;
         var idle_polls: u32 = 0;
 
         while (true) {
             if (len >= out.len) return WifiError.BufferTooSmall;
-            const n = self.cfg.link.read(self.cfg.link.ptr, out[len..]) catch |err| return self.mapBusError(err);
+            const n = self.cfg.link.read(out[len..]) catch |err| return self.mapBusError(err);
             if (n > 0) {
                 len += n;
                 idle_polls = 0;
@@ -463,8 +463,8 @@ pub const Esp32C6 = struct {
                 }
             } else {
                 idle_polls += 1;
-                self.cfg.clock.sleepMs(self.cfg.clock.ptr, 5);
-                if (self.cfg.clock.nowMs(self.cfg.clock.ptr) - start_ms >= self.cfg.cmd_timeout_ms or idle_polls > 400) {
+                self.cfg.clock.delayMs(5);
+                if (self.cfg.clock.nowMs() - start_ms >= self.cfg.cmd_timeout_ms or idle_polls > 400) {
                     self.timeout_count += 1;
                     return WifiError.Timeout;
                 }
@@ -472,8 +472,8 @@ pub const Esp32C6 = struct {
         }
     }
 
-    fn mapBusError(self: *Esp32C6, err: BusError) WifiError {
-        if (err == BusError.Timeout) {
+    fn mapBusError(self: *Esp32C6, err: UartError) WifiError {
+        if (err == error.Timeout) {
             self.timeout_count += 1;
             return WifiError.Timeout;
         }

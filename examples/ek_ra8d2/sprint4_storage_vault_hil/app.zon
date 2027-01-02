@@ -7,6 +7,6 @@
         "fw_secure_app",
     },
     .zig_main_imports = .{
-        .{ .name = "fw_drv_comms", .path = "libs/drivers/fw_drv_comms/src/root.zig" },
+        .{ .name = "fw_drv_comms", .dep = "fw_drv_comms", .module = "fw_drv_comms" },
     },
 }

@@ -265,8 +265,8 @@ pub const Tlv320adc5120 = struct {
 
     pub fn detectHeadset(self: *const Tlv320adc5120) Error!HeadsetStatus {
         if (!self.initialized) return error.NotInitialized;
-        const jack_inserted = if (self.pins.jack_det_35_n) |pin| !(try pin.read()) else false;
-        const int_active = if (self.pins.adc_int_n) |pin| !(try pin.read()) else false;
+        const jack_inserted = if (self.pins.jack_det_35_n) |pin| !(try pin.readBool()) else false;
+        const int_active = if (self.pins.adc_int_n) |pin| !(try pin.readBool()) else false;
         const latched = try self.i2c.readReg(self.cfg.i2c_addr, reg.int_ltch0);
         return .{
             .jack_inserted = jack_inserted,

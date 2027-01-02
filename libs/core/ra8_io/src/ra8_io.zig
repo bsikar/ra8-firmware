@@ -106,6 +106,7 @@ pub const blockdev_vsource_mod = @import("ra8_io_blockdev_vsource.zig");
 pub const vfs_mod = @import("ra8_io_vfs.zig");
 pub const vfs_namespace_mod = @import("ra8_io_vfs_namespace.zig");
 pub const fsfmt_mod = @import("ra8_io_fsfmt.zig");
+pub const drv_bus_adapters = @import("drv_bus_adapters.zig");
 pub const log = log_mod;
 pub const stream_ram = stream_ram_mod;
 pub const stream_uart = stream_uart_mod;

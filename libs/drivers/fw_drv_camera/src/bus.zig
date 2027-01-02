@@ -1,153 +1,21 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig hardware bus traits (`I2cBus`, `GpioPin`, `Clock`, `FlashAssist`)
-//! and deterministic mock test doubles for `fw_drv_camera`. Allocation-free and
-//! freestanding-safe across host unit tests and Cortex-M85 targets.
+//! Canonical freestanding hardware bus traits (`I2cBus`, `GpioPin`, `Clock`)
+//! re-exported from `fw_if.drv_bus`, plus `FlashAssist` and deterministic mock
+//! test doubles for `fw_drv_camera`.
 
 const std = @import("std");
+const drv_bus = @import("fw_if").drv_bus;
 
-/// Transport errors returned by an `I2cBus` implementation.
-pub const BusError = error{
-    Nack,
-    BusBusy,
-    ArbitrationLost,
-    Timeout,
-    IoError,
-    InvalidLength,
-};
-
-/// Abstract 7-bit I2C controller interface (matches `fw_drv_power` vtable).
-pub const I2cBus = struct {
-    ctx: *anyopaque,
-    vtable: *const VTable,
-
-    pub const VTable = struct {
-        write: *const fn (ctx: *anyopaque, addr: u7, data: []const u8) BusError!void,
-        read: *const fn (ctx: *anyopaque, addr: u7, buf: []u8) BusError!void,
-        writeRead: *const fn (
-            ctx: *anyopaque,
-            addr: u7,
-            write_data: []const u8,
-            read_buf: []u8,
-        ) BusError!void,
-    };
-
-    pub fn write(self: I2cBus, addr: u7, data: []const u8) BusError!void {
-        return self.vtable.write(self.ctx, addr, data);
-    }
-
-    pub fn read(self: I2cBus, addr: u7, buf: []u8) BusError!void {
-        return self.vtable.read(self.ctx, addr, buf);
-    }
-
-    pub fn writeRead(self: I2cBus, addr: u7, write_data: []const u8, read_buf: []u8) BusError!void {
-        return self.vtable.writeRead(self.ctx, addr, write_data, read_buf);
-    }
-
-    /// Read one 8-bit register using an 8-bit register address (e.g. DW9807).
-    pub fn readReg8(self: I2cBus, addr: u7, reg: u8) BusError!u8 {
-        var out: [1]u8 = undefined;
-        try self.writeRead(addr, &.{reg}, &out);
-        return out[0];
-    }
-
-    /// Write one 8-bit register using an 8-bit register address.
-    pub fn writeReg8(self: I2cBus, addr: u7, reg: u8, val: u8) BusError!void {
-        return self.write(addr, &.{ reg, val });
-    }
-
-    /// Read one 8-bit register using a 16-bit big-endian CCI address (e.g. IMX708).
-    pub fn readReg16Addr8(self: I2cBus, addr: u7, reg: u16) BusError!u8 {
-        var addr_buf: [2]u8 = undefined;
-        std.mem.writeInt(u16, &addr_buf, reg, .big);
-        var out: [1]u8 = undefined;
-        try self.writeRead(addr, &addr_buf, &out);
-        return out[0];
-    }
-
-    /// Write one 8-bit register using a 16-bit big-endian CCI address.
-    pub fn writeReg16Addr8(self: I2cBus, addr: u7, reg: u16, val: u8) BusError!void {
-        var buf: [3]u8 = undefined;
-        std.mem.writeInt(u16, buf[0..2], reg, .big);
-        buf[2] = val;
-        return self.write(addr, &buf);
-    }
-
-    /// Read a big-endian 16-bit value from a 16-bit CCI register address.
-    pub fn readReg16Addr16Be(self: I2cBus, addr: u7, reg: u16) BusError!u16 {
-        var addr_buf: [2]u8 = undefined;
-        std.mem.writeInt(u16, &addr_buf, reg, .big);
-        var out: [2]u8 = undefined;
-        try self.writeRead(addr, &addr_buf, &out);
-        return std.mem.readInt(u16, &out, .big);
-    }
-
-    /// Write a big-endian 16-bit value to a 16-bit CCI register address.
-    pub fn writeReg16Addr16Be(self: I2cBus, addr: u7, reg: u16, val: u16) BusError!void {
-        var buf: [4]u8 = undefined;
-        std.mem.writeInt(u16, buf[0..2], reg, .big);
-        std.mem.writeInt(u16, buf[2..4], val, .big);
-        return self.write(addr, &buf);
-    }
-
-    /// Read `out.len` contiguous bytes from a 16-bit CCI register address.
-    pub fn readReg16AddrBuf(self: I2cBus, addr: u7, reg: u16, out: []u8) BusError!void {
-        var addr_buf: [2]u8 = undefined;
-        std.mem.writeInt(u16, &addr_buf, reg, .big);
-        return self.writeRead(addr, &addr_buf, out);
-    }
-};
-
-/// Errors returned by a `GpioPin` implementation.
-pub const GpioError = error{
-    IoError,
-    UnsupportedMode,
-};
-
-/// Logical GPIO pin state.
-pub const GpioLevel = enum(u1) {
-    low = 0,
-    high = 1,
-};
-
-/// Abstract digital GPIO pin interface.
-pub const GpioPin = struct {
-    ctx: *anyopaque,
-    vtable: *const VTable,
-
-    pub const VTable = struct {
-        read: *const fn (ctx: *anyopaque) GpioError!GpioLevel,
-        write: *const fn (ctx: *anyopaque, level: GpioLevel) GpioError!void,
-    };
-
-    pub fn read(self: GpioPin) GpioError!GpioLevel {
-        return self.vtable.read(self.ctx);
-    }
-
-    pub fn write(self: GpioPin, level: GpioLevel) GpioError!void {
-        return self.vtable.write(self.ctx, level);
-    }
-};
-
-/// Abstract monotonic millisecond clock and blocking delay interface.
-pub const Clock = struct {
-    ctx: *anyopaque,
-    vtable: *const VTable,
-
-    pub const VTable = struct {
-        nowMs: *const fn (ctx: *anyopaque) u64,
-        delayMs: *const fn (ctx: *anyopaque, ms: u32) void,
-    };
-
-    pub fn nowMs(self: Clock) u64 {
-        return self.vtable.nowMs(self.ctx);
-    }
-
-    pub fn delayMs(self: Clock, ms: u32) void {
-        self.vtable.delayMs(self.ctx, ms);
-    }
-};
+pub const BusError = drv_bus.I2cError;
+pub const I2cError = drv_bus.I2cError;
+pub const I2cBus = drv_bus.I2cBus;
+pub const GpioError = drv_bus.GpioError;
+pub const GpioLevel = drv_bus.GpioLevel;
+pub const GpioPin = drv_bus.GpioPin;
+pub const Clock = drv_bus.Clock;
+pub const PowerGatedI2cBus = drv_bus.PowerGatedI2cBus;
 
 /// Optional low-light AF assist hook (implemented externally by `tps61052.zig`).
 pub const FlashAssist = struct {

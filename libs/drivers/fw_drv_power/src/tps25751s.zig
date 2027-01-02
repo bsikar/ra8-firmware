@@ -378,82 +378,30 @@ pub const SinkPdoNegotiator = struct {
 
 /// Proxy `I2cBus` adapter that tunnels I2C register reads and writes through
 /// TPS25751S 4CC `I2Cr`/`I2Cw` host commands onto the private `I2C_PD_LOCAL` bus.
+/// Backed by the canonical `fw_if.drv_bus.FourCcI2cProxy`.
 pub const I2cProxy = struct {
-    pub const max_payload_bytes: usize = 16;
+    pub const max_payload_bytes: usize = bus.FourCcI2cProxy.max_payload_bytes;
 
-    pd: *const Tps25751s,
-    clock: bus.Clock,
-    poll_interval_ms: u32 = 1,
-    max_poll_attempts: u16 = 50,
+    inner: bus.FourCcI2cProxy,
 
-    pub fn interface(self: *I2cProxy) bus.I2cBus {
+    pub fn init(pd: *const Tps25751s, clock: bus.Clock) I2cProxy {
         return .{
-            .ctx = @ptrCast(self),
-            .vtable = &vtable,
+            .inner = .{
+                .upstream = pd.i2c,
+                .clock = clock,
+                .controller_addr = pd.addr,
+                .cmd_reg = reg.cmd1,
+                .data_reg = reg.data1,
+            },
         };
     }
 
-    const vtable: bus.I2cBus.VTable = .{
-        .write = writeImpl,
-        .read = readImpl,
-        .writeRead = writeReadImpl,
-    };
-
-    fn waitCmdComplete(self: *const I2cProxy) bus.BusError!void {
-        var attempt: u16 = 0;
-        while (attempt < self.max_poll_attempts) : (attempt += 1) {
-            var raw: [5]u8 = undefined;
-            try self.pd.i2c.writeRead(self.pd.addr, &.{reg.cmd1}, &raw);
-            if (raw[0] < 4) return bus.BusError.InvalidLength;
-            if (std.mem.eql(u8, raw[1..5], &.{ 0, 0, 0, 0 })) return;
-            if (std.mem.eql(u8, raw[1..5], "!CMD")) return bus.BusError.IoError;
-            self.clock.delayMs(self.poll_interval_ms);
-        }
-        return bus.BusError.Timeout;
+    pub fn setMaxPollAttempts(self: *I2cProxy, attempts: u16) void {
+        self.inner.max_poll_attempts = attempts;
     }
 
-    fn writeImpl(ctx: *anyopaque, addr: u7, data: []const u8) bus.BusError!void {
-        const self: *I2cProxy = @ptrCast(@alignCast(ctx));
-        if (data.len == 0 or data.len > max_payload_bytes) return bus.BusError.InvalidLength;
-
-        var data1: [3 + max_payload_bytes]u8 = undefined;
-        data1[0] = addr;
-        data1[1] = @intCast(data.len);
-        data1[2] = 0x00;
-        @memcpy(data1[3 .. 3 + data.len], data);
-
-        self.pd.writeBlock(reg.data1, data1[0 .. 3 + data.len]) catch return bus.BusError.IoError;
-        self.pd.writeBlock(reg.cmd1, "I2Cw") catch return bus.BusError.IoError;
-        try self.waitCmdComplete();
-
-        var resp: [2]u8 = undefined;
-        try self.pd.i2c.writeRead(self.pd.addr, &.{reg.data1}, &resp);
-        if (resp[0] < 1) return bus.BusError.InvalidLength;
-        if (resp[1] != 0x00) return bus.BusError.Nack;
-    }
-
-    fn readImpl(ctx: *anyopaque, addr: u7, buf: []u8) bus.BusError!void {
-        return writeReadImpl(ctx, addr, &.{0x00}, buf);
-    }
-
-    fn writeReadImpl(ctx: *anyopaque, addr: u7, write_data: []const u8, read_buf: []u8) bus.BusError!void {
-        const self: *I2cProxy = @ptrCast(@alignCast(ctx));
-        if (write_data.len != 1 or read_buf.len == 0 or read_buf.len > max_payload_bytes) {
-            return bus.BusError.InvalidLength;
-        }
-
-        const req = [3]u8{ addr, write_data[0], @intCast(read_buf.len) };
-        self.pd.writeBlock(reg.data1, &req) catch return bus.BusError.IoError;
-        self.pd.writeBlock(reg.cmd1, "I2Cr") catch return bus.BusError.IoError;
-        try self.waitCmdComplete();
-
-        var resp: [2 + max_payload_bytes]u8 = undefined;
-        const need = 1 + read_buf.len;
-        try self.pd.i2c.writeRead(self.pd.addr, &.{reg.data1}, resp[0 .. 1 + need]);
-        if (resp[0] < 1) return bus.BusError.InvalidLength;
-        if (resp[1] != 0x00) return bus.BusError.Nack;
-        if (resp[0] < need) return bus.BusError.InvalidLength;
-        @memcpy(read_buf, resp[2 .. 2 + read_buf.len]);
+    pub fn interface(self: *I2cProxy) bus.I2cBus {
+        return self.inner.interface();
     }
 };
 
@@ -482,10 +430,7 @@ pub const Tps25751s = struct {
     /// Create an `I2cProxy` exposing TPS25751S `I2Cr`/`I2Cw` 4CC commands as a
     /// standard `bus.I2cBus` for private `I2C_PD_LOCAL` targets such as `BQ25798`.
     pub fn i2cProxy(self: *const Tps25751s, clock: bus.Clock) I2cProxy {
-        return .{
-            .pd = self,
-            .clock = clock,
-        };
+        return I2cProxy.init(self, clock);
     }
 
     /// Issue a 4-character host command (e.g. `"ANeg"`, `"HRST"`, `"SWSk"`) to `CMD1`.
@@ -843,7 +788,7 @@ test "tps25751s 4CC I2Cr/I2Cw proxy tunnels reads, writes, NACKs, !CMD, and time
     pd_dev.proxy_reject_cmd = false;
 
     pd_dev.proxy_hang_cmd = true;
-    proxy.max_poll_attempts = 5;
+    proxy.setMaxPollAttempts(5);
     try std.testing.expectError(bus.BusError.Timeout, proxy_bus.readReg8(0x6B, 0x48));
     try std.testing.expectEqual(@as(u64, 5), clk.total_delayed_ms);
 }

@@ -3,7 +3,9 @@
     .version = "0.1.0",
     .fingerprint = 0x33c5adbeb5f42ae2,
     .minimum_zig_version = "0.17.0",
-    .dependencies = .{},
+    .dependencies = .{
+        .@"if" = .{ .path = "../../core/if" },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",

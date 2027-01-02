@@ -37,6 +37,7 @@ pub const vfs_namespace = @import("ra8_io_vfs_namespace.zig");
 pub const stream = @import("ra8_io_stream.zig");
 pub const vfs = @import("ra8_io_vfs.zig");
 pub const fsfmt = @import("ra8_io_fsfmt.zig");
+pub const drv_bus_adapters = @import("drv_bus_adapters.zig");
 
 comptime {
     std.debug.assert(@sizeOf(types.stream.Stream) == @sizeOf(fw_if.stream.Stream));

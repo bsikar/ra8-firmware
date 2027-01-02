@@ -1,15 +1,18 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone build graph for `fw_drv_camera`. Exports a pure target-agnostic
-//! Zig module with zero dependencies and an early `b.dep_prefix.len != 0`
-//! consumer guard so `bsikar/ra8-dap-ereader` imports it cleanly via ZON.
+//! Standalone build graph for `fw_drv_camera`. Exports a target-agnostic Zig
+//! module with an early `b.dep_prefix.len != 0` consumer guard so external
+//! consumers import it cleanly via ZON.
 
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
+    const fw_if_mod = b.dependency("if", .{}).module("fw_if");
+
     _ = b.addModule("fw_drv_camera", .{
         .root_source_file = b.path("src/root.zig"),
+        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
     });
     if (b.dep_prefix.len != 0) return;
 
@@ -38,6 +41,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path(root),
             .target = target,
             .optimize = optimize,
+            .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
         });
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
     }
@@ -52,6 +56,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = arm_target,
         .optimize = .ReleaseSmall,
+        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
     });
     const arm_obj = b.addObject(.{
         .name = "fw_drv_camera_m85_check",

@@ -1,198 +1,32 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zero-dependency freestanding-safe hardware bus vtable traits for audio IC
-//! drivers (`I2cBus`, `UartBus`, `GpioPin`, `Clock`).
+//! Canonical freestanding hardware bus vtable traits for `fw_drv_audio`,
+//! re-exported directly from `fw_if.drv_bus` so audio IC drivers share one
+//! wire-compatible bus contract with `ra8_io` / `ra8_hal` adapters and all
+//! sibling `fw_drv_*` packages.
 
 const std = @import("std");
+const drv_bus = @import("fw_if").drv_bus;
 
-pub const I2cError = error{
-    Nack,
-    ArbitrationLost,
-    BusError,
-    Timeout,
-    InvalidArg,
-};
-
-pub const I2cBus = struct {
-    ptr: *anyopaque,
-    vtable: *const VTable,
-
-    pub const VTable = struct {
-        write: *const fn (ptr: *anyopaque, addr: u7, data: []const u8) I2cError!void,
-        read: *const fn (ptr: *anyopaque, addr: u7, out: []u8) I2cError!void,
-        writeRead: *const fn (ptr: *anyopaque, addr: u7, tx: []const u8, rx: []u8) I2cError!void,
-    };
-
-    pub fn write(self: I2cBus, addr: u7, data: []const u8) I2cError!void {
-        return self.vtable.write(self.ptr, addr, data);
-    }
-
-    pub fn read(self: I2cBus, addr: u7, out: []u8) I2cError!void {
-        return self.vtable.read(self.ptr, addr, out);
-    }
-
-    pub fn writeRead(self: I2cBus, addr: u7, tx: []const u8, rx: []u8) I2cError!void {
-        return self.vtable.writeRead(self.ptr, addr, tx, rx);
-    }
-
-    pub fn writeReg(self: I2cBus, addr: u7, reg: u8, value: u8) I2cError!void {
-        const buf = [_]u8{ reg, value };
-        return self.write(addr, &buf);
-    }
-
-    pub fn readReg(self: I2cBus, addr: u7, reg: u8) I2cError!u8 {
-        const tx = [_]u8{reg};
-        var rx = [_]u8{0};
-        try self.writeRead(addr, &tx, &rx);
-        return rx[0];
-    }
-
-    pub fn writeReg16Le(self: I2cBus, addr: u7, reg: u8, value: u16) I2cError!void {
-        const buf = [_]u8{
-            reg,
-            @as(u8, @truncate(value)),
-            @as(u8, @truncate(value >> 8)),
-        };
-        return self.write(addr, &buf);
-    }
-
-    pub fn readReg16Le(self: I2cBus, addr: u7, reg: u8) I2cError!u16 {
-        const tx = [_]u8{reg};
-        var rx = [_]u8{ 0, 0 };
-        try self.writeRead(addr, &tx, &rx);
-        return @as(u16, rx[0]) | (@as(u16, rx[1]) << 8);
-    }
-
-    pub fn writeReg16Be(self: I2cBus, addr: u7, reg: u8, value: u16) I2cError!void {
-        const buf = [_]u8{
-            reg,
-            @as(u8, @truncate(value >> 8)),
-            @as(u8, @truncate(value)),
-        };
-        return self.write(addr, &buf);
-    }
-
-    pub fn readReg16Be(self: I2cBus, addr: u7, reg: u8) I2cError!u16 {
-        const tx = [_]u8{reg};
-        var rx = [_]u8{ 0, 0 };
-        try self.writeRead(addr, &tx, &rx);
-        return (@as(u16, rx[0]) << 8) | @as(u16, rx[1]);
-    }
-
-    pub fn modifyReg(self: I2cBus, addr: u7, reg: u8, mask: u8, set_bits: u8) I2cError!u8 {
-        const current = try self.readReg(addr, reg);
-        const updated = (current & ~mask) | (set_bits & mask);
-        try self.writeReg(addr, reg, updated);
-        return updated;
-    }
-};
-
-pub const UartError = error{
-    Timeout,
-    Overrun,
-    Framing,
-    Parity,
-    Busy,
-    Disconnected,
-};
-
-pub const UartBus = struct {
-    ptr: *anyopaque,
-    vtable: *const VTable,
-
-    pub const VTable = struct {
-        write: *const fn (ptr: *anyopaque, data: []const u8) UartError!usize,
-        read: *const fn (ptr: *anyopaque, out: []u8) UartError!usize,
-    };
-
-    pub fn write(self: UartBus, data: []const u8) UartError!usize {
-        return self.vtable.write(self.ptr, data);
-    }
-
-    pub fn read(self: UartBus, out: []u8) UartError!usize {
-        return self.vtable.read(self.ptr, out);
-    }
-
-    /// Writes all bytes in `data` with a bounded zero-progress retry cap so a
-    /// stalled UART backend returns `error.Timeout` instead of spinning forever.
-    pub fn writeAll(self: UartBus, data: []const u8) UartError!void {
-        const max_zero_progress_spins: usize = 64;
-        var offset: usize = 0;
-        var zero_spins: usize = 0;
-        while (offset < data.len) {
-            const written = try self.write(data[offset..]);
-            if (written == 0) {
-                zero_spins += 1;
-                if (zero_spins >= max_zero_progress_spins) return error.Timeout;
-                continue;
-            }
-            if (written > data.len - offset) return error.Overrun;
-            offset += written;
-            zero_spins = 0;
-        }
-    }
-};
-
-pub const GpioError = error{
-    IoError,
-};
-
-pub const GpioPin = struct {
-    ptr: *anyopaque,
-    vtable: *const VTable,
-
-    pub const VTable = struct {
-        read: *const fn (ptr: *anyopaque) GpioError!bool,
-        write: *const fn (ptr: *anyopaque, high: bool) GpioError!void,
-    };
-
-    pub fn read(self: GpioPin) GpioError!bool {
-        return self.vtable.read(self.ptr);
-    }
-
-    pub fn write(self: GpioPin, high: bool) GpioError!void {
-        return self.vtable.write(self.ptr, high);
-    }
-
-    pub fn setHigh(self: GpioPin) GpioError!void {
-        return self.write(true);
-    }
-
-    pub fn setLow(self: GpioPin) GpioError!void {
-        return self.write(false);
-    }
-};
-
-pub const Clock = struct {
-    ptr: *anyopaque,
-    vtable: *const VTable,
-
-    pub const VTable = struct {
-        nowMs: *const fn (ptr: *anyopaque) u64,
-        delayMs: *const fn (ptr: *anyopaque, ms: u32) void,
-    };
-
-    pub fn nowMs(self: Clock) u64 {
-        return self.vtable.nowMs(self.ptr);
-    }
-
-    pub fn delayMs(self: Clock, ms: u32) void {
-        self.vtable.delayMs(self.ptr, ms);
-    }
-
-    pub fn elapsedMs(self: Clock, start_ms: u64) u64 {
-        return self.nowMs() -% start_ms;
-    }
-};
+pub const I2cError = drv_bus.I2cError;
+pub const I2cBus = drv_bus.I2cBus;
+pub const UartError = drv_bus.UartError;
+pub const UartBus = drv_bus.UartBus;
+pub const GpioError = drv_bus.GpioError;
+pub const GpioLevel = drv_bus.GpioLevel;
+pub const GpioPin = drv_bus.GpioPin;
+pub const Clock = drv_bus.Clock;
+pub const PowerGatedI2cBus = drv_bus.PowerGatedI2cBus;
+pub const FourCcI2cProxy = drv_bus.FourCcI2cProxy;
 
 test "I2cBus register helpers read, write, modify, and 16-bit endian round-trip" {
     const FakeI2c = struct {
         regs: [256]u8 = @splat(0),
         expected_addr: u7 = 0x48,
 
-        fn writeFn(ptr: *anyopaque, addr: u7, data: []const u8) I2cError!void {
-            const self: *@This() = @ptrCast(@alignCast(ptr));
+        fn writeFn(ctx: *anyopaque, addr: u7, data: []const u8) I2cError!void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
             if (addr != self.expected_addr) return error.Nack;
             if (data.len == 0) return error.InvalidArg;
             var reg_idx: usize = data[0];
@@ -202,14 +36,14 @@ test "I2cBus register helpers read, write, modify, and 16-bit endian round-trip"
             }
         }
 
-        fn readFn(ptr: *anyopaque, addr: u7, out: []u8) I2cError!void {
-            const self: *@This() = @ptrCast(@alignCast(ptr));
+        fn readFn(ctx: *anyopaque, addr: u7, out: []u8) I2cError!void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
             if (addr != self.expected_addr) return error.Nack;
             for (out, 0..) |*slot, i| slot.* = self.regs[i & 0xFF];
         }
 
-        fn writeReadFn(ptr: *anyopaque, addr: u7, tx: []const u8, rx: []u8) I2cError!void {
-            const self: *@This() = @ptrCast(@alignCast(ptr));
+        fn writeReadFn(ctx: *anyopaque, addr: u7, tx: []const u8, rx: []u8) I2cError!void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
             if (addr != self.expected_addr) return error.Nack;
             if (tx.len != 1) return error.InvalidArg;
             var reg_idx: usize = tx[0];
@@ -221,7 +55,7 @@ test "I2cBus register helpers read, write, modify, and 16-bit endian round-trip"
 
         fn bus(self: *@This()) I2cBus {
             return .{
-                .ptr = self,
+                .ctx = self,
                 .vtable = &.{
                     .write = writeFn,
                     .read = readFn,
@@ -261,8 +95,8 @@ test "UartBus writeAll handles chunked writes and stalled timeout" {
         chunk: usize = 2,
         stall: bool = false,
 
-        fn writeFn(ptr: *anyopaque, data: []const u8) UartError!usize {
-            const self: *@This() = @ptrCast(@alignCast(ptr));
+        fn writeFn(ctx: *anyopaque, data: []const u8) UartError!usize {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
             if (self.stall) return 0;
             const n = @min(data.len, self.chunk);
             @memcpy(self.buf[self.len .. self.len + n], data[0..n]);
@@ -276,7 +110,7 @@ test "UartBus writeAll handles chunked writes and stalled timeout" {
 
         fn bus(self: *@This()) UartBus {
             return .{
-                .ptr = self,
+                .ctx = self,
                 .vtable = &.{ .write = writeFn, .read = readFn },
             };
         }
@@ -293,50 +127,50 @@ test "UartBus writeAll handles chunked writes and stalled timeout" {
 
 test "GpioPin and Clock vtable helpers work cleanly" {
     const FakeGpio = struct {
-        level: bool = false,
+        level: GpioLevel = .low,
         fail: bool = false,
 
-        fn readFn(ptr: *anyopaque) GpioError!bool {
-            const self: *@This() = @ptrCast(@alignCast(ptr));
+        fn readFn(ctx: *anyopaque) GpioError!GpioLevel {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
             if (self.fail) return error.IoError;
             return self.level;
         }
 
-        fn writeFn(ptr: *anyopaque, high: bool) GpioError!void {
-            const self: *@This() = @ptrCast(@alignCast(ptr));
+        fn writeFn(ctx: *anyopaque, level: GpioLevel) GpioError!void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
             if (self.fail) return error.IoError;
-            self.level = high;
+            self.level = level;
         }
 
         fn pin(self: *@This()) GpioPin {
-            return .{ .ptr = self, .vtable = &.{ .read = readFn, .write = writeFn } };
+            return .{ .ctx = self, .vtable = &.{ .read = readFn, .write = writeFn } };
         }
     };
 
     const FakeClock = struct {
         now: u64 = 100,
 
-        fn nowFn(ptr: *anyopaque) u64 {
-            const self: *@This() = @ptrCast(@alignCast(ptr));
+        fn nowFn(ctx: *anyopaque) u64 {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
             return self.now;
         }
 
-        fn delayFn(ptr: *anyopaque, ms: u32) void {
-            const self: *@This() = @ptrCast(@alignCast(ptr));
+        fn delayFn(ctx: *anyopaque, ms: u32) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
             self.now += ms;
         }
 
         fn clock(self: *@This()) Clock {
-            return .{ .ptr = self, .vtable = &.{ .nowMs = nowFn, .delayMs = delayFn } };
+            return .{ .ctx = self, .vtable = &.{ .nowMs = nowFn, .delayMs = delayFn } };
         }
     };
 
     var g = FakeGpio{};
     const pin = g.pin();
     try pin.setHigh();
-    try std.testing.expect(try pin.read());
+    try std.testing.expect(try pin.readBool());
     try pin.setLow();
-    try std.testing.expect(!(try pin.read()));
+    try std.testing.expect(!(try pin.readBool()));
     g.fail = true;
     try std.testing.expectError(error.IoError, pin.setHigh());
 

@@ -18,7 +18,7 @@ pub const MockClock = struct {
 
     pub fn clock(self: *MockClock) bus.Clock {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &vtable,
         };
     }
@@ -54,7 +54,7 @@ pub const MockRtcRegs = struct {
 
     pub fn busView(self: *MockRtcRegs) bus.RegBus {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &vtable,
         };
     }
@@ -149,7 +149,7 @@ pub const MockSyscRegs = struct {
 
     pub fn busView(self: *MockSyscRegs) bus.RegBus {
         return .{
-            .ptr = self,
+            .ctx = self,
             .vtable = &vtable,
         };
     }

@@ -212,19 +212,19 @@ pub const AmpRelays = struct {
     }
 
     pub fn isSeJackPresent(self: *const AmpRelays) Error!bool {
-        return !(try self.pins.jack_det_35_n.read());
+        return !(try self.pins.jack_det_35_n.readBool());
     }
 
     pub fn isBalJackPresent(self: *const AmpRelays) Error!bool {
-        return !(try self.pins.jack_det_44_n.read());
+        return !(try self.pins.jack_det_44_n.readBool());
     }
 
     pub fn isHardwareFaultActive(self: *const AmpRelays) Error!bool {
-        return !(try self.pins.fault_n.read());
+        return !(try self.pins.fault_n.readBool());
     }
 
     pub fn isThermalAlertActive(self: *const AmpRelays) Error!bool {
-        return !(try self.pins.therm_alert_n.read());
+        return !(try self.pins.therm_alert_n.readBool());
     }
 
     /// Executes a full safety-validated break-before-make transition.
@@ -461,14 +461,14 @@ pub const AmpRelays = struct {
         }
 
         // 3. Switch Omron K404/K405 output selector and gain relay, then settle.
-        try self.pins.out_sel.write(req.jack == .bal_4_4mm);
-        try self.pins.gain_sel.write(req.gain == .high);
+        try self.pins.out_sel.writeBool(req.jack == .bal_4_4mm);
+        try self.pins.gain_sel.writeBool(req.gain == .high);
         self.clock.delayMs(self.policy.relay_settle_ms);
 
         // 4. Make quiet audio rails (`AUDIO_AUX_EN`) and verify `AUDIO_AUX_PG`.
         try self.pins.aux_en.setHigh();
         const pg_start = self.clock.nowMs();
-        while (!(try self.pins.aux_pg.read())) {
+        while (!(try self.pins.aux_pg.readBool())) {
             if (self.clock.elapsedMs(pg_start) >= self.policy.aux_pg_timeout_ms) {
                 self.emergencySafeOff(.aux_pg_timeout);
                 return error.AuxPowerGoodTimeout;
@@ -491,7 +491,7 @@ pub const AmpRelays = struct {
                 self.emergencySafeOff(.thermal_trip);
                 return error.ThermalTripActive;
             }
-            try self.pins.hp_rail_sel.write(req.mode == .desktop_12v0);
+            try self.pins.hp_rail_sel.writeBool(req.mode == .desktop_12v0);
             try self.pins.desk_en.setHigh();
             self.desk_rail_active = true;
         }

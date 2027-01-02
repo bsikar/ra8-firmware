@@ -5,7 +5,9 @@
     .version = "0.1.0",
     .fingerprint = 0x60794dccd71d5c55,
     .minimum_zig_version = "0.17.0",
-    .dependencies = .{},
+    .dependencies = .{
+        .@"if" = .{ .path = "../../core/if" },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",

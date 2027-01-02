@@ -15,7 +15,8 @@
     "src/fw_os.zig",
     "src/facade.zig",
     "src/blockdev.zig",
-    "src/fw_if_api.zig"
+    "src/fw_if_api.zig",
+    "src/drv_bus.zig"
   ],
   "covered_sources": [
     "src/facade.zig",
@@ -39,7 +40,8 @@
     "src/blockdev.zig",
     "src/stream.zig",
     "src/vfs.zig",
-    "src/fw_if_api.zig"
+    "src/fw_if_api.zig",
+    "src/drv_bus.zig"
   ],
   "minimum_tests": 117
 }

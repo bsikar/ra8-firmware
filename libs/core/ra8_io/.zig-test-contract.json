@@ -27,7 +27,8 @@
     "src/ra8_io_stream_usbcdc.zig",
     "src/ra8_io_vfs.zig",
     "src/ra8_vfs_compress.zig",
-    "src/ra8_io_vfs_namespace.zig"
+    "src/ra8_io_vfs_namespace.zig",
+    "src/drv_bus_adapters.zig"
   ],
   "covered_sources": [
     "src/blockdev_sdram.zig",
@@ -65,7 +66,8 @@
     "tests/netif_stubs.zig",
     "tests/xspi_stubs.zig",
     "src/err.zig",
-    "src/log.zig"
+    "src/log.zig",
+    "src/drv_bus_adapters.zig"
   ],
   "minimum_tests": 210
 }

@@ -236,7 +236,7 @@ pub const Xu316Usb = struct {
         try self.pins.core_en.setHigh();
         self.clock.delayMs(self.cfg.core_settle_ms);
 
-        try self.pins.clk_sel.write(self.mclk_family == .m49_152_mhz);
+        try self.pins.clk_sel.writeBool(self.mclk_family == .m49_152_mhz);
         self.clock.delayMs(self.cfg.hub_reset_pulse_ms);
 
         try self.pins.reset_n.setHigh();
@@ -305,7 +305,7 @@ pub const Xu316Usb = struct {
         if (st.format == .none or st.rate == .none) return error.InvalidFormat;
 
         const target_family = st.rate.mclkFamily();
-        try self.pins.clk_sel.write(target_family == .m49_152_mhz);
+        try self.pins.clk_sel.writeBool(target_family == .m49_152_mhz);
         self.mclk_family = target_family;
 
         const clk_reg: u8 = @as(u8, @backingInt(target_family)) |
@@ -332,7 +332,7 @@ pub const Xu316Usb = struct {
 
     pub fn isInterruptAsserted(self: *const Xu316Usb) Error!bool {
         if (self.pins.int_n) |pin| {
-            return !(try pin.read());
+            return !(try pin.readBool());
         }
         return false;
     }
