@@ -17,6 +17,7 @@ pub const gatt_client = @import("gatt_client.zig");
 pub const gap = @import("gap.zig");
 pub const smp_crypto = @import("smp_crypto.zig");
 pub const bond_store = @import("bond_store.zig");
+pub const bond_store_mram = @import("bond_store_mram.zig");
 pub const smp = @import("smp.zig");
 pub const privacy = @import("privacy.zig");
 pub const host = @import("host.zig");
@@ -41,6 +42,7 @@ test {
         _ = gap;
         _ = smp_crypto;
         _ = bond_store;
+        _ = bond_store_mram;
         _ = smp;
         _ = privacy;
         _ = host;

@@ -18,6 +18,8 @@ pub const transport = c6proto.transport;
 pub const rpc_types = @import("rpc_types");
 pub const tx_types = @import("tx_types");
 pub const esp_port = @import("esp_hosted_root.zig");
+pub const spi_host = @import("ra8_esp_hosted_spi.zig");
+pub const spi_socket_bridge = @import("spi_socket_bridge.zig");
 
 // Top-level convenience re-exports
 pub const Frame = c6proto.Frame;
@@ -57,6 +59,17 @@ pub const Transport = c6proto.Transport;
 pub const RxEvent = c6proto.RxEvent;
 pub const PendingRpc = c6proto.PendingRpc;
 
+pub const PinConfig = spi_host.PinConfig;
+pub const SpiBConfig = spi_host.SpiBConfig;
+pub const BusHal = spi_host.BusHal;
+pub const Ra8SpiBHal = spi_host.Ra8SpiBHal;
+pub const SpiHostTransport = spi_host.SpiHostTransport;
+pub const SpiSocketBridge = spi_socket_bridge.SpiSocketBridge;
+pub const SocketKind = spi_socket_bridge.SocketKind;
+pub const StreamHandle = spi_socket_bridge.StreamHandle;
+pub const ParsedHciEvent = spi_socket_bridge.ParsedHciEvent;
+pub const parseHciH4 = spi_socket_bridge.parseHciH4;
+
 comptime {
     _ = c6proto;
 }
@@ -64,6 +77,8 @@ comptime {
 test {
     _ = c6proto;
     _ = esp_port;
+    _ = spi_host;
+    _ = spi_socket_bridge;
     const std = @import("std");
     std.testing.refAllDecls(rpc_codec_tests);
     std.testing.refAllDecls(fuzz_tests);
