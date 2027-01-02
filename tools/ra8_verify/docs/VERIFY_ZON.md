@@ -69,3 +69,10 @@ ra8_verify manifest export-json --repo-root . --out zig-out/verify/manifest.json
 # Compute affected apps from changed paths
 ra8_verify affected --repo-root . --changed libs/os/fw_rtos/src/mpu.zig --json
 ```
+
+## Assertion-Strength Validation (`check-parity`)
+
+For every non-excluded manifest (`exclude == null`), `ra8_verify check-parity` enforces:
+- `uart_scrape` and `rtt_scrape` manifests must declare non-empty `shared.expect_negative` patterns.
+- `jlink_memprobe` manifests must declare a non-empty `shared.memprobe.failure_symbol` unless explicitly opted in with `shared.memprobe.heartbeat_only = true`.
+- `.mode = .alive` is disallowed in active HIL lanes (`ci/hil-lanes.json`); use `uart_scrape`, `rtt_scrape`, `jlink_memprobe`, or an explicit top-level `.exclude` with a YouTrack ticket ID.
