@@ -61,8 +61,6 @@ fn buildFwImgdec(pb: *ws.PkgBuilder) void {
 fn buildFwDeflate(pb: *ws.PkgBuilder) void {
     _ = pb.addModule("fw_deflate", .{
         .root_source_file = pb.path("src/root.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
     });
 }
 

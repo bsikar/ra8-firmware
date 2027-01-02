@@ -229,6 +229,97 @@ const simple_table = [_]SimpleSpec{
         .mod_src = "src/urlguard.zig",
         .mod_target_bound = true,
     },
+    // Core logging & diagnostics
+    .{
+        .name = "fw_log",
+        .root = "libs/core/fw_log",
+        .mod_src = "src/root.zig",
+        .mod_target_bound = true,
+    },
+    .{
+        .name = "fw_diag",
+        .root = "libs/core/fw_diag",
+        .mod_src = "src/root.zig",
+        .mod_target_bound = true,
+        .mod_deps = &.{.{ .dep = "fw_log", .mod = "fw_log" }},
+    },
+    // OS services
+    .{
+        .name = "fw_os",
+        .root = "libs/os/fw_os",
+        .mod_src = "src/fw_os.zig",
+        .freestanding_check = true,
+    },
+    .{
+        .name = "fw_os_diagnostics",
+        .root = "libs/os/fw_os_diagnostics",
+        .mod_src = "src/root.zig",
+        .freestanding_check = true,
+    },
+    .{
+        .name = "fw_os_security",
+        .root = "libs/os/fw_os_security",
+        .mod_src = "src/root.zig",
+        .freestanding_check = true,
+    },
+    .{
+        .name = "fw_os_sync",
+        .root = "libs/os/fw_os_sync",
+        .mod_src = "src/root.zig",
+        .freestanding_check = true,
+    },
+    // External IC drivers
+    .{
+        .name = "fw_drv_audio",
+        .root = "libs/drivers/fw_drv_audio",
+        .mod_src = "src/root.zig",
+    },
+    .{
+        .name = "fw_drv_camera",
+        .root = "libs/drivers/fw_drv_camera",
+        .mod_src = "src/root.zig",
+        .freestanding_check = true,
+    },
+    .{
+        .name = "fw_drv_comms",
+        .root = "libs/drivers/fw_drv_comms",
+        .mod_src = "src/root.zig",
+        .freestanding_check = true,
+    },
+    .{
+        .name = "fw_drv_display",
+        .root = "libs/drivers/fw_drv_display",
+        .mod_src = "src/root.zig",
+    },
+    .{
+        .name = "fw_drv_power",
+        .root = "libs/drivers/fw_drv_power",
+        .mod_src = "src/root.zig",
+        .freestanding_check = true,
+    },
+    .{
+        .name = "fw_drv_rtc",
+        .root = "libs/drivers/fw_drv_rtc",
+        .mod_src = "src/root.zig",
+        .freestanding_check = true,
+    },
+    .{
+        .name = "fw_drv_sensors",
+        .root = "libs/drivers/fw_drv_sensors",
+        .mod_src = "src/root.zig",
+        .freestanding_check = true,
+    },
+    // Boards
+    .{
+        .name = "fw_board_rp2350",
+        .root = "libs/boards/fw_board_rp2350",
+        .mod_src = "src/root.zig",
+        .mod_target_bound = true,
+        .mod_deps = &.{
+            .{ .dep = "if", .mod = "fw_if_api" },
+            .{ .dep = "if", .mod = "fw_if" },
+        },
+    },
     // RA8 platform & example helpers
     .{
         .name = "ra8_mpu",
@@ -361,6 +452,15 @@ const simple_specs: [simple_table.len]ws.Spec = blk: {
         out[i] = .{ .name = s.name, .root = s.root, .build_fn = buildSimple(s) };
     }
     break :blk out;
+};
+
+pub const package_names: []const []const u8 = blk: {
+    var out: [simple_table.len + 2][]const u8 = undefined;
+    for (simple_table, 0..) |s, i| out[i] = s.name;
+    out[simple_table.len] = "fw_rpc";
+    out[simple_table.len + 1] = "ra8_target_model";
+    const final = out;
+    break :blk &final;
 };
 
 pub const specs: []const ws.Spec = &simple_specs ++ &[_]ws.Spec{

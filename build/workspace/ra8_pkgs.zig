@@ -13,6 +13,8 @@ pub const specs: []const ws.Spec = &.{
     .{ .name = "ra8_hal", .root = "libs/hal/ra8_hal", .build_fn = buildRa8Hal },
     .{ .name = "ra8_board_ek_ra8d2", .root = "libs/boards/ra8_board_ek_ra8d2", .build_fn = buildBoardEkRa8d2 },
     .{ .name = "ra8_board_ra8p1", .root = "libs/boards/ra8_board_ra8p1", .build_fn = buildBoardRa8p1 },
+    .{ .name = "ra8_board_fpb_ra4t1", .root = "libs/boards/ra8_board_fpb_ra4t1", .build_fn = buildBoardFpbRa4t1 },
+    .{ .name = "ra8_board_fpb_ra8e1", .root = "libs/boards/ra8_board_fpb_ra8e1", .build_fn = buildBoardFpbRa8e1 },
     .{ .name = "ra8_io", .root = "libs/core/ra8_io", .build_fn = buildRa8Io },
     .{ .name = "ra8_dfu", .root = "libs/security/ra8_dfu", .build_fn = buildRa8Dfu },
     .{ .name = "ra8_dfu_device", .root = "libs/security/ra8_dfu_device", .build_fn = buildRa8DfuDevice },
@@ -94,6 +96,7 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
         .{ .name = "fw_ov5640", .module = fw_ov5640_mod },
         .{ .name = "npu_vela", .module = npu_vela_mod },
     };
+    pb.exportModule("ra8_hal_options", opts_mod);
     _ = pb.addModule("ra8_hal", .{
         .root_source_file = pb.path("src/ra8_hal.zig"),
         .imports = mod_imps,
@@ -122,6 +125,16 @@ fn buildBoardEkRa8d2(pb: *ws.PkgBuilder) void {
 fn buildBoardRa8p1(pb: *ws.PkgBuilder) void {
     const hal_imp = &[_]Import{.{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") }};
     _ = addTargetMod(pb, "ra8_board_ra8p1", "src/zig_api.zig", hal_imp);
+}
+
+fn buildBoardFpbRa4t1(pb: *ws.PkgBuilder) void {
+    _ = addTargetMod(pb, "ra8_board_fpb_ra4t1", "src/ra8_board_fpb_ra4t1.zig", &.{});
+    _ = pb.addStep("test", "ra8_board_fpb_ra4t1 has no standalone host test suite");
+}
+
+fn buildBoardFpbRa8e1(pb: *ws.PkgBuilder) void {
+    _ = addTargetMod(pb, "ra8_board_fpb_ra8e1", "src/ra8_board_fpb_ra8e1.zig", &.{});
+    _ = pb.addStep("test", "ra8_board_fpb_ra8e1 has no standalone host test suite");
 }
 
 fn buildRa8Io(pb: *ws.PkgBuilder) void {
@@ -382,7 +395,7 @@ fn buildRa8UsbCore(pb: *ws.PkgBuilder) void {
 
 fn buildRa8Tcpip(pb: *ws.PkgBuilder) void {
     const pic = !pb.isFreestanding();
-    const c6proto_dep = pb.dependency("ra8_c6proto", .{ .target = pb.target, .optimize = pb.optimize });
+    const c6proto_dep = pb.dependency("ra8_c6proto", pb.depOpts("ra8_c6proto"));
     const stack_mod = pb.mod("src/stack_root.zig", &.{}, if (pic) true else null);
     const nt = addTargetMod(pb, "net_types", "src/net_types.zig", &.{
         .{ .name = "ra8_tcpip_stack", .module = stack_mod },
@@ -405,7 +418,7 @@ fn buildRa8Tcpip(pb: *ws.PkgBuilder) void {
 }
 
 fn buildRa8BleHost(pb: *ws.PkgBuilder) void {
-    const c6proto_dep = pb.dependency("ra8_c6proto", .{ .target = pb.target, .optimize = pb.optimize });
+    const c6proto_dep = pb.dependency("ra8_c6proto", pb.depOpts("ra8_c6proto"));
     const imps = &[_]Import{
         .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
         .{ .name = "fw_c6link", .module = pb.depMod("fw_c6link", "fw_c6link") },

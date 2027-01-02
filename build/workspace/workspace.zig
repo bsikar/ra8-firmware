@@ -122,15 +122,20 @@ pub const PkgBuilder = struct {
         return self.ws.dependency(name, opts);
     }
 
-    pub fn depMod(self: *PkgBuilder, dep_name: []const u8, mod_name: []const u8) *std.Build.Module {
-        const ns_dep = std.mem.eql(u8, dep_name, "ra8_hal") or
-            std.mem.eql(u8, dep_name, "ra8_usb_pal") or
-            std.mem.eql(u8, dep_name, "ra8_usb_core");
-        return self.dependency(dep_name, .{
+    pub fn depOpts(self: *const PkgBuilder, dep_name: []const u8) Options {
+        return scopedOpts(dep_name, .{
             .target = self.target,
             .optimize = self.optimize,
-            .periph_ns_alias = if (ns_dep) self.opts.periph_ns_alias else null,
-        }).module(mod_name);
+            .off_target = self.opts.off_target,
+            .periph_ns_alias = self.opts.periph_ns_alias,
+            .ofs1 = self.opts.ofs1,
+            .ofs1_sec = self.opts.ofs1_sec,
+            .dlm_lockdown_opt_in = self.opts.dlm_lockdown_opt_in,
+        });
+    }
+
+    pub fn depMod(self: *PkgBuilder, dep_name: []const u8, mod_name: []const u8) *std.Build.Module {
+        return self.dependency(dep_name, self.depOpts(dep_name)).module(mod_name);
     }
 
     pub fn mod(
@@ -318,4 +323,70 @@ fn buildCacheKey(
         }
     }
     return aw.toOwnedSlice() catch @panic("OOM");
+}
+
+const hal_opt_pkgs = [_][]const u8{
+    "fw_cache_store",
+    "if_ra8_cgc",
+    "if_ra8_gpt",
+    "if_ra8_vfs",
+    "ra8_ble_host",
+    "ra8_board_ek_ra8d2",
+    "ra8_board_ra8p1",
+    "ra8_c6_camera_server",
+    "ra8_c6proto",
+    "ra8_devcfg",
+    "ra8_dfu",
+    "ra8_dfu_device",
+    "ra8_display_pal",
+    "ra8_hal",
+    "ra8_io",
+    "ra8_mpu",
+    "ra8_net_pal",
+    "ra8_nsc",
+    "ra8_posix",
+    "ra8_rot",
+    "ra8_rot_launch",
+    "ra8_sdfont",
+    "ra8_sdmmc_spi",
+    "ra8_tcpip",
+    "ra8_tz_secure_boot",
+    "ra8_usb_core",
+    "ra8_usb_pal",
+    "ra8_wear_level",
+};
+
+const off_target_only_pkgs = [_][]const u8{
+    "fw_crypto",
+    "fw_secure_app",
+    "fw_tls",
+};
+
+pub fn usesHalOpts(dep_name: []const u8) bool {
+    for (hal_opt_pkgs) |pkg| {
+        if (std.mem.eql(u8, dep_name, pkg)) return true;
+    }
+    return false;
+}
+
+pub fn usesOffTarget(dep_name: []const u8) bool {
+    if (usesHalOpts(dep_name)) return true;
+    for (off_target_only_pkgs) |pkg| {
+        if (std.mem.eql(u8, dep_name, pkg)) return true;
+    }
+    return false;
+}
+
+pub fn scopedOpts(dep_name: []const u8, opts: Options) Options {
+    const hal = usesHalOpts(dep_name);
+    const ot = hal or usesOffTarget(dep_name);
+    return .{
+        .target = opts.target,
+        .optimize = opts.optimize,
+        .off_target = if (ot) opts.off_target else null,
+        .periph_ns_alias = if (hal) opts.periph_ns_alias else null,
+        .ofs1 = if (hal) opts.ofs1 else null,
+        .ofs1_sec = if (hal) opts.ofs1_sec else null,
+        .dlm_lockdown_opt_in = if (hal) opts.dlm_lockdown_opt_in else null,
+    };
 }

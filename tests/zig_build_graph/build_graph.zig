@@ -113,6 +113,7 @@ comptime {
     _ = @import("elf_tool.zig");
     _ = @import("host_tools.zig");
     _ = @import("middleware_zig.zig");
+    _ = @import("package_exports.zig");
     _ = @import("parity_dispatch.zig");
     _ = @import("ra8p1_cpu1_ld.zig");
     _ = @import("tcpip_host.zig");
