@@ -235,7 +235,7 @@ fn createAppMainModule(
                 .production_build = policy.production_build,
                 .allow_test_signing_key = policy.allow_test_signing_key,
                 .appimg_pubkey_hex = policy.appimg_pubkey_hex,
-            } else .{}).module(import.module.?)
+            } else .{ .target = target, .optimize = optimize }).module(import.module.?)
         else
             armMod(b, b.path(import.path.?), target, optimize);
         module.addImport(import.name, imp_mod);
