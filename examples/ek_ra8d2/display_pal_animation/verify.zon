@@ -2,7 +2,13 @@
     .schema_version = 1,
     .shared = .{
         .lanes = .{"ek-ra8d2"},
-        .mode = .alive,
+        .mode = .jlink_memprobe,
+        .memprobe = .{
+            .symbol = "g_display_pal_frame",
+            .min_advance = 2,
+            .probe_seconds = 4,
+            .failure_symbol = "g_display_pal_err",
+        },
         .fixtures = .{
             .sw4_profile = "default",
         },
@@ -10,8 +16,23 @@
     .eil = .{
         .enabled = true,
         .budgets = .{
-            .max_virtual_ms = 5000,
-            .max_instructions = 4_000_000,
+            .max_virtual_ms = 8000,
+            .max_instructions = 16_000_000,
+        },
+        .hardware_truth = .{
+            .mpu_violations = .{ .exact = 0 },
+            .bus_faults = .{ .exact = 0 },
+            .mipi_phy_errors = .{ .exact = 0 },
+        },
+        .fault_scenarios = .{
+            .{
+                .name = "display_pal_no_crash_on_uart_stuck",
+                .checkpoint = .{ .at_virtual_ms = 100 },
+                .actions = .{
+                    .{ .at_offset_ms = 0, .kind = .{ .uart_stuck = 0 } },
+                },
+                .expect = .{ .no_crash = true, .max_virtual_ms = 200 },
+            },
         },
     },
 }

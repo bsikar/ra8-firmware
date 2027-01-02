@@ -29,7 +29,12 @@ const ra8_i3c_peripheral_open = hal.direct.ra8_i3c_peripheral_open;
 const ra8_i3c_peripheral_status = hal.direct.ra8_i3c_peripheral_status;
 const ra8_i3c_peripheral_receive = hal.direct.ra8_i3c_peripheral_receive;
 const ra8_i3c_peripheral_send = hal.direct.ra8_i3c_peripheral_send;
+pub export var g_i3c_peripheral_poll: u32 = 0;
+pub export var g_i3c_peripheral_err: u32 = 0;
+
 fn iicPeripheralPanicHalt() noreturn {
+    const err_ptr: *volatile u32 = &g_i3c_peripheral_err;
+    err_ptr.* +%= 1;
     while (true) {
         asm volatile ("wfi");
     }
@@ -80,11 +85,13 @@ pub fn main() void {
     iicPeripheralSetupOrHalt();
     hal.isr.enableGlobals();
 
+    const poll_ptr: *volatile u32 = &g_i3c_peripheral_poll;
     var last_byte: u8 = 0;
     while (true) {
         if (iicPeripheralService(&last_byte) != core.err.ok) {
             break;
         }
+        poll_ptr.* +%= 1;
         core.time.delayMs(iic_peripheral_period_ms);
     }
     iicPeripheralPanicHalt();

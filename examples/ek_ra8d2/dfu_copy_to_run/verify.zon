@@ -3,7 +3,11 @@
     .shared = .{
         .lanes = .{"ek-ra8d2"},
         .mode = .jlink_memprobe,
-        .memprobe = .{ .symbol = "g_dcr_run_heartbeat", .min_advance = 1000 },
+        .memprobe = .{
+            .symbol = "g_dcr_run_heartbeat",
+            .min_advance = 1000,
+            .failure_symbol = "g_dcr_run_err",
+        },
         .fixtures = .{ .sw4_profile = "default" },
     },
     .eil = .{

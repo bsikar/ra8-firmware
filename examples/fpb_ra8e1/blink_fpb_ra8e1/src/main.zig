@@ -10,12 +10,18 @@ const uart_report_limit: u32 = 5;
 
 /// External liveness counter incremented on each LED1 toggle (HIL_PROBE_SYMBOL).
 export var g_blink_fpb_ra8e1_tick: u32 = 0;
+export var g_blink_fpb_ra8e1_err: u32 = 0;
 
 pub fn main() void {
     board.init();
 
+    const cpuid = board.cpuid();
+    if (cpuid == 0) {
+        const err_ptr: *volatile u32 = &g_blink_fpb_ra8e1_err;
+        err_ptr.* +%= 1;
+    }
     board.uartWriteStr("blink_fpb_ra8e1: boot cpuid=0x");
-    board.uartWriteHex32(board.cpuid());
+    board.uartWriteHex32(cpuid);
     board.uartWriteStr("\r\n");
 
     const tick_ptr: *volatile u32 = &g_blink_fpb_ra8e1_tick;

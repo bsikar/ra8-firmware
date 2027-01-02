@@ -7,6 +7,7 @@
             .symbol = "g_blc_dfu_tick",
             .min_advance = 4,
             .probe_seconds = 4,
+            .heartbeat_only = true,
         },
         .fixtures = .{ .sw4_profile = "default" },
     },

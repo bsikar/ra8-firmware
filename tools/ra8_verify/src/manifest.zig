@@ -344,7 +344,7 @@ fn writeSharedJson(arena: std.mem.Allocator, writer: *std.Io.Writer, sh: schema.
         try writeOptU32(writer, mp.boot_s);
         try writer.writeAll(",\"failure_symbol\":");
         try fs_util.writeJsonOptString(writer, mp.failure_symbol);
-        try writer.print(",\"max_failure\":{d}}}", .{mp.max_failure});
+        try writer.print(",\"max_failure\":{d},\"heartbeat_only\":{}}}", .{ mp.max_failure, mp.heartbeat_only });
     } else {
         try writer.writeAll("null");
     }

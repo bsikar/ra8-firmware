@@ -2,7 +2,13 @@
     .schema_version = 1,
     .shared = .{
         .lanes = .{"ek-ra8d2"},
-        .mode = .alive,
+        .mode = .jlink_memprobe,
+        .memprobe = .{
+            .symbol = "g_i3c_peripheral_poll",
+            .min_advance = 5,
+            .probe_seconds = 4,
+            .failure_symbol = "g_i3c_peripheral_err",
+        },
         .fixtures = .{
             .sw4_profile = "default",
         },
@@ -10,8 +16,22 @@
     .eil = .{
         .enabled = true,
         .budgets = .{
-            .max_virtual_ms = 5000,
-            .max_instructions = 4_000_000,
+            .max_virtual_ms = 8000,
+            .max_instructions = 8_000_000,
+        },
+        .hardware_truth = .{
+            .mpu_violations = .{ .exact = 0 },
+            .bus_faults = .{ .exact = 0 },
+        },
+        .fault_scenarios = .{
+            .{
+                .name = "i3c_peripheral_survives_bus_low",
+                .checkpoint = .{ .at_virtual_ms = 50 },
+                .actions = .{
+                    .{ .at_offset_ms = 0, .kind = .{ .i2c_bus_low = .{ .bus = 0, .duration_ms = 20 } } },
+                },
+                .expect = .{ .no_crash = true, .max_virtual_ms = 200 },
+            },
         },
     },
 }

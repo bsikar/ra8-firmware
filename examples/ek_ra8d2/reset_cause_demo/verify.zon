@@ -7,6 +7,7 @@
             .symbol = "g_reset_cause_loop",
             .min_advance = 3,
             .probe_seconds = 5,
+            .failure_symbol = "g_reset_cause_err",
         },
         .fixtures = .{ .sw4_profile = "default" },
     },

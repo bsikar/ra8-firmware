@@ -21,8 +21,12 @@ const Ra8DacBCfg = extern struct {
 
 const ra8_dac_b_init_configured = hal.direct.ra8_dac_b_init_configured;
 pub export var g_dac_waveform_tick: u32 = 0;
+pub export var g_dac_waveform_err: u32 = 0;
+pub export var g_dac_waveform_last_peak: u32 = 0;
 
 fn panicHalt() noreturn {
+    const err_ptr: *volatile u32 = &g_dac_waveform_err;
+    err_ptr.* +%= 1;
     while (true) {
         asm volatile ("wfi");
     }
@@ -45,11 +49,17 @@ fn setupOrHalt() void {
 fn oneTrianglePeriod() u16 {
     const step: u16 = dac_demo_max_code / dac_demo_steps;
     var i: u16 = 0;
+    var peak: u16 = 0;
     while (i < dac_demo_steps) : (i += 1) {
         const code: u16 = i * step;
+        if (code > dac_demo_max_code) return hw_error;
         if (hal.abi.ra8_dac_b_write(dac_demo_channel, code) != core.err.ok) return hw_error;
+        peak = code;
         core.time.delayMs(dac_demo_step_ms);
     }
+    if (peak == 0) return hw_error;
+    const peak_ptr: *volatile u32 = &g_dac_waveform_last_peak;
+    peak_ptr.* = peak;
     i = dac_demo_steps;
     while (i > 0) : (i -= 1) {
         const code: u16 = (i - 1) * step;

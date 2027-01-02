@@ -11,8 +11,11 @@ const blink_cpu_hz_at_reset: u32 = 8_400_000;
 const blink_half_period_ms: u32 = 500;
 
 pub export var g_blink_ra8p1_tick: u32 = 0;
+pub export var g_blink_ra8p1_err: u32 = 0;
 
 fn blinkPanicHalt() noreturn {
+    const err_ptr: *volatile u32 = &g_blink_ra8p1_err;
+    err_ptr.* +%= 1;
     while (true) {
         asm volatile ("wfi");
     }

@@ -7,8 +7,27 @@
             .symbol = "g_gpt_irq_count",
             .min_advance = 10,
             .probe_seconds = 4,
+            .failure_symbol = "g_gpt_irq_err",
         },
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },
+    .eil = .{
+        .budgets = .{ .max_virtual_ms = 8000 },
+        .hardware_truth = .{
+            .mpu_violations = .{ .exact = 0 },
+            .bus_faults = .{ .exact = 0 },
+            .poeg_trips = .{ .exact = 0 },
+            .wdt_underflows = .{ .exact = 0 },
+        },
+        .fault_scenarios = .{
+            .{
+                .name = "gpt_irq_resilient_under_uart_stuck",
+                .checkpoint = .{ .at_virtual_ms = 50 },
+                .actions = .{
+                    .{ .at_offset_ms = 0, .kind = .{ .uart_stuck = 0 } },
+                },
+                .expect = .{ .no_crash = true, .max_virtual_ms = 200 },
+            },
+        },
+    },
 }

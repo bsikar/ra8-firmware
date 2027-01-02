@@ -7,8 +7,17 @@
             .symbol = "g_gpt_capture_tick",
             .min_advance = 10,
             .probe_seconds = 4,
+            .failure_symbol = "g_gpt_capture_err",
         },
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },
+    .eil = .{
+        .budgets = .{ .max_virtual_ms = 8000 },
+        .hardware_truth = .{
+            .mpu_violations = .{ .exact = 0 },
+            .bus_faults = .{ .exact = 0 },
+            .poeg_trips = .{ .exact = 0 },
+            .wdt_underflows = .{ .exact = 0 },
+        },
+    },
 }
