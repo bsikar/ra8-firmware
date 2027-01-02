@@ -4,7 +4,7 @@ Technical reference for the RA8 multi-chip build (both `R7KA8D2KFLCAC` and
 `R7KA8P1KFLCAC` from one tree). This file is the durable memory-map /
 register-base map; the **plan, rationale, and follow-ups live in the GitHub
 epic** (search issues for "RA8P1 support: RA8D2-vs-RA8P1 difference analysis").
-The device-selection code is the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/boards/ra8_board_*`).
+Device selection lives in `build/device.zig` and the Zig board packages under `libs/boards/ra8_board_*`.
 
 ## Document numbers
 
@@ -23,7 +23,7 @@ device-conditional edits; only new peripherals get new headers.
 
 ## Device selection
 
-The build selects exactly one device through the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/boards/ra8_board_*`):
+The Zig build selects exactly one device via `build/device.zig` and `libs/boards/ra8_board_*`:
 
 | Define | Set by | Meaning |
 |--------|--------|---------|
@@ -106,18 +106,13 @@ It is not boilerplate per document either: both datasheets separately describe
 the secondary M33 as "single-precision" only, so the per-core wording is
 deliberate, it just does not differ between the two parts.
 
-**What changed in the tree.** The RA8P1 now uses the same single-precision FPU
-profile (`build/device.zig` / `arm_flags.zig`) like everything else, which is the correctness-safe
-option on a part whose vendor header declares no DP FPU: `.f64` opcodes are
-UNDEFINED on a single-precision FPU, i.e. a HardFault on first silicon. The DP
-build survives as an explicit evaluation switch,
-`-DRA8P1_DP_FPU=ON`, which appends `-mfpu=fpv5-d16` and defines
-`RA8_FPU_DP_ENABLED`; the retired C-era `ra8_fpu_probe.h` refuses any build where
-that define and the compiler's actual `__ARM_FP` disagree. Both newlib-nano
-multilibs ship in the pinned Arm GNU Toolchain 13.3.Rel1 (`fpv5-d16` selects
-`thumb/v8-m.main+dp/hard`, `fpv5-sp-d16` selects `thumb/v8-m.main+fp/hard`), so
-the switch links either way; what no host check can settle is whether this
-silicon executes `.f64` at all without an RA8P1 evaluation kit.
+**What changed in the tree.** Both RA8D2 and RA8P1 use the same
+single-precision FPU target profile in Zig (`build/device.zig` /
+`build/arm_flags.zig`, `cortex_m85+fp_armv8d16sp`), which is the
+correctness-safe option on a part whose vendor header declares no DP FPU:
+`.f64` opcodes are UNDEFINED on a single-precision FPU, i.e. a HardFault on
+first silicon. What no host check can settle is whether RA8P1 silicon executes
+`.f64` at all without an RA8P1 evaluation kit.
 
 **The other half of that evaluation, the 16-bit ADC, was already done** by `ac5401343`
 (`k_ra8_adc_res_{16,14,12,10}bit` mapped to `ADDOPCRCn.ADPRC[1:0]`, HUM Ch 53.2.3.4
@@ -145,7 +140,7 @@ no such peripheral.** Verified by full-text search of both primary manuals:
   bases (ETHA0 `0x403CA000`, etc.).
 
 Consequently there is no `RA8_HAS_ETHERC_EDMAC` flag in
-the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/boards/ra8_board_*`), no `ra8_etherc` / `ra8_edmac` driver, and no
+the Zig board packages (`libs/boards/ra8_board_*`), no `ra8_etherc` / `ra8_edmac` driver, and no
 ra8_emulator ETHERC model to add. Because the "MAC" that motivated the "#21 large-
 frame TX defect is a different IP" angle does not exist, that angle is moot: the
 RA8P1's clean-vs-defect Ethernet story is identical to the RA8D2's R-Switch.
@@ -277,11 +272,11 @@ SRAM + 256 KB M85 TCM + no M33 TCM = the same 2048 KB (DS Table 1.15 p 11).
 
 ### Silicon capacity is not supported allocation
 
-the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/boards/ra8_board_*`) now keeps the two apart:
-`ra8_device_mem_capacity_t` holds the capacities above;
-`ra8_device_mem_size_t` holds what this firmware declares. The M85 TCM entries
-in the second **stay at the 64 KB per-bank floor** that every app's
-`MEMORY { }` block declares today, even though each bank is 128 KB.
+The Zig board packages (`libs/boards/ra8_board_*`) and `ra8_target_model` (`v0.1.5`)
+keep silicon capacity and declared allocation apart: silicon capacities reflect
+the table above, while the M85 TCM allocation **stays at the 64 KB per-bank floor**
+that every board linker script `MEMORY { }` block declares today, even though
+each bank is 128 KB.
 
 That floor is retained deliberately, not by oversight. Raising it is not a table
 correction:
@@ -291,7 +286,7 @@ correction:
   ECC-initialize before the first read of those blocks. That audit has not been
   done.
 - 64 KB is what `ra8-emulator` / `ra8-target-model` maps (`0x20010000` DTCM end
-  in `bsikar/ra8-target-model`), so expanding the linker region without
+  in `bsikar/ra8-target-model` `v0.1.5`), so expanding the linker region without
   the target model and emulator would silently split host and target behaviour.
 - The HIL-validated images under `examples/ek_ra8d2/` were all
   linked against the 64 KB windows. Re-linking them is a re-validation, which
@@ -299,10 +294,10 @@ correction:
 
 So: **do not expand a region or enable a cache on the strength of this table.**
 Region growth belongs to the startup/ECC audit plus a silicon run; linker/target composition and broader M85 cache and
-MPU conversion belongs to the system_init cache and boot-map conversions.
-the retired C-era geometry test
-pins the capacities, pins the floor, and fails if supported allocation ever
-exceeds capacity, so the distinction cannot quietly erode.
+MPU conversion belongs to the `system_init` cache and boot-map conversions.
+`tests/core/tests/ra8_device_geometry.zig` pins the capacities, pins the floor,
+and fails if supported allocation ever exceeds capacity, so the distinction
+cannot quietly erode.
 
 ### Board-layer and linker alignment (`libs/boards/ra8_board_ra8p1/`)
 
@@ -312,9 +307,9 @@ exceeds capacity, so the distinction cannot quietly erode.
   and `ra8_board_ra8p1_limit_t` (silicon capacities, M85 16 KiB I/D-cache, M33
   64 KiB CTCM/STCM, M33 16 KiB C-Cache/S-Cache, and supported CPU1 / SDRAM
   limits).
-- `libs/boards/ra8_board_ra8p1/ld/linker_script.ld` uses the canonical single-precision
-  FPU core profile (`fpv5-sp-d16`; DP-FPU is bench-gated via `-DRA8P1_DP_FPU=ON`)
-  and documents the 64 KiB TCM floor vs 128 KiB ECC capacity.
+- `libs/boards/ra8_board_ra8p1/ld/linker_script.ld` pairs with the canonical
+  single-precision FPU profile (`cortex_m85+fp_armv8d16sp`) and documents the
+  64 KiB TCM floor vs 128 KiB ECC capacity.
 - `libs/boards/ra8_board_ra8p1/ld/linker_script_cpu1.ld` and `ld/cpu1_memory_map.zon`
   partition CPU1 at `0x020C0000` (256 KiB MRAM) and `0x22190000` (64 KiB SRAM
   inside Region 4), noting CPU1's 64 KiB CTCM/STCM and 16 KiB bus C/S-Cache

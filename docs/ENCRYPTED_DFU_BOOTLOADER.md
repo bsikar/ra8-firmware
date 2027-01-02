@@ -237,7 +237,7 @@ window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
 
 `dfu_bootloader` is hard-capped to `MRAM_LENGTH 128K` (`131,072` bytes) and
 pins `.min_build_type = .relwithdebinfo` in
-`build/app_table_tail.zig`.
+`build/app_table.zig` (and `examples/ek_ra8d2/dfu_bootloader/app.zon`).
 
 ### 4.1 Historical Measured Baselines and Key-Slot Delta (pre-Zig-migration reference)
 

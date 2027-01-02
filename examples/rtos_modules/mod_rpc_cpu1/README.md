@@ -26,7 +26,7 @@ words. `zig build rtos-module-check` holds the same source to the
 relocation check, and a copy with one record left out has to fail it.
 
 - `src/main.zig`: the M85 application.
-- `src/cpu1_main.zig`: CPU1's `tx_application_define`, the Module Manager
+- `src/cpu1_main.zig`: CPU1's `fw_rtos` application entry, the Module Manager
   thread that loads the module and then serves it, and
   `fw_rtos` module application-request handler, which takes the module's queues
   and records each sum, and whether it was right, in the shared block.
@@ -40,4 +40,4 @@ relocation check, and a copy with one record left out has to fail it.
 Build with `zig build arm`, which emits
 `mod_rpc_cpu1.elf` (with CPU1's image embedded) and `mod_rpc_cpu1_cpu1.elf`.
 
-Not yet validated on hardware, hence `hw_pending`.
+Not yet validated on physical hardware (verified in `ra8-emulator` EIL).

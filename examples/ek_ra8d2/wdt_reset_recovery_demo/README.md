@@ -11,4 +11,4 @@ internal reset. The second boot reads `reset_cause.wdt0` back out of
 The gate scrapes for the *second* boot's banner, so a pass requires both halves:
 the reset has to fire, and the next boot has to decode the cause flag correctly.
 That also means the run takes as long as the WWDT underflow countdown, which is
-tens of seconds -- the timeout in `hil.conf` is sized for it, not padded.
+tens of seconds -- the timeout in `verify.zon` is sized for it, not padded.

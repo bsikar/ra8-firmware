@@ -26,7 +26,7 @@ array.
 
 The `s_dbg_*` globals publish phase, LUNs verified, the reported `GET_MAX_LUN`,
 the first mismatch as `lun<<24 | sector`, and device-worker progress, for a
-J-Link readout.
+`ra8_probe memprobe` readout.
 
 ## Pinout
 

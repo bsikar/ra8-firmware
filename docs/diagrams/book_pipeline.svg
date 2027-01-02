@@ -137,7 +137,7 @@
     <text x="34" y="558" fill="#57606a" font-size="9">down: fw_book -&gt; fw_core (15), fw_unarch -&gt; fw_core (11), fw_rabook_compile -&gt; fw_core (11), fw_epub -&gt; fw_core (7),</text>
     <text x="34" y="574" fill="#57606a" font-size="9">      fw_book -&gt; fw_mem (7), fw_rabook_import -&gt; fw_core (5), fw_zoom -&gt; fw_gfx (4), fw_rabook_import -&gt; fw_fs (4), fw_jof -&gt; fw_jpeg (2)</text>
     <text x="34" y="590" fill="#57606a" font-size="9">in:   ra8_io -&gt; fw_compress (2), fw_reflow -&gt; fw_imgdec (2), fw_jpeg -&gt; fw_imgdec (1), fw_fmt -&gt; fw_book/fw_jof/fw_webp/fw_imgdec (1)</text>
-    <text x="24" y="628" fill="#57606a" font-size="9">All 15 packages are Zig: legacy C codecs (miniz, xz, WebP wrappers) are retired into fw_deflate, fw_xz, and fw_webp.</text>
+    <text x="24" y="628" fill="#57606a" font-size="9">All 15 packages are native Zig: fw_deflate, fw_xz, and fw_webp provide freestanding zero-heap codecs.</text>
     <text x="24" y="644" fill="#57606a" font-size="9">fw_imgdec (21 inbound @imports across 6 callers) and fw_book / fw_jof form the convergence waist; top readers stay decoupled from raw codecs.</text>
     <text x="24" y="660" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/codecs/ and sibling ra8-dap-ereader/packages/.</text>
   </g>

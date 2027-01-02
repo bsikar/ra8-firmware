@@ -25,7 +25,7 @@ Separation is enforced at compile time and in emulation:
 
 | Platform | Compute Engine | Approved Responsibilities | Out of Scope |
 | --- | --- | --- | --- |
-| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/hal/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, `fw_rtos` MVE `Q0-Q7` / `VPR` context preservation (`examples/rtos_modules/mod_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
+| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/hal/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, `fw_rtos` MVE `Q0-Q7` / `VPR` context preservation (`examples/rtos_modules/mod_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, `fw_npu` Ethos-U55 runtime |
 | **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate)), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
 | **RA8P1** (`R7KA8P1KFLCAC`) | Arm Ethos-U55-256 NPU (`0x40140000`) | Offline-compiled Vela command-stream execution (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, elementwise ops) via `.npub` containers (`libs/hal/ra8_hal/src/internal/npu_loader.zig`, `internal/npu.zig`, and `libs/core/fw_npu/`) | Dynamic graph compilation on target, unquantized FP32 inference |
 
@@ -63,8 +63,8 @@ Separation is enforced at compile time and in emulation:
   models into `.npub` containers with FNV-1a integrity verification and static
   16-byte-aligned SRAM arena planning.
 - **Ethos-U kernel adapter (`libs/hal/ra8_hal/src/ethosu.zig`, `libs/hal/ra8_hal/src/internal/ethosu.zig`):** Wires
-  `tflite::Register_ETHOSU()` onto `ra8_npu` for models requiring mixed
-  NPU/CPU graphs (`examples/ra8p1_foundation/npu_infer`).
+  the Zig `fw_npu` Ethos-U55 custom-op dispatcher onto `ra8_npu` for models
+  requiring mixed NPU/CPU graphs (`examples/ra8p1_foundation/npu_infer`).
 
 ### 3.3 RA8P1 Executable Verification Applications
 
@@ -72,8 +72,8 @@ Under `examples/ra8p1_foundation/`:
 
 - `blink_ra8p1`: RA8P1 board layer and boot liveness.
 - `npu_smoke`, `npu_vela`, `npu_infer`: Driver protocol, `.npub` loader,
-  quantize/dequantize helpers, IRQ completion, and TFLite-Micro Ethos-U
-  registration against the deterministic stand-in command convention.
+  quantize/dequantize helpers, IRQ completion, and Zig `fw_npu` Ethos-U55
+  dispatch against the deterministic stand-in command convention.
 - `npu_vela_conv`: Zig-entry RA8P1 image executing the real Vela-compiled
   `conv_int8` `.npub` model (`1x1` int8 `Conv2D`, 8x8x4 -> 8x8x4) and checking
   all 256 output bytes against TFLite-Micro goldens.

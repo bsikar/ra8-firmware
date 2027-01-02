@@ -38,5 +38,4 @@ the RAM, SD, OSPI and SDRAM backends, where free overwrite is available.
 
 ## Validation status
 
-Pending live bench validation on EK-RA8D2 hardware before promotion to
-`hw_validated/hil`.
+Verified via `verify.zon` (pending live bench validation on EK-RA8D2 hardware).

@@ -12,10 +12,10 @@ mod_manager_cpu1: module ran 10 times PASS
 Everything is Zig:
 
 - `src/main.zig`: the M85 application.
-- `src/cpu1_main.zig`: CPU1's `tx_application_define` and the Module Manager
+- `src/cpu1_main.zig`: CPU1's `fw_rtos` application entry and the Module Manager
   thread (initialize, object pool, in-place load, start). The vector table, reset path
   and SysTick retune come from the `rtos_cpu1` glue; the kernel is
-  `threadx_m33_modules`.
+  `fw_rtos` CPU1 module-manager mode.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000. It records the
   first manager step that failed and the module's run count.
 - `linker_script_cpu1.ld`: the board's M33 map plus `.fw_module`, where the
@@ -28,4 +28,4 @@ Build with `zig build arm`, which emits
 `mod_manager_cpu1.elf` (with CPU1's image embedded) and
 `mod_manager_cpu1_cpu1.elf`.
 
-Not yet validated on hardware, hence `hw_pending`.
+Not yet validated on physical hardware (verified in `ra8-emulator` EIL).

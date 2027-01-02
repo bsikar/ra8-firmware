@@ -2,11 +2,11 @@
 
 CAN-Classic internal loopback.
 
-Runs CAN-Classic frames through the CAN_FD peripheral internal loopback at 250 kbit/s, one frame per second. The J-Link probe checks that `g_can_match` advances and `g_can_mismatch` stays 0.
+Runs CAN-Classic frames through the CAN_FD peripheral internal loopback at 250 kbit/s, one frame per second. `ra8_probe memprobe` checks that `g_can_match` advances and `g_can_mismatch` stays 0.
 
 ## Verification
 
-The gate is the app-root `hil.conf`; verified through the J-Link memory probe configured in `hil.conf`.
+The gate is the app-root `verify.zon`; verified through `ra8_probe memprobe` (`.mode = .jlink_memprobe`).
 
 ## Build
 

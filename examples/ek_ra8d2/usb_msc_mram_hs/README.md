@@ -35,11 +35,11 @@ CDC never touched:
 
 ## Diagnostics
 
-The app and the bridge keep JLink-readable state: device-state, speed, class
+The app and the bridge keep `ra8_probe memprobe`-readable state: device-state, speed, class
 instance and framework mirrors, storage-thread and media-read counters, a
 BOT/SETUP event trace ring with DWT cycle timestamps, and a DVSQ causal history
 whose high nibble is the raw DVSQ and low nibble the device state at IRQ entry.
-They are statics, so re-resolve their addresses with `arm-none-eabi-nm` after
+They are statics, so re-resolve their addresses with `llvm-nm` (or `ra8_probe memprobe --elf`) after
 every build.
 
 ## Board facts

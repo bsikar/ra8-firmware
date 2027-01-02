@@ -47,8 +47,7 @@ other bit.
 
 ## Bench evidence
 
-Two runs on the physical rig, and the reason this app sits under
-`hw_validated/`:
+Measured on the physical EK-RA8D2 HIL rig:
 
 - 2026-08-13: the end-to-end verifier passed; both retained JPEGs decoded as
   changing 320x240 room images without tearing.

@@ -22,10 +22,10 @@ boundary mechanisms that carry traffic between them.
 ## Where code lives
 
 ```
-examples/ek_ra8d2/<tier>/.../<app>/ one RA8D2 example per directory
-examples/<board>/<tier>/<app>/   board application or proving example
-  examples/<board>/<tier>/<app>/src/main.zig    application entry
-  examples/<board>/<tier>/<app>/src/*.zig       app-private implementations
+examples/ek_ra8d2/<app>/         one RA8D2 example per directory
+examples/<board>/<app>/          board application or proving example
+  examples/<board>/<app>/src/main.zig           application entry
+  examples/<board>/<app>/src/*.zig              app-private implementations
   app.zon                          declarative firmware manifest
   linker_script.ld                 optional app-local memory-map override
   README.md, configs, assets       non-source artifacts stay at the unit root
@@ -33,7 +33,8 @@ examples/<board>/<tier>/<app>/   board application or proving example
 libs/hal/ra8_hal/                           RA8 SoC HAL drivers, SoC register module (`ra8_regs`), and boot substrate
   libs/hal/ra8_hal/src/regs/*.zig
   libs/hal/ra8_hal/src/boot/{vector_table,system_init,nmi_exception,secure_exception,trustzone_init}.zig
-libs/drivers/ra8_ext_ic/                    Off-chip IC drivers & external register maps (MAX17048, GT911, IT8951, OV5640, BLE HCI, SD card, external Ethernet PHYs)
+libs/drivers/ra8_ext_ic/                    Off-chip IC register maps & board helpers (MAX17048, GT911, IT8951, OV5640, BLE HCI, SD card, external Ethernet PHYs)
+libs/drivers/fw_drv_ext/                    Portable off-chip IC drivers (alongside domain-specific `libs/drivers/fw_drv_*` packages)
 
 libs/core/fw_arch_armv8m/                       Armv8-M CPU architecture primitives (SCB, SysTick, exceptions)
 libs/core/ra8_posix/                         host-side POSIX stream and filesystem adapters
@@ -136,12 +137,10 @@ Target firmware is fully freestanding (`-ffreestanding -nostdlib`). The project 
 - **Startup & Bootstrap**: The project owns `Reset_Handler`, the vector table, `SystemInit`, cache/MPU setup, `.data` section relocation from MRAM to SRAM, and `.bss` zeroing. Normal newlib C runtime startup (`crt0`, `crtbegin`, `crtend`) is neither used nor linked.
 - **Zero-Heap / NASA Power of 10 Rule 3**: No general-purpose heap exists. Target images omit linker symbols `end` and `_end` and declare no `.heap` section. Standard allocators (`malloc`, `calloc`, `realloc`, `free`, `reallocarray`, `strdup`, `asprintf`) are forbidden and unavailable on the target. Any accidental call fails at link time with an unresolved reference.
 - **Approved Allocation Models**: Bounded, deterministic allocation is permitted through `fw_rtos` fixed pools, `fw_mem` caller-owned arenas/slabs, and bounded static workspaces.
-- **Freestanding Runtime Primitives**: The compiler-required ABI primitives (`memset`, `memcpy`, `memmove`, `memcmp`, `memchr`, string helpers, and `abs`) are implemented directly in Zig in `libs/core/fw_core/src/freestanding.zig` and `libs/core/fw_core/src/freestanding_api.zig` without libc. Compiler-emitted calls to `memset` and `memcpy` resolve strictly to project-owned objects.
+- **Freestanding Runtime Primitives**: The compiler-required ABI primitives (`memset`, `memcpy`, `memmove`, `memcmp`) are implemented directly in Zig in `libs/core/fw_core/src/freestanding.zig` and `libs/core/fw_core/src/internal/freestanding/mem.zig` without libc. Compiler-emitted calls to `memset` and `memcpy` resolve strictly to project-owned objects.
 - **External Library Policy**:
-  - `newlib` and `newlib-nano` (`libg_nano.a`, `libc_nano.a`, `libc.a`): forbidden in target firmware.
-  - `libnosys` (`libnosys.a`, including its unbounded bump-`sbrk`): forbidden.
-  - `libgcc` (`libgcc.a`): approved compiler runtime support (`__aeabi_*` division and floating-point helpers).
-  - `libm` (`libm.a`): approved compiler math runtime (transcendental functions), explicitly gated to the 26-member allowlist in `_allowed_libm_members()` of `check_freestanding_runtime.py` to prevent introduction of `malloc`/`stdio`.
+  - `newlib`, `newlib-nano`, `libnosys`, `libgcc`, and `libm` (`libg_nano.a`, `libc_nano.a`, `libc.a`, `libnosys.a`, `libgcc.a`, `libm.a`): forbidden and unlinked in target firmware (legacy GCC/libc/libm runtime dependencies are purged).
+  - Zig `compiler_rt` archives (`libcompiler_rt_cortex_m85.a`, `libcompiler_rt_cortex_m33.a`, gated by `_allowed_compiler_archives()` in `scripts/checks/check_freestanding_runtime.py`): approved compiler runtime support (`__aeabi_*` division and floating-point helpers).
   - project archives (gated by `_allowed_project_archives()` in `scripts/checks/check_freestanding_runtime.py`).
   - Any other live archive member fails closed: trust is never inferred from toolchain path substrings. Extracted-but-discarded and LOAD-only mentions are not live and do not fail.
 - **Invariants & Assertions**:

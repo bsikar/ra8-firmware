@@ -9,7 +9,7 @@ Ring-3 `ra8_eth` driver (ESWM module-stop gate, status fan-out), and gives a
 network stack one send primitive, one receive primitive, a link query and one
 event hook.
 
-Nothing in `apps/` or `examples/` ever included `libs/net/ra8_net_pal/src/ra8_net_pal.zig`. Its only
+Nothing in `examples/` previously exercised `libs/net/ra8_net_pal/src/ra8_net_pal.zig`. Its only
 in-tree callers were:
 
 - `libs/security/ra8_nsc/src/ra8_nsc_eth.zig`, the TrustZone veneers, which no

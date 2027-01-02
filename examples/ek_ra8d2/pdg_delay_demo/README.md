@@ -4,12 +4,12 @@ PWM Delay Generation Circuit (PDG) bring-up: selects the 80-160 MHz FRANGE band,
 enables the DLL, un-bypasses PDG channel 0, and stages a mid-range delay code on
 the GTIOC0A rising edge (DLY[6:0], roughly 1/128 of the GPT core-clock period
 per step). `g_pdg_cfg_ok` / `g_pdg_delay_readback` / `g_pdg_dll` /
-`g_pdg_heartbeat` mirror the result for a headless J-Link probe.
+`g_pdg_heartbeat` mirror the result for a headless `ra8_probe memprobe`.
 
 ## The delay register is not read-exposed on this silicon
 
 `GTDLYRnA` accepts a write that stages the delay, but reads back its `0x0000`
-reset value -- to firmware and to a J-Link debugger alike. FSP never reads it
+reset value -- to firmware and to an SWD debugger (`ra8_probe`) alike. Renesas reference drivers never read it
 back either. Anything that shadows the register as plain read/write will appear
 to confirm a read-back that the chip does not actually provide, so the verdict
 here gates on the software-observable bring-up (DLL locked, channel powered and

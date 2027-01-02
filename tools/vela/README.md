@@ -9,8 +9,8 @@ rest fall back to CPU kernels in the on-device runtime.
 ## A build-time HOST tool, not firmware
 
 Nothing from Vela is linked into firmware. It runs on the developer or CI host;
-the on-device runtime is the vendored TFLite-micro, which executes the command
-stream through the `ra8_npu` driver. It is a version-pinned build
+the on-device runtime is the first-party Zig `fw_npu` library (`libs/core/fw_npu/`),
+which executes the command stream through the `ra8_npu` driver. It is a version-pinned build
 dependency rather than vendored source SOUP because it is a Python tool run at
 build time -- but it still carries a qualification record
 ([`docs/third_party/vela.md`](../../docs/third_party/vela.md)) and a row in
@@ -18,8 +18,8 @@ build time -- but it still carries a qualification record
 that shapes the bits in the image is part of the supply chain.
 
 The pin exists so the emitted command stream is reproducible and so the operator
-protocol Vela targets stays matched to the vendored TFLite-micro `ethosu`
-operator. Moving either one is a re-qualification against the other, not a
+protocol Vela targets stays matched to the Zig `fw_npu` / `ra8_hal` `ethosu`
+dispatcher. Moving either one is a re-qualification against the other, not a
 version bump.
 
 ## The `.npub` container and its loader

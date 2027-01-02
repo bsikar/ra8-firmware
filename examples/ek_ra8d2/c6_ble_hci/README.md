@@ -12,5 +12,5 @@ and issues real Bluetooth Core H4 commands over SPI:
 4. `LE_Set_Advertising_Data` (`0x2008`)
 5. `LE_Set_Advertising_Enable` (`0x200A`)
 
-Hardware requirements match `examples/ek_ra8d2/hw_validated/c6/` (`SW4`
+Hardware requirements match the ESP32-C6 examples (`SW4`
 `1=OFF 2=OFF 3=ON 4=OFF`, C6 harness on Pmod1 / J26, C6 self-powered over USB).

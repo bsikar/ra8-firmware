@@ -6,7 +6,7 @@ Installs a 32-byte read-only MPU region over a SRAM scratch buffer and deliberat
 
 ## Verification
 
-The gate is the app-root `hil.conf`; verified through the J-Link memory probe configured in `hil.conf`.
+The gate is the app-root `verify.zon`; verified through `ra8_probe memprobe` (`.mode = .jlink_memprobe`).
 
 ## Build
 

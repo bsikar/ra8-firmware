@@ -13,7 +13,7 @@ and the component qualification notes under [`docs/third_party/`](docs/third_par
   `tests/fixtures/ahem.ttf`, ESP32-C6 co-processor firmware (`esp-hosted-mcu`),
   and pinned host build tools (`ethos-u-vela`, `uv`).
 - **(MIT):** All firmware, application, tool, test, and script
-  code under `libs/`, `apps/`, `examples/`, `tools/`, `tests/`, and
+  code under `libs/`, `examples/`, `tools/`, `tests/`, and
   `scripts/` is MIT software covered by [`LICENSE`](LICENSE).
   Zig wrapper files that `@embedFile` third-party font data carry dual SPDX
   identifiers (`MIT AND OFL-1.1` or `MIT AND CC0-1.0`).

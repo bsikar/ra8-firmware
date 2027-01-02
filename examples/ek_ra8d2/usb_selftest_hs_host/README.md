@@ -23,7 +23,7 @@ returns the chip's flash byte for byte with no external host in the loop.
    transaction blocks for milliseconds), so the tick fires before `fw_rtos` timer
    state exists. Feeding `_tx_timer_interrupt` then walks a zeroed expiration
    list and bus-faults. The handler gates `fw_rtos` delivery on `s_tx_kernel_up`,
-   set in `tx_application_define`.
+   set during `fw_rtos` kernel startup.
 2. **Thread priority.** The polled host loop busy-waits for device data, and the
    `ra8_usb_core` device storage *class thread* (`usb_thread_priority_class`) is what
    actually runs `media_read`. The host worker must therefore sit BELOW it or

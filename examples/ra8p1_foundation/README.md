@@ -7,7 +7,7 @@ than an RA8D2 codebase with a device macro, and they exercise the Ethos-U55 NPU
 They climb in order: first that `fw_core` and `ra8_hal` compile and link for
 the RA8P1 at all, then the bare NPU command/queue driver, then loading a
 committed model container through the on-target loader instead of hand-building
-a command stream, and finally the pieces a TFLite-Micro Ethos-U runtime needs
+a command stream, and finally the Zig `fw_npu` Ethos-U55 inference runtime
 above the driver.
 
 There is no RA8P1 board on the bench, so the whole tier is gated by building,

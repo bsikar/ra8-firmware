@@ -10,8 +10,8 @@ First consumer of `libs/hal/if_ra8_vfs` outside the unit tests.
 `if_ra8_vfs` is the composition-root adapter that binds one live named VFS
 mount into the backend-neutral `fw_if_fs` facade, so portable code works in
 `/books/a.bin` and never sees the mount name or the medium underneath. Only
-`tests/misc/tests/fw_if_fs.zig` referenced it; nothing in `apps/` or
-`examples/` ever bound a volume through it. This app does, end to end.
+`tests/misc/tests/fw_if_fs.zig` referenced it; nothing in `examples/`
+previously bound a volume through it. This app does, end to end.
 
 ## What it checks
 

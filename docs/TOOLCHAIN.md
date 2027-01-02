@@ -15,7 +15,7 @@ fails in CI.
 | **Linux host** | Host unit tests, static checks, ARM cross-builds | Full host + cross toolchain | -- |
 | **Windows (WSL2)** | Local development via Ubuntu/Linux WSL2 | Full Linux host + ARM cross toolchain | Native Win32 bash/just recipes are unsupported; run inside WSL2 |
 | **CI** (`.github/workflows/`) | Push/PR verification | Pinned runner toolchain (`ci/toolchain.json`) | -- |
-| **HIL rig** (Linux + J-Link) | Live silicon validation (EK-RA8D2, FPB-RA8E1, FPB-RA4T1) | Oracle for cache/power/TZ/timing | -- |
+| **HIL rig** (Linux + `ra8_probe` `v0.1.5` over J-Link OB / CMSIS-DAP) | Live silicon validation (EK-RA8D2, FPB-RA8E1, FPB-RA4T1) | Oracle for cache/power/TZ/timing | -- |
 
 **Golden rule:** use ARM cross-builds on Mac, native gates on Linux, silicon
 validation on the HIL rig, and treat **CI as the arbiter**.
@@ -51,7 +51,8 @@ parity against `ci/toolchain.json` and `pyproject.toml`/`uv.lock`.
   `arm-none-eabi-gcc`,
   `.clang-format`, `.clangd`, `gcovr`, and `libunicorn` are retired;
   `ra8-emulator` is a standalone Zig repo (`bsikar/ra8-emulator`) pinned
-  in `tools/eil_harness/build.zig.zon` and run via `zig build eil`.
+  in `tools/eil_harness/build.zig.zon` and run via `zig build eil`; physical
+  flashing, RTT, memprobe, and GDB use `ra8_probe` `v0.1.5` (`bsikar/ra8-probe`).
 - **Managed tools over SSH:** Fleet Linux hosts prepend
   `/opt/ra8-python-tools/bin` in login profiles; invoke managed tools over SSH
   with `/bin/bash -p -lc "<cmd>"`.

@@ -3,7 +3,7 @@
 Watches the VCC rail through voltage monitor 1 (PVD1) in the safest possible
 configuration and reports live status once a second. `g_lvd_ok` /
 `g_lvd_mon_above` / `g_lvd_det` / `g_lvd_cfg_err` / `g_lvd_heartbeat` mirror the
-result for a headless J-Link probe; LED1 toggles on a healthy read and LED2 on a
+result for a headless SWD probe (`ra8_probe memprobe`); LED1 toggles on a healthy read and LED2 on a
 below-threshold one.
 
 The safety property is the design: the response is `lvd_response_none`, so

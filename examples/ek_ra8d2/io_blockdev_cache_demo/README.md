@@ -9,7 +9,7 @@ Maintained consumer for the `ra8_io` caching block device, the write-through LRU
 sector-cache decorator declared in `libs/core/ra8_io/src/`.
 It closes a gap: the
 cache compiles into every image that links `ra8_io`, but its only non-test
-caller was `hw_validated/hil/ra8_io_cache_demo`.
+caller was `examples/ek_ra8d2/ra8_io_cache_demo`.
 
 This is not a port of that demo. The parked one reaches the cache indirectly
 through FAT12 and VFS traffic and asserts only `hits != 0`. Here there is no
@@ -64,6 +64,4 @@ of the first leg that broke, and the run parks either way.
 
 ## Bench state
 
-Not yet bench-validated: compiled but not yet run on an EK-RA8D2, so there is no
-`hil.conf`. Promote it to `hw_validated/hil` once a bench run shows the PASS
-line.
+Verification is declared in `verify.zon` (EIL and HIL parity).

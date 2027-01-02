@@ -18,10 +18,10 @@ from (the firmware half of the emulator's second-load check).
 Everything is Zig:
 
 - `src/main.zig`: the M85 application.
-- `src/cpu1_main.zig`: CPU1's `tx_application_define` and the Module Manager
+- `src/cpu1_main.zig`: CPU1's `fw_rtos` application entry and the Module Manager
   thread (initialize, object pool, then load, start, stop, unload, load,
   start). The vector table, reset path and SysTick retune come from the
-  `rtos_cpu1` glue; the kernel is `threadx_m33_modules`.
+  `rtos_cpu1` glue; the kernel uses `fw_rtos` CPU1 module-manager mode.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000. It records the
   first manager step that failed, the round (1 or 2) and that round's run
   count.
@@ -32,4 +32,4 @@ It is `mod_manager_cpu1` plus the stop/unload/reload steps.
 Build with `zig build arm`, which emits `mod_reload_cpu1.elf` (with CPU1's image embedded) and
 `mod_reload_cpu1_cpu1.elf`.
 
-Not yet validated on hardware, hence `hw_pending`.
+Not yet validated on physical hardware (verified in `ra8-emulator` EIL).

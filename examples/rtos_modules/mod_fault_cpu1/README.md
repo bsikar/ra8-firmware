@@ -14,10 +14,10 @@ mod_fault_cpu1: module faulted, manager ran 10 more ticks PASS
 Everything is Zig:
 
 - `src/main.zig`: the M85 application.
-- `src/cpu1_main.zig`: CPU1's `tx_application_define`, the Module Manager
+- `src/cpu1_main.zig`: CPU1's `fw_rtos` application entry, the Module Manager
   thread (initialize, object pool, fault notify, in-place load, start) and the
   fault callback. Glue and kernel as in mod_manager_cpu1 (`rtos_cpu1`,
-  `threadx_m33_modules`).
+  `fw_rtos` CPU1 module-manager mode).
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000, with the fault count,
   CFSR, MMFAR and the ticks since the fault.
 - `linker_script_cpu1.ld`: the board's M33 map plus `.fw_module`.
@@ -28,4 +28,4 @@ through cannot fake the verdict: the module just keeps sleeping and the M85
 times out on FAIL.
 
 Build with `zig build arm`, which emits `mod_fault_cpu1.elf` and
-`mod_fault_cpu1_cpu1.elf`. Not yet validated on hardware, hence `hw_pending`.
+`mod_fault_cpu1_cpu1.elf`. Not yet validated on physical hardware (verified in `ra8-emulator` EIL).

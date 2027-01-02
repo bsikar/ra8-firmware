@@ -19,4 +19,4 @@ Both halves are Zig:
 This is a Zig-entry app, so it exists only in the Zig build graph. `zig build arm` emits
 `rtos_cpu1.elf` (with CPU1's image embedded) and `rtos_cpu1_cpu1.elf`.
 
-Not yet validated on hardware, hence `hw_pending`.
+Not yet validated on physical hardware (verified in `ra8-emulator` EIL).

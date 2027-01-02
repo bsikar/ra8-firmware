@@ -6,7 +6,7 @@ Validates a strictly monotonic 16-knot tone LUT mapping and blue-noise dither qu
 
 ## Verification
 
-The gate is the app-root `hil.conf`; pass banner on the console: `gfx-tone-lut-demo: lut=strictly_monotonic PASS`.
+The gate is the app-root `verify.zon`; pass banner on the console: `gfx-tone-lut-demo: lut=strictly_monotonic PASS`.
 
 ## Build
 

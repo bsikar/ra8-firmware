@@ -47,6 +47,6 @@ just build widget_keyboard_demo
 just emu widget_keyboard_demo
 ```
 
-It lives under `hw_pending` because it has not been captured on the bench yet.
+Verified in `ra8-emulator` EIL (not yet captured on the physical bench).
 Nothing here needs a peripheral beyond the console, so `ra8_emulator` runs it as
 is.

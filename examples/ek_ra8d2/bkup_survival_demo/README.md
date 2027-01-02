@@ -5,7 +5,7 @@ it writes a pattern across the backup words and reads it back, and it plants a
 sentinel plus a boot counter that has to survive a reset. A counter that keeps
 climbing across resets is the proof that the VBATT domain retained state.
 `g_bkup_rw_ok` / `g_bkup_survived` / `g_bkup_boot_count` mirror the result for a
-headless J-Link probe.
+headless SWD probe (`ra8_probe memprobe`).
 
 VBATT is tied to VCC on the EVM, so the backup domain is always powered and the
 demo needs no external hardware. A coin cell on VBATT would extend survival

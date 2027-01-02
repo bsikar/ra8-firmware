@@ -24,5 +24,4 @@ mod_helium_m85: Q0-Q7 and VPR kept across 10 switches PASS
   stopped`.
 - `linker_append.ld`: `.fw_module` in MRAM, where the packed module sits.
 
-Build with `zig build arm`, which emits `mod_helium_m85.elf`. Not yet validated on hardware,
-hence `hw_pending`.
+Build with `zig build arm`, which emits `mod_helium_m85.elf`. Not yet validated on physical hardware (verified in `ra8-emulator` EIL).

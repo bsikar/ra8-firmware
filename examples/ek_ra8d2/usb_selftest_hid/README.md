@@ -18,7 +18,7 @@ host thread can drain the report queue -- both live on one CPU.
 
 `usb_host_keyboard` covers the boot-keyboard descriptor and keycode decode
 instead. The `s_dbg_*` globals publish phase, round count, the first mismatch
-and the last sequence number read, for a J-Link readout.
+and the last sequence number read, for a `ra8_probe memprobe` readout.
 
 ## Pinout
 

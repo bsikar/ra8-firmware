@@ -18,8 +18,7 @@ root; see [`AGENTS.md`](../AGENTS.md)). Bundled open font assets live under
 <img src="../docs/diagrams/repo_architecture.svg" alt="Layered Zig workspace map: portable libs/{core,os,codecs,net,security}/ packages, hardware-neutral libs/core/if seams, silicon/board libs/{hal,drivers,boards}/ drivers, and examples/ consumers" width="100%">
 
 Dependencies flow strictly downward via explicit `build.zig.zon` path
-dependencies, enforced by `tools/check_portability.py` and
-`scripts/checks/check_portability_gate.py`. Full ring numbering and TrustZone
+dependencies, enforced by `scripts/checks/check_portability_gate.py`. Full ring numbering and TrustZone
 world rules live in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
 
 ## Families Above the HAL
@@ -37,8 +36,9 @@ world rules live in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
   [`bsikar/fw-translate`](https://github.com/bsikar/fw-translate).
 - **UI:** Interaction core, widget tree, box layout, and loadable app runtime
   (`fw_ui`, `fw_box`, `fw_widget`, `fw_app`).
-- **Capture and sensors:** Audio, camera, and IMU facades behind injected
-  seams (`fw_audio`, `fw_camera`, `fw_lsm6dso`, `fw_ov5640`).
+- **Capture, sensors, and off-chip ICs:** Audio, camera, IMU, and portable
+  external IC drivers behind injected bus seams (`fw_audio`, `fw_camera`,
+  `fw_lsm6dso`, `fw_ov5640`, `fw_drv_*`, `ra8_ext_ic`).
 - **System services and connectivity:** RTOS, TLS 1.3, PSA crypto, TCP/IP,
   USB, BLE, Wi-Fi/C6 link, OTA, DFU, watchdog, and power management.
 
@@ -61,11 +61,11 @@ Zig package coupling maps under `docs/diagrams/`:
 Classes reflect actual import edges (`portable` imports only `fw_core`,
 `if`, and other portable packages; `port-through-interface` uses an
 adapter seam; `RA8-only` binds HAL, NSC, board, MPU, or TrustZone directly).
-`just checks::portability` (`python3 tools/check_portability.py`) parses this
-table as the single source of truth, checks two-tier `fw_*`/`ra8_*` naming and
-import edges, runs `zig ast-check`, and (with `--image-builds`) cross-compiles
-portable libraries for `riscv32-freestanding-none` and
-`thumb-freestanding-eabi` (`cortex_m4`).
+External `build.zig.zon` dependencies (`fw_rpc` `v0.1.3` from `bsikar/fw-rpc` and
+`ra8_target_model` `v0.1.5` from `bsikar/ra8-target-model`) live in standalone
+repositories rather than `libs/`. Portability and import boundaries across all
+91 in-tree packages are enforced by `scripts/checks/check_portability_gate.py` and
+`just checks::multiarch-ports`.
 
 | Library | Class | Decided by |
 |---|---|---|
@@ -78,7 +78,6 @@ portable libraries for `riscv32-freestanding-none` and
 | `fw_core` | portable | no library imports |
 | `ra8_devcfg` | RA8-only | binds ra8_hal extra-MRAM write directly |
 | `fw_epd_cal` | portable | fw_core only |
-| `fw_fmt` | portable | fw_core, fw_imgdec; decoder backends supplied via C ABI seams |
 | `fw_fonts` | portable | no library imports; font blob plus a generated header |
 | `fw_fs` | portable | fw_core only |
 | `fw_gfx` | portable | fw_core only |
@@ -94,12 +93,11 @@ portable libraries for `riscv32-freestanding-none` and
 | `fw_crypto` | portable | fw_core only |
 | `ra8_rot` | RA8-only | binds ra8_hal ARC/extra-MRAM/RSIP primitives directly |
 | `ra8_rot_launch` | RA8-only | root launch gate binds ra8_dfu directly |
-| `fw_rpc` | portable | no import edges; transport arrives as injected vtables |
 | `fw_rpc_rtos` | portable | no import edges; transport arrives as injected vtables |
 | `ra8_sdfont` | RA8-only | card/SPI bring-up binds ra8_hal SCI Simple-SPI and PFS routing |
 | `ra8_sdmmc_spi` | RA8-only | built-in SCI Simple-SPI factory binds ra8_hal PFS and SCI-SPI |
 | `fw_secure_app` | portable | fw_core only |
-| `fw_tls` | portable | no library imports; Zig TLS 1.3 core + `ra8_tls_*` C ABI |
+| `fw_tls` | portable | no library imports; freestanding Zig TLS 1.3 core |
 | `fw_touch_cal` | portable | fw_core only |
 | `fw_ui` | portable | fw_core only |
 | `fw_update` | portable | fw_core only |
@@ -129,7 +127,6 @@ portable libraries for `riscv32-freestanding-none` and
 | `ra8_usb_pal` | RA8-only | ra8_usb driver from ra8_hal |
 | `ra8_board_fpb_ra4t1` | RA8-only | board support pins and clock config (RA4T1) |
 | `ra8_board_fpb_ra8e1` | RA8-only | board support pins and clock config (RA8E1) |
-| `ra8_target_model` | RA8-only | RA8 memory-map and chip register model |
 | `ra8_ble_host` | RA8-only | Zig BLE host stack over ra8_hal |
 | `ra8_c6proto` | RA8-only | ESP-Hosted RA8 SPI/GPIO/board pins over fw_c6link wire headers |
 | `ra8_wear_level` | RA8-only | NOR/NAND flash wear-leveling driver over ra8_board_* XSPI |
@@ -149,6 +146,20 @@ portable libraries for `riscv32-freestanding-none` and
 | `fw_deflate` | portable | freestanding Zig DEFLATE core |
 | `fw_layout` | portable | freestanding text layout engine |
 | `fw_xz` | portable | freestanding XZ/LZMA2 decoder |
+| `fw_drv_audio` | portable | bus-trait audio IC drivers (DAC/ADC/amp/BT/USB bridge) |
+| `fw_drv_camera` | portable | bus-trait camera IC drivers |
+| `fw_drv_comms` | portable | bus-trait communications IC drivers |
+| `fw_drv_display` | portable | bus-trait e-ink/touch/frontlight/flash IC drivers |
+| `fw_drv_ext` | portable | portable off-chip IC driver helpers and bus adapters |
+| `fw_drv_power` | portable | bus-trait PMIC/charger/fuel-gauge IC drivers |
+| `fw_drv_rtc` | portable | bus-trait external RTC IC drivers |
+| `fw_drv_sensors` | portable | bus-trait environmental and motion sensor IC drivers |
+| `ra8_ext_ic` | RA8-only | RA8 board/HAL off-chip IC helpers and register maps |
+| `fw_os` | portable | OS service lifecycle and app orchestration |
+| `fw_os_audio` | portable | OS audio service over `fw_audio` and `fw_rpc` |
+| `fw_os_diagnostics` | portable | OS diagnostics and telemetry service |
+| `fw_os_security` | portable | OS security and vault orchestration service |
+| `fw_os_sync` | portable | OS sync service (OPDS/KOSync/LAN) |
 
 ## Adding a Library
 
