@@ -47,7 +47,7 @@ Where each column comes from:
 | `ra8_bscan` | 4 | 6 | 1 | 1 |
 | `ra8_bus` | 2 | 14 | 0 | 0 |
 | `ra8_cac` | 4 | 9 | 1 | 1 |
-| `ra8_cache` | 4 | 34 | 6 | 6 |
+| `ra8_cache` | 4 | 36 | 6 | 6 |
 | `ra8_camera_ceu` | 1 | 7 | 3 | 0 |
 | `ra8_camera_ov5640_open` | 1 | 2 | 1 | 2 |
 | `ra8_camera_source_ceu` | 2 | 5 | 3 | 4 |

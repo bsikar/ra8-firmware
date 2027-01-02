@@ -19,9 +19,23 @@ pub const dccmvac: usize = 0xE000_EF68;
 pub const dccimvac: usize = 0xE000_EF70;
 const dccisw: usize = 0xE000_EF74;
 
+/// Cortex-M85 Memory System Control Register (MEMSYSCTL.MSCR, PPB 0xE001_E000).
+pub const memsysctl_mscr: usize = 0xE001_E000;
+/// MSCR.DCACTIVE (bit 12): L1 D-cache lookup/allocation active gate.
+pub const mscr_dcactive: u32 = 1 << 12;
+/// MSCR.ICACTIVE (bit 13): L1 I-cache lookup/allocation active gate.
+pub const mscr_icactive: u32 = 1 << 13;
+pub const mscr_cache_active_mask: u32 = mscr_dcactive | mscr_icactive;
+
 pub const word_bytes: u32 = 4;
 pub const ccr_ic: u32 = 1 << 17;
 pub const ccr_dc: u32 = 1 << 16;
+
+pub const VoltageScalingState = struct {
+    icache_was_enabled: bool = false,
+    dcache_was_enabled: bool = false,
+    mscr_active_bits: u32 = 0,
+};
 
 pub fn lineBytes(hw: anytype) u32 {
     const dmin: u5 = @intCast((hw.read32(ctr) >> 16) & 0xF);
@@ -131,6 +145,44 @@ pub fn dcacheDisable(hw: anytype) void {
     setwayAll(hw, dccisw);
 }
 
+/// Quiesce Cortex-M85 L1 I/D caches and clear MSCR.{ICACTIVE,DCACTIVE} before
+/// a voltage-scaling transition (`SYSC.VSCR.VSCM`, Renesas TN-RA*-A0151B/E).
+/// While `VSCR.VSCMTSF == 1`, the core must not access its L1 caches; clearing
+/// `CCR.{IC,DC}` alone is insufficient because `MSCR.{ICACTIVE,DCACTIVE}` reset
+/// to 1 and continue performing cache lookups.
+pub fn quiesceForVoltageScaling(hw: anytype) VoltageScalingState {
+    const ccr_val = hw.read32(ccr);
+    const ic_on = (ccr_val & ccr_ic) != 0;
+    const dc_on = (ccr_val & ccr_dc) != 0;
+    if (dc_on) dcacheDisable(hw);
+    if (ic_on) icacheDisable(hw);
+
+    const mscr_val = hw.read32(memsysctl_mscr);
+    const active_bits = mscr_val & mscr_cache_active_mask;
+    if (active_bits != 0) {
+        hw.write32(memsysctl_mscr, mscr_val & ~mscr_cache_active_mask);
+        hw.dsb();
+        hw.isb();
+    }
+    return .{
+        .icache_was_enabled = ic_on,
+        .dcache_was_enabled = dc_on,
+        .mscr_active_bits = active_bits,
+    };
+}
+
+/// Restore `MSCR.{ICACTIVE,DCACTIVE}` and any L1 caches that were active before
+/// `quiesceForVoltageScaling` once `SYSC.VSCR.VSCMTSF` has returned to 0.
+pub fn restoreAfterVoltageScaling(hw: anytype, saved: VoltageScalingState) void {
+    if (saved.mscr_active_bits != 0) {
+        hw.write32(memsysctl_mscr, hw.read32(memsysctl_mscr) | saved.mscr_active_bits);
+        hw.dsb();
+        hw.isb();
+    }
+    if (saved.icache_was_enabled) icacheEnable(hw);
+    if (saved.dcache_was_enabled) dcacheEnable(hw);
+}
+
 const std = @import("std");
 const test_sut = @This();
 
@@ -140,6 +192,7 @@ const Fake = struct {
     ctr_val: u32 = 3 << 16,
     ccsidr_val: u32 = 0,
     ccr_val: u32 = 0,
+    mscr_val: u32 = 0,
     log: [256]Op = undefined,
     n: usize = 0,
     errors: usize = 0,
@@ -154,11 +207,13 @@ const Fake = struct {
             test_sut.ctr => self.ctr_val,
             test_sut.ccsidr => self.ccsidr_val,
             test_sut.ccr => self.ccr_val,
+            test_sut.memsysctl_mscr => self.mscr_val,
             else => 0,
         };
     }
     pub fn write32(self: *Fake, addr: usize, v: u32) void {
         if (addr == test_sut.ccr) self.ccr_val = v;
+        if (addr == test_sut.memsysctl_mscr) self.mscr_val = v;
         self.push(.{ .kind = 'w', .addr = addr, .value = v });
     }
     pub fn dsb(self: *Fake) void {
@@ -267,4 +322,61 @@ test "dcacheEnable is a no-op when CCR.DC is already set (RA8FW-2229)" {
         try std.testing.expect(op.addr != test_sut.dcisw);
     }
     try std.testing.expectEqual(test_sut.ccr_dc, f.ccr_val);
+}
+
+test "quiesceForVoltageScaling disables active caches and MSCR gates then restores them" {
+    var f = Fake{
+        .ccsidr_val = (0 << 13) | (1 << 3) | 1,
+        .ccr_val = test_sut.ccr_ic | test_sut.ccr_dc | 0x200,
+        .mscr_val = test_sut.mscr_cache_active_mask | 0x0A,
+    };
+    const saved = test_sut.quiesceForVoltageScaling(&f);
+    try std.testing.expect(saved.icache_was_enabled);
+    try std.testing.expect(saved.dcache_was_enabled);
+    try std.testing.expectEqual(test_sut.mscr_cache_active_mask, saved.mscr_active_bits);
+    try std.testing.expectEqual(@as(u32, 0x200), f.ccr_val);
+    try std.testing.expectEqual(@as(u32, 0x0A), f.mscr_val);
+
+    // Verify DCCISW and ICIALLU both ran before MSCR deactivation.
+    var dccisw_idx: ?usize = null;
+    var iciallu_idx: ?usize = null;
+    var mscr_clear_idx: ?usize = null;
+    for (f.log[0..f.n], 0..) |op, idx| {
+        if (op.addr == test_sut.dccisw and dccisw_idx == null) dccisw_idx = idx;
+        if (op.addr == test_sut.iciallu and iciallu_idx == null) iciallu_idx = idx;
+        if (op.addr == test_sut.memsysctl_mscr) mscr_clear_idx = idx;
+    }
+    try std.testing.expect(dccisw_idx != null);
+    try std.testing.expect(iciallu_idx != null);
+    try std.testing.expect(mscr_clear_idx != null);
+    try std.testing.expect(dccisw_idx.? < mscr_clear_idx.?);
+    try std.testing.expect(iciallu_idx.? < mscr_clear_idx.?);
+
+    f.n = 0;
+    test_sut.restoreAfterVoltageScaling(&f, saved);
+    try std.testing.expectEqual(test_sut.mscr_cache_active_mask | 0x0A, f.mscr_val);
+    try std.testing.expectEqual(test_sut.ccr_ic | test_sut.ccr_dc | 0x200, f.ccr_val);
+    try std.testing.expectEqual(test_sut.memsysctl_mscr, f.log[0].addr);
+}
+
+test "quiesceForVoltageScaling gates MSCR without enabling caches when CCR.{IC,DC} were 0" {
+    var f = Fake{
+        .ccsidr_val = (0 << 13) | (1 << 3) | 1,
+        .ccr_val = 0x200,
+        .mscr_val = test_sut.mscr_cache_active_mask | 0x0A,
+    };
+    const saved = test_sut.quiesceForVoltageScaling(&f);
+    try std.testing.expect(!saved.icache_was_enabled);
+    try std.testing.expect(!saved.dcache_was_enabled);
+    try std.testing.expectEqual(test_sut.mscr_cache_active_mask, saved.mscr_active_bits);
+    try std.testing.expectEqual(@as(u32, 0x0A), f.mscr_val);
+    for (f.log[0..f.n]) |op| {
+        try std.testing.expect(op.addr != test_sut.dccisw);
+        try std.testing.expect(op.addr != test_sut.iciallu);
+    }
+
+    f.n = 0;
+    test_sut.restoreAfterVoltageScaling(&f, saved);
+    try std.testing.expectEqual(test_sut.mscr_cache_active_mask | 0x0A, f.mscr_val);
+    try std.testing.expectEqual(@as(u32, 0x200), f.ccr_val);
 }
