@@ -578,7 +578,7 @@ fn checkVfsPathGuards(fs: *const c.FwFs, over: [*:0]const u8) !void {
     try std.testing.expectEqual(c.not_found, ns.*.space.?(&bad, &space));
     try std.testing.expectEqual(c.invalid_size, ns.*.stat.?(ctx, over, &stat));
     try std.testing.expectEqual(c.invalid_size, ns.*.mkdir.?(ctx, over));
-    try std.testing.expectEqual(c.not_supported, ns.*.rename.?(ctx, "/a", "/b", true));
+    try std.testing.expectEqual(c.not_found, ns.*.rename.?(ctx, "/a", "/b", true));
     try std.testing.expectEqual(c.invalid_size, ns.*.rename.?(ctx, over, "/b", false));
     try std.testing.expectEqual(c.invalid_size, ns.*.rename.?(ctx, "/a", over, false));
     try std.testing.expectEqual(
@@ -616,8 +616,8 @@ fn checkVfsTransactionGuards(fs: *const c.FwFs, over: [*:0]const u8) !void {
 
     try std.testing.expectEqual(c.no_mem, tx.*.begin.?(ctx, &work.bytes, 1, "/x", c.fw_fs_txn_create_new));
     try std.testing.expectEqual(
-        c.not_supported,
-        tx.*.begin.?(ctx, &work.bytes, test_txn_work, "/x", c.fw_fs_txn_replace_atomic),
+        c.invalid_arg,
+        tx.*.begin.?(ctx, &work.bytes, test_txn_work, "/x", c.fw_fs_txn_replace_atomic + 1),
     );
     try std.testing.expectEqual(
         c.invalid_size,
