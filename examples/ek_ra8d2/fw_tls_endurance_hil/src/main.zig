@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const board = @import("ra8_board");
+const arch = @import("fw_arch_armv8m");
 const tls = @import("fw_tls");
 
 pub const panic = std.debug.no_panic;
@@ -22,10 +23,6 @@ const PSA_ALG_GCM: u32 = 0x0550_0200;
 const PSA_KEY_TYPE_AES: u16 = 0x2400;
 const PSA_KEY_USAGE_ENCRYPT: u32 = 0x0000_0100;
 const PSA_KEY_USAGE_DECRYPT: u32 = 0x0000_0200;
-
-const demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
-const dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
-const dwt_cyccnt: *volatile u32 = @ptrFromInt(0xE000_1004);
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -118,9 +115,8 @@ fn emitU32(val_in: u32) void {
 }
 
 fn dwtEnable() void {
-    demcr.* |= (1 << 24);
-    dwt_cyccnt.* = 0;
-    dwt_ctrl.* |= 1;
+    arch.systick.dwtCyccntEnable();
+    arch.systick.dwtCyccntReset();
     asm volatile ("dsb sy\nisb" ::: .{ .memory = true });
 }
 
@@ -159,7 +155,7 @@ fn runTlsEndurance(cpu_hz: u32) bool {
     if (fw_tls_aes_setkey_enc(&aes, &key, 128) != 0) return false;
 
     dwtEnable();
-    const t0 = dwt_cyccnt.*;
+    const t0 = arch.systick.dwtCyccntRead();
     var i: u32 = 0;
     while (i < sessions) : (i += 1) {
         var nonce: [12]u8 = @splat(0);
@@ -190,7 +186,7 @@ fn runTlsEndurance(cpu_hz: u32) bool {
         if (fw_tls_hash_compute(PSA_ALG_SHA_256, rt[0..pt.len].ptr, pt.len, &digest, digest.len, &dlen) != PSA_SUCCESS) return false;
         if (!std.mem.eql(u8, &digest, &digest_ref)) return false;
     }
-    const cyc = dwt_cyccnt.* -% t0;
+    const cyc = arch.systick.dwtCyccntRead() -% t0;
     fw_tls_aes_free(&aes);
     _ = fw_tls_key_destroy(key_id);
     _ = tls.abi.fw_tls_global_deinit();

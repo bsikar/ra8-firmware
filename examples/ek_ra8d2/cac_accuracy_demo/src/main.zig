@@ -11,20 +11,6 @@ const cac_demo_tol_shift: u5 = 4;
 const cac_demo_cacr1_main: u8 = 0x00;
 const cac_demo_cacr2_loco: u8 = 0x09;
 
-const ra8_cac_base_addr: usize = 0x40202400;
-
-const RCacRegs = extern struct {
-    CACR0: u8,
-    CACR1: u8,
-    CACR2: u8,
-    CAICR: u8,
-    CASTR: u8,
-    _r0: u8,
-    CAULVR: u16,
-    CALLVR: u16,
-    CACNTBR: u16,
-};
-
 const ok_msg = "cac: meas=ok ferr=0 ovf=0 ok=Y\r\n";
 const bad_msg = "cac: meas=TIMEOUT-or-err ok=N\r\n";
 
@@ -57,7 +43,7 @@ fn configure() u16 {
     const err = hal.cac.ra8_cac_init(upper, lower);
     if (err != core.err.ok) return err;
 
-    const cac: *volatile RCacRegs = @ptrFromInt(ra8_cac_base_addr);
+    const cac = hal.regs.cac.ra8_cac();
     cac.CACR1 = cac_demo_cacr1_main;
     cac.CACR2 = cac_demo_cacr2_loco;
     return core.err.ok;

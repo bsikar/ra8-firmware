@@ -13,7 +13,6 @@ const cache_mpu_sckdivcr_exp: u32 = 0x32233432;
 const cache_mpu_mram_sum_exp: u32 = 0xAAAAAAAA;
 const cache_mpu_pat_mul: u32 = 31;
 const cache_mpu_pat_add: u32 = 7;
-const ra8_sys_sckdivcr_addr: usize = 0x4001E020;
 
 const Result = enum(u8) {
     pass = 0,
@@ -74,7 +73,7 @@ fn testMramConst() bool {
 }
 
 fn testDeviceMmio() bool {
-    const sckdivcr = @as(*const volatile u32, @ptrFromInt(ra8_sys_sckdivcr_addr)).*;
+    const sckdivcr = hal.regs.system.ra8_sys_sckdivcr().*;
     return sckdivcr != 0 and sckdivcr == cache_mpu_sckdivcr_exp;
 }
 

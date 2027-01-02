@@ -4,8 +4,9 @@
 //! CPU1 (Cortex-M33 secondary core) image: blink LED1 forever.
 //! [Ring 1 / app] {World: NS}
 
+const hal = @import("ra8_hal");
+
 const blink_spins: u32 = 3000000;
-const port6_base: usize = 0x404000C0;
 const pin0_bit: u32 = 0;
 
 extern var g_ra8_ls_cpu1_stack_top: u32;
@@ -16,16 +17,16 @@ extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
 
 inline fn setPort6Pin0Output(high: bool) void {
-    const pcntr1: *volatile u32 = @ptrFromInt(port6_base);
+    const port6 = hal.regs.port.ra8_port6();
     const dir_bit: u32 = @as(u32, 1) << pin0_bit;
     const out_bit: u32 = @as(u32, 1) << (16 + pin0_bit);
-    var v = pcntr1.* | dir_bit;
+    var v = port6.PCNTR1 | dir_bit;
     if (high) {
         v |= out_bit;
     } else {
         v &= ~out_bit;
     }
-    pcntr1.* = v;
+    port6.PCNTR1 = v;
 }
 
 fn cpu1Main() noreturn {

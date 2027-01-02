@@ -14,10 +14,6 @@ const ra8_board_bringup_led2: u32 = 0x2;
 const ra8_board_led1: u8 = 0;
 const ra8_board_led2: u8 = 1;
 
-const ra8_prcr_addr: usize = 0x4001_E3FA;
-const ra8_prcr_unlock_pvd: u16 = 0xA508;
-const ra8_prcr_lock_all: u16 = 0xA500;
-
 const ra8_lvd_ch1: u8 = 1;
 const ra8_lvd_pvdlvl_2_80v: u8 = 9;
 const ra8_lvd_edge_both: u8 = 2;
@@ -110,19 +106,13 @@ fn configure() Ra8Err {
         .irq_enable = false,
         .clear_status = true,
     };
-    const prcr: *volatile u16 = @ptrFromInt(ra8_prcr_addr);
-    prcr.* = ra8_prcr_unlock_pvd;
     const err = ra8_lvd_channel_init(ra8_lvd_ch1, &cfg);
-    prcr.* = ra8_prcr_lock_all;
     writeVol(&g_lvd_cfg_err, if (err == ra8_ok) 0 else err);
     return err;
 }
 
 fn clearStartupDet() Ra8Err {
-    const prcr: *volatile u16 = @ptrFromInt(ra8_prcr_addr);
-    prcr.* = ra8_prcr_unlock_pvd;
     const err = ra8_lvd_clear_status(ra8_lvd_ch1);
-    prcr.* = ra8_prcr_lock_all;
     asm volatile ("dsb 0xf" ::: .{ .memory = true });
     return err;
 }

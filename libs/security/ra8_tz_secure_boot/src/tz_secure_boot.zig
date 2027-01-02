@@ -365,6 +365,39 @@ pub fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: ?*u32) regs.
     }
 }
 
+/// Read the live CPSCU `IPCSAR` security attribution word.
+pub fn ra8_tz_read_ipcsar() u32 {
+    return mmio.read32(regs.Addr.ipcsar);
+}
+
+/// Read the live PSCU `PSARB` peripheral security attribution word.
+pub fn ra8_tz_read_psarb() u32 {
+    return mmio.read32(regs.Addr.psarb);
+}
+
+/// Read the live PSCU `PPARB` peripheral privilege attribution word.
+pub fn ra8_tz_read_pparb() u32 {
+    return mmio.read32(regs.Addr.pparb);
+}
+
+/// Unlock `PRCR_S` (`PRC1 | PRC4`) and program CPSCU bus/master security
+/// attribution registers prior to releasing CPU1; caller must follow with
+/// `ra8_tz_prcr_lock()` once CPU1 is released.
+pub fn ra8_tz_cpscu_unlock_cpu1_bus() void {
+    mmio.write16(regs.Addr.prcr_s, regs.Prcr.open_lpm_sar);
+    mmio.write32(regs.Addr.bussara, 0x0000_0001);
+    mmio.write32(regs.Addr.bussarb, 0x0000_0001);
+    mmio.write32(regs.Addr.bussarc, 0x0000_0001);
+    mmio.write32(regs.Addr.cpusar, 0x0000_0000);
+    mmio.write32(regs.Addr.mmpusara, 0xFFFF_FFFF);
+    mmio.write32(regs.Addr.mmpusarb, 0xFFFF_FFFF);
+}
+
+/// Restore `PRCR_S` write protection (`0xA500`).
+pub fn ra8_tz_prcr_lock() void {
+    mmio.write16(regs.Addr.prcr_s, regs.Prcr.close);
+}
+
 test "sau_init refuses silicon short of the five published regions" {
     fresh();
     hal.fake.implemented = 4;
@@ -614,4 +647,20 @@ fn nsTable(sp: u32, entry: u32) [2]u32 {
 
 fn fresh() void {
     abi.ra8_tz_secure_boot_host_reset();
+}
+
+test "cpscu unlock for cpu1 release balances PRCR and reads PSARB/PPARB/IPCSAR" {
+    fresh();
+    abi.ra8_tz_cpscu_unlock_cpu1_bus();
+    try std.testing.expectEqual(regs.Prcr.open_lpm_sar, boot.host.prcr_s_last);
+    try std.testing.expectEqual(@as(u8, 1), boot.host.prcr_unlock_count);
+    abi.ra8_tz_prcr_lock();
+    try std.testing.expect(boot.host.balanced());
+    try std.testing.expectEqual(regs.Prcr.close, boot.host.prcr_s_last);
+
+    boot.host.write32(regs.Addr.psarb, 0x1234_5678);
+    try std.testing.expectEqual(@as(u32, 0x1234_5678), abi.ra8_tz_read_psarb());
+    boot.host.write32(regs.Addr.pparb, 0x8765_4321);
+    try std.testing.expectEqual(@as(u32, 0x8765_4321), abi.ra8_tz_read_pparb());
+    _ = abi.ra8_tz_read_ipcsar();
 }

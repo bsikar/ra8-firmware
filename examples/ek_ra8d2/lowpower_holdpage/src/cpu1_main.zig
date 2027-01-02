@@ -3,9 +3,9 @@
 
 //! CPU1 (Cortex-M33 secondary core) image: hold the page in low power.
 
+const hal = @import("ra8_hal");
+
 const lowpower_mailbox_addr: usize = 0x22100000;
-const port6_pcntr1_addr: usize = 0x404000C0;
-const port0_pcntr2_addr: usize = 0x40400004;
 
 const led1_pdr_out: u32 = 0x00000001;
 const led1_podr_on: u32 = 0x00010000;
@@ -35,8 +35,8 @@ fn lowpowerMailbox() *volatile LowpowerMailbox {
 
 fn cpu1HoldPage() noreturn {
     const mb = lowpowerMailbox();
-    const pcntr1: *volatile u32 = @ptrFromInt(port6_pcntr1_addr);
-    const pcntr2: *const volatile u32 = @ptrFromInt(port0_pcntr2_addr);
+    const port6 = hal.regs.port.ra8_port6();
+    const port0 = hal.regs.port.ra8_port0();
     var led: u32 = 0;
     var sw1_prev: u32 = sw1_released;
 
@@ -47,7 +47,7 @@ fn cpu1HoldPage() noreturn {
         }
         mb.m33_heartbeat = mb.m33_heartbeat +% 1;
 
-        const pidr = pcntr2.*;
+        const pidr = port0.PCNTR2;
         const sw1_now = (pidr >> sw1_pidr_bit) & 1;
         if (sw1_prev == sw1_released and sw1_now == sw1_pressed) {
             mb.sw1_events = mb.sw1_events +% 1;
@@ -58,7 +58,7 @@ fn cpu1HoldPage() noreturn {
         led ^= 1;
         var value: u32 = led1_pdr_out;
         if (led != 0) value |= led1_podr_on;
-        pcntr1.* = value;
+        port6.PCNTR1 = value;
     }
 }
 

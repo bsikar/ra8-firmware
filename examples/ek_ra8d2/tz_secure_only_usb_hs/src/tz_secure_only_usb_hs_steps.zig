@@ -8,6 +8,7 @@ const board = @import("ra8_board");
 const usb_rt = @import("ra8_usb_core_runtime");
 const ux_dcd = @import("ux_dcd_ra8_usb");
 const hal = @import("ra8_hal");
+const tz = @import("ra8_tz_secure_boot");
 const usb_pal = @import("ra8_usb_pal");
 const desc = @import("tz_secure_only_usb_hs_descriptors.zig");
 
@@ -64,12 +65,7 @@ const ra8_board_led1: u8 = 0;
 const ra8_usb_speed_hs: u8 = 1;
 const ra8_usb_device_port_hs: u8 = 1;
 
-const ra8_usb_hs0_base_addr: usize = 0x4035_1000;
-const ra8_usb_off_intenb0: usize = 0x030;
-const ra8_usbhs_off_lpsts: usize = 0x102;
 const ra8_int0_full_mask: u16 = 0x9F00;
-const usbhs_psarb_addr: usize = 0x4020_4004;
-const usbhs_pparb_addr: usize = 0x4020_401C;
 
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
@@ -209,11 +205,11 @@ fn demoWorkerStartDcd() bool {
 
 fn intenb0WatchdogEntry(arg: u32) void {
     _ = arg;
-    const intenb0: *volatile u16 = @ptrFromInt(ra8_usb_hs0_base_addr + ra8_usb_off_intenb0);
+    const usbhs = hal.regs.usb.ra8_usb_hs();
     @as(*volatile u32, &s_intenb0_watchdog_started).* = 1;
     while (true) {
-        if (intenb0.* != ra8_int0_full_mask) {
-            intenb0.* = ra8_int0_full_mask;
+        if (usbhs.INTENB0 != ra8_int0_full_mask) {
+            usbhs.INTENB0 = ra8_int0_full_mask;
             @as(*volatile u32, &s_intenb0_rearm_count).* +%= 1;
         }
         _ = tx_rt._tx_thread_sleep(1);
@@ -226,14 +222,11 @@ fn demoWorkerSpawnIntenb0Watchdog() void {
 }
 
 fn demoWorkerCaptureEchoProbes() void {
-    const syscfg: *const volatile u16 = @ptrFromInt(ra8_usb_hs0_base_addr);
-    const lpsts: *const volatile u16 = @ptrFromInt(ra8_usb_hs0_base_addr + ra8_usbhs_off_lpsts);
-    const psarb: *const volatile u32 = @ptrFromInt(usbhs_psarb_addr);
-    const pparb: *const volatile u32 = @ptrFromInt(usbhs_pparb_addr);
-    @as(*volatile u16, &s_syscfg_in_echo_loop).* = syscfg.*;
-    @as(*volatile u16, &s_lpsts_in_echo_loop).* = lpsts.*;
-    @as(*volatile u32, &s_psar_state).* = psarb.*;
-    @as(*volatile u32, &s_ppar_state).* = pparb.*;
+    const usbhs = hal.regs.usb.ra8_usb_hs();
+    @as(*volatile u16, &s_syscfg_in_echo_loop).* = usbhs.SYSCFG;
+    @as(*volatile u16, &s_lpsts_in_echo_loop).* = hal.regs.usb.ra8_usbhs_lpsts().*;
+    @as(*volatile u32, &s_psar_state).* = tz.abi.ra8_tz_read_psarb();
+    @as(*volatile u32, &s_ppar_state).* = tz.abi.ra8_tz_read_pparb();
 }
 
 fn demoWorkerEchoLoop() void {

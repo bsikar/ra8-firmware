@@ -1,6 +1,7 @@
 //! Zig RTOS FPU context switch verification (`RA8FW-624` / `RA8FW-1621`).
 
 const std = @import("std");
+const arch = @import("fw_arch_armv8m");
 const rtos = @import("fw_rtos");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -19,9 +20,7 @@ const thread_priority: rtos.Priority = 10;
 const completion_all: u32 = 0b11;
 const completion_waits: u32 = 10000;
 
-const fpccr_address: usize = 0xE000_EF34;
-const fpccr_aspen: u32 = 1 << 31;
-const fpccr_lspen: u32 = 1 << 30;
+const fpccr_lazy_mask: u32 = arch.scb.bits.fpccr_aspen | arch.scb.bits.fpccr_lspen;
 const control_fpca: u32 = 1 << 2;
 
 const rtos_cfg = rtos.KernelConfig{
@@ -174,9 +173,8 @@ pub fn main() void {
     if (hal.abi.ra8_cgc_init() != 0) park();
     if (board.console.init(console_baud) != 0) park();
 
-    const fpccr: *volatile u32 = @ptrFromInt(fpccr_address);
-    fpccr.* |= fpccr_aspen | fpccr_lspen;
-    if (fpccr.* & (fpccr_aspen | fpccr_lspen) != fpccr_aspen | fpccr_lspen) {
+    arch.scb.enableFpLazyState();
+    if ((arch.scb.readFpccr() & fpccr_lazy_mask) != fpccr_lazy_mask) {
         say("fpctx: FAIL fpccr\r\n");
         park();
     }

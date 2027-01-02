@@ -1,5 +1,6 @@
 //! Zig RTOS SysTick retune-to-live-CPUCLK0 demo.
 
+const arch = @import("fw_arch_armv8m");
 const rtos = @import("fw_rtos");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -14,7 +15,6 @@ const ra8_rtos_tick_hz: u32 = 1000;
 const retune_thread_stack_bytes: usize = 1024;
 const retune_thread_priority: rtos.Priority = 4;
 const retune_loop_ticks: u32 = 250;
-const retune_syst_rvr_addr: usize = 0xE000E014;
 
 const rtos_cfg = rtos.KernelConfig{
     .max_threads = 4,
@@ -57,8 +57,7 @@ var kernel: Kernel = undefined;
 var retune_stack: [retune_thread_stack_bytes]u8 align(8) = undefined;
 
 fn readSystRvr() u32 {
-    const rvr: *const volatile u32 = @ptrFromInt(retune_syst_rvr_addr);
-    return rvr.*;
+    return arch.systick.reloadValue();
 }
 
 fn threadEntry(_: usize) void {

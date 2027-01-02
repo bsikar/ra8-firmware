@@ -2,6 +2,7 @@ const tx_rt = @import("ra8_c6proto").tx_types;
 const std = @import("std");
 const example_helpers = @import("example_helpers");
 const ux_dcd = @import("ux_dcd_ra8_usb");
+const arch = @import("fw_arch_armv8m");
 const core = @import("fw_core");
 const if_api = @import("fw_if_api");
 const board = @import("ra8_board");
@@ -94,8 +95,6 @@ const blc_nibble_bits: u5 = 4;
 const blc_hex_digit_split: u8 = 10;
 const blc_nibble_mask: u32 = 0xF;
 
-const blc_scb_aircr_addr: usize = 0xE000ED0C;
-const blc_aircr_sysreset: u32 = 0x05FA0004;
 const blc_psa_heap_bytes: usize = 0x10000;
 const blc_dbg_unset: u32 = 0xFFFFFFFF;
 
@@ -330,10 +329,7 @@ fn blc_commit_confirmed_slot_floor() void {
 }
 
 fn blc_system_reset() noreturn {
-    asm volatile ("dsb 0xF" ::: .{ .memory = true });
-    @as(*volatile u32, @ptrFromInt(blc_scb_aircr_addr)).* = blc_aircr_sysreset;
-    asm volatile ("dsb 0xF" ::: .{ .memory = true });
-    while (true) asm volatile ("wfi");
+    arch.scb.systemReset();
 }
 
 fn blc_usb_build_frameworks() Ra8Err {

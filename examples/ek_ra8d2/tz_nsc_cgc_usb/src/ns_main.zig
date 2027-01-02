@@ -1,3 +1,4 @@
+const arch = @import("fw_arch_armv8m");
 const core = @import("fw_core");
 
 const ra8_plodiv_div4: u8 = 3;
@@ -10,7 +11,6 @@ const ns_step_pll2: u32 = 1;
 const ns_step_usbfs: u32 = 2;
 const ns_step_query: u32 = 3;
 const ns_step_veneers_ok: u32 = 4;
-const ns_scb_vtor_addr: usize = 0xE000ED08;
 
 extern fn ra8_nsc_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) callconv(.c) u16;
 extern fn ra8_nsc_cgc_usbfs_clock_enable() callconv(.c) u16;
@@ -92,8 +92,7 @@ pub export fn ns_reset_handler() linksection(".ns_text") callconv(.c) noreturn {
         nsPark();
     }
 
-    const vtor: *volatile u32 = @ptrFromInt(ns_scb_vtor_addr);
-    vtor.* = @intFromPtr(&g_ra8_ls_ns_run_start);
+    arch.scb.setVtor(@intFromPtr(&g_ra8_ls_ns_run_start));
 
     rtos_rt.setAppDefine(&ns_usb.txApplicationDefine);
     rtos_rt._tx_initialize_kernel_enter();
