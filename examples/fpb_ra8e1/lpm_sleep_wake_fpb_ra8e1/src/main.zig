@@ -14,13 +14,7 @@ const lpm_ss2lp_default: u8 = 0;
 const sleep_mode_sleep: u8 = 0;
 const required_wakes: u32 = 3;
 
-const LpmCfg = extern struct {
-    io_port_keep: bool,
-    opa_bus_keep: bool,
-    sscr_fast_return: bool,
-    dcdc_softstart: u8,
-    sscr_low_power: u8,
-};
+const LpmCfg = hal.lpm.Config;
 
 export var g_lpm_wakes: u32 = 0;
 export var g_lpm_fail: u32 = 0;

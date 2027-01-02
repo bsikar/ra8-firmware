@@ -10,13 +10,7 @@ const dac_b_demo_step: u16 = 16;
 const dac_b_demo_step_ms: u32 = 20;
 const dac_b_demo_channel: u8 = 0;
 
-const Ra8DacBCfg = extern struct {
-    vref: u8,
-    data_format: u8,
-    internal_output_enabled: bool = false,
-    enable_channel0: bool = false,
-    enable_channel1: bool = false,
-};
+const Ra8DacBCfg = hal.dac_b.Cfg;
 
 const ra8_dac_b_init_configured = hal.dac_b.initConfigured;
 const ra8_dac_b_set_output_enable = hal.dac_b.setOutputEnable;

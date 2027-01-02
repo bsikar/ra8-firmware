@@ -15,11 +15,7 @@ const fw_err = fw_core.err;
 const i3c_mode_i2c: u8 = 1;
 const touch_max_points: u8 = 5;
 
-const I3cCfg = extern struct {
-    mode: u8 = 0,
-    bus_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const I3cCfg = hal.i3c.Cfg;
 
 const TouchPoint = extern struct {
     x: u16 = 0,
@@ -28,7 +24,7 @@ const TouchPoint = extern struct {
     pressure: u8 = 0,
 };
 
-const TouchCfg = extern struct {
+const TouchCfg = struct {
     bus: ra8_io.i2c_bus.Ops = .{},
     target_7b: u8 = 0,
     irq_pin: u8 = 0,

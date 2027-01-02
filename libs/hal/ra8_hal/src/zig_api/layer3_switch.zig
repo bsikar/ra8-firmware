@@ -10,4 +10,3 @@ pub const statusGet = @import("../layer3_switch.zig").ra8_layer3_switch_status_g
 
 pub const Cfg = @import("../internal/layer3_switch.zig").Cfg;
 pub const Route = @import("../internal/layer3_switch.zig").Route;
-pub const State = @import("../internal/layer3_switch.zig").State;

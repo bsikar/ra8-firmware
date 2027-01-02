@@ -15,12 +15,7 @@ const adc_trig_software: u8 = 0;
 const vref_mv: u32 = 3300;
 const full_scale: u32 = 4095;
 
-const AdcCfg = extern struct {
-    resolution: u8,
-    trigger: u8,
-    right_aligned: bool,
-    scan_mode: bool,
-};
+const AdcCfg = hal.adc.AdcCfg;
 
 pub export var g_adc_b_ra8p1_raw: u32 = 0;
 pub export var g_adc_b_ra8p1_mv: u32 = 0;

@@ -33,7 +33,7 @@ pub const Ti = extern struct {
     CRB: u16 = 0,
     CRA: u16 = 0,
 };
-pub const TiSlot = extern struct { ti: Ti align(dtc_mod.ti_align) };
+pub const TiSlot = @import("../dtc.zig").TiSlot;
 pub const VectorTable = extern struct { entry: [vector_entries]u32 align(dtc_mod.table_align) };
 pub const Cfg = dtc_mod.Cfg;
 pub const EventFn = dtc_mod.EventFn;

@@ -14,15 +14,7 @@ const rtc_irq_alarm: u8 = 1;
 const rtc_irq_periodic: u8 = 4;
 const poll_limit: u32 = 200;
 
-const RtcDatetime = extern struct {
-    year: u16 = 0,
-    month: u8 = 0,
-    day: u8 = 0,
-    weekday: u8 = 0,
-    hour: u8 = 0,
-    minute: u8 = 0,
-    second: u8 = 0,
-};
+const RtcDatetime = hal.rtc.Datetime;
 
 export var g_rtc_pass: u32 = 0;
 export var g_rtc_fail: u32 = 0;

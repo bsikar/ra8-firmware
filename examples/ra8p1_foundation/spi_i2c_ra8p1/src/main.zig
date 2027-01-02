@@ -13,13 +13,7 @@ const i2c_baud_hz: u32 = 100_000;
 const pattern_len: u8 = 16;
 const pattern_base: u8 = 0xA0;
 
-const SpiCfg = extern struct {
-    baud_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-    mode: u8 = 0,
-    lsb_first: bool = false,
-    loopback: bool = false,
-};
+const SpiCfg = hal.spi.Cfg;
 
 pub export var g_spi_i2c_ra8p1_pass: u32 = 0;
 

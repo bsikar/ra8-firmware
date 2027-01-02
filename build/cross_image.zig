@@ -102,7 +102,6 @@ fn rtosModuleObjects(b: *std.Build, named: ?[]const u8, tools: cross_build.Tools
     const built = cpu1_mod_hello.image(b, tools.lld, module);
     return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_mod_hello.pack(b, tools.lld, module, built.bin)}) catch @panic("OOM");
 }
-}
 
 fn fwappModuleObjects(b: *std.Build, step: *std.Build.Step, named: ?[]const u8, tools: cross_build.Tools, _: build_type.Globals) []const std.Build.LazyPath {
     const wanted = named orelse return &.{};

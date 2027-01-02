@@ -19,13 +19,7 @@ const BusOps = @import("fw_if").i2c_bus_ops.BusOps;
 pub const Cfg = struct { bus: BusOps = .{}, target_7b: u8 = 0, irq_pin: u8 = 0, max_points: u8 = 0 };
 
 /// ra8_icu_irq_cfg_t.
-const IcuCfg = @import("internal/icu.zig").Cfg;
-
-comptime {
-    const p = @sizeOf(usize);
-    if (@offsetOf(Cfg, "target_7b") != 4 * p) @compileError("Cfg.target_7b");
-    if (@offsetOf(Cfg, "max_points") != 4 * p + 2) @compileError("Cfg.max_points");
-}
+const IcuCfg = @import("ra8_hal").icu.Cfg;
 
 const ra8_icu_configure_irq_pin = @import("ra8_hal").icu.configureIrqPin;
 

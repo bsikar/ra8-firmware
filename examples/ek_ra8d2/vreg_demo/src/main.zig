@@ -15,28 +15,9 @@ const err_null_ptr: u16 = 0x504;
 const demo_baud: u32 = 115200;
 const demo_period_ms: u32 = 1000;
 
-const VregCfg = extern struct {
-    mode: u8 = 0,
-    vccsel: u8 = 0,
-    ocp: u8 = 0,
-    fast_startup: bool = false,
-    ldo_boost: bool = false,
-    lv_profile: u8 = 0,
-};
+const VregCfg = hal.vreg.Cfg;
 
-const VregStatus = extern struct {
-    dcdcctl: u8 = 0,
-    vccsel: u8 = 0,
-    lvocr: u8 = 0,
-    mode: u8 = 0,
-    vccsel_dec: u8 = 0,
-    lv_profile: u8 = 0,
-    ocp: u8 = 0,
-    dcdc_ready: bool = false,
-    fast_startup: bool = false,
-    ldo_boost: bool = false,
-    io_buf_on: bool = false,
-};
+const VregStatus = hal.vreg.Status;
 
 comptime {
     if (@sizeOf(VregCfg) != 6) @compileError("VregCfg size mismatch");

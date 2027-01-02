@@ -14,35 +14,11 @@ const err_null_ptr: u16 = 0x504;
 const demo_baud: u32 = 115200;
 const demo_period_ms: u32 = 1000;
 
-const SramBankCfg = extern struct {
-    ecc_mode: u8 = 0,
-    on_error: u8 = 0,
-    enable_1bit_latch: bool = false,
-    eccrgn: u8 = 0,
-    zero_init: bool = false,
-};
+const SramBankCfg = hal.sram.BankCfg;
 
-const SramSecurityCfg = extern struct {
-    bank_ns: [4]bool = @splat(false),
-    wtsc_ns: bool = false,
-    ecc_region_ns: bool = false,
-    _pad: [2]u8 = @splat(0),
-    boundary_offset: [4]u32 = @splat(0),
-};
+const SramConfig = hal.sram.Config;
 
-const SramConfig = extern struct {
-    banks: [4]SramBankCfg = @splat(.{}),
-    security: SramSecurityCfg = .{},
-    apply_security: bool = false,
-};
-
-const SramStatus = extern struct {
-    raw_esr: u16 = 0,
-    one_bit_mask: u8 = 0,
-    two_bit_mask: u8 = 0,
-    addr_1bit: [4]usize = @splat(0),
-    addr_2bit: [4]usize = @splat(0),
-};
+const SramStatus = hal.sram.Status;
 
 comptime {
     if (@sizeOf(SramConfig) != 48) @compileError("SramConfig size mismatch");

@@ -83,7 +83,7 @@ pub fn bringUpSpi(channel: u8, pclka_hz: u32, pins: Pins) u16 {
             .pclk_hz = pclka_hz,
             .mode = 0,
         };
-        const init_err = hal_abi.sci_spi.initRaw(channel, &spi_cfg);
+        const init_err = hal_abi.sci_spi.initRaw(channel, @ptrCast(&spi_cfg));
         if (init_err != err.ok) return init_err;
 
         active_bus = .{ .channel = channel, .cs_pin = pins.cs, .pclka_hz = pclka_hz };

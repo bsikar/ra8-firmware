@@ -244,7 +244,7 @@ pub const SpiBHooks = struct {
         return unboundHostFallback();
     }
     fn defaultWriteRead(ch: u8, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, bit_width: u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").spi.writeRead(ch, tx, rx, len, bit_width);
+        if (comptime has_platform) return @import("ra8_hal").spi.writeRead(ch, @ptrCast(tx), @ptrCast(rx), len, bit_width);
         return unboundHostFallback();
     }
     fn defaultSetClock(ch: u8, baud_hz: u32, pclka_hz: u32) u16 {

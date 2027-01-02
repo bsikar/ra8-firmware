@@ -39,17 +39,7 @@ pub const rtos_helpers = struct {
 
 /// Direct Zig USB HMSC and host bulk HAL helpers (zero `extern fn`).
 pub const usb_host_compat = struct {
-    pub const HmscDevice = extern struct {
-        device_address: u8 = 0,
-        bulk_in_ep: u8 = 0,
-        bulk_out_ep: u8 = 0,
-        max_lun: u8 = 0,
-        interface_number: u8 = 0,
-        bulk_in_max_packet: u16 = 0,
-        bulk_out_max_packet: u16 = 0,
-        vendor_id: u16 = 0,
-        product_id: u16 = 0,
-    };
+    pub const HmscDevice = hal.usb.HmscDevice;
 
     pub fn ra8_usb_host_pipe_setup(speed: u8, pipe_num: u8, dev_addr: u8, ep_num: u8, d2h: bool, mps: u16) u16 {
         return hal.usb.hostPipeSetup(speed, pipe_num, dev_addr, ep_num, d2h, mps);
@@ -185,7 +175,7 @@ pub const usb_selftest = struct {
 
     pub const BringupCfg = board.bringup.Cfg;
     pub const BringupOut = board.bringup.Rates;
-    pub const UsbSetup = extern struct { bm_request_type: u8 = 0, b_request: u8 = 0, w_value: u16 = 0, w_index: u16 = 0, w_length: u16 = 0 };
+    pub const UsbSetup = hal.usb.Setup;
     pub const DescDevice = extern struct {
         vid: u16 = 0,
         pid: u16 = 0,

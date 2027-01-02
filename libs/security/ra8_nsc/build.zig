@@ -68,7 +68,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     _ = nsc_imports;
-    _ = nsc_opts;
 
     const appimg_key_opts = b.addOptions();
     appimg_key_opts.addOption(bool, "production_build", production_build);

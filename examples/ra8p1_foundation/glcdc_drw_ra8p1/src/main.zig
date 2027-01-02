@@ -15,21 +15,9 @@ const fill_argb: u32 = 0xFF00_FF00;
 const drw_fmt_argb8888: u8 = 2;
 const idle_budget: u32 = 200_000;
 
-const DrwConfig = extern struct {
-    framebuffer_addr: usize,
-    pitch_px: u16,
-    format: u8,
-    enable_caches: bool,
-    enable_buffered_writes: bool,
-};
+const DrwConfig = hal.drw.Config;
 
-const DrwRect = extern struct {
-    x: i16,
-    y: i16,
-    width_px: u16,
-    height_px: u16,
-    color_argb8888: u32,
-};
+const DrwRect = hal.drw.Rect;
 
 var drw_fb: [@as(usize, fb_dim) * @as(usize, fb_dim)]u32 align(4) = @splat(0);
 

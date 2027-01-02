@@ -37,35 +37,11 @@ const GlcdcTiming = extern struct {
     v_sync: u16 = 3,
 };
 
-const Ra8DrwConfig = extern struct {
-    framebuffer_addr: usize,
-    pitch_px: u16,
-    format: u8,
-    enable_caches: bool,
-    enable_buffered_writes: bool,
-};
+const Ra8DrwConfig = hal.drw.Config;
 
-const Ra8DrwRect = extern struct {
-    x: i16,
-    y: i16,
-    width_px: u16,
-    height_px: u16,
-    color_argb8888: u32,
-};
+const Ra8DrwRect = hal.drw.Rect;
 
-const Ra8DrwBlend = extern struct {
-    use_alpha_channel: bool,
-    src_factor: bool,
-    dst_factor: bool,
-    src_invert: bool,
-    dst_invert: bool,
-    src_factor_alpha: bool,
-    dst_factor_alpha: bool,
-    src_invert_alpha: bool,
-    dst_invert_alpha: bool,
-    use_color2_dst: bool,
-    global_alpha: u8,
-};
+const Ra8DrwBlend = hal.drw.Blend;
 
 const panel_timing = GlcdcTiming{};
 var framebuffer: [fb_pixels]u16 align(64) = @splat(0);

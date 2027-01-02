@@ -77,14 +77,12 @@ fn norOpen() bool {
 
 fn fsFormatMount(out_backend: *FsBackend, out_mount: *?*fs.Mount) bool {
     if (wear_fs.bind(&nor_partition, out_backend) != ra8_ok) {
-        demoPrint("[fs] wear_fs_backend bind failed
-");
+        demoPrint("[fs] wear_fs_backend bind failed\r\n");
         return false;
     }
     const opts = FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "RA8FS" };
     if (fs.format(out_backend, &opts) != ra8_ok) {
-        demoPrint("[fs] ra8_fs_format failed
-");
+        demoPrint("[fs] ra8_fs_format failed\r\n");
         return false;
     }
     if (fs.mount(out_backend, out_mount) != ra8_ok) {
@@ -183,8 +181,7 @@ fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     fs_mutex.init(false) catch {};
     const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &fs_mutex };
-    if (fs.setLock(&lock) != ra8_ok) demoPrint("[fs] ra8_fs_set_lock failed
-");
+    if (fs.setLock(&lock) != ra8_ok) demoPrint("[fs] ra8_fs_set_lock failed\r\n");
     demo_thread.spawn(.{ .name = "fs_demo", .entry = &threadEntry, .stack = &demo_stack, .priority = 8 }) catch {};
 }
 

@@ -18,11 +18,7 @@ const dev_map = hal.regs.device_map.mapFor(.ra8e1);
 const port4_mmio = hal.mmio.FixedMmio(dev_map.port0_base + 4 * 0x20){};
 const led2_podr_bit: u32 = @as(u32, 1) << (16 + 8);
 
-const IrqCfg = extern struct {
-    sense: u8 = 0,
-    filter_div: u8 = 0,
-    filter_en: bool = false,
-};
+const IrqCfg = hal.icu.Cfg;
 
 export var g_gpio_icu_pass: u32 = 0;
 export var g_gpio_icu_fail: u32 = 0;

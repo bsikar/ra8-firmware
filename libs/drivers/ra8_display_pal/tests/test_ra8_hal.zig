@@ -137,13 +137,15 @@ pub const glcdc = struct {
     }
 };
 
-pub const cache = struct {
-    pub const CleanFn = *const fn (?*const anyopaque, u32) u16;
+pub const sys = struct {
+    pub const cache = struct {
+        pub const CleanFn = *const fn (?*const anyopaque, u32) u16;
 
-    pub var on_dcache_clean_by_addr: ?CleanFn = null;
+        pub var on_dcache_clean_by_addr: ?CleanFn = null;
 
-    pub fn dcacheCleanByAddr(addr: ?*const anyopaque, size: u32) u16 {
-        if (on_dcache_clean_by_addr) |cb| return cb(addr, size);
-        return 0;
-    }
+        pub fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16 {
+            if (on_dcache_clean_by_addr) |cb| return cb(addr, size);
+            return 0;
+        }
+    };
 };

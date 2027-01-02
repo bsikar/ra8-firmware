@@ -67,7 +67,7 @@ pub fn ra8_isr_globals_enable() void {
 }
 pub fn ra8_glcdc_init(cfg: *const GlcdcCfg) ErrCode {
     if (hooks.get().glcdc_init) |cb| return cb(cfg);
-    return hal_abi.glcdc.init(cfg);
+    return hal_abi.glcdc.init(@ptrCast(cfg));
 }
 pub fn ra8_glcdc_set_background_color(argb: u32) ErrCode {
     if (hooks.get().glcdc_set_background_color) |cb| return cb(argb);
@@ -193,7 +193,7 @@ pub fn resolveI2cAsOps() ?*const IoI2cAsOps {
 
 pub fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) ErrCode {
     if (hooks.get().i3c_init) |cb| return cb(channel, cfg);
-    return hal_abi.i3c.init(channel, cfg);
+    return hal_abi.i3c.init(channel, @ptrCast(cfg));
 }
 pub fn ra8_touch_open(cfg: *const TouchCfg) ErrCode {
     if (hooks.get().touch_open) |cb| return cb(cfg);
@@ -239,7 +239,7 @@ pub const PdmMicConfig = extern struct {
 
 pub fn ra8_ssie_init(channel: u8, cfg: *const SsieCfg) ErrCode {
     if (hooks.get().ssie_init) |cb| return cb(channel, cfg);
-    return hal_abi.ssie.init(channel, cfg);
+    return hal_abi.ssie.init(channel, @ptrCast(cfg));
 }
 pub fn ra8_ssie_write_buffer(channel: u8, data: [*]const u32, len: u16, out_written: *u16) ErrCode {
     if (hooks.get().ssie_write_buffer) |cb| return cb(channel, data, len, out_written);
@@ -301,7 +301,7 @@ pub fn ra8_gpio_toggle(pin: u16) ErrCode {
 }
 pub fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode {
     if (hooks.get().icu_configure_irq_pin) |cb| return cb(irq_num, cfg);
-    return hal_abi.icu.configureIrqPin(irq_num, cfg);
+    return hal_abi.icu.configureIrqPin(irq_num, @ptrCast(cfg));
 }
 pub fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
     if (hooks.get().isr_register) |cb| return cb(event, handler, ctx, priority, out_slot);

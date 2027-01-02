@@ -32,11 +32,7 @@ const pin_sda: u16 = (5 << 8) | 11;
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 
-const I3cCfg = extern struct {
-    mode: u8,
-    bus_hz: u32,
-    pclka_hz: u32,
-};
+const I3cCfg = hal.i3c.Cfg;
 
 const I2cBus = io.I2cBus;
 
@@ -72,19 +68,7 @@ pub export var g_bat_heartbeat: u32 = 0;
 pub export var g_bat_cpu_hz: u32 = 0;
 pub export var g_bat_vreg_mode: u32 = 0;
 
-const VregStatus = extern struct {
-    dcdcctl: u8 = 0,
-    vccsel: u8 = 0,
-    lvocr: u8 = 0,
-    mode: u8 = 0,
-    vccsel_dec: u8 = 0,
-    lv_profile: u8 = 0,
-    ocp: u8 = 0,
-    dcdc_ready: bool = false,
-    fast_startup: bool = false,
-    ldo_boost: bool = false,
-    io_buf_on: bool = false,
-};
+const VregStatus = hal.vreg.Status;
 
 const ra8_pwr_get_clock_hz = hal.system.pwr.getClockHz;
 fn ra8_vreg_get_status(out: ?*VregStatus) u16 {

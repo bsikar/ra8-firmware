@@ -41,13 +41,7 @@ const BringupOut = board.bringup.Rates;
 
 const EthCfg = hal.eth.Cfg;
 
-const RmacStatus = extern struct {
-    err_status: u32 = 0,
-    mon_status: [3]u32 = @splat(0),
-    phy_monitor: u32 = 0,
-    mrmac0: u32 = 0,
-    mrmac1: u32 = 0,
-};
+const RmacStatus = hal.rmac.Status;
 
 const EtherPhyLink = extern struct {
     link_up: u8 = 0,

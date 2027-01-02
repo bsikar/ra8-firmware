@@ -9,12 +9,7 @@ const hal = @import("ra8_hal");
 
 const console_baud: u32 = 115_200;
 
-const CdcLineCoding = extern struct {
-    dte_rate: u32 = 0,
-    char_format: u8 = 0,
-    parity_type: u8 = 0,
-    data_bits: u8 = 0,
-};
+const CdcLineCoding = hal.usb.CdcLineCoding;
 
 pub export var g_usbhs_cdc_ra8p1_baud: u32 = 0;
 pub export var g_usbhs_cdc_ra8p1_pass: u32 = 0;

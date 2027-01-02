@@ -11,13 +11,7 @@ const dac_demo_steps: u16 = 64;
 const dac_demo_step_ms: u32 = 1;
 const dac_demo_max_code: u16 = 4095;
 
-const Ra8DacBCfg = extern struct {
-    vref: u8,
-    data_format: u8,
-    internal_output_enabled: bool = false,
-    enable_channel0: bool = false,
-    enable_channel1: bool = false,
-};
+const Ra8DacBCfg = hal.dac_b.Cfg;
 
 const ra8_dac_b_init_configured = hal.dac_b.initConfigured;
 pub export var g_dac_waveform_tick: u32 = 0;

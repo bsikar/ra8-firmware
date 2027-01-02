@@ -26,7 +26,7 @@ const hal_abi = @import("ra8_hal");
 const ra8_log_emit_error = fw_core.log.emitError;
 const ra8_delay_ms = fw_core.time.delayMs;
 fn ra8_glcdc_init(cfg: *const GlcdcConfig) u16 {
-    return hal_abi.glcdc.init(cfg);
+    return hal_abi.glcdc.init(@ptrCast(cfg));
 }
 const ra8_glcdc_set_background_color = hal_abi.glcdc.setBackgroundColor;
 const ra8_glcdc_start = hal_abi.glcdc.start;
@@ -476,7 +476,7 @@ const lcd_abi_tests = struct {
         test_ra8_hal.glcdc.on_start = mockGlcdcStart;
         test_ra8_hal.glcdc.on_layer1_show = mockGlcdcLayer1Show;
         test_ra8_hal.glcdc.on_deinit = mockGlcdcDeinit;
-        test_ra8_hal.cache.on_dcache_clean_by_addr = mockCacheDcacheCleanByAddr;
+        test_ra8_hal.sys.cache.on_dcache_clean_by_addr = mockCacheDcacheCleanByAddr;
     }
 
     test "lcdFlush and lcdClear propagate ra8_cache_dcache_clean_by_addr failures" {

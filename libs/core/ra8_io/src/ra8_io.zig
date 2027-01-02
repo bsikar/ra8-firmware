@@ -206,9 +206,8 @@ pub const stream = struct {
         state: *stream_blockdev_mod.State,
         bd: *const Blockdev,
         start_lba: u32,
-        block_count: u32,
     ) Err {
-        return stream_blockdev_mod.ra8_io_stream_blockdev_init(s, state, bd, start_lba, block_count);
+        return stream_blockdev_mod.ra8_io_stream_blockdev_init(s, state, bd, start_lba);
     }
 };
 

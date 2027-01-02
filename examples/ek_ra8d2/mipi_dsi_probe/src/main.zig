@@ -9,63 +9,11 @@ const hal = @import("ra8_hal");
 
 const ok: u16 = 0;
 
-const VideoCfg = extern struct {
-    pixel_format: u8,
-    virtual_channel: u8,
-    sync_pulse: bool,
-    hsa_no_lp: bool,
-    hbp_no_lp: bool,
-    hfp_no_lp: bool,
-    vsync_active_high: bool,
-    hsync_active_high: bool,
-    vertical_sync_lines: u16,
-    vertical_active_lines: u16,
-    vertical_back_porch: u16,
-    vertical_front_porch: u16,
-    horizontal_sync_lines: u16,
-    horizontal_active_pixels: u16,
-    horizontal_back_porch: u16,
-    horizontal_front_porch: u16,
-    video_mode_delay: u16,
-};
+const VideoCfg = hal.mipi_dsi.VideoCfg;
 
-const VideoTiming = extern struct {
-    horizontal_sync: u16,
-    horizontal_back_porch: u16,
-    horizontal_active: u16,
-    horizontal_front_porch: u16,
-    vertical_sync: u16,
-    vertical_back_porch: u16,
-    vertical_active: u16,
-    vertical_front_porch: u16,
-};
+const VideoTiming = hal.mipi_dsi.VideoTiming;
 
-const CsiConfig = extern struct {
-    lanes: u8 = 2,
-    generic_rule: bool = false,
-    eccv13: bool = true,
-    lfsren: bool = false,
-    zlmd: bool = false,
-    edmd: bool = false,
-    rvmd: bool = false,
-    frrclk: u16 = 16,
-    frrskw: u16 = 16,
-    epd_enable: bool = false,
-    epd_option_2: bool = false,
-    epd_long_spacer: u16 = 0,
-    epd_short_spacer: u16 = 0,
-    vlsien: u8 = 0,
-    eotp_enable: bool = true,
-    dt_low_mask: u32 = 1 << 0x1E,
-    dt_high_mask: u32 = 1 << (0x22 - 32),
-    rx_irq_mask: u32 = 0,
-    dl_irq_mask: [2]u32 = @splat(0),
-    vc_irq_mask: [16]u32 = @splat(0),
-    pm_irq_mask: u32 = 0,
-    short_irq_mask: u32 = 0,
-    short_threshold: u8 = 1,
-    short_store_enable: bool = false,
-};
+const CsiConfig = hal.mipi_csi.Config;
 
 comptime {
     if (@sizeOf(VideoCfg) != 26) @compileError("VideoCfg size mismatch");
@@ -169,10 +117,20 @@ pub fn main() void {
 
     var dsi_status: u32 = 0;
     if (hal.mipi.dsi.getStatus(&dsi_status) != ok) all_ok = false;
-    var link_status: u32 = 0;
+    var link_status: hal.mipi_dsi.LinkStatus = .{};
     if (hal.mipi_dsi.getLinkStatus(&link_status) != ok) all_ok = false;
 
-    const csi_cfg: CsiConfig = .{};
+    const csi_cfg: CsiConfig = .{
+        .lanes = 2,
+        .eccv13 = true,
+        .frrclk = 16,
+        .frrskw = 16,
+        .eotp_enable = true,
+        .dt_low_mask = 1 << 0x1E,
+        .dt_high_mask = 1 << (0x22 - 32),
+        .short_threshold = 1,
+        .short_store_enable = true,
+    };
     if (hal.mipi_csi.init(&csi_cfg) != ok) all_ok = false;
     if (hal.mipi.csi.setVirtualChannels(0x0001) != ok) all_ok = false;
     var csi_info: hal.mipi.CsiModuleInfo = .{ .version = 0, .lanes_max = 0, .fifo_stages = 0, .raw = 0 };

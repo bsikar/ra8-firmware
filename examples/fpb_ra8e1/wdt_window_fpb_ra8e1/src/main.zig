@@ -20,14 +20,7 @@ const window_low: u16 = 256;
 const window_high: u16 = 768;
 const poll_limit_ms: u32 = 10_000;
 
-const WdtCfg = extern struct {
-    timeout: u8 = 0,
-    clock_div: u8 = 0,
-    window_start: u8 = 0,
-    window_end: u8 = 0,
-    on_expiry: u8 = 0,
-    stop_in_sleep: u8 = 0,
-};
+const WdtCfg = hal.wdt.Cfg;
 
 export var g_wdt_refreshes: u32 = 0;
 export var g_wdt_fail: u32 = 0;

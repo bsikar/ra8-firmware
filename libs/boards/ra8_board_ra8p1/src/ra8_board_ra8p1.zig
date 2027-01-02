@@ -69,7 +69,7 @@ fn ra8_pfs_route_peripheral(pin: u16, psel: u8, label: [*:0]const u8) ErrCode {
 fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode {
     if (hooks.get().icu_configure_irq_pin) |cb| return cb(irq_num, cfg);
     if (comptime off_target) return Err.ok;
-    return hal_abi.icu.configureIrqPin(irq_num, cfg);
+    return hal_abi.icu.configureIrqPin(irq_num, @ptrCast(cfg));
 }
 fn ra8_isr_register(event: u16, handler: hooks.IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
     if (hooks.get().isr_register) |cb| return cb(event, handler, ctx, priority, out_slot);
@@ -153,7 +153,7 @@ fn ra8_pmic_write_reg(addr7: u8, reg: u8, val: u8) ErrCode {
     else if (comptime off_target)
         Err.ok
     else
-        hal_abi.i2c.init(peripherals.pmic_i2c_channel, &i2c_cfg);
+        hal_abi.i2c.init(peripherals.pmic_i2c_channel, @ptrCast(&i2c_cfg));
     if (init_err != Err.ok) return init_err;
 
     const payload = [2]u8{ reg, val };
@@ -482,7 +482,8 @@ pub fn panelMipiDsiInit() ErrCode {
     const cfg = MipiDsiCfg{};
     if (hooks.get().mipi_dsi_init) |cb| return cb(&cfg);
     if (comptime off_target) return Err.ok;
-    return hal_abi.mipi_dsi.init(&cfg);
+    const hal_cfg = hal_abi.mipi_dsi.Config{ .lane_count = cfg.lane_count };
+    return hal_abi.mipi_dsi.init(&hal_cfg);
 }
 
 const SsieCfg = extern struct {
@@ -524,7 +525,7 @@ pub fn audioInit(sample_rate_hz: u32, bit_depth: u8, channels: u8) ErrCode {
     else if (comptime off_target)
         Err.ok
     else
-        hal_abi.ssie.init(pins.Audio.ssie_channel, &cfg);
+        hal_abi.ssie.init(pins.Audio.ssie_channel, @ptrCast(&cfg));
     if (ierr != Err.ok) return ierr;
 
     const dir_tx: u8 = 1;

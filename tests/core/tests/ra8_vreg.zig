@@ -31,28 +31,9 @@ const ra8_vreg_ocp_off: Ra8VregOcp = 0;
 const ra8_vreg_ocp_normal: Ra8VregOcp = 1;
 const ra8_vreg_ocp_high: Ra8VregOcp = 3;
 
-const Ra8VregCfg = extern struct {
-    mode: Ra8VregMode = 0,
-    vccsel: soc.vreg.Ra8VregVccsel = 0,
-    ocp: Ra8VregOcp = 0,
-    fast_startup: bool = false,
-    ldo_boost: bool = false,
-    lv_profile: Ra8VregLvProfile = 0,
-};
+const Ra8VregCfg = hal.vreg.Cfg;
 
-const Ra8VregStatus = extern struct {
-    dcdcctl: u8 = 0,
-    vccsel: u8 = 0,
-    lvocr: u8 = 0,
-    mode: Ra8VregMode = 0,
-    vccsel_dec: soc.vreg.Ra8VregVccsel = 0,
-    lv_profile: Ra8VregLvProfile = 0,
-    ocp: Ra8VregOcp = 0,
-    dcdc_ready: bool = false,
-    fast_startup: bool = false,
-    ldo_boost: bool = false,
-    io_buf_on: bool = false,
-};
+const Ra8VregStatus = hal.vreg.Status;
 
 const t_vccsel_over: u8 = 0x07;
 const t_ocp_over: u8 = 0x55;

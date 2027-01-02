@@ -427,30 +427,23 @@ pub fn exfat_rename_prepare(
 /// Check whether `target_path`'s parent chain passes through `ancestor_cluster`.
 /// Prevents moving a directory into itself or into one of its descendants,
 /// which would detach the subtree into a cycle and orphan its clusters.
-fn exfat_path_has_ancestor(m: *const c.FsMount, ancestor_cluster: u32, target_path: [*:0]const u8, out_found: *bool) u16 {
+fn exfat_path_has_ancestor(m: *const c.FsMount, ancestor_cluster: u32, target_path: []const u8, out_found: *bool) u16 {
     out_found.* = false;
     if (ancestor_cluster < first_data) return ok;
-    var p = target_path;
-    while (p[0] == '/') p += 1;
+    var rem = target_path;
+    while (rem.len > 0 and rem[0] == '/') rem = rem[1..];
     var cur: c.ExfatDir = .{};
     fs_exfat_read.exfat_dir_root(m, &cur);
     const path_depth: u32 = @intCast(c.exfat_path_depth);
     var depth: u32 = 0;
     while (depth < path_depth) : (depth += 1) {
-        var end = p;
-        var nlen: u32 = 0;
-        while (end[0] != 0 and end[0] != '/') {
-            end += 1;
-            nlen += 1;
-        }
-        if (end[0] == 0) return ok;
+        var nlen: usize = 0;
+        while (nlen < rem.len and rem[nlen] != '/') : (nlen += 1) {}
+        if (nlen == rem.len) return ok;
         if (nlen == 0 or nlen >= name_u8_cap) return invalid_arg;
-        var seg: [name_u8_cap]u8 = @splat(0);
-        @memcpy(seg[0..nlen], p[0..nlen]);
-        seg[nlen] = 0;
         var strm: [entry_bytes]u8 = @splat(0);
         var attr: u8 = 0;
-        const fe = fs_exfat_read.exfat_find(m, &cur, @ptrCast(&seg), &strm, &attr);
+        const fe = fs_exfat_read.exfat_find(m, &cur, rem[0..nlen], &strm, &attr);
         if (fe != ok) return fe;
         if ((attr & attr_directory) == 0) return not_found;
         var next: c.ExfatDir = .{};
@@ -460,8 +453,8 @@ fn exfat_path_has_ancestor(m: *const c.FsMount, ancestor_cluster: u32, target_pa
             return ok;
         }
         cur = next;
-        p = end;
-        while (p[0] == '/') p += 1;
+        rem = rem[nlen..];
+        while (rem.len > 0 and rem[0] == '/') rem = rem[1..];
     }
     return invalid_arg;
 }

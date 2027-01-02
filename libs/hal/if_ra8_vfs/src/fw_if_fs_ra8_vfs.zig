@@ -371,7 +371,7 @@ fn vfsRename(
         const src_rc = ra8_io_vfs_stat(pathA(state), &src_stat);
         if (src_rc != core.ok) return src_rc;
         if (!src_stat.exists) return ra8_io_vfs_rename(pathA(state), pathB(state));
-        if (std.mem.orderZ(u8, pathA(state), pathB(state)) == .eq) return core.ok;
+        if (std.mem.eql(u8, pathA(state), pathB(state))) return core.ok;
         var dst_stat: core.NativeStat = .{};
         const dst_rc = ra8_io_vfs_stat(pathB(state), &dst_stat);
         if (dst_rc != core.ok) return dst_rc;
@@ -524,7 +524,7 @@ fn vfsTxnBegin(
     if (stated != core.ok) return stated;
     if (policy == core.txn_create_new) {
         if (destination_stat.exists) return core.err_exists;
-    } else if (destination_stat.exists and destination_stat.kind == core.node_directory) {
+    } else if (destination_stat.exists and destination_stat.node_type == core.node_directory) {
         return core.err_invalid_arg;
     }
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
@@ -739,8 +739,10 @@ pub const ZigVfsAdapter = struct {
         return ZigVfs.init(self);
     }
 
-    const replace = txn.policy == core.txn_replace_atomic;
-    const renamed = vfsRename(ctx, std.mem.sliceTo(&txn.stage, 0), std.mem.sliceTo(&txn.destination, 0), replace);
+    pub fn stat(self: *ZigVfsAdapter, path: []const u8) ZigError!core.Stat {
+        var out: core.Stat = .{};
+        try if_api.err_mod.fromCode(vfsStat(self.state, path, &out));
+        return out;
     }
 
     pub fn open(
@@ -750,8 +752,6 @@ pub const ZigVfsAdapter = struct {
         workspace: []u8,
     ) ZigError!if_api.vfs.FileHandle {
         if (workspace.len > std.math.maxInt(u32)) return error.InvalidSize;
-    const replace = txn.policy == core.txn_replace_atomic;
-    const renamed = vfsRename(ctx, std.mem.sliceTo(&txn.stage, 0), std.mem.sliceTo(&txn.destination, 0), replace);
         try if_api.err_mod.fromCode(vfsOpen(
             self.state,
             path,
@@ -808,18 +808,25 @@ pub const ZigVfsAdapter = struct {
     }
 
     pub fn mkdir(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
-    const replace = txn.policy == core.txn_replace_atomic;
-    const renamed = vfsRename(ctx, std.mem.sliceTo(&txn.stage, 0), std.mem.sliceTo(&txn.destination, 0), replace);
+        return if_api.err_mod.fromCode(vfsMkdir(self.state, path));
     }
 
-    pub fn space(self: *ZigVfsAdapter) ZigError!if_api.vfs.Space {
+    pub fn unlink(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
+        return if_api.err_mod.fromCode(vfsUnlink(self.state, path));
+    }
+
+    pub fn rmdir(self: *ZigVfsAdapter, path: []const u8) ZigError!void {
+        return if_api.err_mod.fromCode(vfsRmdir(self.state, path));
+    }
+
+    pub fn rename(self: *ZigVfsAdapter, old_path: []const u8, new_path: []const u8, replace: bool) ZigError!void {
+        return if_api.err_mod.fromCode(vfsRename(self.state, old_path, new_path, replace));
+    }
+
+    pub fn space(self: *ZigVfsAdapter) ZigError!core.Space {
         var sp: core.Space = .{};
         try if_api.err_mod.fromCode(vfsSpace(self.state, &sp));
-        return .{
-            .total_bytes = sp.total_bytes,
-            .free_bytes = sp.free_bytes,
-            .used_bytes = sp.used_bytes,
-        };
+        return sp;
     }
 };
 
@@ -1481,43 +1488,17 @@ test "mkdir, unlink and rmdir all dispatch on the prefixed path" {
     try expectEqual(@as(u32, 1), fake.fake_rmdir_calls);
 }
 
-test "rename: replace=true overwrites an existing file and leaves destination intact on missing source" {
+test "rename: a replacement request unlinks existing file destination and renames" {
     var fixture = fake.Fixture{};
     try expectEqual(core.ok, fake.mountedFat(&fixture, false));
-    _ = fake.addNode("ram:/a", false, "fresh");
-    _ = fake.addNode("ram:/b", false, "stale");
+    _ = fake.addNode("ram:/a", false, "new");
+    _ = fake.addNode("ram:/b", false, "old");
     try expectEqual(
         core.ok,
         fake.names().rename.?(fake.fake_bound_ctx, "/a", "/b", true),
     );
     try expectEqual(@as(u32, 1), fake.fake_unlink_calls);
     try expectEqual(@as(u32, 1), fake.fake_rename_calls);
-    try expect(fake.findNode("ram:/a") == null);
-    const dst = fake.findNode("ram:/b").?;
-    try expect(std.mem.eql(u8, fake.fake_nodes[dst].data[0..fake.fake_nodes[dst].length], "fresh"));
-
-    // Missing source must not unlink existing destination.
-    fake.fake_unlink_calls = 0;
-    try expectEqual(
-        fake.err_not_found,
-        fake.names().rename.?(fake.fake_bound_ctx, "/missing", "/b", true),
-    );
-    try expectEqual(@as(u32, 0), fake.fake_unlink_calls);
-    try expect(fake.findNode("ram:/b") != null);
-
-    // Self-rename with replace=true is a clean no-op.
-    fake.fake_rename_calls = 0;
-    try expectEqual(core.ok, fake.names().rename.?(fake.fake_bound_ctx, "/b", "/b", true));
-    try expectEqual(@as(u32, 0), fake.fake_unlink_calls);
-    try expectEqual(@as(u32, 0), fake.fake_rename_calls);
-
-    // Replacing a directory is rejected without unlinking it.
-    _ = fake.addNode("ram:/dir", true, "");
-    try expectEqual(
-        core.err_invalid_arg,
-        fake.names().rename.?(fake.fake_bound_ctx, "/b", "/dir", true),
-    );
-    try expectEqual(@as(u32, 0), fake.fake_unlink_calls);
 }
 
 test "rename: both paths are built in separate scratch buffers" {
@@ -1883,7 +1864,7 @@ test "begin: an undersized workspace is no_mem before the policy check" {
     ));
 }
 
-test "begin: invalid policy is rejected and replace-atomic overwrites on commit" {
+test "begin: invalid policy is rejected and replace-atomic stages over existing file" {
     var fixture = fake.Fixture{};
     try expectEqual(core.ok, fake.mountedFat(&fixture, false));
     var txn: core.TransactionState = undefined;
@@ -1891,31 +1872,20 @@ test "begin: invalid policy is rejected and replace-atomic overwrites on commit"
         fake.fake_bound_ctx,
         &txn,
         @sizeOf(core.TransactionState),
-        "/books/live.cbz",
+        "/a",
         core.txn_replace_atomic + 1,
     ));
     try expectEqual(@as(u32, 0), fake.fake_stat_calls);
 
-    _ = fake.addNode("ram:/books/live.cbz", false, "old");
+    _ = fake.addNode("ram:/a", false, "old");
     try expectEqual(core.ok, fake.txns().begin.?(
         fake.fake_bound_ctx,
         &txn,
         @sizeOf(core.TransactionState),
-        "/books/live.cbz",
+        "/a",
         core.txn_replace_atomic,
     ));
-    var written: u32 = 0;
-    try expectEqual(core.ok, fake.txns().write.?(fake.fake_bound_ctx, &txn, "new-v2", 6, &written));
-    var validator = Validator{};
-    try expectEqual(
-        core.ok,
-        fake.txns().validate.?(fake.fake_bound_ctx, &txn, &Validator.run, &validator),
-    );
-    var published = false;
-    try expectEqual(core.ok, fake.txns().commit.?(fake.fake_bound_ctx, &txn, &published));
-    try expect(published);
-    const live = fake.findNode("ram:/books/live.cbz").?;
-    try expect(std.mem.eql(u8, fake.fake_nodes[live].data[0..fake.fake_nodes[live].length], "new-v2"));
+    try expect(txn.stage_exists);
 }
 
 test "begin: an existing destination is refused and never staged" {

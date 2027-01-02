@@ -44,13 +44,7 @@ const ns_pat_bias: u32 = 0x5A;
 const ns_boot_wait_tk: u32 = 500;
 const ns_retry_tk: u32 = 1000;
 
-const Ra8UsbSetup = extern struct {
-    bm_request_type: u8,
-    b_request: u8,
-    w_value: u16,
-    w_index: u16,
-    w_length: u16,
-};
+const Ra8UsbSetup = hal.usb.Setup;
 
 comptime {
     if (@sizeOf(Ra8UsbSetup) != 8) @compileError("Ra8UsbSetup size mismatch");

@@ -14,7 +14,7 @@ pub const timer = struct {
         return timer_ra8.ifacePtr();
     }
 
-    pub fn bind(tmr: ?*fw_if_api.timer.Handle) u16 {
+    pub fn bind(tmr: ?*fw_if_api.timer.Timer) u16 {
         return timer_ra8.bind(tmr);
     }
 
@@ -40,7 +40,7 @@ pub const pwm = struct {
         return pwm_ra8.ifacePtr();
     }
 
-    pub fn bind(out: ?*fw_if_api.pwm.Handle) u16 {
+    pub fn bind(out: ?*fw_if_api.pwm.Pwm) u16 {
         return pwm_ra8.bind(out);
     }
 };

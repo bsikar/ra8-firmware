@@ -9,17 +9,9 @@ const hal = @import("ra8_hal");
 const mocks = @import("ra8_test_mocks");
 const fw_err = fw_core.err;
 
-const Layer3Cfg = extern struct {
-    port_count: u8 = 0,
-    mtu_bytes: u16 = 0,
-    promiscuous: u8 = 0,
-};
+const Layer3Cfg = hal.layer3_switch.Cfg;
 
-const Layer3Route = extern struct {
-    dst_ip: u32 = 0,
-    mask: u32 = 0,
-    egress_port: u8 = 0,
-};
+const Layer3Route = hal.layer3_switch.Route;
 
 const test_l3_mtu: u16 = 1500;
 const test_l3_ports: u8 = 2;

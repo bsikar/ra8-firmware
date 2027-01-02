@@ -25,7 +25,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-
     const test_step = b.step("test", "Run Zig ra8_board_fpb_ra8e1 host unit tests");
 
     inline for (.{

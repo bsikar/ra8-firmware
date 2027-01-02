@@ -26,11 +26,7 @@ const i3c_dyn_addr: u8 = 0x08;
 const ccc_disec: u8 = 0x01;
 const ccc_setmwl: u8 = 0x09;
 
-const I3cCfg = extern struct {
-    mode: u8 = 0,
-    bus_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const I3cCfg = hal.i3c.Cfg;
 
 fn panicHalt() noreturn {
     while (true) asm volatile ("wfi");

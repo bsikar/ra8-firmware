@@ -259,7 +259,7 @@ fn probeCamera() bool {
         .poll_interval_ms = cam_poll_ms,
         .poll_attempts = cam_poll_tries,
     };
-    const ok = routed and (hal.camera.sourceCeuInit(&cam_src, &cam_state, &ceu_cfg) == ra8_ok);
+    const ok = routed and (hal.camera.sourceCeuInit(@ptrCast(&cam_src), @ptrCast(&cam_state), @ptrCast(&ceu_cfg)) == ra8_ok);
     releasePins(&glcdc_rgb565_out_pins);
     _ = board.abi.ra8_board_glcdc_init(2);
     return ok;

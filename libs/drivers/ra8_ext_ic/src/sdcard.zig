@@ -23,7 +23,7 @@ const ra8_sdhi_init = sdhi.init;
 const ra8_sdhi_deinit = sdhi.deinit;
 const ra8_sdhi_send_command = sdhi.sendCommand;
 const ra8_sdhi_set_clock = sdhi.setClock;
-const ra8_sdhi_set_bus_width_4bit = sdhi.setBusWidth4bit;
+const ra8_sdhi_set_bus_width_4bit = sdhi.setBusWidth4Bit;
 const ra8_sdhi_read_block = sdhi.readBlock;
 const ra8_sdhi_write_block = sdhi.writeBlock;
 

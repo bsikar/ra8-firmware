@@ -33,7 +33,6 @@ pub const rootAliasClassify = if (is_freestanding) void else fs_common.rootAlias
 pub const rootAliasOpen = if (is_freestanding) void else fs_common.rootAliasOpen;
 pub const setTestDirectoryReader = if (is_freestanding) void else fs_common.setTestDirectoryReader;
 
-
 pub fn initFsRaw(out: ?*Fs, state: ?*FsPosixState, cfg: ?*const FsPosixCfg) Ra8Err {
     if (is_freestanding) return types.ra8_err_not_supported;
     return fs_bind.init(out, state, cfg);

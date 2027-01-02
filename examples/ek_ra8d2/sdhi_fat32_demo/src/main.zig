@@ -140,7 +140,7 @@ fn runFat32RoundTrip(expected_crc: u32) u16 {
     const v = vol orelse return 1284;
     defer _ = fs.unmount(v);
 
-    if (v.fs_type != .fat32) return 1281;
+    if (v.type != .fat32) return 1281;
 
     const mk_rc = fs.mkdir(v, "DATA");
     if (mk_rc != ok and mk_rc != err_exists) return mk_rc;

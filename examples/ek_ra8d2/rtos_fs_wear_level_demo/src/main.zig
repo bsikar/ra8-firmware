@@ -82,8 +82,7 @@ fn fsFormatOrPanic() void {
     }
     const opts = FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "FSWL" };
     if (fs.format(&fs_backend, &opts) != ok) {
-        demoPrint("[fslx] ra8_fs_format failed
-");
+        demoPrint("[fslx] ra8_fs_format failed\r\n");
         panicHalt();
     }
     if (fs.mount(&fs_backend, &fs_mount) != ok) {
@@ -139,8 +138,7 @@ fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     fs_mutex.init(false) catch {};
     const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &fs_mutex };
-    if (fs.setLock(&lock) != ok) demoPrint("[fslx] ra8_fs_set_lock failed
-");
+    if (fs.setLock(&lock) != ok) demoPrint("[fslx] ra8_fs_set_lock failed\r\n");
     demo_thread.spawn(.{ .name = "fslx_demo", .entry = &threadEntry, .stack = &demo_stack, .priority = 8 }) catch {};
 }
 
