@@ -22,6 +22,11 @@ Usage: run_hil_suite.sh --board <id> (--manifest <file> | --lane <name> | --case
   --case <spec>                    Repeatable inline case spec (case_id|elf|symbol|min|sec[|fsym|fmax])
   --state-file <path>              Completed case state file (default: .hil-suite-<board>.state)
   --summary-file <path>            Optional JSON run summary output path
+  --junit-file <path>              Optional JUnit XML report output path
+  --diag-dir <dir>                 Optional directory for per-failed-case SWD diagnostic dumps
+  --continue-on-failure            Continue executing remaining cases after a case failure
+  --max-failures <N>               Stop after N failed cases (0 = unlimited; default: 1)
+  --swd-speed <khz>                Optional SWD clock speed in kHz exported as RA8_HIL_SWD_SPEED_KHZ
   --sw4-confirmed <profile>        Operator confirmation of physical SW4 DIP profile (default, hil, c6)
   --sw4-actual <spec>              Observed SW4 profile or switch list (overrides env/rig file)
   --sw4-probe-cmd <cmd>            Automated SW4 probe command
@@ -64,6 +69,11 @@ lanes_config=""
 ci_config=""
 state_file=""
 summary_file=""
+junit_file=""
+diag_dir="${RA8_HIL_DIAG_DIR:-}"
+continue_on_failure="0"
+max_failures=""
+swd_speed_khz="${RA8_HIL_SWD_SPEED_KHZ:-}"
 sw4_confirmed=""
 sw4_actual=""
 sw4_probe_cmd=""
@@ -135,6 +145,30 @@ while [ "$#" -gt 0 ]; do
     --summary-file)
       require_arg "$1" "${2:-}"
       summary_file="$2"
+      shift 2
+      ;;
+    --junit-file)
+      require_arg "$1" "${2:-}"
+      junit_file="$2"
+      shift 2
+      ;;
+    --diag-dir)
+      require_arg "$1" "${2:-}"
+      diag_dir="$2"
+      shift 2
+      ;;
+    --continue-on-failure)
+      continue_on_failure="1"
+      shift
+      ;;
+    --max-failures)
+      require_arg "$1" "${2:-}"
+      max_failures="$2"
+      shift 2
+      ;;
+    --swd-speed)
+      require_arg "$1" "${2:-}"
+      swd_speed_khz="$2"
       shift 2
       ;;
     --sw4-confirmed)
@@ -268,6 +302,33 @@ if ! [[ "$skip_exit_code" =~ ^[0-9]+$ ]] || [ "$skip_exit_code" -gt 255 ]; then
   exit 2
 fi
 
+if [ -n "$max_failures" ]; then
+  if ! [[ "$max_failures" =~ ^[0-9]+$ ]]; then
+    echo "run_hil_suite.sh: invalid --max-failures '$max_failures'" >&2
+    exit 2
+  fi
+  if [ "$max_failures" -eq 0 ] || [ "$max_failures" -gt 1 ]; then
+    continue_on_failure="1"
+  fi
+elif [ "$continue_on_failure" = "1" ]; then
+  max_failures="0"
+else
+  max_failures="1"
+fi
+
+if [ -n "$swd_speed_khz" ]; then
+  if ! [[ "$swd_speed_khz" =~ ^[0-9]+$ ]] || [ "$swd_speed_khz" -lt 100 ] || [ "$swd_speed_khz" -gt 50000 ]; then
+    echo "run_hil_suite.sh: invalid --swd-speed '$swd_speed_khz'" >&2
+    exit 2
+  fi
+  export RA8_HIL_SWD_SPEED_KHZ="$swd_speed_khz"
+fi
+
+if [ -n "$diag_dir" ]; then
+  mkdir -p "$diag_dir"
+  export RA8_HIL_DIAG_DIR="$diag_dir"
+fi
+
 if [ -n "$manifest_file" ] && [ "${#cli_cases[@]}" -gt 0 ]; then
   echo "run_hil_suite.sh: pass --manifest OR --case, not both" >&2
   exit 2
@@ -313,7 +374,25 @@ fi
 
 tmp_work_dir="$(mktemp -d "${TMPDIR:-/tmp}/ra8_hil_suite.XXXXXX")"
 cases_verdict_file="${tmp_work_dir}/cases.tsv"
+cases_junit_file="${tmp_work_dir}/cases_junit.tsv"
 : >"$cases_verdict_file"
+: >"$cases_junit_file"
+
+now_sec() {
+  if [ -n "${EPOCHREALTIME:-}" ]; then
+    printf '%s\n' "$EPOCHREALTIME"
+  else
+    date +%s
+  fi
+}
+
+elapsed_sec() {
+  awk -v s="$1" -v e="$2" 'BEGIN { d = e - s; if (d < 0) d = 0; printf "%.3f\n", d }'
+}
+
+sanitize_case_filename() {
+  printf '%s' "$1" | tr '/: ' '___' | tr -cd 'A-Za-z0-9._-'
+}
 
 leased=0
 # shellcheck disable=SC2329  # invoked via EXIT trap
@@ -637,26 +716,248 @@ if [ -n "$coproc_device" ] && [ -z "$coproc_probe_elf" ] && [ -n "$coproc_probe_
   fi
 fi
 
-write_summary_if_requested() {
-  local verdict="$1" exit_code="$2" skip_reason="${3:-}" coproc_json="${4:-}"
-  if [ -z "$summary_file" ]; then
+write_junit_if_requested() {
+  local verdict="$1" skip_reason="${2:-}"
+  if [ -z "$junit_file" ] && [ -z "${GITHUB_STEP_SUMMARY:-}" ]; then
     return 0
   fi
-  local -a sum_args=(
-    --config "$lanes_config"
-    --repo-root "$repo_root"
-    write-summary
-    --output "$summary_file"
-    --verdict "$verdict"
-    --exit-code "$exit_code"
-    --board "$board"
-    --lane "$resolved_lane"
-    --cases-file "$cases_verdict_file"
-  )
-  [ -n "${sw4_result_json:-}" ] && sum_args+=(--sw4-json "$sw4_result_json")
-  [ -n "$coproc_json" ] && sum_args+=(--coprocessor-json "$coproc_json")
-  [ -n "$skip_reason" ] && sum_args+=(--skip-reason "$skip_reason")
-  python3 "$lane_guard" "${sum_args[@]}"
+  python3 - "$junit_file" "$board" "$resolved_lane" "$verdict" "$skip_reason" "$cases_junit_file" "${GITHUB_STEP_SUMMARY:-}" <<'PY' || true
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+junit_path_str, board, lane, verdict, skip_reason, tsv_path_str, gh_summary_str = sys.argv[1:8]
+rows = []
+tsv_path = Path(tsv_path_str)
+if tsv_path.is_file():
+    for raw in tsv_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not raw.strip():
+            continue
+        parts = raw.split("\t")
+        while len(parts) < 5:
+            parts.append("")
+        rows.append(parts[:5])
+
+total = len(rows)
+passed = sum(1 for r in rows if r[1] == "PASS")
+failed = sum(1 for r in rows if r[1] == "FAIL")
+skipped = sum(1 for r in rows if r[1] == "SKIP")
+total_time = sum(float(r[2]) if r[2] else 0.0 for r in rows)
+
+if junit_path_str:
+    junit_path = Path(junit_path_str)
+    junit_path.parent.mkdir(parents=True, exist_ok=True)
+    testsuites = ET.Element("testsuites")
+    suite = ET.SubElement(
+        testsuites,
+        "testsuite",
+        name=f"hil-{board}-{lane}",
+        tests=str(total if total > 0 else 1),
+        failures=str(failed if total > 0 else (1 if verdict in ("FAIL", "CONFIG_ERROR") else 0)),
+        skipped=str(skipped),
+        time=f"{total_time:.3f}",
+    )
+    classname = f"hil.{board}.{lane}"
+    if rows:
+        for cid, cv, dur, reason, diag_file in rows:
+            tc = ET.SubElement(
+                suite,
+                "testcase",
+                classname=classname,
+                name=cid,
+                time=dur or "0.000",
+            )
+            if cv == "FAIL":
+                fail_el = ET.SubElement(tc, "failure", message=reason or "HIL case failed")
+                diag_text = ""
+                if diag_file and Path(diag_file).is_file():
+                    diag_text = Path(diag_file).read_text(encoding="utf-8", errors="replace")
+                fail_el.text = diag_text or reason or "HIL case failed"
+            elif cv == "SKIP":
+                ET.SubElement(tc, "skipped", message=reason or skip_reason or "skipped")
+    else:
+        tc = ET.SubElement(suite, "testcase", classname=classname, name=f"preflight-{verdict.lower()}", time="0.000")
+        if verdict in ("FAIL", "CONFIG_ERROR"):
+            fail_el = ET.SubElement(tc, "failure", message=skip_reason or verdict)
+            fail_el.text = skip_reason or verdict
+        elif verdict == "SKIP":
+            ET.SubElement(tc, "skipped", message=skip_reason or "skipped")
+
+    tree = ET.ElementTree(testsuites)
+    ET.indent(tree, space="  ")
+    tmp_out = junit_path.with_suffix(junit_path.suffix + ".tmp")
+    tree.write(tmp_out, encoding="utf-8", xml_declaration=True)
+    tmp_out.replace(junit_path)
+
+if gh_summary_str:
+    gh_path = Path(gh_summary_str)
+    lines = [
+        f"### HIL Suite `{board}` (`{lane}`): **{verdict}**",
+        "",
+        "| Total | Passed | Failed | Skipped | Time |",
+        "| ---: | ---: | ---: | ---: | ---: |",
+        f"| {total} | {passed} | {failed} | {skipped} | {total_time:.1f}s |",
+        "",
+    ]
+    failed_rows = [r for r in rows if r[1] == "FAIL"]
+    if failed_rows:
+        lines.append("**Failed cases:**")
+        for cid, _cv, dur, reason, _df in failed_rows:
+            lines.append(f"- `{cid}` ({dur or '0.000'}s): {reason or 'failed'}")
+        lines.append("")
+    with gh_path.open("a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+PY
+}
+
+capture_suite_swd_diag() {
+  local case_id="$1" out_file="${2:-}"
+  if [ "${RA8_HIL_CAPTURE_DIAG_ON_FAIL:-1}" = "0" ]; then
+    return 0
+  fi
+  local probe_target="" probe_serial=""
+  probe_target="$(ra8_hil_probe_target "$board" 2>/dev/null || true)"
+  probe_serial="$(ra8_hil_default_serial "$board" 2>/dev/null || true)"
+  if [ -z "$probe_target" ] || [ -z "$probe_serial" ]; then
+    return 0
+  fi
+  if ! ra8_hil_probe_bin >/dev/null 2>&1; then
+    return 0
+  fi
+
+  local diag_tmp=""
+  diag_tmp="${tmp_work_dir}/swd_diag_$(sanitize_case_filename "$case_id")"
+  mkdir -p "$diag_tmp"
+  local fd_log="${diag_tmp}/fault_dump.log"
+  local info_log="${diag_tmp}/info.log"
+  local scb_log="${diag_tmp}/scb.log"
+  local dhcsr_log="${diag_tmp}/dhcsr.log"
+  local diag_json="${diag_tmp}/diag.json"
+  local fd_rc=0
+
+  ra8_hil_run_probe 10 "$fd_log" fault-dump --target "$probe_target" --serial "$probe_serial" --json || fd_rc=$?
+  if [ "$fd_rc" -eq 0 ] && [ -s "$fd_log" ] && python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$fd_log" >/dev/null 2>&1; then
+    cp -f "$fd_log" "$diag_json"
+    printf -- '--- SWD fault-dump (%s, %s) ---\n' "$board" "$case_id" >&2
+    cat "$diag_json" >&2
+    printf -- '\n--- end SWD fault-dump ---\n' >&2
+  else
+    local info_rc=0 scb_rc=0 dhcsr_rc=0
+    ra8_hil_run_probe 10 "$info_log" info --target "$probe_target" --serial "$probe_serial" --json || info_rc=$?
+    ra8_hil_run_probe 10 "$scb_log" memprobe read32 0xE000ED24 7 --target "$probe_target" --serial "$probe_serial" --json || scb_rc=$?
+    ra8_hil_run_probe 10 "$dhcsr_log" memprobe read32 0xE000EDF0 1 --target "$probe_target" --serial "$probe_serial" --json || dhcsr_rc=$?
+
+    python3 - "$board" "$probe_target" "$probe_serial" "$case_id" "$info_log" "$info_rc" "$scb_log" "$scb_rc" "$dhcsr_log" "$dhcsr_rc" "$diag_json" <<'PY' >&2 || true
+import json
+import sys
+from pathlib import Path
+
+board, target, serial, case_id = sys.argv[1:5]
+info_path, info_rc = Path(sys.argv[5]), int(sys.argv[6])
+scb_path, scb_rc = Path(sys.argv[7]), int(sys.argv[8])
+dhcsr_path, dhcsr_rc = Path(sys.argv[9]), int(sys.argv[10])
+out_path = Path(sys.argv[11])
+
+def read_json_or_raw(p: Path):
+    if not p.is_file():
+        return None
+    raw = p.read_text(encoding="utf-8", errors="replace").strip()
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return {"raw": raw}
+
+def extract_words(obj):
+    if isinstance(obj, dict):
+        for k in ("words", "values", "data"):
+            val = obj.get(k)
+            if isinstance(val, list):
+                return val
+        if "value" in obj and isinstance(obj["value"], int):
+            return [obj["value"]]
+    return []
+
+info_obj = read_json_or_raw(info_path)
+scb_obj = read_json_or_raw(scb_path)
+dhcsr_obj = read_json_or_raw(dhcsr_path)
+
+scb_names = ["SHCSR", "CFSR", "HFSR", "DFSR", "MMFAR", "BFAR", "AFSR"]
+scb_words = extract_words(scb_obj)
+scb_regs = {}
+for idx, name in enumerate(scb_names):
+    if idx < len(scb_words):
+        w = scb_words[idx]
+        scb_regs[name] = f"0x{w:08X}" if isinstance(w, int) else str(w)
+
+dhcsr_words = extract_words(dhcsr_obj)
+dhcsr_val = None
+if dhcsr_words:
+    w0 = dhcsr_words[0]
+    dhcsr_val = f"0x{w0:08X}" if isinstance(w0, int) else str(w0)
+
+payload = {
+    "source": "ra8_probe_info_memprobe",
+    "board": board,
+    "target": target,
+    "serial": serial,
+    "case_id": case_id,
+    "info_rc": info_rc,
+    "info": info_obj,
+    "scb_rc": scb_rc,
+    "scb_fault_regs": scb_regs,
+    "dhcsr_rc": dhcsr_rc,
+    "dhcsr": dhcsr_val,
+}
+if not scb_regs and scb_obj is not None:
+    payload["scb_raw"] = scb_obj
+if dhcsr_val is None and dhcsr_obj is not None:
+    payload["dhcsr_raw"] = dhcsr_obj
+
+rendered = json.dumps(payload, indent=2)
+out_path.write_text(rendered + "\n", encoding="utf-8")
+
+print(f"--- SWD failure diagnostics ({board}, {case_id}) ---")
+if scb_regs or dhcsr_val:
+    summary_parts = []
+    if dhcsr_val:
+        summary_parts.append(f"DHCSR={dhcsr_val}")
+    for k in ("CFSR", "HFSR", "DFSR", "MMFAR", "BFAR", "SHCSR", "AFSR"):
+        if k in scb_regs:
+            summary_parts.append(f"{k}={scb_regs[k]}")
+    print("[swd-diag] " + " ".join(summary_parts))
+print(rendered)
+print("--- end SWD failure diagnostics ---")
+PY
+  fi
+
+  if [ -n "$out_file" ] && [ -f "$diag_json" ]; then
+    mkdir -p "$(dirname -- "$out_file")"
+    cp -f "$diag_json" "$out_file"
+  fi
+}
+
+write_summary_if_requested() {
+  local verdict="$1" exit_code="$2" skip_reason="${3:-}" coproc_json="${4:-}"
+  if [ -n "$summary_file" ]; then
+    local -a sum_args=(
+      --config "$lanes_config"
+      --repo-root "$repo_root"
+      write-summary
+      --output "$summary_file"
+      --verdict "$verdict"
+      --exit-code "$exit_code"
+      --board "$board"
+      --lane "$resolved_lane"
+      --cases-file "$cases_verdict_file"
+    )
+    [ -n "${sw4_result_json:-}" ] && sum_args+=(--sw4-json "$sw4_result_json")
+    [ -n "$coproc_json" ] && sum_args+=(--coprocessor-json "$coproc_json")
+    [ -n "$skip_reason" ] && sum_args+=(--skip-reason "$skip_reason")
+    python3 "$lane_guard" "${sum_args[@]}"
+  fi
+  write_junit_if_requested "$verdict" "$skip_reason"
 }
 
 # ---- Pre-flight SW4 DIP switch verification (BEFORE lease or flashing) ------
@@ -760,6 +1061,7 @@ done
 if [ "$pending" -eq 0 ]; then
   for cid in "${all_case_ids[@]}"; do
     printf '%s\tPASS\tresumed_from_state\n' "$cid" >>"$cases_verdict_file"
+    printf '%s\tPASS\t0.000\tresumed_from_state\t\n' "$cid" >>"$cases_junit_file"
   done
   log "all ${#normalized_cases[@]} cases already completed in $state_file"
   printf 'HIL_SUMMARY verdict=PASS exit_code=0 board=%s lane=%s passed=%d failed=0 skipped=0 total=%d\n' \
@@ -808,6 +1110,7 @@ if [ -n "$coproc_device" ]; then
     for cid in "${all_case_ids[@]}"; do
       printf 'HIL_CASE_VERDICT id=%s verdict=SKIP reason=%s\n' "$cid" "$skip_reason"
       printf '%s\tSKIP\t%s\n' "$cid" "$skip_reason" >>"$cases_verdict_file"
+      printf '%s\tSKIP\t0.000\t%s\t\n' "$cid" "$skip_reason" >>"$cases_junit_file"
     done
     release_lease
     printf 'HIL_SUMMARY verdict=SKIP exit_code=%d board=%s lane=%s passed=0 failed=0 skipped=%d total=%d reason=%s\n' \
@@ -835,11 +1138,13 @@ if [ -n "$coproc_device" ]; then
 fi
 
 passed_count=0
+failed_count=0
 for row in "${normalized_cases[@]}"; do
   IFS=$'\x1f' read -r mode post_por case_id f4 f5 f6 f7 f8 f9 f10 f11 _rest <<<"$row"
   if is_case_completed "$case_id"; then
     log "skipping already-passed case: $case_id"
     printf '%s\tPASS\tresumed_from_state\n' "$case_id" >>"$cases_verdict_file"
+    printf '%s\tPASS\t0.000\tresumed_from_state\t\n' "$case_id" >>"$cases_junit_file"
     passed_count=$((passed_count + 1))
     continue
   fi
@@ -854,6 +1159,11 @@ for row in "${normalized_cases[@]}"; do
     log "lease re-acquired on board $board; continuing suite"
   fi
 
+  case_start_t="$(now_sec)"
+  case_diag_file=""
+  if [ -n "$diag_dir" ]; then
+    case_diag_file="${diag_dir}/$(sanitize_case_filename "$case_id").swd.json"
+  fi
   case_rc=0
   if [ "$mode" = "jlink_memprobe" ]; then
     elf_path="$f4"
@@ -897,6 +1207,7 @@ for row in "${normalized_cases[@]}"; do
     [ -n "$serial_dev" ] && uart_args+=(--serial-dev "$serial_dev")
     [ "$short_ok" = "1" ] && uart_args+=(--short-ok)
     [ "$prov_wifi" = "1" ] && uart_args+=(--provision-wifi)
+    [ -n "$case_diag_file" ] && uart_args+=(--diag-out "$case_diag_file")
     log "running case (uart_scrape): $case_id"
     "$uart_script" "${uart_args[@]}" || case_rc=$?
   elif [ "$mode" = "rtt_scrape" ]; then
@@ -954,27 +1265,57 @@ for row in "${normalized_cases[@]}"; do
     exit 2
   fi
 
+  if [ "$case_rc" -ne 0 ] && [ "$post_por" != "1" ]; then
+    if [ "$mode" != "uart_scrape" ] || [ -z "$case_diag_file" ] || [ ! -s "$case_diag_file" ]; then
+      capture_suite_swd_diag "$case_id" "$case_diag_file"
+    fi
+  fi
+
   por_rc=0
   if [ "$post_por" = "1" ]; then
     log "running post-case POR recovery ($case_id)"
     "$exit_low_power_script" --board "$board" --recovery-elf "$recovery_elf" || por_rc=$?
+    if [ "$case_rc" -ne 0 ] || [ "$por_rc" -ne 0 ]; then
+      if [ "$mode" != "uart_scrape" ] || [ -z "$case_diag_file" ] || [ ! -s "$case_diag_file" ]; then
+        capture_suite_swd_diag "$case_id" "$case_diag_file"
+      fi
+    fi
   fi
 
+  case_end_t="$(now_sec)"
+  case_dur="$(elapsed_sec "$case_start_t" "$case_end_t")"
+
   if [ "$case_rc" -ne 0 ] || [ "$por_rc" -ne 0 ]; then
+    failed_count=$((failed_count + 1))
     printf 'HIL_CASE_VERDICT id=%s verdict=FAIL rc=%d\n' "$case_id" "$case_rc"
     printf '%s\tFAIL\tcase_rc=%d,por_rc=%d\n' "$case_id" "$case_rc" "$por_rc" >>"$cases_verdict_file"
-    printf 'HIL_SUMMARY verdict=FAIL exit_code=1 board=%s lane=%s passed=%d failed=1 skipped=0 total=%d\n' \
-      "$board" "$resolved_lane" "$passed_count" "${#normalized_cases[@]}"
-    write_summary_if_requested "FAIL" 1 "" "$coproc_summary_json"
-    exit 1
+    printf '%s\tFAIL\t%s\tcase_rc=%d,por_rc=%d\t%s\n' "$case_id" "$case_dur" "$case_rc" "$por_rc" "$case_diag_file" >>"$cases_junit_file"
+    if [ "$max_failures" -gt 0 ] && [ "$failed_count" -ge "$max_failures" ]; then
+      printf 'HIL_SUMMARY verdict=FAIL exit_code=1 board=%s lane=%s passed=%d failed=%d skipped=0 total=%d\n' \
+        "$board" "$resolved_lane" "$passed_count" "$failed_count" "${#normalized_cases[@]}"
+      write_summary_if_requested "FAIL" 1 "" "$coproc_summary_json"
+      exit 1
+    fi
+    log "failed case ($failed_count/${max_failures}): $case_id (continuing)"
+    continue
   fi
 
   record_passed_case "$case_id"
   printf 'HIL_CASE_VERDICT id=%s verdict=PASS\n' "$case_id"
   printf '%s\tPASS\t\n' "$case_id" >>"$cases_verdict_file"
+  printf '%s\tPASS\t%s\t\t\n' "$case_id" "$case_dur" >>"$cases_junit_file"
   passed_count=$((passed_count + 1))
   log "passed case: $case_id"
 done
+
+if [ "$failed_count" -gt 0 ]; then
+  release_lease
+  printf 'HIL_SUMMARY verdict=FAIL exit_code=1 board=%s lane=%s passed=%d failed=%d skipped=0 total=%d\n' \
+    "$board" "$resolved_lane" "$passed_count" "$failed_count" "${#normalized_cases[@]}"
+  write_summary_if_requested "FAIL" 1 "" "$coproc_summary_json"
+  log "suite finished with ${failed_count} failure(s) for board $board"
+  exit 1
+fi
 
 if [ -n "$post_run_check" ]; then
   log "running post-run SWD check on board $board"

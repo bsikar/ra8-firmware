@@ -456,14 +456,26 @@ jobs:
         id: publish-hil
         if: needs.plan.outputs.run_hil == 'true' && needs.plan.outputs.is_test_only_dispatch != 'true'
         run: |
-          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -z "${RA8_CI_HIL_ARTIFACTS_URL:-}${RA8_CI_SERVER_URL:-}" ]; then
-            echo "Notice: PR runner has no RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL; running EIL+HIL union without lab upload."
+          if [ -z "${RA8_CI_HIL_ARTIFACTS_URL:-}${RA8_CI_SERVER_URL:-}" ]; then
+            echo "Notice: runner (${GITHUB_EVENT_NAME}) has no RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL; running EIL+HIL union without lab upload."
+            RA8_SKIP_PUBLISH=1 /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
+            echo "published=false" >> "${GITHUB_OUTPUT}"
+          elif ! /bin/bash -p scripts/hil/artifact_store.sh check-url --repo "${GITHUB_REPOSITORY}"; then
+            echo "Notice: lab artifact store URL is unreachable from runner (${GITHUB_EVENT_NAME}); running EIL+HIL union without lab upload."
             RA8_SKIP_PUBLISH=1 /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
             echo "published=false" >> "${GITHUB_OUTPUT}"
           else
             /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
             echo "published=true" >> "${GITHUB_OUTPUT}"
           fi
+      - name: Upload EIL reports and failure diagnostics (ek-ra8d2)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eil-ek-ra8d2-${{ github.run_id }}-${{ github.run_attempt }}
+          path: zig-out/eil-artifacts/ek-ra8d2
+          if-no-files-found: ignore
+          retention-days: 14
 
   eil-fpb-ra8e1:
     needs: [plan, eil-harness]
@@ -513,13 +525,27 @@ jobs:
         id: publish-hil
         if: needs.plan.outputs.run_hil == 'true' && needs.plan.outputs.is_test_only_dispatch != 'true'
         run: |
-          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -z "${RA8_CI_HIL_ARTIFACTS_URL:-}${RA8_CI_SERVER_URL:-}" ]; then
-            echo "Notice: PR runner has no RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL; skipping lab artifact upload."
+          if [ -z "${RA8_CI_HIL_ARTIFACTS_URL:-}${RA8_CI_SERVER_URL:-}" ]; then
+            echo "Notice: runner (${GITHUB_EVENT_NAME}) has no RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL; skipping lab artifact upload."
+            echo "published=false" >> "${GITHUB_OUTPUT}"
+          elif ! /bin/bash -p scripts/hil/artifact_store.sh check-url --repo "${GITHUB_REPOSITORY}"; then
+            echo "Notice: lab artifact store URL is unreachable from runner (${GITHUB_EVENT_NAME}); skipping lab artifact upload."
             echo "published=false" >> "${GITHUB_OUTPUT}"
           else
-            /bin/bash -p scripts/hil/artifact_store.sh publish               --board fpb-ra8e1               --run-id "${GITHUB_RUN_ID}"               --sha "${GITHUB_SHA}"
+            /bin/bash -p scripts/hil/artifact_store.sh publish \
+              --board fpb-ra8e1 \
+              --run-id "${GITHUB_RUN_ID}" \
+              --sha "${GITHUB_SHA}"
             echo "published=true" >> "${GITHUB_OUTPUT}"
           fi
+      - name: Upload EIL reports and failure diagnostics (fpb-ra8e1)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eil-fpb-ra8e1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: zig-out/eil-artifacts/fpb-ra8e1
+          if-no-files-found: ignore
+          retention-days: 14
 
   eil-fpb-ra4t1:
     needs: [plan, eil-harness]
@@ -569,13 +595,71 @@ jobs:
         id: publish-hil
         if: needs.plan.outputs.run_hil == 'true' && needs.plan.outputs.is_test_only_dispatch != 'true'
         run: |
-          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -z "${RA8_CI_HIL_ARTIFACTS_URL:-}${RA8_CI_SERVER_URL:-}" ]; then
-            echo "Notice: PR runner has no RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL; skipping lab artifact upload."
+          if [ -z "${RA8_CI_HIL_ARTIFACTS_URL:-}${RA8_CI_SERVER_URL:-}" ]; then
+            echo "Notice: runner (${GITHUB_EVENT_NAME}) has no RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL; skipping lab artifact upload."
+            echo "published=false" >> "${GITHUB_OUTPUT}"
+          elif ! /bin/bash -p scripts/hil/artifact_store.sh check-url --repo "${GITHUB_REPOSITORY}"; then
+            echo "Notice: lab artifact store URL is unreachable from runner (${GITHUB_EVENT_NAME}); skipping lab artifact upload."
             echo "published=false" >> "${GITHUB_OUTPUT}"
           else
-            /bin/bash -p scripts/hil/artifact_store.sh publish               --board fpb-ra4t1               --run-id "${GITHUB_RUN_ID}"               --sha "${GITHUB_SHA}"
+            /bin/bash -p scripts/hil/artifact_store.sh publish \
+              --board fpb-ra4t1 \
+              --run-id "${GITHUB_RUN_ID}" \
+              --sha "${GITHUB_SHA}"
             echo "published=true" >> "${GITHUB_OUTPUT}"
           fi
+      - name: Upload EIL reports and failure diagnostics (fpb-ra4t1)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eil-fpb-ra4t1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: zig-out/eil-artifacts/fpb-ra4t1
+          if-no-files-found: ignore
+          retention-days: 14
+
+  eil-ra8p1:
+    needs: [plan, eil-harness]
+    if: >-
+      always() &&
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.run_eil_ra8p1 == 'true' &&
+      (needs.eil-harness.result == 'success' || needs.eil-harness.result == 'skipped') && (
+        github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+        (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      )
+    runs-on: ra8-ci-linux
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Configure Zig global cache directory
+        run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
+      - name: Cache Zig toolchain artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/zig
+          key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
+          restore-keys: |
+            ra8-fw-zig-v1-${{ runner.os }}-
+      - name: Pull prebuilt ra8_eil.zst from Layer-2 cache
+        if: needs.eil-harness.result == 'success' || needs.eil-harness.result == 'skipped'
+        env:
+          HARNESS_KEY: ${{ needs.plan.outputs.harness_key }}
+        run: |
+          if [[ ! "${HARNESS_KEY}" =~ ^[A-Za-z0-9_.-]+\.zst$ ]]; then
+            echo "Invalid harness_key format" >&2
+            exit 2
+          fi
+          ra8-ci cache artifact-get --repo "${GITHUB_REPOSITORY}" --name ra8_eil             --key "${HARNESS_KEY}"             --out tools/eil_harness/zig-out/bin/ra8_eil --decompress --executable || true
+      - name: Run EIL (ra8p1)
+        run: zig build eil -Dboard=ra8p1
+      - name: Upload EIL reports and failure diagnostics (ra8p1)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eil-ra8p1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: zig-out/eil-artifacts/ra8p1
+          if-no-files-found: ignore
+          retention-days: 14
 
   emu-cli-canary:
     needs: [plan]
@@ -610,11 +694,25 @@ jobs:
           --sha "${GITHUB_SHA}"
           --dest-dir .hil-artifact
       - name: Run leased HIL suite and post-run check
-        run: >-
-          /bin/bash -p scripts/hil/run_main_hil.sh
-          --board ek-ra8d2
-          --manifest .hil-artifact/hil-manifest.json
-          --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
+        run: |
+          mkdir -p .hil-results/diag
+          set -o pipefail
+          /bin/bash -p scripts/hil/run_main_hil.sh \
+            --board ek-ra8d2 \
+            --manifest .hil-artifact/hil-manifest.json \
+            --summary-file .hil-results/hil-summary-ek-ra8d2.json \
+            --junit-file .hil-results/hil-junit-ek-ra8d2.xml \
+            --diag-dir .hil-results/diag \
+            --why "github ${GITHUB_REF_NAME:-main} ${GITHUB_SHA} run ${GITHUB_RUN_ID}" \
+            2>&1 | tee .hil-results/hil-run-ek-ra8d2.log
+      - name: Upload HIL reports, logs, and failure diagnostics (ek-ra8d2)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hil-ek-ra8d2-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .hil-results
+          if-no-files-found: ignore
+          retention-days: 14
 
   hil-fpb-ra8e1:
     if: >-
@@ -638,11 +736,25 @@ jobs:
           --sha "${GITHUB_SHA}"
           --dest-dir .hil-artifact
       - name: Run leased HIL suite and post-run check
-        run: >-
-          /bin/bash -p scripts/hil/run_main_hil.sh
-          --board fpb-ra8e1
-          --manifest .hil-artifact/hil-manifest.json
-          --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
+        run: |
+          mkdir -p .hil-results/diag
+          set -o pipefail
+          /bin/bash -p scripts/hil/run_main_hil.sh \
+            --board fpb-ra8e1 \
+            --manifest .hil-artifact/hil-manifest.json \
+            --summary-file .hil-results/hil-summary-fpb-ra8e1.json \
+            --junit-file .hil-results/hil-junit-fpb-ra8e1.xml \
+            --diag-dir .hil-results/diag \
+            --why "github ${GITHUB_REF_NAME:-main} ${GITHUB_SHA} run ${GITHUB_RUN_ID}" \
+            2>&1 | tee .hil-results/hil-run-fpb-ra8e1.log
+      - name: Upload HIL reports, logs, and failure diagnostics (fpb-ra8e1)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hil-fpb-ra8e1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .hil-results
+          if-no-files-found: ignore
+          retention-days: 14
 
   hil-fpb-ra4t1:
     if: >-
@@ -666,8 +778,22 @@ jobs:
           --sha "${GITHUB_SHA}"
           --dest-dir .hil-artifact
       - name: Run leased HIL suite and post-run check
-        run: >-
-          /bin/bash -p scripts/hil/run_main_hil.sh
-          --board fpb-ra4t1
-          --manifest .hil-artifact/hil-manifest.json
-          --why "github main ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
+        run: |
+          mkdir -p .hil-results/diag
+          set -o pipefail
+          /bin/bash -p scripts/hil/run_main_hil.sh \
+            --board fpb-ra4t1 \
+            --manifest .hil-artifact/hil-manifest.json \
+            --summary-file .hil-results/hil-summary-fpb-ra4t1.json \
+            --junit-file .hil-results/hil-junit-fpb-ra4t1.xml \
+            --diag-dir .hil-results/diag \
+            --why "github ${GITHUB_REF_NAME:-main} ${GITHUB_SHA} run ${GITHUB_RUN_ID}" \
+            2>&1 | tee .hil-results/hil-run-fpb-ra4t1.log
+      - name: Upload HIL reports, logs, and failure diagnostics (fpb-ra4t1)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hil-fpb-ra4t1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .hil-results
+          if-no-files-found: ignore
+          retention-days: 14

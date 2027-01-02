@@ -66,8 +66,9 @@ ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd -P)"
 usage() {
   cat <<'EOF'
 Usage:
-  artifact_store.sh publish --board <id> --run-id <id> --sha <sha> [options]
-  artifact_store.sh fetch   --board <id> --run-id <id> --sha <sha> [options]
+  artifact_store.sh publish   --board <id> --run-id <id> --sha <sha> [options]
+  artifact_store.sh fetch     --board <id> --run-id <id> --sha <sha> [options]
+  artifact_store.sh check-url [--url <base_url>] [--repo <owner/repo>] [--timeout <sec>]
   artifact_store.sh --selftest
 
 Options:
@@ -81,6 +82,8 @@ Options:
   --url <base_url>      ra8-ci base URL (default: RA8_CI_HIL_ARTIFACTS_URL or RA8_CI_SERVER_URL)
   --dest-dir <dir>      Destination directory for fetch (default: .hil-artifact)
   --out-manifest <path> Write resolved hil-manifest.json to path
+  --timeout <sec>       Reachability probe timeout in seconds for check-url (default: 3)
+  --skip-if-unavailable Skip publish cleanly (exit 0) if artifact store URL is unset or unreachable
 EOF
 }
 
@@ -265,11 +268,32 @@ download_file_verified() {
   mv -f "$tmp_file" "$dest_file"
 }
 
+cmd_check_url() {
+  local explicit_url="$1" repo_slug="$2" timeout_s="${3:-3}"
+  local hil_base=""
+  if ! hil_base="$(discover_hil_base_url "$explicit_url" "$repo_slug" 2>/dev/null)"; then
+    log_info "lab artifact store URL not configured (RA8_CI_HIL_ARTIFACTS_URL/RA8_CI_SERVER_URL unset)"
+    return 3
+  fi
+  if ! run_curl_with_auth check -sS --connect-timeout "$timeout_s" --max-time "$timeout_s"     -o /dev/null "$hil_base" >/dev/null 2>&1; then
+    log_info "lab artifact store URL unreachable: ${hil_base}"
+    return 3
+  fi
+  return 0
+}
+
 cmd_publish() {
-  local board="$1" run_id="$2" sha="$3" cfg_path="$4" repo_root="$5" explicit_url="$6" out_manifest="$7" repo_slug="$8" lane="${9:-}"
+  local board="$1" run_id="$2" sha="$3" cfg_path="$4" repo_root="$5" explicit_url="$6" out_manifest="$7" repo_slug="$8" lane="${9:-}" skip_unavailable="${10:-0}" check_timeout="${11:-3}"
   local hil_base prefix resolved_json tmp_dir manifest_file
   local -a resolve_args=(--config "$cfg_path" --repo-root "$repo_root" resolve-hil --board "$board")
   [ -n "$lane" ] && resolve_args+=(--lane "$lane")
+
+  if [ "$skip_unavailable" = "1" ]; then
+    if ! cmd_check_url "$explicit_url" "$repo_slug" "$check_timeout"; then
+      log_info "skipping lab artifact publish for ${board} (--skip-if-unavailable)"
+      return 0
+    fi
+  fi
 
   hil_base="$(discover_hil_base_url "$explicit_url" "$repo_slug")"
   prefix="${hil_base}/${board}/${run_id}/${sha}"
@@ -687,7 +711,24 @@ PY
     return 1
   fi
 
-  echo "artifact_store.sh --selftest: PASS (ra8-ci route, token auth, fallback URL, verified fetch, tamper reject, redirect reject, https-only, manifest-sha)"
+  # 8. check-url succeeds on reachable loopback server, fails when unset/unreachable/non-loopback http.
+  "$0" check-url --repo "$repo_slug" --url "$url" --timeout 2
+  if env -u RA8_CI_HIL_ARTIFACTS_URL -u RA8_CI_SERVER_URL "$0" check-url --repo "$repo_slug" --timeout 1 >/dev/null 2>&1; then
+    echo "FAIL: check-url should fail when URL is unset" >&2
+    return 1
+  fi
+  if "$0" check-url --repo "$repo_slug" --url "http://127.0.0.1:1" --timeout 1 >/dev/null 2>&1; then
+    echo "FAIL: check-url should fail for unreachable loopback port" >&2
+    return 1
+  fi
+  if "$0" check-url --repo "$repo_slug" --url "http://example.invalid:8080" --timeout 1 >/dev/null 2>&1; then
+    echo "FAIL: check-url should reject non-loopback plaintext http://" >&2
+    return 1
+  fi
+  # 9. publish --skip-if-unavailable exits 0 cleanly when URL is unset.
+  env -u RA8_CI_HIL_ARTIFACTS_URL -u RA8_CI_SERVER_URL "$0" publish     --board fpb-ra8e1 --repo "$repo_slug" --run-id "$run_id" --sha "$sha"     --config "$cfg" --repo-root "$repo" --skip-if-unavailable --timeout 1 >/dev/null 2>&1
+
+  echo "artifact_store.sh --selftest: PASS (ra8-ci route, token auth, fallback URL, verified fetch, tamper reject, redirect reject, https-only, manifest-sha, check-url, skip-if-unavailable)"
 }
 
 if [ "${1:-}" = "--selftest" ]; then
@@ -716,6 +757,8 @@ repo_root="${ROOT}"
 explicit_url=""
 dest_dir=".hil-artifact"
 out_manifest=""
+check_timeout="3"
+skip_if_unavailable="0"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -769,6 +812,15 @@ while [ "$#" -gt 0 ]; do
       out_manifest="$2"
       shift 2
       ;;
+    --timeout)
+      require_arg "$1" "${2:-}"
+      check_timeout="$2"
+      shift 2
+      ;;
+    --skip-if-unavailable)
+      skip_if_unavailable="1"
+      shift
+      ;;
     -h | --help)
       usage
       exit 0
@@ -781,16 +833,26 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-validate_segment "board" "$board" '^[a-z0-9][a-z0-9_-]{1,31}$'
-validate_segment "run_id" "$run_id" '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
-validate_segment "sha" "$sha" '^[0-9a-fA-F]{7,64}$'
 validate_repo_slug "$repo_slug"
+if ! [[ "$check_timeout" =~ ^[0-9]+$ ]] || [ "$check_timeout" -lt 1 ] || [ "$check_timeout" -gt 60 ]; then
+  printf 'artifact_store.sh: invalid --timeout: %s\n' "$check_timeout" >&2
+  exit 2
+fi
 
 case "$subcmd" in
+  check-url)
+    cmd_check_url "$explicit_url" "$repo_slug" "$check_timeout"
+    ;;
   publish)
-    cmd_publish "$board" "$run_id" "$sha" "$cfg_path" "$repo_root" "$explicit_url" "$out_manifest" "$repo_slug" "$lane"
+    validate_segment "board" "$board" '^[a-z0-9][a-z0-9_-]{1,31}$'
+    validate_segment "run_id" "$run_id" '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+    validate_segment "sha" "$sha" '^[0-9a-fA-F]{7,64}$'
+    cmd_publish "$board" "$run_id" "$sha" "$cfg_path" "$repo_root" "$explicit_url" "$out_manifest" "$repo_slug" "$lane" "$skip_if_unavailable" "$check_timeout"
     ;;
   fetch)
+    validate_segment "board" "$board" '^[a-z0-9][a-z0-9_-]{1,31}$'
+    validate_segment "run_id" "$run_id" '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+    validate_segment "sha" "$sha" '^[0-9a-fA-F]{7,64}$'
     cmd_fetch "$board" "$run_id" "$sha" "$dest_dir" "$explicit_url" "$out_manifest" "$repo_slug"
     ;;
   *)
