@@ -13,7 +13,8 @@ const ra8_wdt_clkdiv_4: u8 = 1;
 const ra8_wdt_window_start_75: u8 = 2;
 const ra8_wdt_window_end_25: u8 = 2;
 const ra8_wdt_on_expiry_nmi: u8 = 0;
-const ra8_wdt_sleep_stop_count: u8 = 1;
+const ra8_wdt_sleep_keep_counting: u8 = 0;
+const dbgstop_wdt0_mask: u32 = 1 << 1;
 
 const baud: u32 = 115200;
 const poll_ms: u32 = 5;
@@ -95,13 +96,17 @@ pub fn main() void {
     ra8_isr_globals_enable();
     banner(msg_boot);
 
+    // Allow WDT0 to count while an SWD debugger is attached (OCD run mode).
+    const dbgstopcr: *volatile u32 = @ptrFromInt(hal.regs.dlm.ra8_cpu_dbg_dbgstopcr_addr);
+    dbgstopcr.* &= ~dbgstop_wdt0_mask;
+
     const cfg: WdtCfg = .{
         .timeout = ra8_wdt_timeout_1024,
         .clock_div = ra8_wdt_clkdiv_4,
         .window_start = ra8_wdt_window_start_75,
         .window_end = ra8_wdt_window_end_25,
         .on_expiry = ra8_wdt_on_expiry_nmi,
-        .stop_in_sleep = ra8_wdt_sleep_stop_count,
+        .stop_in_sleep = ra8_wdt_sleep_keep_counting,
     };
     if (ra8_wdt_init(&cfg) != ok) {
         banner(msg_init_failed);

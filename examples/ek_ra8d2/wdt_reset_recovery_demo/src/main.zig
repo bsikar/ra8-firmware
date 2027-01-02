@@ -15,7 +15,8 @@ const ra8_wdt_clkdiv_4: u8 = 1;
 const ra8_wdt_window_start_100: u8 = 3;
 const ra8_wdt_window_end_0: u8 = 3;
 const ra8_wdt_on_expiry_reset: u8 = 1;
-const ra8_wdt_sleep_stop_count: u8 = 1;
+const ra8_wdt_sleep_keep_counting: u8 = 0;
+const dbgstop_wdt0_mask: u32 = 1 << 1;
 
 const reset_cause_all_mask: u32 = 0x7FFFFFFF;
 const wdt_rr_baud: u32 = 115200;
@@ -91,16 +92,22 @@ pub fn main() void {
         panicHalt();
     }
 
+    // Allow WDT0 to count and reset while an SWD debugger is attached (OCD run mode).
+    const dbgstopcr: *volatile u32 = @ptrFromInt(hal.regs.dlm.ra8_cpu_dbg_dbgstopcr_addr);
+    dbgstopcr.* &= ~dbgstop_wdt0_mask;
+
+    _ = board.abi.ra8_board_uart_console_write(msg_arming.ptr, msg_arming.len);
+    ra8_delay_ms(5);
+
     const cfg: WdtCfg = .{
         .timeout = ra8_wdt_timeout_1024,
         .clock_div = ra8_wdt_clkdiv_4,
         .window_start = ra8_wdt_window_start_100,
         .window_end = ra8_wdt_window_end_0,
         .on_expiry = ra8_wdt_on_expiry_reset,
-        .stop_in_sleep = ra8_wdt_sleep_stop_count,
+        .stop_in_sleep = ra8_wdt_sleep_keep_counting,
     };
     if (ra8_wdt_init(&cfg) != ok) panicHalt();
-    _ = board.abi.ra8_board_uart_console_write(msg_arming.ptr, msg_arming.len);
     for (0..wdt_rr_arm_iters) |_| {
         _ = ra8_wdt_refresh_for(ra8_wdt0);
         _ = ra8_board_led_toggle(ra8_board_led1);

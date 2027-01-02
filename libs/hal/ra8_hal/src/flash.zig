@@ -273,11 +273,11 @@ inline fn icacheInvalidateAllSram() void {
     sramIsb();
 }
 
-fn waitCommitDoneSram(limit: u32) linksection(sram_text) u16 {
+noinline fn waitCommitDoneSram(limit: u32) linksection(sram_text) u16 {
     return pollWaitCommitDone(limit);
 }
 
-fn programWindowSram(mram_addr: u32, src: []const u8, world: u8) linksection(sram_text) u16 {
+noinline fn programWindowSram(mram_addr: u32, src: []const u8, world: u8) linksection(sram_text) u16 {
     const irq = common.irqSave();
     defer common.irqRestore(irq);
     const saved_prefetch = ra8_flash_rt.prefetch_on;
@@ -315,7 +315,7 @@ fn programWindowSram(mram_addr: u32, src: []const u8, world: u8) linksection(sra
     return err;
 }
 
-fn validateWriteBlockSram(mram_addr: u32, len: u32) linksection(sram_text) u16 {
+noinline fn validateWriteBlockSram(mram_addr: u32, len: u32) linksection(sram_text) u16 {
     if (len == 0 or len > flash.write_size_bytes) return common.err_invalid_arg;
     const end_excl: u64 = @as(u64, mram_addr) + @as(u64, len);
     const code_lo: u64 = flash.code_start;

@@ -82,6 +82,8 @@ def _populate_mode_fields(
         rec["timeout_s"] = int(shared.get("hil_timeout_s", 30))
         rec["uart_device"] = uart_device
         rec["uart_baud"] = uart_baud
+        if shared.get("expect_short_ok"):
+            rec["expect_short_ok"] = True
         if shared.get("expect_negative"):
             rec["expect_negative"] = list(shared["expect_negative"])
         if shared.get("expect_negative_regex"):
@@ -90,6 +92,8 @@ def _populate_mode_fields(
         rtt = shared.get("rtt") or {}
         rec["expect"] = str(shared.get("expect") or "")
         rec["timeout_s"] = int(shared.get("hil_timeout_s", 30))
+        if shared.get("expect_short_ok"):
+            rec["expect_short_ok"] = True
         rec["rtt_buf_symbol"] = str(rtt.get("buf_symbol") or "_SEGGER_RTT")
         rec["rtt_buf_bytes"] = int(rtt.get("buf_bytes", 1024))
     elif mode == "hil_eth_tcp":

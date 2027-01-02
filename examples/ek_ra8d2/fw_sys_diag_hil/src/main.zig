@@ -141,7 +141,7 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
         @as(*volatile u32, &g_sysdiag_dlm_lifecycle).* = dlm_st.lifecycle;
     }
     const mrcpfb = hal.regs.mrms.ra8_mrms_mrcpfb().*;
-    const pwpr: u32 = hal.regs.pfs.ra8_pfs_pwpr().*;
+    const pwpr: u32 = hal.regs.pfs.ra8_pfs_pwprs().*;
     const p0_in = hal.regs.port.ra8_port0().PCNTR2;
     const rstsr1 = hal.regs.system.ra8_sys_rstsr1().*;
     @as(*volatile u32, &g_sysdiag_hw_probe).* = mrcpfb ^ pwpr ^ p0_in ^ rstsr1;
