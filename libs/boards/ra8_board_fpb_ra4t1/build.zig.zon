@@ -1,0 +1,17 @@
+.{
+    .name = .ra8_board_fpb_ra4t1,
+    .version = "0.1.0",
+    .fingerprint = 0x9ff2ec21a327d95f,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .fw_core = .{ .path = "../../core/fw_core" },
+        .ra8_hal = .{ .path = "../../hal/ra8_hal" },
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "ld",
+        "src",
+    },
+}

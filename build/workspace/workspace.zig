@@ -332,6 +332,8 @@ const hal_opt_pkgs = [_][]const u8{
     "if_ra8_vfs",
     "ra8_ble_host",
     "ra8_board_ek_ra8d2",
+    "ra8_board_fpb_ra4t1",
+    "ra8_board_fpb_ra8e1",
     "ra8_board_ra8p1",
     "ra8_c6_camera_server",
     "ra8_c6proto",

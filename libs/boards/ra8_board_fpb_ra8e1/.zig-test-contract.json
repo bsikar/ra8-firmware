@@ -1,0 +1,23 @@
+{
+  "test_roots": [
+    "src/boot/startup.zig",
+    "src/internal/vocab.zig",
+    "src/internal/hooks.zig",
+    "src/internal/pins.zig",
+    "src/internal/clocks.zig",
+    "src/internal/bringup.zig",
+    "src/ra8_board_fpb_ra8e1.zig"
+  ],
+  "covered_sources": [
+    "src/boot/startup.zig",
+    "src/boot/vector_table.zig",
+    "src/boot/system_init.zig",
+    "src/internal/bringup.zig",
+    "src/internal/clocks.zig",
+    "src/internal/hooks.zig",
+    "src/internal/pins.zig",
+    "src/internal/vocab.zig",
+    "src/ra8_board_fpb_ra8e1.zig"
+  ],
+  "minimum_tests": 7
+}

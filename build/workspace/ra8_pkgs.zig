@@ -128,13 +128,19 @@ fn buildBoardRa8p1(pb: *ws.PkgBuilder) void {
 }
 
 fn buildBoardFpbRa4t1(pb: *ws.PkgBuilder) void {
-    _ = addTargetMod(pb, "ra8_board_fpb_ra4t1", "src/ra8_board_fpb_ra4t1.zig", &.{});
-    _ = pb.addStep("test", "ra8_board_fpb_ra4t1 has no standalone host test suite");
+    const imps = &[_]Import{
+        .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+        .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+    };
+    _ = addTargetMod(pb, "ra8_board_fpb_ra4t1", "src/ra8_board_fpb_ra4t1.zig", imps);
 }
 
 fn buildBoardFpbRa8e1(pb: *ws.PkgBuilder) void {
-    _ = addTargetMod(pb, "ra8_board_fpb_ra8e1", "src/ra8_board_fpb_ra8e1.zig", &.{});
-    _ = pb.addStep("test", "ra8_board_fpb_ra8e1 has no standalone host test suite");
+    const imps = &[_]Import{
+        .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+        .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+    };
+    _ = addTargetMod(pb, "ra8_board_fpb_ra8e1", "src/ra8_board_fpb_ra8e1.zig", imps);
 }
 
 fn buildRa8Io(pb: *ws.PkgBuilder) void {
