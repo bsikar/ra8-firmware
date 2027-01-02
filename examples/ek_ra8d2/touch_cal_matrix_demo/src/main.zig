@@ -38,7 +38,7 @@ const FwTouchCalRunCfg = touch_cal.RunConfig;
 const TcPanel = struct { last_target: FwTouchCalPoint = .{}, draws: i32 = 0, reads: i32 = 0, ordered: bool = true };
 
 const ra8_log_init = core.log.init;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_sci_flush = hal.sci.flush;
 
 var panel_val: TcPanel = .{};
 var uart: Ra8IoStream = .{};

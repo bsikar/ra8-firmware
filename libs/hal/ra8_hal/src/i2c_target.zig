@@ -26,12 +26,12 @@ const State = extern struct {
 };
 
 /// Mirror of ra8_i2c_peripheral_cfg_t.
-const Cfg = extern struct {
-    own_addr_7b: u8,
-    slot: u8,
-    general_call: bool,
-    clock_stretch: bool,
-    irq_enable: bool,
+pub const Cfg = extern struct {
+    own_addr_7b: u8 = 0,
+    slot: u8 = 0,
+    general_call: bool = false,
+    clock_stretch: bool = false,
+    irq_enable: bool = false,
 };
 
 inline fn ra8_i2c_state_ptr() *[channel_count]State {

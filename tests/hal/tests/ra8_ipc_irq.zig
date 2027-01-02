@@ -64,7 +64,7 @@ fn stubIpcNmiCb(ctx: ?*anyopaque, unit: u8) void {
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_isr_init();
+    _ = hal.isr.init();
     ipc_cb_count = 0;
     ipc_cb_last_channel = ipc_ch_unset;
     ipc_cb_last_event_mask = 0;
@@ -77,8 +77,8 @@ fn prep() void {
     ipc_nmi_cb_count = 0;
     ipc_nmi_cb_last_unit = ipc_ch_unset;
     ipc_nmi_cb_last_ctx = null;
-    _ = hal.direct.ra8_ipc_attach_handler(null, null);
-    _ = hal.direct.ra8_ipc_attach_nmi_handler(null, null);
+    _ = hal.ipc.attachHandler(null, null);
+    _ = hal.ipc.attachNmiHandler(null, null);
 }
 
 fn makeCfg(channel: u8) ht.Ra8IpcConfig {
@@ -93,17 +93,17 @@ fn makeCfg(channel: u8) ht.Ra8IpcConfig {
 test "ipc attach + dispatch message" {
     prep();
     const cfg = makeCfg(ra8_ipc_test_ch_first);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.initRaw(&cfg));
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_ipc_attach_handler(stubIpcCb, @ptrFromInt(ra8_ipc_test_attr_ctx)),
+        hal.ipc.attachHandler(stubIpcCb, @ptrFromInt(ra8_ipc_test_attr_ctx)),
     );
     const reg = soc.ipc.ra8_ipc_channel(ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
     reg.?.*.CLR = 0;
     reg.?.*.STA = @as(u32, soc.ipc.ra8_ipc_sta_mask_rdy) | 0x01;
     reg.?.*.RXD = ra8_ipc_test_msg_b;
-    hal.direct.ra8_ipc_dispatch(ra8_ipc_test_ch_first);
+    hal.ipc.dispatch(ra8_ipc_test_ch_first);
     try std.testing.expectEqual(@as(u32, 1), ipc_cb_count);
     try std.testing.expectEqual(ra8_ipc_test_ch_first, ipc_cb_last_channel);
     try std.testing.expectEqual(ra8_ipc_test_msg_b, ipc_cb_last_message);
@@ -117,14 +117,14 @@ test "ipc attach + dispatch message" {
 
 test "ipc dispatch without callback is safe" {
     prep();
-    hal.direct.ra8_ipc_dispatch(ra8_ipc_test_ch_bad);
+    hal.ipc.dispatch(ra8_ipc_test_ch_bad);
     try std.testing.expectEqual(@as(u32, 0), ipc_cb_count);
     const cfg = makeCfg(ra8_ipc_test_ch_mid);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.initRaw(&cfg));
     const reg = soc.ipc.ra8_ipc_channel(ra8_ipc_test_ch_mid);
     try std.testing.expect(reg != null);
     reg.?.*.STA = 0x01;
-    hal.direct.ra8_ipc_dispatch(ra8_ipc_test_ch_mid);
+    hal.ipc.dispatch(ra8_ipc_test_ch_mid);
     try std.testing.expectEqual(@as(u32, 0), ipc_cb_count);
 }
 
@@ -132,12 +132,12 @@ test "ipc per-event handler fires per line" {
     prep();
     var cfg = makeCfg(ra8_ipc_test_ch_first);
     cfg.event_mask = ht.ra8_ipc_event_irq_all;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.initRaw(&cfg));
 
     for (0..@intCast(soc.ipc.ra8_ipc_irq_event_count)) |i| {
         try std.testing.expectEqual(
             fw_core.err.ok,
-            hal.direct.ra8_ipc_attach_event_handler(
+            hal.ipc.attachEventHandler(
                 ra8_ipc_test_ch_first,
                 @as(ht.Ra8IpcIrqEventId, @intCast(i)),
                 stubIpcIrqCb,
@@ -149,18 +149,18 @@ test "ipc per-event handler fires per line" {
     const reg = soc.ipc.ra8_ipc_channel(ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
     reg.?.*.STA = soc.ipc.ra8_ipc_sta_mask_irq_all;
-    hal.direct.ra8_ipc_dispatch(ra8_ipc_test_ch_first);
+    hal.ipc.dispatch(ra8_ipc_test_ch_first);
     try std.testing.expectEqual(@as(u32, soc.ipc.ra8_ipc_irq_event_count), ipc_irq_cb_count);
     try std.testing.expectEqual(ra8_ipc_test_irq_ctx, @intFromPtr(ipc_irq_cb_last_ctx));
     try std.testing.expectEqual(@as(u8, soc.ipc.ra8_ipc_irq_event_count - 1), ipc_irq_cb_last_event);
 
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_ipc_attach_event_handler(ra8_ipc_test_ch_bad, ht.ra8_ipc_irq_event_0, stubIpcIrqCb, null),
+        hal.ipc.attachEventHandler(ra8_ipc_test_ch_bad, ht.ra8_ipc_irq_event_0, stubIpcIrqCb, null),
     );
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_ipc_attach_event_handler(
+        hal.ipc.attachEventHandler(
             ra8_ipc_test_ch_first,
             @as(ht.Ra8IpcIrqEventId, soc.ipc.ra8_ipc_irq_event_count),
             stubIpcIrqCb,
@@ -185,65 +185,65 @@ test "ipc nmi send/clear/status" {
     try std.testing.expect(nmi != null);
     nmi.?.*.NMISET = 0;
     nmi.?.*.NMISTA = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_nmi_send(0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.nmiSend(0));
     try std.testing.expectEqual(@as(u32, soc.ipc.ra8_ipc_nmi_mask_bit), nmi.?.*.NMISET);
 
     nmi.?.*.NMISTA = soc.ipc.ra8_ipc_nmi_mask_bit;
     var pending: bool = false;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_nmi_get_status(0, &pending));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.nmiGetStatus(0, &pending));
     try std.testing.expect(pending);
     nmi.?.*.NMISTA = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_nmi_get_status(0, &pending));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.nmiGetStatus(0, &pending));
     try std.testing.expect(!pending);
 
     nmi.?.*.NMICLR = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_nmi_clear(0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.nmiClear(0));
     try std.testing.expectEqual(@as(u32, soc.ipc.ra8_ipc_nmi_mask_bit), nmi.?.*.NMICLR);
 
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_nmi_send(ra8_ipc_test_unit_bad));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_nmi_clear(ra8_ipc_test_unit_bad));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_ipc_nmi_get_status(0, null));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_nmi_get_status(ra8_ipc_test_unit_bad, &pending));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.nmiSend(ra8_ipc_test_unit_bad));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.nmiClear(ra8_ipc_test_unit_bad));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.ipc.nmiGetStatus(0, null));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.nmiGetStatus(ra8_ipc_test_unit_bad, &pending));
 }
 
 test "ipc nmi dispatch invokes callback" {
     prep();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_ipc_attach_nmi_handler(stubIpcNmiCb, @ptrFromInt(ra8_ipc_test_nmi_ctx)),
+        hal.ipc.attachNmiHandler(stubIpcNmiCb, @ptrFromInt(ra8_ipc_test_nmi_ctx)),
     );
     const nmi = soc.ipc.ra8_ipc_nmi(1);
     try std.testing.expect(nmi != null);
     nmi.?.*.NMISTA = soc.ipc.ra8_ipc_nmi_mask_bit;
     nmi.?.*.NMICLR = 0;
-    hal.direct.ra8_ipc_dispatch_nmi(1);
+    hal.ipc.dispatchNmi(1);
     try std.testing.expectEqual(@as(u32, 1), ipc_nmi_cb_count);
     try std.testing.expectEqual(@as(u8, 1), ipc_nmi_cb_last_unit);
     try std.testing.expectEqual(ra8_ipc_test_nmi_ctx, @intFromPtr(ipc_nmi_cb_last_ctx));
     try std.testing.expectEqual(@as(u32, soc.ipc.ra8_ipc_nmi_mask_bit), nmi.?.*.NMICLR);
 
     nmi.?.*.NMISTA = 0;
-    hal.direct.ra8_ipc_dispatch_nmi(1);
+    hal.ipc.dispatchNmi(1);
     try std.testing.expectEqual(@as(u32, 1), ipc_nmi_cb_count);
 
-    hal.direct.ra8_ipc_dispatch_nmi(ra8_ipc_test_unit_bad);
+    hal.ipc.dispatchNmi(ra8_ipc_test_unit_bad);
     try std.testing.expectEqual(@as(u32, 1), ipc_nmi_cb_count);
 }
 
 test "ipc install/uninstall ISR" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_install_isr(0, 8));
-    try std.testing.expectEqual(fw_core.err.exists, hal.direct.ra8_ipc_install_isr(0, 8));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_install_isr(ra8_ipc_test_unit_bad, 8));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.installIsr(0, 8));
+    try std.testing.expectEqual(fw_core.err.exists, hal.ipc.installIsr(0, 8));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.installIsr(ra8_ipc_test_unit_bad, 8));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_uninstall_isr(0));
-    try std.testing.expectEqual(fw_core.err.not_found, hal.direct.ra8_ipc_uninstall_isr(0));
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_ipc_uninstall_isr(ra8_ipc_test_unit_bad));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.uninstallIsr(0));
+    try std.testing.expectEqual(fw_core.err.not_found, hal.ipc.uninstallIsr(0));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.ipc.uninstallIsr(ra8_ipc_test_unit_bad));
 }
 
 test "ipc uninstall propagates an ISR unregister failure" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_ipc_install_isr(0, 8));
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_isr_init());
-    try std.testing.expectEqual(fw_core.err.not_found, hal.direct.ra8_ipc_uninstall_isr(0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.ipc.installIsr(0, 8));
+    try std.testing.expectEqual(fw_core.err.ok, hal.isr.init());
+    try std.testing.expectEqual(fw_core.err.not_found, hal.ipc.uninstallIsr(0));
 }

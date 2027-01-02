@@ -17,7 +17,7 @@ const test_usb_intenb0_mask: u16 = 0x9F00;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 test "ra8_usb_device_attach rejects an unmapped speed" {
@@ -25,11 +25,11 @@ test "ra8_usb_device_attach rejects an unmapped speed" {
 
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_device_attach(@as(u8, test_usb_speed_bogus), true),
+        hal.usb.device.attach(@as(u8, test_usb_speed_bogus), true),
     );
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_device_attach(@as(u8, test_usb_speed_bogus), false),
+        hal.usb.device.attach(@as(u8, test_usb_speed_bogus), false),
     );
 }
 
@@ -38,13 +38,13 @@ test "ra8_usb_device_busreset_rearm rejects bogus speed" {
 
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_device_busreset_rearm(@as(u8, test_usb_speed_bogus)),
+        hal.usb.deviceBusresetRearm(@as(u8, test_usb_speed_bogus)),
     );
 }
 
 test "ra8_usb_device_busreset_rearm FS clears state and re-arms INTENB0" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_device_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.device.init(hal.usb.speed_fs));
 
     const reg = soc.usb.ra8_usb_fs();
 
@@ -59,7 +59,7 @@ test "ra8_usb_device_busreset_rearm FS clears state and re-arms INTENB0" {
     reg.*.CFIFOCTR = 0;
     reg.*.INTENB0 = test_usb_intenb0_seed;
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_device_busreset_rearm(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.deviceBusresetRearm(hal.usb.speed_fs));
 
     for (0..@intCast(soc.usb.ra8_usb_pipectr_count)) |i| {
         try std.testing.expectEqual(@as(u16, 0), reg.*.PIPECTR[i]);
@@ -77,13 +77,13 @@ test "ra8_usb_device_busreset_rearm FS clears state and re-arms INTENB0" {
 
 test "ra8_usb_device_busreset_rearm HS re-arms the HS controller" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_device_init(hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.device.init(hal.usb.speed_hs));
 
     const reg = soc.usb.ra8_usb_hs();
     reg.*.INTENB0 = test_usb_intenb0_seed;
     reg.*.DCPCFG = test_usb_seed_word;
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_device_busreset_rearm(hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.deviceBusresetRearm(hal.usb.speed_hs));
 
     try std.testing.expectEqual(test_usb_intenb0_mask, reg.*.INTENB0);
     try std.testing.expectEqual(@as(u16, 0), reg.*.DCPCFG);

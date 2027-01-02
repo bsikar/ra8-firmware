@@ -20,7 +20,7 @@ const ok: u16 = 0;
 const baud: u32 = 115_200;
 
 fn ra8_fpu_dp_madd(a: f64, b: f64, c: f64) f64 {
-    return hal.abi.ra8_fpu_dp_madd(a, b, c);
+    return hal.fpu.dpMadd(a, b, c);
 }
 
 pub export var g_sysdiag_dlm_lifecycle: u32 = 0;

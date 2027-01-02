@@ -29,8 +29,8 @@ fn runOne(output: *bench.Output, errors: *bench.Output, name: []const u8, len: u
         const t0 = bench.nowNs();
         var i: u64 = 0;
         while (i < iters) : (i += 1) {
-            hal.direct.ra8_crc_reset();
-            _ = hal.direct.ra8_crc_compute(&buf, len, &crc);
+            hal.crc.reset();
+            _ = hal.crc.compute(&buf, len, &crc);
         }
         const t1 = bench.nowNs();
         ns = t1 -% t0;
@@ -54,7 +54,7 @@ pub fn main() u8 {
     }
     _ = bench.printHeader(&output, "bench_ra8_crc");
     fillBuf();
-    if (hal.direct.ra8_crc_init(hal.regs.crc.ra8_crc_poly_32_ieee802_3) != fw_core.err.ok) {
+    if (hal.crc.init(hal.regs.crc.ra8_crc_poly_32_ieee802_3) != fw_core.err.ok) {
         _ = bench.writeText(&errors, "ra8_crc_init failed\n");
         return 1;
     }

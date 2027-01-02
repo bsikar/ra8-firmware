@@ -36,16 +36,8 @@ inline fn ra8_flash_rt_ptr() *Runtime {
     return @ptrCast(@alignCast(&@import("flash.zig").ra8_flash_rt));
 }
 const tag: [:0]const u8 = "FLASH";
-inline fn ra8_flash_erase_block(_p0: u32, _p1: u8) u16 {
-    const target = @import("flash.zig").ra8_flash_erase_block;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_flash_write_block(_p0: u32, _p1: [*]const u8, _p2: u32, _p3: u8) u16 {
-    const target = @import("flash.zig").ra8_flash_write_block;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
-}
+const ra8_flash_erase_block = @import("flash.zig").ra8_flash_erase_block;
+const ra8_flash_write_block = @import("flash.zig").ra8_flash_write_block;
 
 const Hw = common.FixedMmio(fi.base);
 const hw = Hw{};

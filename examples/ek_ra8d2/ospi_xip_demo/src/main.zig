@@ -157,7 +157,7 @@ fn ensureFlashPayload(cold_out: *u32) bool {
     var flash_buf: [xip_image_bytes]u8 = undefined;
     buildExpectedImage(&expected);
 
-    const r_err = hal.abi.ra8_xspi_flash_read(xspi_inst, xip_flash_off, &flash_buf, xip_image_bytes);
+    const r_err = hal.ospi.flashRead(xspi_inst, xip_flash_off, &flash_buf, xip_image_bytes);
     if (r_err != ra8_ok_u16) {
         failMsg("flash_read", r_err);
         return false;
@@ -168,17 +168,17 @@ fn ensureFlashPayload(cold_out: *u32) bool {
     }
     cold_out.* = 0;
 
-    const e_err = hal.abi.ra8_xspi_flash_erase_sector(xspi_inst, xip_flash_off);
+    const e_err = hal.ospi.flashEraseSector(xspi_inst, xip_flash_off);
     if (e_err != ra8_ok_u16) {
         failMsg("flash_erase", e_err);
         return false;
     }
-    const err = hal.abi.ra8_xspi_flash_program(xspi_inst, xip_flash_off, &expected, xip_image_bytes);
+    const err = hal.ospi.flashProgram(xspi_inst, xip_flash_off, &expected, xip_image_bytes);
     if (err != ra8_ok_u16) {
         failMsg("flash_program", err);
         return false;
     }
-    const v_err = hal.abi.ra8_xspi_flash_read(xspi_inst, xip_flash_off, &flash_buf, xip_image_bytes);
+    const v_err = hal.ospi.flashRead(xspi_inst, xip_flash_off, &flash_buf, xip_image_bytes);
     if (v_err != ra8_ok_u16 or !std.mem.eql(u8, &flash_buf, &expected)) {
         failMsg("flash_verify", v_err);
         return false;
@@ -187,7 +187,7 @@ fn ensureFlashPayload(cold_out: *u32) bool {
 }
 
 fn configureMpuForOspiXip() bool {
-    const boot_err = mpu.abi.ra8_mpu_apply_boot_map();
+    const boot_err = mpu.applyBootMap();
     if (boot_err != ra8_ok_u16) {
         failMsg("mpu_boot", boot_err);
         return false;
@@ -201,13 +201,13 @@ fn configureMpuForOspiXip() bool {
         .shareable = mpu_share_non,
         .attr_idx = mpu_attr_normal_wb,
     };
-    const set_err = mpu.abi.ra8_mpu_set_region(mpu_region_ospi, &region);
+    const set_err = mpu.setRegion(mpu_region_ospi, @ptrCast(&region));
     if (set_err != ra8_ok_u16) {
         failMsg("mpu_ospi", set_err);
         return false;
     }
     asm volatile ("dsb sy\nisb sy" ::: .{ .memory = true });
-    if (mpu.abi.ra8_mpu_is_enabled() == 0) {
+    if (mpu.isEnabled() == 0) {
         failMsg("mpu_enable", 1);
         return false;
     }
@@ -291,13 +291,13 @@ fn initBoardAndOspi() bool {
         failMsg("xspi_pins", pin_err);
         return false;
     }
-    const init_err = hal.abi.ra8_xspi_init(xspi_inst, xspi_lio_1s1s1s);
+    const init_err = hal.ospi.init(xspi_inst, xspi_lio_1s1s1s);
     if (init_err != ra8_ok_u16) {
         failMsg("xspi_init", init_err);
         return false;
     }
     var jedec_id: u32 = 0;
-    const id_err = hal.abi.ra8_xspi_flash_read_id(xspi_inst, &jedec_id);
+    const id_err = hal.ospi.flashReadId(xspi_inst, &jedec_id);
     if (id_err != ra8_ok_u16 or jedec_id == 0 or jedec_id == 0x00FF_FFFF) {
         failMsg("jedec_id", jedec_id);
         return false;

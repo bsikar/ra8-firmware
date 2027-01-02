@@ -93,30 +93,30 @@ pub const err_out_of_range: u16 = 0x208;
 
 /// Mirrors `ra8_flash_cfg_t`.
 pub const Cfg = extern struct {
-    mrcfreq_mhz: u16,
-    mrefreq_mhz: u8,
-    prefetch_en: bool,
-    ecc_encoder_enable: bool,
-    ecc_decoder_enable: bool,
+    mrcfreq_mhz: u16 = 0,
+    mrefreq_mhz: u8 = 0,
+    prefetch_en: bool = false,
+    ecc_encoder_enable: bool = false,
+    ecc_decoder_enable: bool = false,
 };
 
 /// Mirrors `ra8_flash_status_ext_t`.
 pub const StatusExt = extern struct {
-    mrcps: u8,
-    mastat: u8,
-    mrezs: u8,
-    mcmdr: u16,
-    mstatr: u32,
+    mrcps: u8 = 0,
+    mastat: u8 = 0,
+    mrezs: u8 = 0,
+    mcmdr: u16 = 0,
+    mstatr: u32 = 0,
 };
 
 /// Mirrors `ra8_flash_runtime_t`.
 pub const Runtime = extern struct {
-    cb: ?*const anyopaque,
-    user_ctx: ?*anyopaque,
-    initialized: bool,
-    prefetch_on: bool,
-    win_low: usize,
-    win_high: usize,
+    cb: ?*const anyopaque = null,
+    user_ctx: ?*anyopaque = null,
+    initialized: bool = false,
+    prefetch_on: bool = false,
+    win_low: usize = 0,
+    win_high: usize = 0,
 };
 
 comptime {

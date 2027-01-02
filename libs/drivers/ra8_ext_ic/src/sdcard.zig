@@ -12,33 +12,20 @@ const ok = common.ok;
 const bus_width_4bit: u8 = 4;
 
 /// ra8_sdcard_cfg_t.
-const Cfg = extern struct { instance: u8, bus_width: u8 };
+pub const Cfg = extern struct { instance: u8 = 0, bus_width: u8 = 0 };
 
 comptime {
     if (@sizeOf(Cfg) != 2) @compileError("Cfg size");
 }
 
-inline fn ra8_sdhi_init(_p0: u8) u16 {
-    return @import("ra8_hal").direct.ra8_sdhi_init(_p0);
-}
-inline fn ra8_sdhi_deinit(_p0: u8) u16 {
-    return @import("ra8_hal").direct.ra8_sdhi_deinit(_p0);
-}
-inline fn ra8_sdhi_send_command(_p0: u8, _p1: u32, _p2: u32, _p3: *[4]u32) u16 {
-    return @import("ra8_hal").direct.ra8_sdhi_send_command(_p0, _p1, _p2, _p3);
-}
-inline fn ra8_sdhi_set_clock(_p0: u8, _p1: u32) u16 {
-    return @import("ra8_hal").direct.ra8_sdhi_set_clock(_p0, _p1);
-}
-inline fn ra8_sdhi_set_bus_width_4bit(_p0: u8, _p1: u16) u16 {
-    return @import("ra8_hal").direct.ra8_sdhi_set_bus_width_4bit(_p0, _p1);
-}
-inline fn ra8_sdhi_read_block(_p0: u8, _p1: u32, _p2: [*]u8, _p3: u32) u16 {
-    return @import("ra8_hal").direct.ra8_sdhi_read_block(_p0, _p1, _p2, _p3);
-}
-inline fn ra8_sdhi_write_block(_p0: u8, _p1: u32, _p2: [*]const u8, _p3: u32) u16 {
-    return @import("ra8_hal").direct.ra8_sdhi_write_block(_p0, _p1, _p2, _p3);
-}
+const sdhi = @import("ra8_hal").sdhi;
+const ra8_sdhi_init = sdhi.init;
+const ra8_sdhi_deinit = sdhi.deinit;
+const ra8_sdhi_send_command = sdhi.sendCommand;
+const ra8_sdhi_set_clock = sdhi.setClock;
+const ra8_sdhi_set_bus_width_4bit = sdhi.setBusWidth4bit;
+const ra8_sdhi_read_block = sdhi.readBlock;
+const ra8_sdhi_write_block = sdhi.writeBlock;
 
 const State = struct {
     capacity_blocks: u32 = 0,

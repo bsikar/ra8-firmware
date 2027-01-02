@@ -49,7 +49,7 @@ pub fn main() void {
         .duty_b = 0,
         .auto_start = true,
     };
-    if (hal.abi.ra8_gpt_init(gpt_channel, &cfg) != core.err.ok) {
+    if (hal.gpt.init(gpt_channel, &cfg) != core.err.ok) {
         @as(*volatile u32, &g_gpt_pwm_ra8p1_err).* += 1;
         panicHalt();
     }
@@ -60,12 +60,12 @@ pub fn main() void {
     var have_prev = false;
 
     while (true) {
-        if (hal.abi.ra8_gpt_set_duty(gpt_channel, gpt_ccr_a, duty) != core.err.ok) {
+        if (hal.gpt.setDuty(gpt_channel, gpt_ccr_a, duty) != core.err.ok) {
             @as(*volatile u32, &g_gpt_pwm_ra8p1_err).* += 1;
             break;
         }
         var now_count: u32 = 0;
-        if (hal.abi.ra8_gpt_read(gpt_channel, &now_count) != core.err.ok) {
+        if (hal.gpt.read(gpt_channel, &now_count) != core.err.ok) {
             @as(*volatile u32, &g_gpt_pwm_ra8p1_err).* += 1;
         } else if (have_prev and now_count == prev_count) {
             @as(*volatile u32, &g_gpt_pwm_ra8p1_err).* += 1;

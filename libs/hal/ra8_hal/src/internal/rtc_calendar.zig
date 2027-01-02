@@ -20,13 +20,13 @@ pub const alarm_max_sec: u8 = 59;
 
 /// `ra8_rtc_datetime_t`.
 pub const Datetime = extern struct {
-    year: u16,
-    month: u8,
-    day: u8,
-    weekday: u8,
-    hour: u8,
-    minute: u8,
-    second: u8,
+    year: u16 = 0,
+    month: u8 = 0,
+    day: u8 = 0,
+    weekday: u8 = 0,
+    hour: u8 = 0,
+    minute: u8 = 0,
+    second: u8 = 0,
 };
 
 /// Counter and alarm block, RTC base +0x00..+0x1F (`RRtcRegs`).

@@ -56,11 +56,11 @@ pub const WdtOps = struct {
     clearStatusFn: ?*const fn (ctx: ?*anyopaque) u16 = null,
     getCounterFn: ?*const fn (ctx: ?*anyopaque, out_count: *u16) u16 = null,
 
-    /// Bind directly to `ra8_hal` (accepting `@import("ra8_hal")` or `@import("ra8_hal").abi`).
+    /// Bind directly to `ra8_hal` (accepting `@import("ra8_hal")`).
     /// Prefers the typed `ra8_hal.iwdt` / `ra8_hal.wdt` facades when present and
-    /// falls back cleanly to `ra8_hal.abi` or direct freestanding MMIO.
+    /// falls back cleanly to `ra8_hal` or direct freestanding MMIO.
     pub fn bindHal(comptime Hal: type, comptime kind: WatchdogKind) WdtOps {
-        const Abi = if (@hasDecl(Hal, "abi")) Hal.abi else Hal;
+        const Abi = Hal;
         const has_iwdt_facade = @hasDecl(Hal, "iwdt");
         const has_wdt_facade = @hasDecl(Hal, "wdt");
         const Impl = struct {
@@ -619,17 +619,19 @@ test "WdtOps.bindHal resolves IWDT, WDT0, and WDT1 declarations cleanly" {
         var iwdt_kicks: u32 = 0;
         var wdt0_kicks: u32 = 0;
         var wdt1_kicks: u32 = 0;
-        pub const abi = struct {
-            pub fn ra8_iwdt_init() u16 {
+        pub const iwdt = struct {
+            pub fn init() u16 {
                 return err_ok;
             }
-            pub fn ra8_iwdt_refresh_deferred() void {
+            pub fn refreshDeferred() void {
                 iwdt_kicks += 1;
             }
-            pub fn ra8_wdt_refresh_deferred() void {
+        };
+        pub const wdt = struct {
+            pub fn refreshDeferred() void {
                 wdt0_kicks += 1;
             }
-            pub fn ra8_wdt_refresh_for(which: u8) u16 {
+            pub fn refreshFor(which: u8) u16 {
                 if (which == 1) wdt1_kicks += 1;
                 return err_ok;
             }

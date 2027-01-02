@@ -94,9 +94,9 @@ const VregStatus = extern struct {
     io_buf_on: bool = false,
 };
 
-const ra8_pwr_get_clock_hz = hal.direct.ra8_pwr_get_clock_hz;
+const ra8_pwr_get_clock_hz = hal.system.pwr.getClockHz;
 fn ra8_vreg_get_status(out: ?*VregStatus) u16 {
-    return hal.abi.ra8_vreg_get_status(out);
+    return hal.vreg.getStatus(out);
 }
 
 fn printSlice(msg: []const u8) void {
@@ -141,10 +141,10 @@ fn printNag(nag: fw_batt.Nag, soc: u8) void {
 }
 
 fn pinsInit() u16 {
-    if (hal.abi.ra8_pfs_route_peripheral(pin_scl, ra8_psel_iic, "battery.scl1") != core.err.ok) {
+    if (hal.gpio.pfsRoutePeripheral(pin_scl, ra8_psel_iic, "battery.scl1") != core.err.ok) {
         return hw_init_failed;
     }
-    return hal.abi.ra8_pfs_route_peripheral(pin_sda, ra8_psel_iic, "battery.sda1");
+    return hal.gpio.pfsRoutePeripheral(pin_sda, ra8_psel_iic, "battery.sda1");
 }
 
 fn setupOrHalt() u32 {
@@ -187,7 +187,7 @@ pub fn main() void {
         .pclka_hz = pclka_hz,
     };
     var bus_ops = I2cBusOps{};
-    if (hal.abi.ra8_i3c_init(iic_chan, &iic_cfg) != core.err.ok) {
+    if (hal.i3c.init(iic_chan, &iic_cfg) != core.err.ok) {
         panicHalt("battery: FAIL open\r\n");
     }
     if (io.abi.ra8_io_i2c_bus_bind_i3c(&bus_state, iic_chan) != core.err.ok) {

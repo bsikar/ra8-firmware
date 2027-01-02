@@ -66,8 +66,8 @@ fn setupOrHalt() void {
     };
     if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok or
         if_api.clock.rateFor(@ptrCast(board.clock.handle()), uart_mod, &pclka_hz) != core.err.ok or
-        hal.abi.ra8_pfs_route_peripheral(demo_txd, ra8_psel_sci_async, "demo.txd") != core.err.ok or
-        hal.abi.ra8_pfs_route_peripheral(demo_rxd, ra8_psel_sci_async, "demo.rxd") != core.err.ok)
+        hal.gpio.pfsRoutePeripheral(demo_txd, ra8_psel_sci_async, "demo.txd") != core.err.ok or
+        hal.gpio.pfsRoutePeripheral(demo_rxd, ra8_psel_sci_async, "demo.rxd") != core.err.ok)
     {
         while (true) {}
     }
@@ -78,7 +78,7 @@ fn setupOrHalt() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (hal.abi.ra8_sci_init(demo_uart_chan, &sci_cfg) != core.err.ok) {
+    if (hal.sci.init(demo_uart_chan, &sci_cfg) != core.err.ok) {
         while (true) {}
     }
 }
@@ -157,6 +157,6 @@ pub fn main() void {
     } else {
         demoPrint("compress_demo: FAIL\r\n");
     }
-    _ = hal.abi.ra8_sci_flush(demo_uart_chan);
+    _ = hal.sci.flush(demo_uart_chan);
     while (true) {}
 }

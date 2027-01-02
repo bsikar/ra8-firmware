@@ -26,26 +26,13 @@ const pdg_demo_delay_code: u8 = 0x40;
 
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
-const Ra8PdgConfig = extern struct {
-    frange: u8,
-    channel_mask: u8,
-    auto_tune: u8,
-    gptclk_hz: u32,
-};
-const Ra8PdgStatusFull = extern struct {
-    dll_enabled: u8 = 0,
-    in_reset: u8 = 0,
-    frange: u8 = 0,
-    per_channel_bypass_off: [4]u8 = @splat(0),
-    per_channel_powered: [4]u8 = @splat(0),
-    raw_gtdlycr: u16 = 0,
-    raw_gtdlycr2: u16 = 0,
-};
+const Ra8PdgConfig = hal.pdg.Config;
+const Ra8PdgStatusFull = hal.pdg.StatusFull;
 
-const ra8_pdg_init = hal.direct.ra8_pdg_init;
-const ra8_pdg_set_delay = hal.direct.ra8_pdg_set_delay;
-const ra8_pdg_get_delay = hal.direct.ra8_pdg_get_delay;
-const ra8_pdg_get_status_full = hal.direct.ra8_pdg_get_status_full;
+const ra8_pdg_init = hal.pdg.init;
+const ra8_pdg_set_delay = hal.pdg.setDelay;
+const ra8_pdg_get_delay = hal.pdg.getDelay;
+const ra8_pdg_get_status_full = hal.pdg.getStatusFull;
 pub export var g_pdg_cfg_ok: u32 = 0;
 pub export var g_pdg_delay_readback: u32 = 0;
 pub export var g_pdg_dll: u32 = 0;

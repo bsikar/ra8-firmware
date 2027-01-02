@@ -20,13 +20,13 @@ pub const Error = error{InvalidArg};
 
 /// `RSramCpscuRegs`.
 pub const Cpscu = extern struct {
-    _r0: [0x10]u8,
+    _r0: [0x10]u8 = @splat(0),
     SRAMSAR: u32,
-    _r1: [0x3EC]u8,
+    _r1: [0x3EC]u8 = @splat(0),
     SRAMSABAR: [bank_count]u32,
-    _r2: [0x100]u8,
+    _r2: [0x100]u8 = @splat(0),
     SRAMESAR: u32,
-    _r3: u32,
+    _r3: u32 = 0,
 };
 
 /// `ra8_sram_status_t`.

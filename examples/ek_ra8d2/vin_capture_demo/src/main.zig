@@ -105,10 +105,10 @@ pub fn main() void {
     var rc: u16 = ok;
 
     const csi_cfg: CsiConfig = .{};
-    rc = hal.direct.ra8_mipi_csi_init(&csi_cfg);
+    rc = hal.mipi_csi.init(&csi_cfg);
     if (rc == ok) rc = hal.mipi.csi.setVirtualChannels(0x0001);
     if (rc == ok) rc = hal.mipi.csi.setDataTypeFilter(1 << 0x1E, 0);
-    if (rc == ok) rc = hal.direct.ra8_mipi_csi_start_receive();
+    if (rc == ok) rc = hal.mipi_csi.startReceive();
 
     const cfg: VinCfg = .{
         .input_fmt = 0,
@@ -144,32 +144,32 @@ pub fn main() void {
         .alpha_byte = 0xFF,
     };
 
-    if (rc == ok) rc = hal.abi.ra8_vin_init(&cfg);
-    if (rc == ok) rc = hal.abi.ra8_vin_set_preclip(&preclip);
-    if (rc == ok) rc = hal.abi.ra8_vin_set_csi_input(&csi_in);
-    if (rc == ok) rc = hal.abi.ra8_vin_set_data_mode(&data_mode);
-    if (rc == ok) rc = hal.abi.ra8_vin_enable_scaling(false);
-    if (rc == ok) rc = hal.abi.ra8_vin_capture_start(&fb1, 128, 64, 0);
+    if (rc == ok) rc = hal.vin.init(&cfg);
+    if (rc == ok) rc = hal.vin.setPreclip(&preclip);
+    if (rc == ok) rc = hal.vin.setCsiInput(&csi_in);
+    if (rc == ok) rc = hal.vin.setDataMode(&data_mode);
+    if (rc == ok) rc = hal.vin.enableScaling(false);
+    if (rc == ok) rc = hal.vin.captureStart(&fb1, 128, 64, 0);
 
     var mod_sts: VinModuleStatus = .{};
     var line_cnt: u16 = 0;
     var active_buf: u8 = 0;
     var vin_ints: u32 = 0;
     var csi_sts: u32 = 0;
-    if (rc == ok) rc = hal.abi.ra8_vin_get_module_status(&mod_sts);
-    if (rc == ok) rc = hal.abi.ra8_vin_get_line_count(&line_cnt);
-    if (rc == ok) rc = hal.abi.ra8_vin_get_active_buffer(&active_buf);
-    if (rc == ok) rc = hal.abi.ra8_vin_get_status(&vin_ints);
+    if (rc == ok) rc = hal.vin.getModuleStatus(&mod_sts);
+    if (rc == ok) rc = hal.vin.getLineCount(&line_cnt);
+    if (rc == ok) rc = hal.vin.getActiveBuffer(&active_buf);
+    if (rc == ok) rc = hal.vin.getStatus(&vin_ints);
     if (rc == ok) rc = hal.mipi.csi.getStatus(&csi_sts);
 
     @as(*volatile u32, &g_vin_active_buf).* = active_buf;
     @as(*volatile u32, &g_vin_line_count).* = line_cnt;
     @as(*volatile u32, &g_vin_ints).* = vin_ints;
 
-    const disarm_rc = hal.abi.ra8_vin_capture_disarm();
-    const vin_deinit_rc = hal.abi.ra8_vin_deinit();
-    const csi_stop_rc = hal.direct.ra8_mipi_csi_stop_receive();
-    const csi_deinit_rc = hal.direct.ra8_mipi_csi_deinit();
+    const disarm_rc = hal.vin.captureDisarm();
+    const vin_deinit_rc = hal.vin.deinit();
+    const csi_stop_rc = hal.mipi_csi.stopReceive();
+    const csi_deinit_rc = hal.mipi_csi.deinit();
 
     if (rc == ok and disarm_rc == ok and vin_deinit_rc == ok and csi_stop_rc == ok and csi_deinit_rc == ok) {
         _ = board.leds.on(board.leds.led1);

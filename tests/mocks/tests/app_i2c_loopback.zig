@@ -32,30 +32,30 @@ fn makeCfg() defs.Ra8I2cCfg {
 // Golden path: RIIC ch1 init succeeds.
 test "i2c_loopback: ra8_i2c ch1 init ok" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_init(test_i2c_app_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.i2c.init(test_i2c_app_channel, &cfg));
 }
 
 // NULL config rejected by ra8_i2c_init.
 test "i2c_loopback: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_i2c_init(test_i2c_app_channel, null));
+    try std.testing.expectEqual(err.null_ptr, hal.i2c.init(test_i2c_app_channel, null));
 }
 
 // Bad channel rejected by ra8_i2c_init.
 test "i2c_loopback: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expect(hal.abi.ra8_i2c_init(test_i2c_app_bad_channel, &cfg) != err.ok);
+    try std.testing.expect(hal.i2c.init(test_i2c_app_bad_channel, &cfg) != err.ok);
 }
 
 // ra8_i2c_scan with NULL out_acked is rejected.
 test "i2c_loopback: scan rejects NULL out_acked" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_init(test_i2c_app_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.i2c.init(test_i2c_app_channel, &cfg));
     try std.testing.expect(
-        hal.abi.ra8_i2c_scan(test_i2c_app_channel, test_i2c_app_probe_addr, null) != err.ok,
+        hal.i2c.scan(test_i2c_app_channel, test_i2c_app_probe_addr, null) != err.ok,
     );
 }

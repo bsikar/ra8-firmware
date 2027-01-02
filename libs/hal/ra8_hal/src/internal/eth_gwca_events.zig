@@ -7,10 +7,10 @@
 /// `RGwcaRegs`. The C names are inherited from an
 /// older layout: +0x00 is really GWMC and +0x04 GWMS. Kept as named.
 pub const Regs = extern struct {
-    ctrl: u32,
-    sts: u32,
-    ie: u32,
-    iclr: u32,
+    ctrl: u32 = 0,
+    sts: u32 = 0,
+    ie: u32 = 0,
+    iclr: u32 = 0,
 };
 
 comptime {

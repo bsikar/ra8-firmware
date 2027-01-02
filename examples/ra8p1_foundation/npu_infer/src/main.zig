@@ -43,27 +43,22 @@ const npu_infer_fnv_prime: u32 = 0x0100_0193;
 const infer_scale: f32 = 0.5;
 const infer_deq_tol: f32 = 0.001;
 
-const Ra8NpuJob = extern struct {
-    cmd_stream: ?*const anyopaque = null,
-    cmd_stream_bytes: u32 = 0,
-    region_count: u8 = 0,
-    region_base: [ra8_npu_region_count]u64 = @splat(0),
-};
+const Ra8NpuJob = hal.npu.NpuJob;
 
 fn ra8_npu_irq_arm() u16 {
-    return hal.abi.ra8_npu_irq_arm();
+    return hal.npu.irqArm();
 }
 fn ra8_npu_wait_irq() u16 {
-    return hal.abi.ra8_npu_wait_irq();
+    return hal.npu.waitIrq();
 }
 fn ra8_npu_irq_handler(ctx: ?*anyopaque) void {
-    hal.abi.ra8_npu_irq_handler(ctx);
+    hal.npu.irqHandler(ctx);
 }
 fn ra8_npu_quantize_u8(in_f: [*]const f32, out_u8: [*]u8, count: usize, scale: f32, zp: i32) u16 {
-    return hal.abi.ra8_npu_quantize_u8(@ptrCast(in_f), @ptrCast(out_u8), count, scale, zp);
+    return hal.npu.quantizeU8(@ptrCast(in_f), @ptrCast(out_u8), count, scale, zp);
 }
 fn ra8_npu_dequantize_u8(in_u8: [*]const u8, out_f: [*]f32, count: usize, scale: f32, zp: i32) u16 {
-    return hal.abi.ra8_npu_dequantize_u8(@ptrCast(in_u8), @ptrCast(out_f), count, scale, zp);
+    return hal.npu.dequantizeU8(@ptrCast(in_u8), @ptrCast(out_f), count, scale, zp);
 }
 
 var npu_cmd_stream: [ra8_npu_fake_word_num]u32 = @splat(0);
@@ -88,7 +83,7 @@ fn parkLoop() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
+    if (hal.cgc.init() != core.err.ok) panicHalt();
     if (board.console.init(npu_infer_baud) != core.err.ok) panicHalt();
     if (hal.isr.init() != core.err.ok) panicHalt();
 }
@@ -120,11 +115,11 @@ fn runJobIrq() u16 {
     job.region_base[npu_infer_region_input] = @intFromPtr(&npu_input);
     job.region_base[npu_infer_region_output] = @intFromPtr(&npu_output);
 
-    var err = hal.abi.ra8_npu_submit(&job);
+    var err = hal.npu.submit(&job);
     if (err != core.err.ok) return err;
     err = ra8_npu_irq_arm();
     if (err != core.err.ok) return err;
-    err = hal.abi.ra8_npu_run();
+    err = hal.npu.run();
     if (err != core.err.ok) return err;
     return ra8_npu_wait_irq();
 }
@@ -180,8 +175,8 @@ fn execute(out_id: *u32, out_tflm: *bool, out_check: *u32) bool {
     out_id.* = 0;
     out_tflm.* = npu.ethosuAvailable(true);
     out_check.* = 0;
-    if (hal.abi.ra8_npu_init() != core.err.ok) return false;
-    _ = hal.abi.ra8_npu_read_id(out_id);
+    if (hal.npu.init() != core.err.ok) return false;
+    _ = hal.npu.readId(out_id);
     if (hal.isr.register(ra8_npu_event_irq, @ptrCast(&ra8_npu_irq_handler), null, ra8_isr_prio_default, null) != core.err.ok) {
         return false;
     }

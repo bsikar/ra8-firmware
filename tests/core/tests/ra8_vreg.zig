@@ -93,8 +93,8 @@ fn prep() void {
     mocks.ra8_fake_mmap_reset();
     vreg_cb_count = 0;
     vreg_cb_last_word = 0;
-    _ = hal.abi.ra8_vreg_attach_handler(null, null);
-    _ = hal.abi.ra8_vreg_deinit();
+    _ = hal.vreg.attachHandler(null, null);
+    _ = hal.vreg.deinit();
 }
 
 test "vreg init programs LVOCR only and leaves non-existent DCDCCTL/VCCSEL untouched" {
@@ -103,7 +103,7 @@ test "vreg init programs LVOCR only and leaves non-existent DCDCCTL/VCCSEL untou
     soc.vreg.ra8_vreg_vccsel().* = 0x5A;
 
     const cfg = makeCfgLdo();
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_init(&cfg));
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.init(&cfg));
     try std.testing.expectEqual(soc.vreg.ra8_vreg_mask_lvo0e, soc.vreg.ra8_vreg_lvocr().*);
     try std.testing.expectEqual(@as(u8, 0xA5), soc.vreg.ra8_vreg_dcdcctl().*);
     try std.testing.expectEqual(@as(u8, 0x5A), soc.vreg.ra8_vreg_vccsel().*);
@@ -111,68 +111,68 @@ test "vreg init programs LVOCR only and leaves non-existent DCDCCTL/VCCSEL untou
 
 test "vreg init rejects null cfg and out-of-range fields" {
     prep();
-    try std.testing.expectEqual(err_mod.null_ptr, hal.abi.ra8_vreg_init(null));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.vreg.init(null));
 
     var cfg = makeCfgDcdc();
     cfg.vccsel = t_vccsel_over;
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_init(&cfg));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.init(&cfg));
 
     cfg = makeCfgDcdc();
     cfg.mode = t_mode_over;
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_init(&cfg));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.init(&cfg));
 
     cfg = makeCfgDcdc();
     cfg.ocp = t_ocp_over;
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_init(&cfg));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.init(&cfg));
 
     cfg = makeCfgLdo();
     cfg.lv_profile = t_ocp_over;
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_init(&cfg));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.init(&cfg));
 }
 
 test "vreg legacy DCDCCTL/VCCSEL mutators validate args then return not_supported" {
     prep();
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_set_mode(0xAA));
-    try std.testing.expectEqual(err_mod.not_supported, hal.abi.ra8_vreg_set_mode(ra8_vreg_mode_dcdc));
-    try std.testing.expectEqual(err_mod.not_supported, hal.abi.ra8_vreg_set_mode(ra8_vreg_mode_ldo));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.setMode(0xAA));
+    try std.testing.expectEqual(err_mod.not_supported, hal.vreg.setMode(ra8_vreg_mode_dcdc));
+    try std.testing.expectEqual(err_mod.not_supported, hal.vreg.setMode(ra8_vreg_mode_ldo));
 
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_set_vccsel(0x10));
-    try std.testing.expectEqual(err_mod.not_supported, hal.abi.ra8_vreg_set_vccsel(soc.vreg.ra8_vreg_vccsel_3v0_to_3v6));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.setVccsel(0x10));
+    try std.testing.expectEqual(err_mod.not_supported, hal.vreg.setVccsel(soc.vreg.ra8_vreg_vccsel_3v0_to_3v6));
 
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_set_ocp(0xAA));
-    try std.testing.expectEqual(err_mod.not_supported, hal.abi.ra8_vreg_set_ocp(ra8_vreg_ocp_high));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.setOcp(0xAA));
+    try std.testing.expectEqual(err_mod.not_supported, hal.vreg.setOcp(ra8_vreg_ocp_high));
 
-    try std.testing.expectEqual(err_mod.not_supported, hal.abi.ra8_vreg_set_fast_startup(true));
-    try std.testing.expectEqual(err_mod.not_supported, hal.abi.ra8_vreg_set_ldo_boost(true));
+    try std.testing.expectEqual(err_mod.not_supported, hal.vreg.setFastStartup(true));
+    try std.testing.expectEqual(err_mod.not_supported, hal.vreg.setLdoBoost(true));
 
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_clear_status(0x0C));
-    try std.testing.expectEqual(err_mod.not_supported, hal.abi.ra8_vreg_clear_status(soc.vreg.ra8_vreg_mask_ocpen));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.clearStatus(0x0C));
+    try std.testing.expectEqual(err_mod.not_supported, hal.vreg.clearStatus(soc.vreg.ra8_vreg_mask_ocpen));
 }
 
 test "vreg set_lv_profile mutual exclusion" {
     prep();
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_set_lv_profile(ra8_vreg_lv_off));
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.setLvProfile(ra8_vreg_lv_off));
     try std.testing.expectEqual(@as(u8, 0), soc.vreg.ra8_vreg_lvocr().*);
 
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_set_lv_profile(ra8_vreg_lv_p0));
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.setLvProfile(ra8_vreg_lv_p0));
     try std.testing.expectEqual(soc.vreg.ra8_vreg_mask_lvo0e, soc.vreg.ra8_vreg_lvocr().*);
 
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_set_lv_profile(ra8_vreg_lv_p1));
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.setLvProfile(ra8_vreg_lv_p1));
     try std.testing.expectEqual(soc.vreg.ra8_vreg_mask_lvo1e, soc.vreg.ra8_vreg_lvocr().*);
 
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_set_lv_profile(0x55));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.setLvProfile(0x55));
 }
 
 test "vreg get_status decodes LVOCR without reading legacy DCDC registers" {
     prep();
     const cfg = makeCfgLdo();
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_init(&cfg));
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.init(&cfg));
     // Non-zero garbage in legacy offsets must never bleed into status.
     soc.vreg.ra8_vreg_dcdcctl().* = 0x53;
     soc.vreg.ra8_vreg_vccsel().* = 0x02;
 
     var st: Ra8VregStatus = .{};
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_get_status(&st));
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.getStatus(&st));
     try std.testing.expectEqual(@as(u8, 0), st.dcdcctl);
     try std.testing.expectEqual(@as(u8, 0), st.vccsel);
     try std.testing.expectEqual(soc.vreg.ra8_vreg_mask_lvo0e, st.lvocr);
@@ -181,45 +181,45 @@ test "vreg get_status decodes LVOCR without reading legacy DCDC registers" {
     try std.testing.expectEqual(ra8_vreg_ocp_off, st.ocp);
     try std.testing.expect(!st.dcdc_ready);
 
-    try std.testing.expectEqual(err_mod.null_ptr, hal.abi.ra8_vreg_get_status(null));
+    try std.testing.expectEqual(err_mod.null_ptr, hal.vreg.getStatus(null));
 }
 
 test "vreg enter/exit standby restores LVOCR cleanly and validates variant" {
     prep();
     const cfg = makeCfgLdo();
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_init(&cfg));
-    try std.testing.expectEqual(err_mod.invalid_arg, hal.abi.ra8_vreg_enter_standby(0x55));
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.init(&cfg));
+    try std.testing.expectEqual(err_mod.invalid_arg, hal.vreg.enterStandby(0x55));
 
     var v: u8 = ra8_vreg_standby_software;
     while (v <= ra8_vreg_standby_battery_backup) : (v += 1) {
-        try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_enter_standby(v));
+        try std.testing.expectEqual(err_mod.ok, hal.vreg.enterStandby(v));
     }
     soc.vreg.ra8_vreg_lvocr().* = 0;
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_exit_stop());
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.exitStop());
     try std.testing.expectEqual(soc.vreg.ra8_vreg_mask_lvo0e, soc.vreg.ra8_vreg_lvocr().*);
 }
 
 test "vreg reset and deinit clear LVOCR and cached state" {
     prep();
     const cfg = makeCfgLdo();
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_init(&cfg));
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_reset());
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.init(&cfg));
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.reset());
     try std.testing.expectEqual(@as(u8, 0), soc.vreg.ra8_vreg_lvocr().*);
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_exit_stop());
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.exitStop());
     try std.testing.expectEqual(@as(u8, 0), soc.vreg.ra8_vreg_lvocr().*);
 }
 
 test "vreg attach + dispatch reports LVOCR" {
     prep();
     const cfg = makeCfgLdo();
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_init(&cfg));
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.init(&cfg));
 
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_attach_handler(stubVregCb, @ptrFromInt(0xCAFE)));
-    hal.abi.ra8_vreg_dispatch();
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.attachHandler(stubVregCb, @ptrFromInt(0xCAFE)));
+    hal.vreg.dispatch();
     try std.testing.expectEqual(@as(u32, 1), vreg_cb_count);
     try std.testing.expectEqual(soc.vreg.ra8_vreg_mask_lvo0e, vreg_cb_last_word);
 
-    try std.testing.expectEqual(err_mod.ok, hal.abi.ra8_vreg_attach_handler(null, null));
-    hal.abi.ra8_vreg_dispatch();
+    try std.testing.expectEqual(err_mod.ok, hal.vreg.attachHandler(null, null));
+    hal.vreg.dispatch();
     try std.testing.expectEqual(@as(u32, 1), vreg_cb_count);
 }

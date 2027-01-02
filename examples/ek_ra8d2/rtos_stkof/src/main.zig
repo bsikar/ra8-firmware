@@ -69,7 +69,7 @@ export fn ra8_rtos_on_stkof() callconv(.c) noreturn {
 }
 
 pub fn main() void {
-    if (hal.abi.ra8_cgc_init() != 0) park();
+    if (hal.cgc.init() != 0) park();
     _ = board.console.init(console_baud);
     say("stkof: start\r\n");
 

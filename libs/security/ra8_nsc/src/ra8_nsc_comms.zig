@@ -16,28 +16,28 @@ const ra8_spi_width_32: u8 = 31;
 const ra8_nsc_spi_byte_msk: u32 = 0xff;
 const ra8_nsc_spi_bw_shift: u5 = 8;
 
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 fn ra8_sci_init(channel: u8, cfg: *const abi.SciCfg) abi.Err {
-    return hal_abi.ra8_sci_init(channel, @ptrCast(cfg));
+    return hal_abi.sci.init(channel, @ptrCast(cfg));
 }
-const ra8_sci_putc_polling = hal_abi.ra8_sci_putc_polling;
+const ra8_sci_putc_polling = hal_abi.sci.putcPolling;
 fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) abi.Err {
-    return hal_abi.ra8_sci_getc_polling(channel, out_byte);
+    return hal_abi.sci.getcPolling(channel, out_byte);
 }
 fn ra8_i3c_init(channel: u8, cfg: *const abi.I3cCfg) abi.Err {
-    return hal_abi.ra8_i3c_init(channel, cfg);
+    return hal_abi.i3c.init(channel, @ptrCast(cfg));
 }
-const ra8_i3c_write = hal_abi.ra8_i3c_write;
-const ra8_i3c_read = hal_abi.ra8_i3c_read;
+const ra8_i3c_write = hal_abi.i3c.writeRaw;
+const ra8_i3c_read = hal_abi.i3c.readRaw;
 fn ra8_spi_init(channel: u8, cfg: *const abi.SpiCfg) abi.Err {
-    return hal_abi.ra8_spi_init(channel, @ptrCast(cfg));
+    return hal_abi.spi.init(channel, @ptrCast(cfg));
 }
-const ra8_spi_xfer8 = hal_abi.ra8_spi_xfer8;
-const ra8_spi_write = hal_abi.ra8_spi_write;
-const ra8_spi_read = hal_abi.ra8_spi_read;
-const ra8_spi_write_read = hal_abi.ra8_spi_write_read;
-const ra8_usb_device_init = hal_abi.ra8_usb_device_init;
-const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
+const ra8_spi_xfer8 = hal_abi.spi.xfer8;
+const ra8_spi_write = hal_abi.spi.write;
+const ra8_spi_read = hal_abi.spi.read;
+const ra8_spi_write_read = hal_abi.spi.writeRead;
+const ra8_usb_device_init = hal_abi.usb.device.init;
+const ra8_usb_device_attach = hal_abi.usb.device.attach;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn sciInit(channel: u8, cfg: ?*const abi.SciCfg) callconv(.c) abi.Err {
@@ -123,7 +123,7 @@ pub fn spiWrite(channel: u8, tx: ?*const anyopaque, len: u32, bit_width: u8) cal
         const span = spiByteSpan(bpu, len) orelse return abi.invalid_arg;
         if (!cmse.nsRangeR(tx, span)) return abi.invalid_arg;
     }
-    return ra8_spi_write(channel, tx, len, bit_width);
+    return ra8_spi_write(channel, @ptrCast(tx), len, bit_width);
 }
 
 pub fn spiRead(channel: u8, rx: ?*anyopaque, len: u32, bit_width: u8) callconv(.c) abi.Err {
@@ -134,7 +134,7 @@ pub fn spiRead(channel: u8, rx: ?*anyopaque, len: u32, bit_width: u8) callconv(.
         const span = spiByteSpan(bpu, len) orelse return abi.invalid_arg;
         if (!cmse.nsRangeRW(rx, span)) return abi.invalid_arg;
     }
-    return ra8_spi_read(channel, rx, len, bit_width);
+    return ra8_spi_read(channel, @ptrCast(rx), len, bit_width);
 }
 
 pub fn spiWriteRead(ch_bw: u32, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32) callconv(.c) abi.Err {
@@ -149,7 +149,7 @@ pub fn spiWriteRead(ch_bw: u32, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32
         if (!cmse.nsRangeR(tx, span)) return abi.invalid_arg;
         if (!cmse.nsRangeRW(rx, span)) return abi.invalid_arg;
     }
-    return ra8_spi_write_read(channel, tx, rx, len, bit_width);
+    return ra8_spi_write_read(channel, @ptrCast(tx), @ptrCast(rx), len, bit_width);
 }
 
 pub fn usbInit(speed: u8) callconv(.c) abi.Err {

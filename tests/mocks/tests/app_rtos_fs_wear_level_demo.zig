@@ -63,11 +63,11 @@ fn resetWorld() void {
 
 test "fslx_demo: pre-kernel CGC + clock readback" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
     var cpuclk0_hz: u32 = 0;
     var pclka_hz: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_cpuclk0, &cpuclk0_hz));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_pclka, &pclka_hz));
+    try std.testing.expectEqual(err.ok, hal.cgc.getClockHz(defs.ra8_clock_id_cpuclk0, &cpuclk0_hz));
+    try std.testing.expectEqual(err.ok, hal.cgc.getClockHz(defs.ra8_clock_id_pclka, &pclka_hz));
     try std.testing.expectEqual(err.ok, fw_core.time.init(cpuclk0_hz));
 }
 
@@ -103,5 +103,5 @@ test "fslx_demo: mount rejects backend with NULL get_capacity" {
 
 test "fslx_demo: panic flush before SCI init returns cleanly" {
     resetWorld();
-    _ = hal.abi.ra8_sci_flush(test_fslx_sci_chan);
+    _ = hal.sci.flush(test_fslx_sci_chan);
 }

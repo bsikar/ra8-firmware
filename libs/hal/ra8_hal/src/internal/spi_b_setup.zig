@@ -7,11 +7,11 @@
 
 /// Mirrors `ra8_spi_cfg_t` in ra8_spi field for field.
 pub const Cfg = extern struct {
-    baud_hz: u32,
-    pclka_hz: u32,
-    mode: u8,
-    lsb_first: bool,
-    loopback: bool,
+    baud_hz: u32 = 0,
+    pclka_hz: u32 = 0,
+    mode: u8 = 0,
+    lsb_first: bool = false,
+    loopback: bool = false,
 };
 
 pub const default_cfg = Cfg{

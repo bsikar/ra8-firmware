@@ -73,3 +73,4 @@ pub const shortPacketClearFifo = st_d.ra8_mipi_csi_short_packet_clear_fifo;
 pub const shortPacketReEnableStore = st_d.ra8_mipi_csi_short_packet_re_enable_store;
 pub const enterStop = st_d.ra8_mipi_csi_enter_stop;
 pub const exitStop = st_d.ra8_mipi_csi_exit_stop;
+pub const ErrorReport = @import("../internal/mipi_csi_irq.zig").ErrorReport;

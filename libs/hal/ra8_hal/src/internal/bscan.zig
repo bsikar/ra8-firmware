@@ -20,9 +20,9 @@ pub const Error = error{ NotInitialized, InvalidArg };
 
 /// `ra8_bscan_status_t`.
 pub const Status = extern struct {
-    initialized: bool,
-    last_instruction: u8,
-    expected_idcode: u32,
+    initialized: bool = false,
+    last_instruction: u8 = 0,
+    expected_idcode: u32 = 0,
 };
 
 comptime {

@@ -41,7 +41,7 @@ comptime {
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const CanfdFrame = extern struct { id: u32 = 0, dlc: u8 = 0, is_extended: u8 = 0, is_fd: u8 = 0, is_brs: u8 = 0, data: [64]u8 = @splat(0) };
+const CanfdFrame = hal.canfd.Frame;
 
 comptime {
     if (@sizeOf(CanfdFrame) != 72) @compileError("CanfdFrame size mismatch");
@@ -49,12 +49,12 @@ comptime {
 
 const ra8_board_led_toggle = board.leds.toggle;
 fn ra8_canfd_init(channel: u8) u16 {
-    return hal.abi.ra8_canfd_init(channel);
+    return hal.canfd.init(channel);
 }
-const ra8_canfd_set_bitrate = hal.direct.ra8_canfd_set_bitrate;
-const ra8_canfd_set_test_mode = hal.direct.ra8_canfd_set_test_mode;
-const ra8_canfd_transmit = hal.direct.ra8_canfd_transmit;
-const ra8_canfd_receive = hal.direct.ra8_canfd_receive;
+const ra8_canfd_set_bitrate = hal.canfd.setBitrate;
+const ra8_canfd_set_test_mode = hal.canfd.setTestMode;
+const ra8_canfd_transmit = hal.canfd.transmit;
+const ra8_canfd_receive = hal.canfd.receive;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 
 var kernel: Kernel = undefined;

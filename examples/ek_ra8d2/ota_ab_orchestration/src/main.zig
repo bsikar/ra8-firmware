@@ -64,13 +64,7 @@ const AppNetSource = struct {
     pos: u32 = 0,
 };
 
-const FlashCfg = extern struct {
-    mrcfreq_mhz: u16 = 0,
-    mrefreq_mhz: u8 = 0,
-    prefetch_en: bool = false,
-    ecc_encoder_enable: bool = false,
-    ecc_decoder_enable: bool = false,
-};
+const FlashCfg = hal.flash.Cfg;
 
 const RsipSha256Ctx = extern struct {
     state: [8]u32 = @splat(0),
@@ -90,14 +84,14 @@ const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const ota = @import("fw_ota");
 
-const ra8_cgc_init = hal.abi.ra8_cgc_init;
-const ra8_flash_init = hal.abi.ra8_flash_init;
-const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
+const ra8_cgc_init = hal.cgc.init;
+const ra8_flash_init = hal.flash.init;
+const ra8_flash_set_window = hal.flash.setWindow;
 fn ra8_flash_erase_block(addr: u32, world: u8) u16 {
-    return hal.abi.ra8_flash_erase_block(addr, world);
+    return hal.flash.eraseBlock(addr, world);
 }
-const ra8_flash_write_block = hal.abi.ra8_flash_write_block;
-const ra8_rsip_sha256 = hal.abi.ra8_rsip_sha256;
+const ra8_flash_write_block = hal.flash.writeBlock;
+const ra8_rsip_sha256 = hal.rsip.sha256Raw;
 const fw_ota_init = ota.init;
 const fw_ota_deinit = ota.deinit;
 const fw_ota_download_to_inactive_bank = ota.downloadToInactiveBank;

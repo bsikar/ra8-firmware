@@ -52,7 +52,7 @@ pub const FourCcI2cProxy = drv_bus.FourCcI2cProxy;
 // ---------------------------------------------------------------------------
 
 /// Direct HAL hook table for peripheral ops not already carried by `io_hooks.zig`.
-/// Defaults bind directly to `ra8_hal.abi.*` in workspace/freestanding builds
+/// Defaults bind directly to `ra8_hal.<periph>.*` in workspace/freestanding builds
 /// (`io_options.has_io_platform == true`) and can be overridden in host tests.
 pub const HalHooks = struct {
     sci_getc_polling: *const fn (u8, ?*u8) u16 = defaultSciGetc,
@@ -62,27 +62,27 @@ pub const HalHooks = struct {
     gpt_duty_cycle_set: *const fn (u8, u8, u32) u16 = defaultGptDutySet,
 
     fn defaultSciGetc(ch: u8, out_byte: ?*u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_getc_polling(ch, out_byte);
+        if (comptime has_platform) return @import("ra8_hal").sci.getcPolling(ch, out_byte);
         return io_err.not_supported;
     }
 
     fn defaultGpioWrite(pin: u16, level: u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_gpio_write(pin, level);
+        if (comptime has_platform) return @import("ra8_hal").gpio.write(pin, level);
         return io_err.not_supported;
     }
 
     fn defaultGpioRead(pin: u16, out_level: ?*u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_gpio_read(pin, out_level);
+        if (comptime has_platform) return @import("ra8_hal").gpio.read(pin, out_level);
         return io_err.not_supported;
     }
 
     fn defaultGptPeriodSet(ch: u8, period_counts: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_gpt_period_set(ch, period_counts);
+        if (comptime has_platform) return @import("ra8_hal").gpt.periodSet(ch, period_counts);
         return io_err.not_supported;
     }
 
     fn defaultGptDutySet(ch: u8, pin: u8, compare_counts: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_gpt_duty_cycle_set(ch, pin, compare_counts);
+        if (comptime has_platform) return @import("ra8_hal").gpt.dutyCycleSet(ch, pin, compare_counts);
         return io_err.not_supported;
     }
 };

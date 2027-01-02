@@ -47,24 +47,11 @@ const Ra8SramSecurityCfg = extern struct {
     boundary_offset: [4]u32 = @splat(0),
 };
 
-const Ra8SramConfig = extern struct {
-    banks: [4]Ra8SramBankCfg = @splat(.{}),
-    security: Ra8SramSecurityCfg = .{},
-    apply_security: bool = false,
-};
+const Ra8SramConfig = hal.sram.Config;
 
-const Ra8SramBankInfo = extern struct {
-    bank: u8 = 0,
-    data_base: usize = 0,
-    _rest: [12]u8 = @splat(0),
-};
+const Ra8SramBankInfo = hal.sram.BankInfo;
 
-const Ra8SramStatus = extern struct {
-    raw_esr: u16 = 0,
-    one_bit_mask: u8 = 0,
-    two_bit_mask: u8 = 0,
-    _addrs: [32]u8 = @splat(0),
-};
+const Ra8SramStatus = hal.sram.Status;
 
 comptime {
     if (@sizeOf(Ra8SramConfig) != 48) @compileError("Ra8SramConfig");
@@ -82,13 +69,13 @@ pub export var g_ecc_heartbeat: u32 = 0;
 var ecc_buf: ?[*]volatile u32 = null;
 
 fn ra8_sram_init(cfg: ?*const Ra8SramConfig) u16 {
-    return hal.abi.ra8_sram_init(cfg);
+    return hal.sram.init(cfg);
 }
 fn ra8_sram_get_bank_info(bank: u8, out_info: ?*Ra8SramBankInfo) u16 {
-    return hal.abi.ra8_sram_get_bank_info(bank, out_info);
+    return hal.sram.getBankInfo(bank, out_info);
 }
 fn ra8_sram_get_status(out_status: ?*Ra8SramStatus) u16 {
-    return hal.abi.ra8_sram_get_status(out_status);
+    return hal.sram.getStatus(out_status);
 }
 
 fn panicHalt() noreturn {

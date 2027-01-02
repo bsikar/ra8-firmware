@@ -33,10 +33,10 @@ const BringupOut = extern struct {
 const ra8_board_uart_console_init = board.console.init;
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
-const ra8_reset_init = hal.abi.ra8_reset_init;
-const ra8_reset_get_cause = hal.abi.ra8_reset_get_cause;
-const ra8_iwdt_init = hal.direct.ra8_iwdt_init;
-const ra8_iwdt_refresh_deferred = hal.direct.ra8_iwdt_refresh_deferred;
+const ra8_reset_init = hal.reset.init;
+const ra8_reset_get_cause = hal.reset.getCause;
+const ra8_iwdt_init = hal.iwdt.init;
+const ra8_iwdt_refresh_deferred = hal.iwdt.refreshDeferred;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 

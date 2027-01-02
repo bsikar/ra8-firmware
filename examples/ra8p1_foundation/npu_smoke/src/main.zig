@@ -37,29 +37,18 @@ const npu_smoke_byte_mask: u32 = 0xFF;
 const npu_smoke_fnv_offset: u32 = 0x811C_9DC5;
 const npu_smoke_fnv_prime: u32 = 0x0100_0193;
 
-const Ra8NpuJob = extern struct {
-    cmd_stream: ?*const anyopaque = null,
-    cmd_stream_bytes: u32 = 0,
-    region_count: u8 = 0,
-    region_base: [ra8_npu_region_count]u64 = @splat(0),
-};
+const Ra8NpuJob = hal.npu.NpuJob;
 
-const Ra8NpuStatus = extern struct {
-    raw: u32 = 0,
-    running: bool = false,
-    irq_raised: bool = false,
-    cmd_end: bool = false,
-    fault: bool = false,
-};
+const Ra8NpuStatus = hal.npu.NpuStatus;
 
 fn ra8_npu_read_status(out: *Ra8NpuStatus) u16 {
-    return hal.abi.ra8_npu_read_status(out);
+    return hal.npu.readStatus(out);
 }
-fn ethosu_reserve_driver() ?*anyopaque {
-    return hal.abi.ethosu_reserve_driver();
+fn ethosu_reserve_driver() ?*hal.npu.EthosuDriver {
+    return hal.npu.ethosu.reserveDriver();
 }
 fn ethosu_invoke_v3(
-    drv: ?*anyopaque,
+    drv: ?*hal.npu.EthosuDriver,
     custom_data_ptr: ?*const anyopaque,
     custom_data_size: i32,
     base_addr: ?[*]const u64,
@@ -67,10 +56,10 @@ fn ethosu_invoke_v3(
     num_base_addr: i32,
     user_arg: ?*anyopaque,
 ) i32 {
-    return hal.abi.ethosu_invoke_v3(drv, custom_data_ptr, custom_data_size, @ptrCast(base_addr), @ptrCast(base_addr_size), num_base_addr, user_arg);
+    return hal.npu.ethosu.invokeV3(drv, custom_data_ptr, custom_data_size, @ptrCast(base_addr), @ptrCast(base_addr_size), num_base_addr, user_arg);
 }
-fn ethosu_release_driver(drv: ?*anyopaque) void {
-    hal.abi.ethosu_release_driver(drv);
+fn ethosu_release_driver(drv: ?*hal.npu.EthosuDriver) void {
+    hal.npu.ethosu.releaseDriver(drv);
 }
 
 var npu_cmd_stream: [ra8_npu_fake_word_num]u32 = @splat(0);
@@ -96,7 +85,7 @@ fn parkLoop() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
+    if (hal.cgc.init() != core.err.ok) panicHalt();
     if (board.console.init(npu_smoke_baud) != core.err.ok) panicHalt();
 }
 
@@ -126,11 +115,11 @@ fn runJob() u16 {
     job.region_base[npu_smoke_region_input] = @intFromPtr(&npu_input);
     job.region_base[npu_smoke_region_output] = @intFromPtr(&npu_output);
 
-    var err = hal.abi.ra8_npu_submit(&job);
+    var err = hal.npu.submit(&job);
     if (err != core.err.ok) return err;
-    err = hal.abi.ra8_npu_run();
+    err = hal.npu.run();
     if (err != core.err.ok) return err;
-    return hal.abi.ra8_npu_wait();
+    return hal.npu.wait();
 }
 
 fn verify(out_check: *u32) bool {
@@ -179,8 +168,8 @@ pub fn main() void {
     var check: u32 = 0;
     var pass = false;
 
-    if (hal.abi.ra8_npu_init() == core.err.ok) {
-        _ = hal.abi.ra8_npu_read_id(&id);
+    if (hal.npu.init() == core.err.ok) {
+        _ = hal.npu.readId(&id);
         @as(*volatile u32, &g_npu_smoke_id).* = id;
         buildStream();
         seedArenas();

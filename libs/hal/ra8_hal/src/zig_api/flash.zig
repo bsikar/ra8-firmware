@@ -45,7 +45,6 @@ pub const windowAllowsPure = flash_mod.windowAllows;
 const flash_unit = @import("../flash.zig");
 const flash_ctl_unit = @import("../flash_ctl.zig");
 const flash_irq_unit = @import("../flash_irq.zig");
-const flash_fwd = @import("../direct/forwarders.zig");
 
 pub const Cfg = flash_mod.Cfg;
 pub const StatusExt = flash_mod.StatusExt;
@@ -54,8 +53,8 @@ pub const IrqStatus = flash_irq_mod.Status;
 pub const IrqEvent = flash_irq_mod.Event;
 pub const Callback = *const fn (ev: *const IrqEvent) void;
 
-pub const open = flash_fwd.ra8_flash_open;
-pub const close = flash_fwd.ra8_flash_close;
+pub const open = @import("../flash.zig").ra8_flash_init;
+pub const close = @import("../flash.zig").ra8_flash_deinit;
 pub const init = flash_unit.ra8_flash_init;
 pub const deinit = flash_unit.ra8_flash_deinit;
 pub const getStatus = flash_unit.ra8_flash_get_status;
@@ -97,3 +96,6 @@ pub const erase = flash_irq_unit.ra8_flash_erase;
 pub const write = flash_irq_unit.ra8_flash_write;
 pub const blankCheck = flash_irq_unit.ra8_flash_blank_check;
 pub const status = flash_irq_unit.ra8_flash_status;
+
+pub const IsrEvent = @import("../internal/flash_irq.zig").Event;
+pub const IsrStatus = @import("../internal/flash_irq.zig").Status;

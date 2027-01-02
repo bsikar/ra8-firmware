@@ -50,19 +50,19 @@ pub const software_standby: u8 = 0x5;
 pub const deep_standby_1: u8 = 0x8;
 
 pub const Config = extern struct {
-    io_port_keep: bool,
-    opa_bus_keep: bool,
-    sscr_fast_return: bool,
-    dcdc_softstart: u8,
-    sscr_low_power: u8,
+    io_port_keep: bool = false,
+    opa_bus_keep: bool = false,
+    sscr_fast_return: bool = false,
+    dcdc_softstart: u8 = 0,
+    sscr_low_power: u8 = 0,
 };
 
-pub const LdoCfg = extern struct { pll1: u8, pll2: u8, hoco: u8 };
+pub const LdoCfg = extern struct { pll1: u8 = 0, pll2: u8 = 0, hoco: u8 = 0 };
 
 pub const RamRetention = extern struct {
-    pdramscr0_bits: u16,
-    cpu0_tcm_keep: bool,
-    cpu1_tcm_keep: bool,
+    pdramscr0_bits: u16 = 0,
+    cpu0_tcm_keep: bool = false,
+    cpu1_tcm_keep: bool = false,
 };
 
 comptime {

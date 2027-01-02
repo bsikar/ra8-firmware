@@ -78,7 +78,7 @@ test "dma_memcopy_hal: start_block + software_trigger + wait_idle" {
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_dmac_start_block(t_hal_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.dmac.dmac0.startBlock(t_hal_channel, &cfg));
 
     const reg = soc.dmac.ra8_dmac(t_hal_channel);
     try std.testing.expect(reg != null);
@@ -86,11 +86,11 @@ test "dma_memcopy_hal: start_block + software_trigger + wait_idle" {
     try std.testing.expectEqual(exp_dst, reg.?.DMDAR);
     try std.testing.expectEqual(@as(u32, t_hal_words), reg.?.DMCRA & 0xFFFF);
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_dmac_software_trigger(t_hal_channel));
+    try std.testing.expectEqual(err.ok, hal.dmac.dmac0.softwareTrigger(t_hal_channel));
     try std.testing.expect((reg.?.DMREQ & @as(u8, @intCast(soc.dmac.ra8_dmreq_swreq_mask))) != 0);
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_dmac_wait_idle(t_hal_channel, t_hal_poll_limit));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_dmac_stop(t_hal_channel));
+    try std.testing.expectEqual(err.ok, hal.dmac.dmac0.waitIdle(t_hal_channel, t_hal_poll_limit));
+    try std.testing.expectEqual(err.ok, hal.dmac.dmac0.stop(t_hal_channel));
 }
 
 test "dma_memcopy_hal: wait_idle times out on stuck ACT" {
@@ -100,7 +100,7 @@ test "dma_memcopy_hal: wait_idle times out on stuck ACT" {
     reg.?.DMSTS = @intCast(soc.dmac.ra8_dmsts_act_mask);
     try std.testing.expectEqual(
         err.hw_timeout,
-        hal.abi.ra8_dmac_wait_idle(t_hal_channel, t_hal_poll_limit),
+        hal.dmac.dmac0.waitIdle(t_hal_channel, t_hal_poll_limit),
     );
 }
 
@@ -115,5 +115,5 @@ test "dma_memcopy_hal: bad channel rejected" {
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expect(hal.abi.ra8_dmac_start_block(9, &cfg) != err.ok);
+    try std.testing.expect(hal.dmac.dmac0.startBlock(9, &cfg) != err.ok);
 }

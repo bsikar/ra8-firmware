@@ -69,8 +69,8 @@ const test_cdc_pin_dm: defs.Ra8PortPin = (@as(u16, defs.ra8_port_8) << t_pin_por
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_cdc_deinit();
+    _ = hal.mstp.init();
+    _ = hal.usb.cdc.deinit();
 }
 
 fn makeSetup(bm: u8, req: u8, wval: u16, wlen: u16) defs.Ra8UsbSetup {
@@ -216,19 +216,19 @@ test "usb_cdc_echo ch9: clamp_len + encode_line_coding MC/DC" {
 
 test "usb_cdc_echo: PFS routes VBUS/VBUSEN/D+/D- and rejects bad port" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_pfs_route_peripheral(test_cdc_pin_vbus, defs.ra8_psel_usb_fs, "test.vbus"));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_pfs_route_peripheral(test_cdc_pin_vbusen, defs.ra8_psel_usb_fs, "test.vbusen"));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_pfs_route_peripheral(test_cdc_pin_dp, defs.ra8_psel_usb_fs, "test.dp"));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_pfs_route_peripheral(test_cdc_pin_dm, defs.ra8_psel_usb_fs, "test.dm"));
+    try std.testing.expectEqual(err.ok, hal.gpio.pfsRoutePeripheral(test_cdc_pin_vbus, defs.ra8_psel_usb_fs, "test.vbus"));
+    try std.testing.expectEqual(err.ok, hal.gpio.pfsRoutePeripheral(test_cdc_pin_vbusen, defs.ra8_psel_usb_fs, "test.vbusen"));
+    try std.testing.expectEqual(err.ok, hal.gpio.pfsRoutePeripheral(test_cdc_pin_dp, defs.ra8_psel_usb_fs, "test.dp"));
+    try std.testing.expectEqual(err.ok, hal.gpio.pfsRoutePeripheral(test_cdc_pin_dm, defs.ra8_psel_usb_fs, "test.dm"));
     const bad_pin: defs.Ra8PortPin = (t_bad_port << t_pin_port_shift) | @as(u16, defs.ra8_pin_0);
-    try std.testing.expect(hal.abi.ra8_pfs_route_peripheral(bad_pin, defs.ra8_psel_usb_fs, "test.bad") != err.ok);
+    try std.testing.expect(hal.gpio.pfsRoutePeripheral(bad_pin, defs.ra8_psel_usb_fs, "test.bad") != err.ok);
 }
 
 test "usb_cdc_echo: native ra8_usb_cdc bring-up + class + echo guards" {
     resetWorld();
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led1));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_usb_cdc_init(usb_pal.speed_fs));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_usb_cdc_attach(true));
+    try std.testing.expectEqual(err.ok, hal.usb.cdc.init(usb_pal.speed_fs));
+    try std.testing.expectEqual(err.ok, hal.usb.cdc.attach(true));
 
     const reg = soc.usb.ra8_usb_fs();
     const dpbit: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_syscfg_bit_dprpu);
@@ -240,24 +240,24 @@ test "usb_cdc_echo: native ra8_usb_cdc bring-up + class + echo guards" {
         defs.ra8_cdc_line_state_dtr | defs.ra8_cdc_line_state_rts,
         0,
     );
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_usb_cdc_handle_setup(&dtr_setup));
+    try std.testing.expectEqual(err.ok, hal.usb.cdcHandleSetup(&dtr_setup));
     var dtr: bool = false;
     var rts: bool = false;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_usb_cdc_get_line_state(&dtr, &rts));
+    try std.testing.expectEqual(err.ok, hal.usb.cdcGetLineStateRaw(&dtr, &rts));
     try std.testing.expect(dtr);
     try std.testing.expect(rts);
 
     var coding: defs.Ra8UsbCdcLineCoding = .{};
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_usb_cdc_get_line_coding(&coding));
+    try std.testing.expectEqual(err.ok, hal.usb.cdcGetLineCoding(&coding));
     try std.testing.expectEqual(t_baud_default, coding.dte_rate);
     var wire: [ch9.cdc_ch9_line_coding_bytes]u8 = @splat(0);
     try std.testing.expect(ch9.cdc_ch9_encode_line_coding(&coding, &wire, wire.len));
 
     var buf: [t_echo_payload_len]u8 = @splat(0);
     var rx_len: u16 = buf.len;
-    try std.testing.expectEqual(err.no_data, hal.abi.ra8_usb_cdc_recv(&buf, &rx_len));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_usb_cdc_send(null, t_echo_payload_len));
+    try std.testing.expectEqual(err.no_data, hal.usb.cdcRecvRaw(&buf, &rx_len));
+    try std.testing.expectEqual(err.invalid_arg, hal.usb.cdcSendRaw(null, t_echo_payload_len));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_usb_cdc_attach(false));
+    try std.testing.expectEqual(err.ok, hal.usb.cdc.attach(false));
     try std.testing.expectEqual(@as(u16, 0), reg.*.SYSCFG & dpbit);
 }

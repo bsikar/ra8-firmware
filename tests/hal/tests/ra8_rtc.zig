@@ -28,7 +28,7 @@ fn stubRtcCb(ctx: ?*anyopaque, mask: u8) void {
 test "ra8_rtc_init writes RCR2 HR24+START" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.init());
 
     const rtc = soc.rtc.ra8_rtc();
     try std.testing.expectEqual(test_rcr2_hr24_start, rtc.*.RCR2);
@@ -40,12 +40,12 @@ test "ra8_rtc_init wait seam delayed and exhausted" {
     mocks.ra8_fake_mmio_reset();
     const rtc = soc.rtc.ra8_rtc();
     try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_satisfy_after(&rtc.*.RCR2, 2));
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.init());
 
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
     try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_wait(&rtc.*.RCR2));
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.init());
     mocks.ra8_fake_mmio_reset();
 }
 
@@ -53,23 +53,23 @@ test "ra8_rtc_clock_init oscillator timeouts" {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
     try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_wait(soc.system.ra8_sys_lococr()));
-    try std.testing.expectEqual(fw_core.err.hw_init_failed, hal.direct.ra8_rtc_clock_init(ht.ra8_rtc_clk_loco));
+    try std.testing.expectEqual(fw_core.err.hw_init_failed, hal.rtc.clockInit(ht.ra8_rtc_clk_loco));
 
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
     try std.testing.expectEqual(fw_core.err.ok, mocks.ra8_fake_mmio_fail_wait(soc.system.ra8_sys_sosccr()));
-    try std.testing.expectEqual(fw_core.err.hw_init_failed, hal.direct.ra8_rtc_clock_init(ht.ra8_rtc_clk_subclock));
+    try std.testing.expectEqual(fw_core.err.hw_init_failed, hal.rtc.clockInit(ht.ra8_rtc_clk_subclock));
     mocks.ra8_fake_mmio_reset();
 }
 
 test "ra8_rtc_set rejects NULL" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_rtc_set(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.rtc.set(null));
 }
 
 test "ra8_rtc_get rejects NULL" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_rtc_get(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.rtc.get(null));
 }
 
 test "ra8_rtc_set rejects year < 2000" {
@@ -83,12 +83,12 @@ test "ra8_rtc_set rejects year < 2000" {
         .minute = 0,
         .second = 0,
     };
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_rtc_set(&dt));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.rtc.set(&dt));
 }
 
 test "ra8_rtc_set then ra8_rtc_get round-trips" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.init());
 
     const in: ht.Ra8RtcDatetime = .{
         .year = test_rtc_year,
@@ -99,10 +99,10 @@ test "ra8_rtc_set then ra8_rtc_get round-trips" {
         .minute = 37,
         .second = 42,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_set(&in));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.set(&in));
 
     var out: ht.Ra8RtcDatetime = .{};
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_get(&out));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.get(&out));
 
     try std.testing.expectEqual(in.year, out.year);
     try std.testing.expectEqual(in.month, out.month);
@@ -115,7 +115,7 @@ test "ra8_rtc_set then ra8_rtc_get round-trips" {
 
 test "ra8_rtc BCD 59 max" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.init());
 
     const in: ht.Ra8RtcDatetime = .{
         .year = 2099,
@@ -126,10 +126,10 @@ test "ra8_rtc BCD 59 max" {
         .minute = 59,
         .second = 59,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_set(&in));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.set(&in));
 
     var out: ht.Ra8RtcDatetime = .{};
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_get(&out));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.get(&out));
     try std.testing.expectEqual(@as(u8, 59), out.second);
     try std.testing.expectEqual(@as(u8, 59), out.minute);
     try std.testing.expectEqual(@as(u8, 23), out.hour);
@@ -139,7 +139,7 @@ test "ra8_rtc BCD 59 max" {
 
 test "ra8_rtc BCD 0 minimum" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.init());
 
     const in: ht.Ra8RtcDatetime = .{
         .year = 2000,
@@ -150,10 +150,10 @@ test "ra8_rtc BCD 0 minimum" {
         .minute = 0,
         .second = 0,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_set(&in));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.set(&in));
 
     var out: ht.Ra8RtcDatetime = .{};
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_get(&out));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.get(&out));
     try std.testing.expectEqual(@as(u8, 0), out.second);
     try std.testing.expectEqual(@as(u8, 0), out.minute);
     try std.testing.expectEqual(@as(u8, 0), out.hour);
@@ -162,8 +162,8 @@ test "ra8_rtc BCD 0 minimum" {
 
 test "rtc deinit" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_init());
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_deinit());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.deinit());
     try std.testing.expectEqual(@as(u8, 0), soc.rtc.ra8_rtc().*.RCR1);
     try std.testing.expectEqual(@as(u8, 0), soc.rtc.ra8_rtc().*.RCR2);
 }
@@ -172,17 +172,17 @@ test "rtc irq enable + status" {
     mocks.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.abi.ra8_rtc_set_irq_enable(@as(u8, ht.ra8_rtc_irq_alarm) | @as(u8, ht.ra8_rtc_irq_periodic)),
+        hal.rtc.setIrqEnable(@as(u8, ht.ra8_rtc_irq_alarm) | @as(u8, ht.ra8_rtc_irq_periodic)),
     );
 
     var mask: u8 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.getStatus(&mask));
     try std.testing.expectEqual(@as(u8, ht.ra8_rtc_irq_alarm) | @as(u8, ht.ra8_rtc_irq_periodic), mask);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_clear_status(@as(u8, ht.ra8_rtc_irq_alarm)));
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.clearStatus(@as(u8, ht.ra8_rtc_irq_alarm)));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.getStatus(&mask));
     try std.testing.expectEqual(@as(u8, ht.ra8_rtc_irq_periodic), mask);
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.abi.ra8_rtc_get_status(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.rtc.getStatus(null));
 }
 
 test "rtc attach + dispatch" {
@@ -190,29 +190,29 @@ test "rtc attach + dispatch" {
     rtc_cb_count = 0;
     rtc_cb_last_mask = 0;
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_attach_handler(stubRtcCb, @ptrFromInt(0x42)));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.attachHandler(stubRtcCb, @ptrFromInt(0x42)));
     soc.rtc.ra8_rtc().*.RCR1 = @as(u8, ht.ra8_rtc_irq_alarm);
-    hal.abi.ra8_rtc_dispatch();
+    hal.rtc.dispatch();
     try std.testing.expectEqual(@as(u32, 1), rtc_cb_count);
     try std.testing.expectEqual(@as(u8, ht.ra8_rtc_irq_alarm), rtc_cb_last_mask);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_attach_handler(null, null));
-    hal.abi.ra8_rtc_dispatch();
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.attachHandler(null, null));
+    hal.rtc.dispatch();
     try std.testing.expectEqual(@as(u32, 1), rtc_cb_count);
 }
 
 test "rtc power transition" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_init());
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_enter_stop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.enterStop());
     try std.testing.expect((soc.rtc.ra8_rtc().*.RCR2 & 0x01) == 0);
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_exit_stop());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.exitStop());
     try std.testing.expect((soc.rtc.ra8_rtc().*.RCR2 & 0x01) != 0);
 }
 
 test "mcdc rtc_set_alarm range guard" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.init());
     var a: ht.Ra8RtcDatetime = .{
         .year = t_year_valid,
         .month = 1,
@@ -222,30 +222,30 @@ test "mcdc rtc_set_alarm range guard" {
         .minute = 0,
         .second = 0,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_rtc_set_alarm(&a));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.setAlarm(&a));
 
     a.hour = t_hour_over;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_rtc_set_alarm(&a));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.rtc.setAlarm(&a));
 
     a.hour = 0;
     a.minute = t_min_sec_over;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_rtc_set_alarm(&a));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.rtc.setAlarm(&a));
 
     a.minute = 0;
     a.second = t_min_sec_over;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.abi.ra8_rtc_set_alarm(&a));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.rtc.setAlarm(&a));
 }
 
 test "ra8_rtc_clock_init sub-clock" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_rtc_clock_init(ht.ra8_rtc_clk_subclock));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.clockInit(ht.ra8_rtc_clk_subclock));
     try std.testing.expectEqual(@as(u8, 0), soc.system.ra8_sys_sosccr().* & @as(u8, soc.system.ra8_sosccr_sostp_mask));
     try std.testing.expectEqual(@as(u8, 0), soc.rtc.ra8_rtc().*.RCR4);
 }
 
 test "ra8_rtc_clock_init loco" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_rtc_clock_init(ht.ra8_rtc_clk_loco));
+    try std.testing.expectEqual(fw_core.err.ok, hal.rtc.clockInit(ht.ra8_rtc_clk_loco));
     try std.testing.expectEqual(@as(u8, 0), soc.system.ra8_sys_lococr().* & @as(u8, soc.system.ra8_lococr_lcstp_mask));
     try std.testing.expectEqual(@as(u8, 1), soc.rtc.ra8_rtc().*.RCR4);
     try std.testing.expectEqual(@as(u16, 0x00FF), soc.rtc.ra8_rtc().*.RFRL);
@@ -253,5 +253,5 @@ test "ra8_rtc_clock_init loco" {
 
 test "ra8_rtc_clock_init rejects bad src" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_rtc_clock_init(@as(ht.Ra8RtcClkSrc, 2)));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.rtc.clockInit(@as(ht.Ra8RtcClkSrc, 2)));
 }

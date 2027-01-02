@@ -44,8 +44,8 @@ pub const Transport = extern struct {
 
 /// ra8_ble_config_t: two 0/1 flags, both must be 0 (the C6 owns them).
 pub const Config = extern struct {
-    use_external_osc: u8,
-    deep_sleep_enable: u8,
+    use_external_osc: u8 = 0,
+    deep_sleep_enable: u8 = 0,
 };
 
 comptime {

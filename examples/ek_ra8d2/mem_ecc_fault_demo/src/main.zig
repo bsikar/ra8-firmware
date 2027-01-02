@@ -39,18 +39,8 @@ const Ra8SramSecurityCfg = extern struct {
     ecc_region_ns: bool = false,
     boundary_offset: [ra8_sram_bank_count]u32 = @splat(0),
 };
-const Ra8SramConfig = extern struct {
-    banks: [ra8_sram_bank_count]Ra8SramBankCfg = @splat(.{}),
-    security: Ra8SramSecurityCfg = .{},
-    apply_security: bool = false,
-};
-const Ra8SramStatus = extern struct {
-    raw_esr: u16 = 0,
-    one_bit_mask: u8 = 0,
-    two_bit_mask: u8 = 0,
-    addr_1bit: [ra8_sram_bank_count]usize = @splat(0),
-    addr_2bit: [ra8_sram_bank_count]usize = @splat(0),
-};
+const Ra8SramConfig = hal.sram.Config;
+const Ra8SramStatus = hal.sram.Status;
 
 comptime {
     if (@sizeOf(Ra8SramConfig) != 48) @compileError("Ra8SramConfig size mismatch");
@@ -58,16 +48,16 @@ comptime {
 }
 
 fn ra8_sram_init(cfg: *const Ra8SramConfig) Ra8Err {
-    return hal.abi.ra8_sram_init(cfg);
+    return hal.sram.init(cfg);
 }
 fn ra8_sram_self_test(bank: u8, offset: u32, two_bit: bool, out_caught: *bool) Ra8Err {
-    return hal.abi.ra8_sram_self_test(bank, offset, two_bit, out_caught);
+    return hal.sram.selfTest(bank, offset, two_bit, out_caught);
 }
 fn ra8_sram_get_status(out_st: *Ra8SramStatus) Ra8Err {
-    return hal.abi.ra8_sram_get_status(out_st);
+    return hal.sram.getStatus(out_st);
 }
 fn ra8_sram_clear_status(esr_mask: u16) Ra8Err {
-    return hal.abi.ra8_sram_clear_status(esr_mask);
+    return hal.sram.clearStatus(esr_mask);
 }
 
 pub export var g_mecc_1bit_caught: u32 = 0;

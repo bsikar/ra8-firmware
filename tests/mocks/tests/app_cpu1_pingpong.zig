@@ -21,7 +21,7 @@ const test_ppong_pair_zero: u8 = 0;
 
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_cpu1_halt();
+    _ = hal.dual_core.halt();
 }
 
 // CPU1 release rejects NULL entry / NULL sp / mis-aligned addresses.
@@ -30,35 +30,35 @@ test "cpu1_pingpong: release validates inputs" {
     resetWorld();
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_cpu1_release(@ptrFromInt(test_ppong_dummy_entry), @ptrFromInt(test_ppong_dummy_sp)),
+        hal.dual_core.release(@ptrFromInt(test_ppong_dummy_entry), @ptrFromInt(test_ppong_dummy_sp)),
     );
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_cpu1_release(null, @ptrFromInt(test_ppong_dummy_sp)),
+        hal.dual_core.release(null, @ptrFromInt(test_ppong_dummy_sp)),
     );
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_cpu1_release(@ptrFromInt(test_ppong_dummy_entry), null),
+        hal.dual_core.release(@ptrFromInt(test_ppong_dummy_entry), null),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_cpu1_release(@ptrFromInt(test_ppong_dummy_entry + 1), @ptrFromInt(test_ppong_dummy_sp)),
+        hal.dual_core.release(@ptrFromInt(test_ppong_dummy_entry + 1), @ptrFromInt(test_ppong_dummy_sp)),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_cpu1_release(@ptrFromInt(test_ppong_dummy_entry), @ptrFromInt(test_ppong_dummy_sp + 1)),
+        hal.dual_core.release(@ptrFromInt(test_ppong_dummy_entry), @ptrFromInt(test_ppong_dummy_sp + 1)),
     );
 }
 
 // Successful release transitions CPU1 to running.
 test "cpu1_pingpong: release -> is_running" {
     resetWorld();
-    try std.testing.expect(!hal.abi.ra8_cpu1_is_running());
+    try std.testing.expect(!hal.dual_core.isRunning());
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_cpu1_release(@ptrFromInt(test_ppong_dummy_entry), @ptrFromInt(test_ppong_dummy_sp)),
+        hal.dual_core.release(@ptrFromInt(test_ppong_dummy_entry), @ptrFromInt(test_ppong_dummy_sp)),
     );
-    try std.testing.expect(hal.abi.ra8_cpu1_is_running());
+    try std.testing.expect(hal.dual_core.isRunning());
 }
 
 // Halt after release transitions CPU1 back to stopped.
@@ -66,11 +66,11 @@ test "cpu1_pingpong: halt round-trip" {
     resetWorld();
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_cpu1_release(@ptrFromInt(test_ppong_dummy_entry), @ptrFromInt(test_ppong_dummy_sp)),
+        hal.dual_core.release(@ptrFromInt(test_ppong_dummy_entry), @ptrFromInt(test_ppong_dummy_sp)),
     );
-    try std.testing.expect(hal.abi.ra8_cpu1_is_running());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cpu1_halt());
-    try std.testing.expect(!hal.abi.ra8_cpu1_is_running());
+    try std.testing.expect(hal.dual_core.isRunning());
+    try std.testing.expectEqual(err.ok, hal.dual_core.halt());
+    try std.testing.expect(!hal.dual_core.isRunning());
 }
 
 // Channel-pair resolution honours direction conventions.
@@ -80,24 +80,24 @@ test "cpu1_pingpong: channel-pair resolution MC/DC" {
     var ch: u8 = ipc_ch_unset;
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, test_ppong_pair_zero, &ch),
+        hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, test_ppong_pair_zero, &ch),
     );
     try std.testing.expectEqual(@as(u8, 2), ch);
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, test_ppong_pair_zero, null),
+        hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, test_ppong_pair_zero, null),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.direct.ra8_ipc_channel_for_send(@intCast(0xFF), test_ppong_pair_zero, &ch),
+        hal.ipc.channelForSendRaw(@intCast(0xFF), test_ppong_pair_zero, &ch),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, 99, &ch),
+        hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, 99, &ch),
     );
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.ra8_ipc_channel_for_recv(soc.ipc.ra8_ipc_core_cpu1, test_ppong_pair_zero, &ch),
+        hal.ipc.channelForRecvRaw(soc.ipc.ra8_ipc_core_cpu1, test_ppong_pair_zero, &ch),
     );
     try std.testing.expectEqual(@as(u8, 2), ch);
 }
@@ -109,11 +109,11 @@ test "cpu1_pingpong: send/recv ping-pong round trip" {
     var ch_recv_cpu0: u8 = ipc_ch_unset;
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, test_ppong_pair_zero, &ch_send_cpu0),
+        hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, test_ppong_pair_zero, &ch_send_cpu0),
     );
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.ra8_ipc_channel_for_recv(soc.ipc.ra8_ipc_core_cpu0, test_ppong_pair_zero, &ch_recv_cpu0),
+        hal.ipc.channelForRecvRaw(soc.ipc.ra8_ipc_core_cpu0, test_ppong_pair_zero, &ch_recv_cpu0),
     );
 
     const cfg_send: defs.Ra8IpcConfig = .{
@@ -128,9 +128,9 @@ test "cpu1_pingpong: send/recv ping-pong round trip" {
         .clear_status = true,
         .event_mask = defs.ra8_ipc_event_msg_ready,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ipc_init(&cfg_send));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ipc_init(&cfg_recv));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_ipc_send_message(ch_send_cpu0, test_ppong_magic_ping));
+    try std.testing.expectEqual(err.ok, hal.ipc.initRaw(&cfg_send));
+    try std.testing.expectEqual(err.ok, hal.ipc.initRaw(&cfg_recv));
+    try std.testing.expectEqual(err.ok, hal.ipc.sendMessage(ch_send_cpu0, test_ppong_magic_ping));
 
     const recv_reg = soc.ipc.ra8_ipc_channel(ch_recv_cpu0);
     try std.testing.expect(recv_reg != null);
@@ -138,6 +138,6 @@ test "cpu1_pingpong: send/recv ping-pong round trip" {
     recv_reg.?.STA = soc.ipc.ra8_ipc_sta_mask_rdy;
 
     var got: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_ipc_recv_message(ch_recv_cpu0, &got));
+    try std.testing.expectEqual(err.ok, hal.ipc.recvMessageRaw(ch_recv_cpu0, &got));
     try std.testing.expectEqual(test_ppong_magic_pong, got);
 }

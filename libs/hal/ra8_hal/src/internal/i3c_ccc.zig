@@ -28,7 +28,7 @@ const attr_addr_assgn: u32 = 2;
 const roc_toc: u32 = (1 << 30) | (1 << 31);
 
 /// `ra8_i3c_daa_target_t`.
-pub const Target = extern struct { pid: [6]u8, bcr: u8, dcr: u8, dynamic_address: u8 };
+pub const Target = extern struct { pid: [6]u8 = @splat(0), bcr: u8 = 0, dcr: u8 = 0, dynamic_address: u8 = 0 };
 
 /// CCC command descriptor (FSP I3C_CMD_DESC_*): CP, opcode [14:7], device
 /// index [22:16], RnW, response and STOP on completion.

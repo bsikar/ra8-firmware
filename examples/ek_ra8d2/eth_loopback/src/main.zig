@@ -104,11 +104,11 @@ fn setupOrHalt() void {
 }
 
 fn runLoopbackBurst(out_last_crc: *u32, out_stats: *hal.eth.Stats) u16 {
-    var err = hal.abi.ra8_cgc_eswclk_init();
+    var err = hal.cgc.eswclkInit();
     if (err != ok) return err;
-    err = hal.abi.ra8_mstp_enable(mstp_eswm);
+    err = hal.mstp.enable(mstp_eswm);
     if (err != ok) return err;
-    err = hal.abi.ra8_eth_coma_bringup();
+    err = hal.eth.coma.ra8_eth_coma_bringup();
     if (err != ok) return err;
 
     const eth_cfg = hal.eth.Cfg{
@@ -118,17 +118,17 @@ fn runLoopbackBurst(out_last_crc: *u32, out_stats: *hal.eth.Stats) u16 {
         .num_rx_descriptors = num_desc,
         .buffer_size = buf_size,
     };
-    err = hal.abi.ra8_eth_open(&eth_cfg);
+    err = hal.ether.open(&eth_cfg);
     if (err != ok) return err;
-    defer _ = hal.abi.ra8_eth_close();
+    defer _ = hal.ether.close();
 
-    err = hal.abi.ra8_rmac_set_link(eth_port, rmac_iface_gmii, rmac_speed_1000m, rmac_duplex_full);
+    err = hal.rmac.setLink(eth_port, rmac_iface_gmii, rmac_speed_1000m, rmac_duplex_full);
     if (err != ok) return err;
-    err = hal.abi.ra8_rmac_set_rx_filter(eth_port, rmac_filter_promisc);
+    err = hal.rmac.setRxFilter(eth_port, rmac_filter_promisc);
     if (err != ok) return err;
-    err = hal.abi.ra8_rmac_set_loopback(eth_port, true);
+    err = hal.rmac.setLoopback(eth_port, true);
     if (err != ok) return err;
-    defer _ = hal.abi.ra8_rmac_set_loopback(eth_port, false);
+    defer _ = hal.rmac.setLoopback(eth_port, false);
 
     var tx_frame: [frame_bytes]u8 = @splat(0);
     var rx_frame: [frame_bytes + 64]u8 = @splat(0);
@@ -136,14 +136,14 @@ fn runLoopbackBurst(out_last_crc: *u32, out_stats: *hal.eth.Stats) u16 {
     var seq: u8 = 0;
     while (seq < burst_count) : (seq += 1) {
         const expected_crc = buildFrame(&tx_frame, seq);
-        err = hal.abi.ra8_eth_write(&tx_frame, frame_bytes);
+        err = hal.ether.write(&tx_frame, frame_bytes);
         if (err != ok) return err;
 
         var got_len: u32 = 0;
         var poll: u32 = 0;
         var rx_err: u16 = err_no_data;
         while (poll < rx_poll_budget) : (poll += 1) {
-            rx_err = hal.abi.ra8_eth_read(&rx_frame, rx_frame.len, &got_len);
+            rx_err = hal.ether.read(&rx_frame, rx_frame.len, &got_len);
             if (rx_err != err_no_data) break;
         }
         if (rx_err != ok) return if (rx_err == err_no_data) err_hw_timeout else rx_err;
@@ -155,7 +155,7 @@ fn runLoopbackBurst(out_last_crc: *u32, out_stats: *hal.eth.Stats) u16 {
         out_last_crc.* = rx_crc;
     }
 
-    err = hal.abi.ra8_eth_get_stats(out_stats);
+    err = hal.ether.getStats(out_stats);
     if (err != ok) return err;
     if (out_stats.tx_ok < burst_count or out_stats.rx_ok < burst_count) return err_invalid_size;
     return ok;

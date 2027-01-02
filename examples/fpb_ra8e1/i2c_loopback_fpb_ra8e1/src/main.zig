@@ -35,19 +35,19 @@ pub fn main() void {
         .bus_hz = iic_bus_hz,
         .pclkb_hz = rates.pclka_hz,
     };
-    if (hal.abi.ra8_i2c_init(iic_channel, &i2c_cfg) != ok) {
+    if (hal.i2c.init(iic_channel, &i2c_cfg) != ok) {
         failHalt("i2c_loopback_fpb_ra8e1: FAIL init\r\n");
     }
 
     const probe_addrs = [_]u8{ 0x48, 0x50, 0x68 };
     for (probe_addrs) |addr| {
         var acked = false;
-        if (hal.abi.ra8_i2c_scan(iic_channel, addr, &acked) != ok) {
+        if (hal.i2c.scan(iic_channel, addr, &acked) != ok) {
             failHalt("i2c_loopback_fpb_ra8e1: FAIL scan\r\n");
         }
     }
 
-    if (hal.abi.ra8_i2c_deinit(iic_channel) != ok) {
+    if (hal.i2c.deinit(iic_channel) != ok) {
         failHalt("i2c_loopback_fpb_ra8e1: FAIL deinit\r\n");
     }
 

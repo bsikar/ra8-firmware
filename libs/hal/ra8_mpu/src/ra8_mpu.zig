@@ -24,15 +24,3 @@ pub const bootMapFor = mpu.bootMapFor;
 pub const applyBootMap = mpu.applyBootMap;
 pub const applyBootMapFor = mpu.applyBootMapFor;
 pub const isEnabled = mpu.isEnabled;
-
-pub const abi = struct {
-    pub const ra8_mpu_configure = mpu.configure;
-    pub const ra8_mpu_enable = mpu.enable;
-    pub const ra8_mpu_disable = mpu.disable;
-    pub const ra8_mpu_set_region = mpu.setRegion;
-    pub const ra8_mpu_boot_map = mpu.bootMap;
-    pub const ra8_mpu_boot_map_for = mpu.bootMapFor;
-    pub const ra8_mpu_apply_boot_map = mpu.applyBootMap;
-    pub const ra8_mpu_apply_boot_map_for = mpu.applyBootMapFor;
-    pub const ra8_mpu_is_enabled = mpu.isEnabled;
-};

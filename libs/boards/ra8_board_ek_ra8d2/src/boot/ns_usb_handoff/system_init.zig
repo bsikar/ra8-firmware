@@ -24,7 +24,7 @@ const scb_cpacr: usize = 0xE000_ED88;
 const fpu_fpccr: usize = 0xE000_EF34;
 
 extern const g_ra8_vector_table_start: u32;
-const ra8_cgc_init = ra8_hal.abi.ra8_cgc_init;
+const ra8_cgc_init = ra8_hal.cgc.init;
 
 inline fn read32(addr: usize) u32 {
     return @as(*const volatile u32, @ptrFromInt(addr)).*;

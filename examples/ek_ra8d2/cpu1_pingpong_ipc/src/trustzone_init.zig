@@ -39,7 +39,7 @@ fn releaseCpu1() void {
 
     var rel_err: u32 = invalid_state;
     tz.abi.ra8_tz_cpscu_unlock_cpu1_bus();
-    rel_err = hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top));
+    rel_err = hal.dual_core.release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top));
     tz.abi.ra8_tz_prcr_lock();
 
     rel_post.* = rel_err;

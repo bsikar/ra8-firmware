@@ -18,7 +18,7 @@ var nsc_fb: [@as(usize, t_drw_w) * @as(usize, t_drw_h)]u16 align(4) = @splat(0);
 
 fn internalPrep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 test "ra8_nsc_drw: init, fill_rect, and deinit" {

@@ -11,9 +11,9 @@ const s_tag = "NSCXSPI";
 const ra8_nsc_xspi_instance: u8 = 0;
 const ra8_nsc_xspi_max_read: u32 = 4096;
 
-const hal_abi = @import("ra8_hal").abi;
-const ra8_xspi_flash_read = hal_abi.ra8_xspi_flash_read;
-const ra8_xspi_get_status = hal_abi.ra8_xspi_get_status;
+const hal_abi = @import("ra8_hal");
+const ra8_xspi_flash_read = hal_abi.ospi.flashRead;
+const ra8_xspi_get_status = hal_abi.ospi.getStatus;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn xspiRead(flash_off: u32, ns_dst: ?[*]u8, len: u32) callconv(.c) abi.Err {

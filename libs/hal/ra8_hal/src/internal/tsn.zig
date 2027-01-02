@@ -36,9 +36,9 @@ pub const adc_chan_temperature: u8 = 0x64;
 
 /// Mirror of ra8_tsn_config_t (ra8_tsn_cal_temp_t is enum : int16_t).
 pub const Config = extern struct {
-    high_ref_degc: i16,
-    low_ref_degc: i16,
-    stab_us: u16,
+    high_ref_degc: i16 = 0,
+    low_ref_degc: i16 = 0,
+    stab_us: u16 = 0,
 };
 
 pub fn configOk(cfg: Config) bool {

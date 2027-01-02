@@ -3,7 +3,6 @@
 //!
 //! Zig API bindings for `ra8_hal` DRW display-list, MVE, and internal helpers.
 
-const hal_common = @import("../hal_common.zig");
 const draw_mod = @import("../internal/drw_draw.zig");
 const drw_mod = @import("../internal/drw.zig");
 const mve_mod = @import("../internal/drw_mve.zig");
@@ -14,23 +13,7 @@ pub const px_bpp_rgb888: u8 = mve_mod.px_bpp_rgb888;
 pub const px_bpp_rgba8888: u8 = mve_mod.px_bpp_rgba8888;
 
 pub const RectConv = mve_mod.RectConv;
-pub const BandBlit = extern struct {
-    src_pixels: ?[*]const u8 = null,
-    src_w: u16 = 0,
-    src_h: u16 = 0,
-    src_bpp: u8 = 0,
-    dst_x: i32 = 0,
-    dst_y: i32 = 0,
-    view_w: u16 = 0,
-    view_h: u16 = 0,
-    stage_565: ?[*]u16 = null,
-    stage_cap_px: u32 = 0,
-    stage_tex_addr: u32 = 0,
-    src_tex_addr: u32 = 0,
-    fb_ptr: ?[*]u16 = null,
-    fb_pitch_px: u16 = 0,
-    poll_budget: u32 = 0,
-};
+pub const BandBlit = @import("../internal/drw_mve_blit.zig").BandBlit;
 pub const Dlist = draw_mod.Dlist;
 
 pub fn programRectBbox(rect: ?*const anyopaque) void {
@@ -42,53 +25,21 @@ pub fn programRectBbox(rect: ?*const anyopaque) void {
     const r = rect orelse return;
     drw_mod.programRectBbox(Mmio{}, @ptrCast(@alignCast(r)));
 }
-pub inline fn rectOffSurface(_p0: ?*const anyopaque) bool {
-    const target = @import("../drw.zig").rectOffSurface;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(bool, target(hal_common.coerceArg(P[0].?, _p0)));
-}
+pub const rectOffSurface = @import("../drw.zig").rectOffSurface;
 pub const rectBelowMin = drw_mod.rectBelowMin;
 pub const rectAboveMax = drw_mod.rectAboveMax;
 
-pub fn ra8_drw_dlist_begin(_p0: ?*Dlist, _p1: ?[*]align(1) u32, _p2: u32) u16 {
-    const target = @import("../drw.zig").ra8_drw_dlist_begin;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_drw_dlist_add_fill(_p0: ?*Dlist, _p1: ?*const anyopaque) u16 {
-    const target = @import("../drw.zig").ra8_drw_dlist_add_fill;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_drw_dlist_end(_p0: ?*Dlist) u16 {
-    const target = @import("../drw.zig").ra8_drw_dlist_end;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_drw_dlist_run(_p0: ?*const Dlist) u16 {
-    const target = @import("../drw.zig").ra8_drw_dlist_run;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
+pub const ra8_drw_dlist_begin = @import("../drw.zig").ra8_drw_dlist_begin;
+pub const ra8_drw_dlist_add_fill = @import("../drw.zig").ra8_drw_dlist_add_fill;
+pub const ra8_drw_dlist_end = @import("../drw.zig").ra8_drw_dlist_end;
+pub const ra8_drw_dlist_run = @import("../drw.zig").ra8_drw_dlist_run;
 
-pub inline fn ra8_drw_mve_rgb888_to_rgb565(src: ?[*]const u8, dst: ?[*]u16, pixel_count: u32) u16 {
-    return @import("../direct.zig").ra8_drw_mve_rgb888_to_rgb565(src, dst, pixel_count);
-}
-pub inline fn ra8_drw_mve_gray8_to_rgb565(src: ?[*]const u8, dst: ?[*]u16, pixel_count: u32) u16 {
-    return @import("../direct.zig").ra8_drw_mve_gray8_to_rgb565(src, dst, pixel_count);
-}
-pub inline fn ra8_drw_mve_rgba8888_to_rgb565(src: ?[*]const u8, dst: ?[*]u16, pixel_count: u32) u16 {
-    return @import("../direct.zig").ra8_drw_mve_rgba8888_to_rgb565(src, dst, pixel_count);
-}
-pub inline fn ra8_drw_mve_convert_rect_to_rgb565(conv: ?*const RectConv) u16 {
-    return @import("../direct.zig").ra8_drw_mve_convert_rect_to_rgb565(conv);
-}
-pub inline fn ra8_drw_mve_blit_band(blit: ?*const BandBlit) u16 {
-    return @import("../direct.zig").ra8_drw_mve_blit_band(blit);
-}
-pub inline fn ra8_drw_mve_is_hardware_enabled() bool {
-    return @import("../direct.zig").ra8_drw_mve_is_hardware_enabled();
-}
+pub const ra8_drw_mve_rgb888_to_rgb565 = @import("../direct/drw_mve.zig").ra8_drw_mve_rgb888_to_rgb565;
+pub const ra8_drw_mve_gray8_to_rgb565 = @import("../direct/drw_mve.zig").ra8_drw_mve_gray8_to_rgb565;
+pub const ra8_drw_mve_rgba8888_to_rgb565 = @import("../direct/drw_mve.zig").ra8_drw_mve_rgba8888_to_rgb565;
+pub const ra8_drw_mve_convert_rect_to_rgb565 = @import("../direct/drw_mve.zig").ra8_drw_mve_convert_rect_to_rgb565;
+pub const ra8_drw_mve_blit_band = @import("../direct/drw_mve_blit.zig").ra8_drw_mve_blit_band;
+pub const ra8_drw_mve_is_hardware_enabled = @import("../direct/drw_mve.zig").ra8_drw_mve_is_hardware_enabled;
 
 pub const off_color1: usize = drw_mod.off_color1;
 pub const off_lustart: usize = drw_mod.off_lustart;

@@ -57,7 +57,7 @@ fn prep() !void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
     _ = ext_ic.epaper.ra8_epaper_sleep();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 
     const spi_cfg: hal.spi.Cfg = .{
         .baud_hz = epaper_test_baud_hz,
@@ -66,7 +66,7 @@ fn prep() !void {
         .lsb_first = false,
         .loopback = false,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_spi_init(0, &spi_cfg));
+    try std.testing.expectEqual(err.ok, hal.spi.init(0, &spi_cfg));
     try std.testing.expectEqual(err.ok, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&state_bus), 0));
     try std.testing.expectEqual(err.ok, ra8_io.abi.ra8_io_spi_bus_as_ops(&state_bus, &bus_ops));
 }

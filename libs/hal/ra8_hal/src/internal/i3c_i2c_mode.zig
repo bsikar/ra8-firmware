@@ -9,7 +9,7 @@ pub const invalid_arg: u16 = 0x103;
 pub const invalid_state: u16 = 0x104;
 
 /// `ra8_i3c_chan_state_t`.
-pub const Chan = extern struct { initialized: bool, mode: u8 };
+pub const Chan = extern struct { initialized: bool = false, mode: u8 = 0 };
 
 /// Channel range then I2C mode, the C order; null when the call may forward.
 /// `initialized` is not checked, as in the C.

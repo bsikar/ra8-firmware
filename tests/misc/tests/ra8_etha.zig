@@ -50,7 +50,7 @@ fn stubEthaCb(ctx: ?*anyopaque, port: soc.etha.Ra8EthaPort, s0: u32, s1: u32, s2
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     etha_cb_count = 0;
     etha_cb_eaeis0 = 0;
     etha_cb_eaeis1 = 0;
@@ -420,11 +420,11 @@ test "etha read + clear stats" {
 
     var st: hal.etha.Stats = .{};
     try std.testing.expectEqual(err.ok, hal.etha.ra8_etha_read_stats(soc.etha.ra8_etha_port_0, &st));
-    try std.testing.expectEqual(@as(u16, 0x10), st.switch_min_frame_err);
-    try std.testing.expectEqual(@as(u16, 0x20), st.tag_filter_err);
-    try std.testing.expectEqual(@as(u16, 0x30), st.frame_size_err);
-    try std.testing.expectEqual(@as(u16, 0x40), st.queue_overflow_err);
-    try std.testing.expectEqual(@as(u16, 0x50), st.queue_security_err);
+    try std.testing.expectEqual(@as(u16, 0x10), st.values[0]);
+    try std.testing.expectEqual(@as(u16, 0x20), st.values[1]);
+    try std.testing.expectEqual(@as(u16, 0x30), st.values[2]);
+    try std.testing.expectEqual(@as(u16, 0x40), st.values[3]);
+    try std.testing.expectEqual(@as(u16, 0x50), st.values[4]);
 
     try std.testing.expectEqual(err.ok, hal.etha.ra8_etha_clear_stats(soc.etha.ra8_etha_port_0));
     try std.testing.expectEqual(@as(u32, 0), reg.*.EAUSMFSECN);
@@ -526,7 +526,7 @@ test "etha open EAMC transition" {
     rcfg.phy_interface = soc.rmac.ra8_rmac_pis_mii;
     rcfg.link_speed = soc.rmac.ra8_rmac_lsc_100mbit;
     rcfg.duplex = soc.rmac.ra8_rmac_duplex_full;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_rmac_init(soc.rmac.ra8_rmac_port_0, &rcfg));
+    try std.testing.expectEqual(err.ok, hal.rmac.init(soc.rmac.ra8_rmac_port_0, &rcfg));
 
     var lk: RmacPhyLink = .{};
     const phy: hal.etha.PhyOpen = .{

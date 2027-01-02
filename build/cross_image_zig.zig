@@ -313,7 +313,7 @@ pub fn zigEntryWithBoot(
         \\const ra8_hal = @import("ra8_hal");
         \\const freestanding = @import("freestanding");
         \\const Startup = vector_table.BindStartupWith(app_main, system_init.systemInit, .{
-        \\    .isr_dispatch = ra8_hal.abi.ra8_isr_dispatch,
+        \\    .isr_dispatch = ra8_hal.isr.dispatch,
         \\});
         \\export fn ra8_systick_default() callconv(.c) void {
         \\    fw_core.time.systickHandler();

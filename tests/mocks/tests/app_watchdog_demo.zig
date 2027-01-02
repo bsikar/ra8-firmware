@@ -26,7 +26,7 @@ fn bannerFor(cause: defs.Ra8ResetCause) []const u8 {
 
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
-    hal.direct.ra8_reset_test_only_reset_state();
+    hal.reset.testOnlyResetState();
 }
 
 // MC/DC: `cause == power_on || cause == iwdt` (3 vectors: power_on, iwdt, other).
@@ -39,26 +39,26 @@ test "watchdog_demo: banner picks correct branch" {
 // MC/DC: Decision `out == nullptr` (non-NULL vector).
 test "watchdog_demo: reset_init + get_cause" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_reset_init());
+    try std.testing.expectEqual(err.ok, hal.reset.init());
     var cause: defs.Ra8ResetCause = defs.ra8_reset_cause_unknown;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(err.ok, hal.reset.getCause(&cause));
 }
 
 // MC/DC: Decision `out == nullptr` (NULL vector).
 test "watchdog_demo: NULL get_cause rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_reset_init());
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_reset_get_cause(null));
+    try std.testing.expectEqual(err.ok, hal.reset.init());
+    try std.testing.expectEqual(err.null_ptr, hal.reset.getCause(null));
 }
 
 // MC/DC: Decision `ra8_iwdt_init != ok` (ok vector) + refresh loop.
 test "watchdog_demo: iwdt init + refresh loop" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_iwdt_init());
+    try std.testing.expectEqual(err.ok, hal.iwdt.init());
     var i: u8 = 0;
     while (i < 8) : (i += 1) {
-        hal.direct.ra8_iwdt_refresh_deferred();
+        hal.iwdt.refreshDeferred();
     }
     var status: u16 = 0;
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_iwdt_get_status(&status));
+    try std.testing.expectEqual(err.ok, hal.iwdt.getStatus(&status));
 }

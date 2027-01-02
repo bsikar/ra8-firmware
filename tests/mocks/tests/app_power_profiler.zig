@@ -57,9 +57,9 @@ fn makePpCfg() fw_power_profile.Config {
 test "power_profiler: lpm + profiler init ok" {
     resetWorld();
     const lpm_cfg = makeLpmCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_unlock());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_init(&lpm_cfg));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_relock());
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrUnlock());
+    try std.testing.expectEqual(err.ok, hal.lpm.initRaw(&lpm_cfg));
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrRelock());
     try assertPrc1Locked();
     const pp_cfg = makePpCfg();
     try std.testing.expectEqual(err.ok, fw_power_profile.init(&pp_cfg));
@@ -73,9 +73,9 @@ test "power_profiler: NULL pp cfg rejected" {
 test "power_profiler: cycle 4 modes accumulates time" {
     resetWorld();
     const lpm_cfg = makeLpmCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_unlock());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_init(&lpm_cfg));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_relock());
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrUnlock());
+    try std.testing.expectEqual(err.ok, hal.lpm.initRaw(&lpm_cfg));
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrRelock());
     try assertPrc1Locked();
     const pp_cfg = makePpCfg();
     try std.testing.expectEqual(err.ok, fw_power_profile.init(&pp_cfg));
@@ -83,28 +83,28 @@ test "power_profiler: cycle 4 modes accumulates time" {
     try std.testing.expectEqual(err.ok, fw_power_profile.markEnter(defs.ra8_power_profile_region_active));
     try std.testing.expectEqual(err.ok, fw_power_profile.markExit(defs.ra8_power_profile_region_active));
     try std.testing.expectEqual(err.ok, fw_power_profile.markEnter(defs.ra8_power_profile_region_sleep));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_unlock());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_enter_sleep(soc.lpm.ra8_sleep_mode_sleep));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_relock());
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrUnlock());
+    try std.testing.expectEqual(err.ok, hal.lpm.enterSleep(soc.lpm.ra8_sleep_mode_sleep));
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrRelock());
     try assertPrc1Locked();
     try std.testing.expectEqual(err.ok, fw_power_profile.markExit(defs.ra8_power_profile_region_sleep));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
+    try std.testing.expectEqual(err.ok, hal.isr.init());
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_lpm_ulpt_wake_prepare(null, null, @intCast(defs.ra8_lpm_ulpt_default_isr_prio)),
+        hal.lpm.ulptWakePrepare(null, null, @intCast(defs.ra8_lpm_ulpt_default_isr_prio)),
     );
     try std.testing.expectEqual(
         err.ok,
         fw_power_profile.markEnter(defs.ra8_power_profile_region_software_standby),
     );
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_ulpt_standby_ms(profiler_standby_ms));
+    try std.testing.expectEqual(err.ok, hal.lpm.ulptStandbyMs(profiler_standby_ms));
     try std.testing.expectEqual(
         err.ok,
         fw_power_profile.markExit(defs.ra8_power_profile_region_software_standby),
     );
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_ulpt_wake_disarm());
+    try std.testing.expectEqual(err.ok, hal.lpm.ulptWakeDisarm());
 
     var stats: fw_power_profile.Stats = .{};
     try std.testing.expectEqual(err.ok, fw_power_profile.getStats(&stats));

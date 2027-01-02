@@ -118,7 +118,7 @@ fn fwTlsExternalGetRandom(
 ) PsaStatus {
     const output = output_opt orelse return psa_error_invalid_argument;
     const output_length = output_length_opt orelse return psa_error_invalid_argument;
-    if (hal.abi.ra8_rsip_trng_read(output, @intCast(output_size)) != ok) {
+    if (hal.rsip.trngReadRaw(output, @intCast(output_size)) != ok) {
         return psa_error_hardware_failure;
     }
     output_length.* = output_size;

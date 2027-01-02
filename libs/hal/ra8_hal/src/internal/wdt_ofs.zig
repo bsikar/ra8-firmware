@@ -37,14 +37,14 @@ fn get(word: u32, f: Field) u8 {
 /// Mirrors `ra8_wdt_ofs_decoded_t`: the six
 /// `ra8_wdt_cfg_t` bytes, then start mode and the auto-start flag.
 pub const Decoded = extern struct {
-    timeout: u8,
-    clock_div: u8,
-    window_start: u8,
-    window_end: u8,
-    on_expiry: u8,
-    stop_in_sleep: u8,
-    start_mode: u8,
-    auto_start: bool,
+    timeout: u8 = 0,
+    clock_div: u8 = 0,
+    window_start: u8 = 0,
+    window_end: u8 = 0,
+    on_expiry: u8 = 0,
+    stop_in_sleep: u8 = 0,
+    start_mode: u8 = 0,
+    auto_start: bool = false,
 };
 
 /// A multi-bit OFS3_SEL field must be all secure or all non-secure;

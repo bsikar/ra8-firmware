@@ -15,7 +15,7 @@ const gpt_irq_demo_priority: u8 = 3;
 const gpt_irq_demo_channel: u8 = 0;
 const gpt_irq_demo_ovf_event: u16 = 0x0C1;
 
-const ra8_gpt_start_free_run = hal.direct.ra8_gpt_start_free_run;
+const ra8_gpt_start_free_run = hal.gpt.startFreeRun;
 pub export var g_gpt_irq_count: u32 = 0;
 pub export var g_gpt_irq_err: u32 = 0;
 
@@ -58,7 +58,7 @@ fn arm() Ra8Err {
         .duty_b = 0,
         .auto_start = false,
     };
-    err = hal.abi.ra8_gpt_init(gpt_irq_demo_channel, &cfg);
+    err = hal.gpt.init(gpt_irq_demo_channel, &cfg);
     if (err != core.err.ok) return err;
     return ra8_gpt_start_free_run(gpt_irq_demo_channel, gpt_irq_demo_period);
 }

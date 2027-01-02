@@ -43,7 +43,7 @@ const speed_100_hd: u8 = 3;
 const speed_100_fd: u8 = 4;
 
 /// Mirrors ra8_rmac_phy_link_t: bool up, then the u8 speed enum.
-pub const Link = extern struct { up: bool, speed: u8 };
+pub const Link = extern struct { up: bool = false, speed: u8 = 0 };
 
 pub fn argsOk(port: u8, phy_addr: u8) bool {
     return port < port_count and phy_addr <= phy_addr_max;

@@ -32,8 +32,8 @@ pub const negate_after_assert: u8 = 1;
 
 /// Mirrors ra8_lvd_status_t.
 pub const Status = extern struct {
-    crossed: bool,
-    above: bool,
+    crossed: bool = false,
+    above: bool = false,
 };
 
 /// Channel id to map, logging like RA8_RETURN_ON_ERROR on failure.

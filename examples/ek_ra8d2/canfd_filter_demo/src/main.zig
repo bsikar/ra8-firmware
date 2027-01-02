@@ -21,25 +21,18 @@ const canfd_filter_slot_a: u16 = 0;
 const canfd_filter_slot_b: u16 = 1;
 const canfd_filter_dlc: u8 = 8;
 
-const Ra8CanfdFrame = extern struct {
-    id: u32 = 0,
-    dlc: u8 = 0,
-    is_extended: u8 = 0,
-    is_fd: u8 = 0,
-    is_brs: u8 = 0,
-    data: [64]u8 = @splat(0),
-};
+const Ra8CanfdFrame = hal.canfd.Frame;
 
 fn ra8_canfd_init(ch: u8) u16 {
-    return hal.abi.ra8_canfd_init(ch);
+    return hal.canfd.init(ch);
 }
-const ra8_canfd_set_bitrate = hal.direct.ra8_canfd_set_bitrate;
+const ra8_canfd_set_bitrate = hal.canfd.setBitrate;
 fn ra8_canfd_filter_set(slot: u16, id: u32, mask: u32, dlc: u8) u16 {
-    return hal.abi.ra8_canfd_filter_set(slot, id, mask, dlc);
+    return hal.canfd.filterSet(slot, id, mask, dlc);
 }
-const ra8_canfd_set_test_mode = hal.direct.ra8_canfd_set_test_mode;
-const ra8_canfd_transmit = hal.direct.ra8_canfd_transmit;
-const ra8_canfd_receive = hal.direct.ra8_canfd_receive;
+const ra8_canfd_set_test_mode = hal.canfd.setTestMode;
+const ra8_canfd_transmit = hal.canfd.transmit;
+const ra8_canfd_receive = hal.canfd.receive;
 pub export var g_canfd_filter_match: u32 = 0;
 pub export var g_canfd_filter_mismatch: u32 = 0;
 pub export var g_canfd_filter_exact_match: u32 = 0;

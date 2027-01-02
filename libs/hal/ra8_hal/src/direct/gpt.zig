@@ -15,11 +15,7 @@ const ok = gpt.codes.ok;
 const invalid_arg = gpt.codes.invalid_arg;
 const invalid_state = gpt.codes.invalid_state;
 
-inline fn ra8_dma_request(_p0: *const dma.Request, _p1: *u8) u16 {
-    const target = @import("../dma.zig").ra8_dma_request;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_dma_request = @import("../dma.zig").ra8_dma_request;
 
 const State = struct {
     func: ?gpt.EventFn = null,

@@ -16,21 +16,9 @@ const Chan = extern struct { initialized: bool, mode: u8 };
 inline fn ra8_i3c_chan_ptr() *[1]Chan {
     return @ptrCast(@alignCast(&@import("direct/i3c_life.zig").ra8_i3c_chan));
 }
-inline fn ra8_i3c_i2c_write(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u32, _p4: bool) u16 {
-    const target = @import("i3c_i2c.zig").ra8_i3c_i2c_write;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
-}
-inline fn ra8_i3c_i2c_read(_p0: u8, _p1: u8, _p2: ?[*]u8, _p3: u32, _p4: bool) u16 {
-    const target = @import("i3c_i2c.zig").ra8_i3c_i2c_read;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
-}
-inline fn ra8_i3c_i2c_transfer(_p0: u8, _p1: u8, _p2: ?[*]const u8, _p3: u32, _p4: ?[*]u8, _p5: u32) u16 {
-    const target = @import("i3c_i2c.zig").ra8_i3c_i2c_transfer;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4), common.coerceArg(P[5].?, _p5)));
-}
+const ra8_i3c_i2c_write = @import("i3c_i2c.zig").ra8_i3c_i2c_write;
+const ra8_i3c_i2c_read = @import("i3c_i2c.zig").ra8_i3c_i2c_read;
+const ra8_i3c_i2c_transfer = @import("i3c_i2c.zig").ra8_i3c_i2c_transfer;
 
 const Mmio = common.FixedMmio(ctl.base);
 

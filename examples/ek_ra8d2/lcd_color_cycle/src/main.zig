@@ -60,7 +60,7 @@ fn bringupClocks() void {
 
 fn bringupPanel() void {
     core.time.delayMs(lcd_powerup_ms);
-    if (hal.abi.ra8_sdramc_init() != ok) panicHalt();
+    if (hal.sdramc.init() != ok) panicHalt();
     core.time.delayMs(lcd_sdram_settle_ms);
     if (board.panel.powerOn() != ok) panicHalt();
     if (board.panel.glcdcInit(ra8_board_glcdc_fmt_rgb888) != ok) panicHalt();

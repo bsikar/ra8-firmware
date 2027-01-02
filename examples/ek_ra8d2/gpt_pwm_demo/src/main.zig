@@ -46,7 +46,7 @@ fn arm() u16 {
         .duty_b = 0,
         .auto_start = true,
     };
-    return hal.abi.ra8_gpt_init(gpt_pwm_demo_channel, &cfg);
+    return hal.gpt.init(gpt_pwm_demo_channel, &cfg);
 }
 
 pub fn main() void {
@@ -61,13 +61,13 @@ pub fn main() void {
     var have_prev = false;
 
     while (true) {
-        if (hal.abi.ra8_gpt_set_duty(gpt_pwm_demo_channel, ra8_gpt_ccr_a, duty) != ok) {
+        if (hal.gpt.setDuty(gpt_pwm_demo_channel, ra8_gpt_ccr_a, duty) != ok) {
             const mp: *volatile u32 = &g_gpt_pwm_mismatch;
             mp.* += 1;
             break;
         }
         var now_count: u32 = 0;
-        if (hal.abi.ra8_gpt_read(gpt_pwm_demo_channel, &now_count) != ok) {
+        if (hal.gpt.read(gpt_pwm_demo_channel, &now_count) != ok) {
             const mp: *volatile u32 = &g_gpt_pwm_mismatch;
             mp.* += 1;
         } else if (have_prev and (now_count == prev_count)) {

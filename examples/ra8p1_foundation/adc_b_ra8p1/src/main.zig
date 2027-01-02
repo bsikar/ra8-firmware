@@ -67,7 +67,7 @@ pub fn main() void {
         .right_aligned = true,
         .scan_mode = false,
     };
-    if (hal.direct.ra8_adc_init_configured(&cfg) != core.err.ok) {
+    if (hal.adc.initConfigured(&cfg) != core.err.ok) {
         _ = board.console.write("adc_b_ra8p1: init FAIL\r\n");
         _ = board.console.flush();
         panicHalt();
@@ -75,7 +75,7 @@ pub fn main() void {
 
     while (true) {
         var raw: u16 = 0;
-        if (hal.abi.ra8_adc_read_channel(adc_channel, &raw) != core.err.ok) {
+        if (hal.adc.readChannel(adc_channel, &raw) != core.err.ok) {
             _ = board.console.write("adc_b_ra8p1: read FAIL\r\n");
             _ = board.console.flush();
             break;

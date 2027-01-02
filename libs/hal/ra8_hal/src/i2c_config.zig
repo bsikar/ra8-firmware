@@ -10,17 +10,17 @@ const cfg = @import("internal/i2c_config.zig");
 
 /// Mirrors `ra8_i2c_state_t` field for field.
 pub const State = extern struct {
-    initialized: bool,
-    bus_held: bool,
-    peripheral_active: bool,
-    peripheral_handler: ?*const anyopaque,
-    peripheral_ctx: ?*anyopaque,
+    initialized: bool = false,
+    bus_held: bool = false,
+    peripheral_active: bool = false,
+    peripheral_handler: ?*const anyopaque = null,
+    peripheral_ctx: ?*anyopaque = null,
 };
 
 /// Mirrors `ra8_i2c_cfg_t`.
 pub const Cfg = extern struct {
-    bus_hz: u32,
-    pclkb_hz: u32,
+    bus_hz: u32 = 0,
+    pclkb_hz: u32 = 0,
 };
 
 /// Owned by i2c_xfer.zig, declared in ra8_i2c_internal.

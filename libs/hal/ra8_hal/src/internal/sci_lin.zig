@@ -43,19 +43,19 @@ pub const checksum_enhanced: u8 = 1;
 
 /// ra8_sci_cfg_t: baud, data bits, parity, stop bits, PCLK (12 bytes).
 pub const UartCfg = extern struct {
-    baud: u32,
-    data_bits: u8,
-    parity: u8,
-    stop_bits: u8,
-    pclk_hz: u32,
+    baud: u32 = 0,
+    data_bits: u8 = 0,
+    parity: u8 = 0,
+    stop_bits: u8 = 0,
+    pclk_hz: u32 = 0,
 };
 
 /// ra8_sci_lin_cfg_t (16 bytes).
 pub const Cfg = extern struct {
-    uart: UartCfg,
-    role: u8,
-    timer_clk: u8,
-    break_field_len: u16,
+    uart: UartCfg = .{},
+    role: u8 = 0,
+    timer_clk: u8 = 0,
+    break_field_len: u16 = 0,
 };
 
 comptime {

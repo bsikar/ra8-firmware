@@ -14,18 +14,11 @@ const recv = @import("internal/eth_gwca_recv.zig");
 
 const tag = "ETHGWC";
 
-inline fn ra8_eth_gwca_init() u16 {
-    const target = @import("eth_gwca_life.zig").ra8_eth_gwca_init;
-    return common.coerceRet(u16, target());
-}
+const ra8_eth_gwca_init = @import("eth_gwca_life.zig").ra8_eth_gwca_init;
 const gwca_q = @import("eth_gwca_queue.zig");
 const ra8_eth_gwca_init_ring = gwca_q.ra8_eth_gwca_init_ring;
 const ra8_eth_gwca_attach_buffers = gwca_q.ra8_eth_gwca_attach_buffers;
-inline fn ra8_eth_gwca_bring_up(_p0: ?[*]volatile q.Desc, _p1: u32) u16 {
-    const target = @import("eth_gwca_bringup.zig").ra8_eth_gwca_bring_up;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_eth_gwca_bring_up = @import("eth_gwca_bringup.zig").ra8_eth_gwca_bring_up;
 const ra8_cache_dcache_clean_by_addr = @import("direct/cache.zig").ra8_cache_dcache_clean_by_addr;
 const ra8_eth_gwca_configure_queue = gwca_q.ra8_eth_gwca_configure_queue;
 const ra8_eth_gwca_reload_queue = gwca_q.ra8_eth_gwca_reload_queue;

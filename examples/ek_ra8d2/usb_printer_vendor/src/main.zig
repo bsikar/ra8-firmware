@@ -52,13 +52,7 @@ const PvAction = enum(u8) {
     vendor_class = 7,
 };
 
-const Ra8UsbSetup = extern struct {
-    bm_request_type: u8 = 0,
-    b_request: u8 = 0,
-    w_value: u16 = 0,
-    w_index: u16 = 0,
-    w_length: u16 = 0,
-};
+const Ra8UsbSetup = hal.usb.Setup;
 
 const Ra8BoardBringupCfg = extern struct {
     console_baud: u32 = 0,
@@ -74,59 +68,59 @@ const Ra8BoardBringupOut = extern struct {
 const PprnSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) u16;
 const PvndSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) u16;
 
-const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
+const ra8_cgc_usbfs_clock_enable = hal.cgc.usbfsClockEnable;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 fn ra8_usb_pprn_init(speed: u8) u16 {
-    return hal.abi.ra8_usb_pprn_init(speed);
+    return hal.usb.pprnInit(speed);
 }
 fn ra8_usb_pprn_set_descriptors(desc: [*]const u8, desc_len: u16, device_id: [*]const u8, device_id_len: u16) u16 {
-    return hal.abi.ra8_usb_pprn_set_descriptors(@ptrCast(desc), desc_len, @ptrCast(device_id), device_id_len);
+    return hal.usb.pprnSetDescriptors(@ptrCast(desc), desc_len, @ptrCast(device_id), device_id_len);
 }
 fn ra8_usb_pprn_attach_setup_handler(setup_fn: PprnSetupFn, ctx: ?*anyopaque) u16 {
-    return hal.abi.ra8_usb_pprn_attach_setup_handler(@ptrCast(setup_fn), ctx);
+    return hal.usb.pprnAttachSetupHandler(@ptrCast(setup_fn), ctx);
 }
 fn ra8_usb_pprn_handle_setup(setup: *const Ra8UsbSetup) u16 {
-    return hal.abi.ra8_usb_pprn_handle_setup(setup);
+    return hal.usb.pprnHandleSetup(setup);
 }
 fn ra8_usb_pprn_get_port_status(out_status: *u8) u16 {
-    return hal.abi.ra8_usb_pprn_get_port_status(out_status);
+    return hal.usb.pprnGetPortStatus(out_status);
 }
 fn ra8_usb_pprn_recv(buf: [*]u8, max_len: u16, got_len: *u16) u16 {
-    return hal.abi.ra8_usb_pprn_recv(@ptrCast(buf), max_len, got_len);
+    return hal.usb.pprnRecv(@ptrCast(buf), max_len, got_len);
 }
 fn ra8_usb_pvnd_init(speed: u8) u16 {
-    return hal.abi.ra8_usb_pvnd_init(speed);
+    return hal.usb.pvndInit(speed);
 }
 fn ra8_usb_pvnd_set_descriptors(desc: [*]const u8, desc_len: u16) u16 {
-    return hal.abi.ra8_usb_pvnd_set_descriptors(@ptrCast(desc), desc_len);
+    return hal.usb.pvndSetDescriptors(@ptrCast(desc), desc_len);
 }
 fn ra8_usb_pvnd_attach_setup_handler(setup_fn: PvndSetupFn, ctx: ?*anyopaque) u16 {
-    return hal.abi.ra8_usb_pvnd_attach_setup_handler(@ptrCast(setup_fn), ctx);
+    return hal.usb.pvndAttachSetupHandler(@ptrCast(setup_fn), ctx);
 }
 fn ra8_usb_pvnd_handle_setup(setup: *const Ra8UsbSetup) u16 {
-    return hal.abi.ra8_usb_pvnd_handle_setup(setup);
+    return hal.usb.pvndHandleSetup(setup);
 }
 fn ra8_usb_pvnd_recv(buf: [*]u8, max_len: u16, got_len: *u16) u16 {
-    return hal.abi.ra8_usb_pvnd_recv(@ptrCast(buf), max_len, got_len);
+    return hal.usb.pvndRecv(@ptrCast(buf), max_len, got_len);
 }
 fn ra8_usb_pvnd_send(data: [*]const u8, len: u16) u16 {
-    return hal.abi.ra8_usb_pvnd_send(@ptrCast(data), len);
+    return hal.usb.pvndSend(@ptrCast(data), len);
 }
-const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
+const ra8_usb_device_attach = hal.usb.device.attach;
 const ra8_usb_get_status = hal.usb.device.getStatus;
-const ra8_usb_clear_status = hal.abi.ra8_usb_clear_status;
+const ra8_usb_clear_status = hal.usb.clearStatus;
 fn ra8_usb_read_setup_if_valid(speed: u8, out_setup: *Ra8UsbSetup) u16 {
-    return hal.abi.ra8_usb_read_setup_if_valid(speed, out_setup);
+    return hal.usb.readSetupIfValid(speed, out_setup);
 }
-const ra8_usb_dcp_in_data = hal.abi.ra8_usb_dcp_in_data;
+const ra8_usb_dcp_in_data = hal.usb.dcpInData;
 fn ra8_usb_set_address(speed: u8, address: u8) u16 {
-    return hal.abi.ra8_usb_set_address(speed, address);
+    return hal.usb.setAddress(speed, address);
 }
-const ra8_usb_control_response = hal.abi.ra8_usb_control_response;
+const ra8_usb_control_response = hal.usb.controlResponse;
 fn ra8_usb_get_device_state(speed: u8, out_state: *u8) u16 {
-    return hal.abi.ra8_usb_get_device_state(speed, out_state);
+    return hal.usb.getDeviceState(speed, out_state);
 }
-const ra8_usb_device_busreset_rearm = hal.abi.ra8_usb_device_busreset_rearm;
+const ra8_usb_device_busreset_rearm = hal.usb.deviceBusresetRearm;
 
 const pv_device_desc = [_]u8{
     0x12, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x40,

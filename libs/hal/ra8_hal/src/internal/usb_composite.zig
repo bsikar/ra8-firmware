@@ -31,13 +31,7 @@ pub const SetupFn = *const fn (?*anyopaque, *const Setup) u16;
 pub const CloseFn = *const fn (?*anyopaque) u16;
 
 /// Mirror of ra8_usb_setup_t.
-pub const Setup = extern struct {
-    bm_request_type: u8,
-    b_request: u8,
-    w_value: u16,
-    w_index: u16,
-    w_length: u16,
-};
+pub const Setup = @import("usb_core.zig").SetupPacket;
 
 /// Mirror of ra8_usb_composite_class_t.
 pub const Class = extern struct {

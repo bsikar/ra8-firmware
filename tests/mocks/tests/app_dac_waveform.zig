@@ -32,25 +32,25 @@ test "dac_waveform: init + triangle write loop" {
         .enable_channel0 = true,
         .enable_channel1 = false,
     };
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_dac_b_init_configured(&cfg));
+    try std.testing.expectEqual(err.ok, hal.dac_b.initConfigured(&cfg));
     const step: u16 = @intCast(@as(u32, test_dac_app_max_code) / @as(u32, test_dac_app_steps));
     var i: u16 = 0;
     while (i < test_dac_app_steps) : (i += 1) {
         const code: u16 = i * step;
-        try std.testing.expectEqual(err.ok, hal.abi.ra8_dac_b_write(test_dac_app_channel, code));
+        try std.testing.expectEqual(err.ok, hal.dac_b.write(test_dac_app_channel, code));
     }
 }
 
 // NULL cfg pointer is rejected by ra8_dac_b_init_configured.
 test "dac_waveform: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(hal.direct.ra8_dac_b_init_configured(null) != err.ok);
+    try std.testing.expect(hal.dac_b.initConfigured(null) != err.ok);
 }
 
 // Invalid channel index is rejected by ra8_dac_b_write.
 test "dac_waveform: bad channel rejected" {
     resetWorld();
-    try std.testing.expect(hal.abi.ra8_dac_b_write(test_dac_app_bad_chan, 0) != err.ok);
+    try std.testing.expect(hal.dac_b.write(test_dac_app_bad_chan, 0) != err.ok);
 }
 
 // Oversize value is silently clamped to 12-bit max.
@@ -63,9 +63,9 @@ test "dac_waveform: oversize value clamps OK" {
         .enable_channel0 = true,
         .enable_channel1 = false,
     };
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_dac_b_init_configured(&cfg));
+    try std.testing.expectEqual(err.ok, hal.dac_b.initConfigured(&cfg));
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_dac_b_write(test_dac_app_channel, test_dac_app_oversize),
+        hal.dac_b.write(test_dac_app_channel, test_dac_app_oversize),
     );
 }

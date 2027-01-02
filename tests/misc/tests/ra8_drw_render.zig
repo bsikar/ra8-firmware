@@ -309,7 +309,7 @@ test "drw draw_triangle writes 3 limiters" {
 test "drw run_dlist alignment + happy" {
     prep();
     try std.testing.expectEqual(c.invalid_arg, c.ra8_drw_run_dlist(null));
-    const unaligned: ?*const anyopaque = @ptrFromInt(ra8_drw_test_dlist_addr | 0x1);
+    const unaligned: ?[*]align(1) const u32 = @ptrFromInt(ra8_drw_test_dlist_addr | 0x1);
     try std.testing.expectEqual(c.invalid_arg, c.ra8_drw_run_dlist(unaligned));
 
     const dlist: *const u32 = @ptrFromInt(ra8_drw_test_dlist_addr);

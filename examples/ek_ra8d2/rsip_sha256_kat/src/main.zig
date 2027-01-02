@@ -29,9 +29,9 @@ const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
-const ra8_rsip_get_backend = hal.abi.ra8_rsip_get_backend;
-const ra8_rsip_sha256 = hal.abi.ra8_rsip_sha256;
-const ra8_rsip_trng_read = hal.abi.ra8_rsip_trng_read;
+const ra8_rsip_get_backend = hal.rsip.getBackend;
+const ra8_rsip_sha256 = hal.rsip.sha256Raw;
+const ra8_rsip_trng_read = hal.rsip.trngReadRaw;
 
 const msg_abc = "abc";
 const msg_two_block = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";

@@ -13,16 +13,16 @@ const ReadFn = *const fn (?*anyopaque, u8, u8, ?*u16) u16;
 const WriteFn = *const fn (?*anyopaque, u8, u8, u16) u16;
 
 /// Mirror of ra8_rmac_phy_io_t.
-const IoCfg = extern struct { read: ?ReadFn, write: ?WriteFn, ctx: ?*anyopaque };
+pub const IoCfg = extern struct { read: ?ReadFn = null, write: ?WriteFn = null, ctx: ?*anyopaque = null };
 
 /// Mirror of ra8_rmac_phy_cfg_t.
-const Cfg = extern struct {
-    io: IoCfg,
-    lsi_type: u8,
-    phy_address: u8,
-    reset_poll_max: u16,
-    local_advertise: u16,
-    gbit_advertise: u16,
+pub const Cfg = extern struct {
+    io: IoCfg = .{},
+    lsi_type: u8 = 0,
+    phy_address: u8 = 0,
+    reset_poll_max: u16 = 0,
+    local_advertise: u16 = 0,
+    gbit_advertise: u16 = 0,
 };
 
 const State = struct {

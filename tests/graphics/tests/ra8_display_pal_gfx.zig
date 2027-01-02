@@ -69,7 +69,7 @@ fn resetHostWorld() !void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
     fw_core.pin_validator.reset();
-    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.mstp.init());
 }
 
 // MC/DC: `if ((fb == nullptr) || (fb->pixels == nullptr))` (2 conditions).

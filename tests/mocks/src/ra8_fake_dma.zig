@@ -20,7 +20,7 @@ fn internalSizeBytes(width: u8) u8 {
 }
 
 pub fn memcpy(channel: u8) Err {
-    const req = hal.abi.ra8_dma_fake_peek_request(channel) orelse return err.invalid_arg;
+    const req = hal.dmac.dmaFakePeekRequest(channel) orelse return err.invalid_arg;
 
     const bpe = internalSizeBytes(req.*.width);
     var src_ptr: usize = @intCast(req.*.src_addr);
@@ -56,7 +56,7 @@ pub fn complete(channel: u8) Err {
     if (channel >= channel_count) {
         return err.invalid_arg;
     }
-    hal.abi.ra8_dma_dispatch_complete(channel);
+    hal.dmac.dmaDispatchComplete(channel);
     return err.ok;
 }
 

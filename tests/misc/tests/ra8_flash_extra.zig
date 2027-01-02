@@ -23,14 +23,14 @@ test "flash config_set_write validation" {
     mocks.ra8_fake_mmap_reset();
 
     const buf: [soc.flash.ra8_mram_config_set_word_count]u16 = @splat(0);
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_config_set_write(0x02C9F040, null));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_config_set_write(0x00000000, &buf));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_config_set_write(0xFFFFFFFF, &buf));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.configSetWrite(0x02C9F040, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.configSetWrite(0x00000000, &buf));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.configSetWrite(0xFFFFFFFF, &buf));
 
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_flash_config_set_write(@intCast(fl.test_addr_extra_in), &buf),
+        hal.flash.configSetWrite(@intCast(fl.test_addr_extra_in), &buf),
     );
 }
 
@@ -40,7 +40,7 @@ test "flash config_set_write OFS window" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_flash_config_set_write(@intCast(soc.flash.ra8_flash_ofs_start), &buf),
+        hal.flash.configSetWrite(@intCast(soc.flash.ra8_flash_ofs_start), &buf),
     );
     try std.testing.expectEqual(
         @as(u32, @intCast(soc.flash.ra8_flash_ofs_start)),
@@ -54,7 +54,7 @@ test "flash config_set_write MC/DC: in_extra T,T pair" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_flash_config_set_write(@intCast(soc.flash.ra8_flash_extra_start), &buf),
+        hal.flash.configSetWrite(@intCast(soc.flash.ra8_flash_extra_start), &buf),
     );
 }
 
@@ -64,24 +64,24 @@ test "flash extra_mram_write validation" {
 
     try std.testing.expectEqual(
         err.null_ptr,
-        hal.abi.ra8_flash_extra_mram_write(@intCast(fl.test_addr_extra_in), null, 4),
+        hal.flash.extraMramWrite(@intCast(fl.test_addr_extra_in), null, 4),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_flash_extra_mram_write(@intCast(fl.test_addr_extra_in), &buf, 0),
+        hal.flash.extraMramWrite(@intCast(fl.test_addr_extra_in), &buf, 0),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_flash_extra_mram_write(@intCast(fl.test_addr_extra_in), &buf, 33),
+        hal.flash.extraMramWrite(@intCast(fl.test_addr_extra_in), &buf, 33),
     );
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_extra_mram_write(0x00000000, &buf, 4));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.extraMramWrite(0x00000000, &buf, 4));
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_flash_extra_mram_write(@intCast(fl.test_addr_extra_bad), &buf, 4),
+        hal.flash.extraMramWrite(@intCast(fl.test_addr_extra_bad), &buf, 4),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_flash_extra_mram_write(@intCast(soc.flash.ra8_flash_extra_start + 30), &buf, 4),
+        hal.flash.extraMramWrite(@intCast(soc.flash.ra8_flash_extra_start + 30), &buf, 4),
     );
 }
 
@@ -92,11 +92,11 @@ test "flash extra_mram_write rejects permanent-OTP structures" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_flash_extra_mram_write(@intCast(soc.flash.ra8_flash_gpotp_start), &buf, 16),
+        hal.flash.extraMramWrite(@intCast(soc.flash.ra8_flash_gpotp_start), &buf, 16),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_flash_extra_mram_write(@intCast(soc.flash.ra8_flash_extra_locked_start), &buf, 16),
+        hal.flash.extraMramWrite(@intCast(soc.flash.ra8_flash_extra_locked_start), &buf, 16),
     );
 }
 
@@ -106,7 +106,7 @@ test "flash extra_mram_write success pads payload" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_flash_extra_mram_write(@intCast(soc.flash.ra8_flash_extra_start), &buf, buf.len),
+        hal.flash.extraMramWrite(@intCast(soc.flash.ra8_flash_extra_start), &buf, buf.len),
     );
     try std.testing.expectEqual(
         @as(u32, @intCast(soc.flash.ra8_flash_extra_start)),
@@ -126,7 +126,7 @@ test "flash extra_mram_write emits 0xE8 Program opcode" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_flash_extra_mram_write(@intCast(soc.flash.ra8_flash_extra_start), &buf, buf.len),
+        hal.flash.extraMramWrite(@intCast(soc.flash.ra8_flash_extra_start), &buf, buf.len),
     );
 
     try std.testing.expectEqual(
@@ -154,7 +154,7 @@ test "flash config_set_write OFS emits 0x40 Config-Set opcode" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_flash_config_set_write(@intCast(soc.flash.ra8_flash_ofs_start), &words),
+        hal.flash.configSetWrite(@intCast(soc.flash.ra8_flash_ofs_start), &words),
     );
 
     try std.testing.expectEqual(@as(u32, 3), hal.flash.maciCmd8Len().*);
@@ -165,32 +165,32 @@ test "flash config_set_write OFS emits 0x40 Config-Set opcode" {
 
 test "flash extra_mram_erase validation" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_extra_mram_erase(0x02C9F005));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.extraMramErase(0x02C9F005));
 }
 
 test "flash arc validation" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_flash_deinit();
+    _ = hal.flash.deinit();
 
     var out: u32 = 0;
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_sec, null));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_arc_read(99, &out));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_arc_increment(99));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.arcRead(fl.ra8_flash_arc_sec, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.arcRead(99, &out));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.arcIncrement(99));
 
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_sec, &out));
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_flash_arc_increment(fl.ra8_flash_arc_sec));
+    try std.testing.expectEqual(err.not_initialized, hal.flash.arcRead(fl.ra8_flash_arc_sec, &out));
+    try std.testing.expectEqual(err.not_initialized, hal.flash.arcIncrement(fl.ra8_flash_arc_sec));
 }
 
 test "flash ARC OEMBL read and increment paths" {
     mocks.ra8_fake_mmap_reset();
     const cfg = fl.make_cfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.flash.init(&cfg));
 
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mcntdtr0)).* = 0x00000003;
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mcntdtr1)).* = flash_extra_stamp_mcntdtr1;
     var count: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_oembl, &count));
+    try std.testing.expectEqual(err.ok, hal.flash.arcRead(fl.ra8_flash_arc_oembl, &count));
     try std.testing.expectEqual(@as(u32, 3), count);
     try std.testing.expectEqual(
         @as(u8, @intCast(soc.flash.ra8_mcntselr_oembl)),
@@ -200,26 +200,26 @@ test "flash ARC OEMBL read and increment paths" {
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mcntdtr0)).* = 0x00000001;
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mcntdtr1)).* = 0x00000000;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_arc_increment(fl.ra8_flash_arc_oembl));
+    try std.testing.expectEqual(err.ok, hal.flash.arcIncrement(fl.ra8_flash_arc_oembl));
 
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = @intCast(soc.flash.ra8_mstatr_mask_mrdy);
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mcntdtr0)).* = flash_extra_stamp_mcntdtr0;
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mcntdtr1)).* = flash_extra_stamp_mcntdtr12;
-    try std.testing.expectEqual(err.out_of_range, hal.abi.ra8_flash_arc_increment(fl.ra8_flash_arc_oembl));
+    try std.testing.expectEqual(err.out_of_range, hal.flash.arcIncrement(fl.ra8_flash_arc_oembl));
 
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mstatr)).* = 0;
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_flash_arc_read(fl.ra8_flash_arc_oembl, &count));
+    try std.testing.expectEqual(err.hw_timeout, hal.flash.arcRead(fl.ra8_flash_arc_oembl, &count));
 }
 
 test "flash zeroize_huk paths" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_flash_deinit();
-    try std.testing.expectEqual(err.not_initialized, hal.abi.ra8_flash_zeroize_huk());
+    _ = hal.flash.deinit();
+    try std.testing.expectEqual(err.not_initialized, hal.flash.zeroizeHuk());
 
     const cfg = fl.make_cfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.flash.init(&cfg));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_zeroize_huk());
+    try std.testing.expectEqual(err.ok, hal.flash.zeroizeHuk());
     try std.testing.expectEqual(
         @as(u16, @intCast(soc.flash.ra8_mrezc_full_zero)),
         soc.flash.ra8_mram_reg16(@intCast(soc.flash.ra8_mram_off_mrezc)).*,
@@ -229,51 +229,51 @@ test "flash zeroize_huk paths" {
 test "flash zeroize_huk timeout" {
     mocks.ra8_fake_mmap_reset();
     const cfg = fl.make_cfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.flash.init(&cfg));
     soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mrezs)).* = @intCast(soc.flash.ra8_mrezs_mask_whukexe);
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_flash_zeroize_huk());
+    try std.testing.expectEqual(err.hw_timeout, hal.flash.zeroizeHuk());
 }
 
 test "flash set_security_attribution" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_set_security_attribution(0x55AA));
+    try std.testing.expectEqual(err.ok, hal.flash.setSecurityAttribution(0x55AA));
     try std.testing.expectEqual(@as(u16, 0x55AA), soc.flash.ra8_mram_reg16(@intCast(soc.flash.ra8_mram_off_msar)).*);
 }
 
 test "flash msuinitr_kick" {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_msuinitr_kick());
+    try std.testing.expectEqual(err.ok, hal.flash.msuinitrKick());
 
     const reg_ptr: *const volatile anyopaque = @ptrCast(soc.flash.ra8_mram_reg16(@intCast(soc.flash.ra8_mram_off_msuinitr)));
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_satisfy_after(reg_ptr, 2));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_msuinitr_kick());
+    try std.testing.expectEqual(err.ok, hal.flash.msuinitrKick());
     mocks.ra8_fake_mmio_reset();
 
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(reg_ptr));
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_flash_msuinitr_kick());
+    try std.testing.expectEqual(err.hw_timeout, hal.flash.msuinitrKick());
     mocks.ra8_fake_mmio_reset();
 }
 
 test "flash set_ecc_*_enable" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_set_ecc_encoder_enable(true));
+    try std.testing.expectEqual(err.ok, hal.flash.setEccEncoderEnable(true));
     try std.testing.expectEqual(
         @as(u16, 1),
         soc.flash.ra8_mram_reg16(@intCast(soc.flash.ra8_mram_off_mrceecc)).* & @as(u16, @intCast(soc.flash.ra8_mrceecc_mask_eccen)),
     );
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_set_ecc_decoder_enable(false));
+    try std.testing.expectEqual(err.ok, hal.flash.setEccDecoderEnable(false));
     try std.testing.expectEqual(
         @as(u16, 0),
         soc.flash.ra8_mram_reg16(@intCast(soc.flash.ra8_mram_off_mrcdecc)).* & @as(u16, @intCast(soc.flash.ra8_mrcdecc_mask_dececen)),
     );
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_set_ecc_encoder_enable(false));
+    try std.testing.expectEqual(err.ok, hal.flash.setEccEncoderEnable(false));
     try std.testing.expectEqual(
         @as(u16, 0),
         soc.flash.ra8_mram_reg16(@intCast(soc.flash.ra8_mram_off_mrceecc)).* & @as(u16, @intCast(soc.flash.ra8_mrceecc_mask_eccen)),
     );
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_set_ecc_decoder_enable(true));
+    try std.testing.expectEqual(err.ok, hal.flash.setEccDecoderEnable(true));
     try std.testing.expectEqual(
         @as(u16, @intCast(soc.flash.ra8_mrcdecc_mask_dececen)),
         soc.flash.ra8_mram_reg16(@intCast(soc.flash.ra8_mram_off_mrcdecc)).* & @as(u16, @intCast(soc.flash.ra8_mrcdecc_mask_dececen)),
@@ -283,7 +283,7 @@ test "flash set_ecc_*_enable" {
 test "flash get_ecc_error_addr" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_get_ecc_error_addr(null, null, null, null));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.getEccErrorAddr(null, null, null, null));
 
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mrcrtea)).* = flash_extra_stamp_mrcrtea;
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mrcrdea)).* = flash_extra_stamp_mrcrdea;
@@ -293,44 +293,44 @@ test "flash get_ecc_error_addr" {
     var b: u32 = 0;
     var cc: u32 = 0;
     var d: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_get_ecc_error_addr(&a, &b, &cc, &d));
+    try std.testing.expectEqual(err.ok, hal.flash.getEccErrorAddr(&a, &b, &cc, &d));
     try std.testing.expectEqual(@as(u32, 0x11111111), a);
     try std.testing.expectEqual(@as(u32, 0x22222222), b);
     try std.testing.expectEqual(@as(u32, 0x33333333), cc);
     try std.testing.expectEqual(@as(u32, 0x44444444), d);
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_get_ecc_error_addr(&a, null, &cc, &d));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_get_ecc_error_addr(&a, &b, null, &d));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_get_ecc_error_addr(&a, &b, &cc, null));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.getEccErrorAddr(&a, null, &cc, &d));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.getEccErrorAddr(&a, &b, null, &d));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.getEccErrorAddr(&a, &b, &cc, null));
 }
 
 test "flash get_program_error_addr" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_get_program_error_addr(null));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.getProgramErrorAddr(null));
     soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mrcpea)).* = flash_extra_stamp_mrcpea;
     var addr: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_get_program_error_addr(&addr));
+    try std.testing.expectEqual(err.ok, hal.flash.getProgramErrorAddr(&addr));
     try std.testing.expectEqual(@as(u32, 0xCAFEBABE), addr);
 }
 
 test "flash update_clock_freq" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_update_clock_freq(0xFFFF, 100));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_update_clock_freq(100, 0xFF));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_update_clock_freq(150, 75));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.updateClockFreq(0xFFFF, 100));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.updateClockFreq(100, 0xFF));
+    try std.testing.expectEqual(err.ok, hal.flash.updateClockFreq(150, 75));
     const want_mrcfreq: u32 = (@as(u32, 0x1E) << 24) | 150;
     try std.testing.expectEqual(want_mrcfreq, soc.flash.ra8_mram_reg32(@intCast(soc.flash.ra8_mram_off_mrcfreq)).*);
 }
 
 test "flash set_update_transfer" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_flash_set_update_transfer(99));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_set_update_transfer(0x05));
+    try std.testing.expectEqual(err.invalid_arg, hal.flash.setUpdateTransfer(99));
+    try std.testing.expectEqual(err.ok, hal.flash.setUpdateTransfer(0x05));
     try std.testing.expectEqual(@as(u8, 0x05), soc.flash.ra8_mram_reg8(@intCast(soc.flash.ra8_mram_off_mctrlsr)).*);
 }
 
 test "flash get_update_status" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_get_update_status(null, null, null));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.getUpdateStatus(null, null, null));
 
     soc.flash.ra8_mram_reg16(@intCast(soc.flash.ra8_mram_off_mctrstatr)).* = @intCast(
         soc.flash.ra8_mctrstatr_mask_busy | soc.flash.ra8_mctrstatr_mask_done | soc.flash.ra8_mctrstatr_mask_err,
@@ -338,10 +338,10 @@ test "flash get_update_status" {
     var b: u8 = 0;
     var d: u8 = 0;
     var e: u8 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_flash_get_update_status(&b, &d, &e));
+    try std.testing.expectEqual(err.ok, hal.flash.getUpdateStatus(&b, &d, &e));
     try std.testing.expectEqual(@as(u8, 1), b);
     try std.testing.expectEqual(@as(u8, 1), d);
     try std.testing.expectEqual(@as(u8, 1), e);
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_get_update_status(&b, null, &e));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_flash_get_update_status(&b, &d, null));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.getUpdateStatus(&b, null, &e));
+    try std.testing.expectEqual(err.null_ptr, hal.flash.getUpdateStatus(&b, &d, null));
 }

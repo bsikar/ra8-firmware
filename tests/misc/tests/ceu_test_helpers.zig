@@ -29,8 +29,8 @@ pub const ra8_fake_mmap_reset = mocks.ra8_fake_mmap_reset;
 pub const ra8_fake_mmio_reset = mocks.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = mocks.ra8_fake_mmio_fail_wait;
 pub const ra8_fake_mmio_satisfy_after = mocks.ra8_fake_mmio_satisfy_after;
-pub const ra8_mstp_init = hal.abi.ra8_mstp_init;
-pub const ra8_cgc_get_clock_hz = hal.abi.ra8_cgc_get_clock_hz;
+pub const ra8_mstp_init = hal.mstp.init;
+pub const ra8_cgc_get_clock_hz = hal.cgc.getClockHz;
 
 pub const Ra8PortPin = common.Ra8PortPin;
 pub const ra8_clock_id_pclkd: u8 = 6;
@@ -135,123 +135,49 @@ pub const Ra8CeuPlane = u8;
 pub const ra8_ceu_plane_a: Ra8CeuPlane = 0;
 pub const ra8_ceu_plane_b: Ra8CeuPlane = 1;
 
-pub const Ra8CeuByteSwap = extern struct {
-    swap_8_bit: bool = false,
-    swap_16_bit: bool = false,
-    swap_32_bit: bool = false,
-};
+pub const Ra8CeuByteSwap = hal.ceu.ByteSwap;
 
-pub const Ra8CeuEdgeInfo = extern struct {
-    data: Ra8CeuEdge = 0,
-    hsync: Ra8CeuEdge = 0,
-    vsync: Ra8CeuEdge = 0,
-    field: Ra8CeuEdge = 0,
-};
+pub const Ra8CeuEdgeInfo = hal.ceu.Edge;
 
-pub const Ra8CeuScale = extern struct {
-    h_mantissa: u16 = 0,
-    h_fraction: u16 = 0,
-    v_mantissa: u16 = 0,
-    v_fraction: u16 = 0,
-    h_output_clip: u16 = 0,
-    v_output_clip: u16 = 0,
-};
+pub const Ra8CeuScale = hal.ceu.Scale;
 
-pub const Ra8CeuConfig = extern struct {
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    x_start_px: u16 = 0,
-    y_start_px: u16 = 0,
-    x_capture_px: u16 = 0,
-    y_capture_lines: u16 = 0,
-    dst_stride: u16 = 0,
-    frame_drop: u8 = 0,
-    bytes_per_pixel: u8 = 0,
-    interrupts: u32 = 0,
-    capture_format: Ra8CeuCaptureFormat = 0,
-    capture_mode: Ra8CeuCaptureMode = 0,
-    data_bus: Ra8CeuDataBus = 0,
-    hsync_polarity: Ra8CeuPolarity = 0,
-    vsync_polarity: Ra8CeuPolarity = 0,
-    field_polarity: Ra8CeuPolarity = 0,
-    input_order: Ra8CeuInputOrder = 0,
-    output_format: Ra8CeuOutputFormat = 0,
-    burst_mode: Ra8CeuBurstMode = 0,
-    first_field: Ra8CeuFieldSelect = 0,
-    edge: Ra8CeuEdgeInfo = .{},
-    byte_swap: Ra8CeuByteSwap = .{},
-    scale: Ra8CeuScale = .{},
-    interlace: bool = false,
-    one_field_only: bool = false,
-    bundle_write: bool = false,
-    low_pass_filter: bool = false,
-    image_area_size: u32 = 0,
-};
+pub const Ra8CeuConfig = hal.ceu.Config;
 
-pub const Ra8CeuStatus = extern struct {
-    events: u32 = 0,
-    data_size: u32 = 0,
-    capturing: bool = false,
-    reset_in_flight: bool = false,
-    active_plane: Ra8CeuPlane = 0,
-    top_field: bool = false,
-};
+pub const Ra8CeuStatus = hal.ceu.Status;
 
-pub const Ra8CeuBuffers = extern struct {
-    y_top: ?[*]u8 = null,
-    c_top: ?[*]u8 = null,
-    y_bottom: ?[*]u8 = null,
-    c_bottom: ?[*]u8 = null,
-    y_top_2: ?[*]u8 = null,
-    c_top_2: ?[*]u8 = null,
-    y_bottom_2: ?[*]u8 = null,
-    c_bottom_2: ?[*]u8 = null,
-    bundle_size_bytes: u32 = 0,
-};
+pub const Ra8CeuBuffers = hal.ceu.Buffers;
 
 pub const Ra8CeuEventFn = ?*const fn (?*anyopaque, u32) void;
 
-pub const FwCameraSourceCeuCfg = extern struct {
-    ceu: Ra8CeuConfig = .{},
-    output: FwCameraSourceInfo = .{},
-    poll_interval_ms: u32 = 0,
-    poll_attempts: u32 = 0,
-};
+pub const FwCameraSourceCeuCfg = hal.camera.CeuCfg;
 
-pub const FwCameraSourceCeuState = extern struct {
-    info: FwCameraSourceInfo = .{},
-    capture_format: Ra8CeuCaptureFormat = 0,
-    poll_interval_ms: u32 = 0,
-    poll_attempts: u32 = 0,
-    last_events: u32 = 0,
-    initialized: bool = false,
-};
+pub const FwCameraSourceCeuState = hal.camera.CeuState;
 
-pub const ra8_ceu_capture_stop = hal.direct.ra8_ceu_capture_stop;
-pub const ra8_ceu_exit_stop = hal.direct.ra8_ceu_exit_stop;
-pub const fw_camera_source_ceu_get_last_events = hal.abi.fw_camera_source_ceu_get_last_events;
-pub const ra8_ceu_attach_handler = hal.abi.ra8_ceu_attach_handler;
-pub const ra8_ceu_bundle_size_set = hal.abi.ra8_ceu_bundle_size_set;
-pub const ra8_ceu_byte_swap_set = hal.abi.ra8_ceu_byte_swap_set;
-pub const ra8_ceu_capture_arm = hal.abi.ra8_ceu_capture_arm;
-pub const ra8_ceu_capture_disarm = hal.abi.ra8_ceu_capture_disarm;
-pub const ra8_ceu_capture_mode_set = hal.abi.ra8_ceu_capture_mode_set;
-pub const ra8_ceu_capture_start = hal.abi.ra8_ceu_capture_start;
-pub const ra8_ceu_capture_start_ex = hal.abi.ra8_ceu_capture_start_ex;
-pub const ra8_ceu_clear_status = hal.abi.ra8_ceu_clear_status;
-pub const ra8_ceu_data_size_get = hal.abi.ra8_ceu_data_size_get;
-pub const ra8_ceu_deinit = hal.abi.ra8_ceu_deinit;
-pub const ra8_ceu_dispatch = hal.abi.ra8_ceu_dispatch;
-pub const ra8_ceu_dma_pump = hal.abi.ra8_ceu_dma_pump;
-pub const ra8_ceu_enter_stop = hal.abi.ra8_ceu_enter_stop;
-pub const ra8_ceu_firewall_set = hal.abi.ra8_ceu_firewall_set;
-pub const ra8_ceu_frame_drop_set = hal.abi.ra8_ceu_frame_drop_set;
-pub const ra8_ceu_get_status = hal.abi.ra8_ceu_get_status;
-pub const ra8_ceu_init = hal.abi.ra8_ceu_init;
-pub const ra8_ceu_interrupts_set = hal.abi.ra8_ceu_interrupts_set;
-pub const ra8_ceu_low_pass_set = hal.abi.ra8_ceu_low_pass_set;
-pub const ra8_ceu_plane_b_program = hal.abi.ra8_ceu_plane_b_program;
-pub const ra8_ceu_plane_swap_force = hal.abi.ra8_ceu_plane_swap_force;
-pub const ra8_ceu_reset = hal.abi.ra8_ceu_reset;
-pub const ra8_ceu_set_dma_buffer = hal.abi.ra8_ceu_set_dma_buffer;
-pub const ra8_ceu_status_snapshot = hal.abi.ra8_ceu_status_snapshot;
+pub const ra8_ceu_capture_stop = hal.ceu.captureStop;
+pub const ra8_ceu_exit_stop = hal.ceu.exitStop;
+pub const fw_camera_source_ceu_get_last_events = hal.camera.sourceCeuGetLastEvents;
+pub const ra8_ceu_attach_handler = hal.ceu.attachHandler;
+pub const ra8_ceu_bundle_size_set = hal.ceu.bundleSizeSet;
+pub const ra8_ceu_byte_swap_set = hal.ceu.byteSwapSet;
+pub const ra8_ceu_capture_arm = hal.ceu.captureArm;
+pub const ra8_ceu_capture_disarm = hal.ceu.captureDisarm;
+pub const ra8_ceu_capture_mode_set = hal.ceu.captureModeSet;
+pub const ra8_ceu_capture_start = hal.ceu.captureStart;
+pub const ra8_ceu_capture_start_ex = hal.ceu.captureStartEx;
+pub const ra8_ceu_clear_status = hal.ceu.clearStatus;
+pub const ra8_ceu_data_size_get = hal.ceu.dataSizeGet;
+pub const ra8_ceu_deinit = hal.ceu.deinit;
+pub const ra8_ceu_dispatch = hal.ceu.dispatch;
+pub const ra8_ceu_dma_pump = hal.ceu.dmaPump;
+pub const ra8_ceu_enter_stop = hal.ceu.enterStop;
+pub const ra8_ceu_firewall_set = hal.ceu.firewallSet;
+pub const ra8_ceu_frame_drop_set = hal.ceu.frameDropSet;
+pub const ra8_ceu_get_status = hal.ceu.getStatus;
+pub const ra8_ceu_init = hal.ceu.init;
+pub const ra8_ceu_interrupts_set = hal.ceu.interruptsSet;
+pub const ra8_ceu_low_pass_set = hal.ceu.lowPassSet;
+pub const ra8_ceu_plane_b_program = hal.ceu.planeBProgram;
+pub const ra8_ceu_plane_swap_force = hal.ceu.planeSwapForce;
+pub const ra8_ceu_reset = hal.ceu.reset;
+pub const ra8_ceu_set_dma_buffer = hal.ceu.setDmaBuffer;
+pub const ra8_ceu_status_snapshot = hal.ceu.statusSnapshot;

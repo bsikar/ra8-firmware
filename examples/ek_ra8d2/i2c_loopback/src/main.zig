@@ -25,7 +25,7 @@ const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 
 fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: *bool) u16 {
-    return hal.abi.ra8_i2c_scan(channel, peripheral_7b, out_acked);
+    return hal.i2c.scan(channel, peripheral_7b, out_acked);
 }
 
 fn panicHalt() noreturn {

@@ -55,7 +55,11 @@ fn callConfigure(dev: ?*anyopaque, mode: Mode) u16 {
 fn callCeuInit(source: ?*Source, state: ?*anyopaque, cfg: ?*const anyopaque) u16 {
     if (s_hooks) |h| return h.ceu_init(source, state, cfg);
     if (comptime has_fw_ov5640) {
-        return @import("ra8_hal").abi.fw_camera_source_ceu_init(source, state, cfg);
+        return @import("ra8_hal").camera.sourceCeuInit(
+            source,
+            if (state) |st| @ptrCast(@alignCast(st)) else null,
+            if (cfg) |c| @ptrCast(@alignCast(c)) else null,
+        );
     }
     return err.not_supported;
 }

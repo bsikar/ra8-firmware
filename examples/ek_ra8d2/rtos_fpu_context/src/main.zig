@@ -170,7 +170,7 @@ fn threadB(_: usize) void {
 }
 
 pub fn main() void {
-    if (hal.abi.ra8_cgc_init() != 0) park();
+    if (hal.cgc.init() != 0) park();
     if (board.console.init(console_baud) != 0) park();
 
     arch.scb.enableFpLazyState();

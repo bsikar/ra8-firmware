@@ -25,16 +25,16 @@ const BringupOut = extern struct {
 
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 fn ra8_ulpt_init() u16 {
-    return hal.abi.ra8_ulpt_init();
+    return hal.ulpt.init();
 }
 fn ra8_ulpt_start(channel: u8, period: u32) u16 {
-    return hal.abi.ra8_ulpt_start(channel, period);
+    return hal.ulpt.start(channel, period);
 }
 fn ra8_ulpt_stop(channel: u8) u16 {
-    return hal.abi.ra8_ulpt_stop(channel);
+    return hal.ulpt.stop(channel);
 }
 fn ra8_ulpt_get_status(channel: u8, out_mask: *u8) u16 {
-    return hal.abi.ra8_ulpt_get_status(channel, out_mask);
+    return hal.ulpt.getStatus(channel, out_mask);
 }
 const ra8_delay_ms = core.time.delayMs;
 

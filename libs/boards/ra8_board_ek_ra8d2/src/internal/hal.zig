@@ -8,10 +8,10 @@
 const hooks = @import("hooks.zig");
 const clock = @import("clock_types.zig");
 const fw_core = @import("fw_core");
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const ext_abi = @import("ra8_ext_ic").abi;
 const fw_if_abi = @import("fw_if_api").abi;
-const if_cgc_abi = @import("if_ra8_cgc").abi;
+const if_cgc_abi = @import("if_ra8_cgc");
 
 pub const ErrCode = hooks.ErrCode;
 pub const ClockRates = hooks.ClockRates;
@@ -44,7 +44,7 @@ pub const Sci = struct {
 
 pub fn ra8_mstp_init() ErrCode {
     if (hooks.get().mstp_init) |cb| return cb();
-    return hal_abi.ra8_mstp_init();
+    return hal_abi.mstp.init();
 }
 pub fn ra8_time_init(cpuclk0_hz: u32) ErrCode {
     if (hooks.get().time_init) |cb| return cb(cpuclk0_hz);
@@ -52,106 +52,106 @@ pub fn ra8_time_init(cpuclk0_hz: u32) ErrCode {
 }
 pub fn ra8_cgc_init() ErrCode {
     if (hooks.get().cgc_init) |cb| return cb();
-    return hal_abi.ra8_cgc_init();
+    return hal_abi.cgc.init();
 }
 pub fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) ErrCode {
     if (hooks.get().cgc_get_clock_hz) |cb| return cb(@intCast(id), out_hz);
-    return hal_abi.ra8_cgc_get_clock_hz(@intCast(id), out_hz);
+    return hal_abi.cgc.getClockHz(@intCast(id), out_hz);
 }
 pub fn ra8_isr_globals_enable() void {
     if (hooks.get().isr_globals_enable) |cb| {
         cb();
         return;
     }
-    hal_abi.ra8_isr_globals_enable();
+    hal_abi.isr.enableGlobals();
 }
 pub fn ra8_glcdc_init(cfg: *const GlcdcCfg) ErrCode {
     if (hooks.get().glcdc_init) |cb| return cb(cfg);
-    return hal_abi.ra8_glcdc_init(cfg);
+    return hal_abi.glcdc.init(cfg);
 }
 pub fn ra8_glcdc_set_background_color(argb: u32) ErrCode {
     if (hooks.get().glcdc_set_background_color) |cb| return cb(argb);
-    return hal_abi.ra8_glcdc_set_background_color(argb);
+    return hal_abi.glcdc.setBackgroundColor(argb);
 }
 pub fn ra8_glcdc_start(enable: bool) ErrCode {
     if (hooks.get().glcdc_start) |cb| return cb(enable);
-    return hal_abi.ra8_glcdc_start(enable);
+    return hal_abi.glcdc.start(enable);
 }
 
 // `clocks`, `uart_console`, and `leds` are imported directly by `bringup.zig` (or overridden via `BoardHooks`).
 
 pub fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [:0]const u8) ErrCode {
     if (hooks.get().pfs_route_peripheral) |cb| return cb(pin, @intCast(psel), owner.ptr);
-    return hal_abi.ra8_pfs_route_peripheral(pin, @intCast(psel), owner.ptr);
+    return hal_abi.gpio.pfsRoutePeripheral(pin, @intCast(psel), owner.ptr);
 }
 pub fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) ErrCode {
     if (hooks.get().pfs_set_drive_strength) |cb| return cb(pin, dscr);
-    return hal_abi.ra8_pfs_set_drive_strength(pin, dscr);
+    return hal_abi.gpio.pfsSetDriveStrength(pin, dscr);
 }
 pub fn ra8_gpio_output_init(pin: u16, init_level: u32) ErrCode {
     if (hooks.get().gpio_output_init) |cb| return cb(pin, @intCast(init_level));
-    return hal_abi.ra8_gpio_output_init(pin, @intCast(init_level));
+    return hal_abi.gpio.outputInit(pin, @intCast(init_level));
 }
 pub fn ra8_gpio_write(pin: u16, level: u32) ErrCode {
     if (hooks.get().gpio_write) |cb| return cb(pin, @intCast(level));
-    return hal_abi.ra8_gpio_write(pin, @intCast(level));
+    return hal_abi.gpio.write(pin, @intCast(level));
 }
 pub fn ra8_sci_init(channel: u8, cfg: *const SciCfg) ErrCode {
     if (hooks.get().sci_init) |cb| return cb(channel, cfg);
-    return hal_abi.ra8_sci_init(channel, @ptrCast(cfg));
+    return hal_abi.sci.init(channel, @ptrCast(cfg));
 }
 pub fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) ErrCode {
     if (hooks.get().sci_write_polling) |cb| return cb(channel, data, len);
-    return hal_abi.ra8_sci_write_polling(channel, data, len);
+    return hal_abi.sci.writePolling(channel, data, len);
 }
 pub fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) ErrCode {
     if (hooks.get().sci_getc_polling) |cb| return cb(channel, out_byte);
-    return hal_abi.ra8_sci_getc_polling(channel, out_byte);
+    return hal_abi.sci.getcPolling(channel, out_byte);
 }
 pub fn ra8_sci_flush(channel: u8) ErrCode {
     if (hooks.get().sci_flush) |cb| return cb(channel);
-    return hal_abi.ra8_sci_flush(channel);
+    return hal_abi.sci.flush(channel);
 }
 
 pub fn ra8_mstp_enable(id: u16) ErrCode {
     if (hooks.get().mstp_enable) |cb| return cb(id);
-    return hal_abi.ra8_mstp_enable(id);
+    return hal_abi.mstp.enable(id);
 }
 pub fn ra8_cgc_eswclk_init() ErrCode {
     if (hooks.get().cgc_eswclk_init) |cb| return cb();
-    return hal_abi.ra8_cgc_eswclk_init();
+    return hal_abi.cgc.eswclkInit();
 }
 pub fn ra8_cgc_eswclk_hz(out_hz: *u32) ErrCode {
     if (hooks.get().cgc_eswclk_hz) |cb| return cb(out_hz);
-    return hal_abi.ra8_cgc_eswclk_hz(out_hz);
+    return hal_abi.cgc.eswclkHz(out_hz);
 }
 pub fn ra8_eth_coma_bringup() ErrCode {
     if (hooks.get().eth_coma_bringup) |cb| return cb();
-    return hal_abi.ra8_eth_coma_bringup();
+    return hal_abi.eth.coma.ra8_eth_coma_bringup();
 }
 pub fn ra8_eth_rgmii_select(port: u8) ErrCode {
     if (hooks.get().eth_rgmii_select) |cb| return cb(port);
-    return hal_abi.ra8_eth_rgmii_select(port);
+    return hal_abi.ether.rgmiiSelect(port);
 }
 pub fn ra8_etha_init(port: u8, cfg: *const EthaConfig) ErrCode {
     if (hooks.get().etha_init) |cb| return cb(port, cfg);
-    return hal_abi.ra8_etha_init(port, @ptrCast(cfg));
+    return hal_abi.etha.ra8_etha_init(port, @ptrCast(cfg));
 }
 pub fn ra8_etha_set_mode(port: u8, mode: u8) ErrCode {
     if (hooks.get().etha_set_mode) |cb| return cb(port, mode);
-    return hal_abi.ra8_etha_set_mode(port, mode);
+    return hal_abi.etha.ra8_etha_set_mode(port, mode);
 }
 pub fn ra8_rmac_init(port: u8, cfg: *const RmacConfig) ErrCode {
     if (hooks.get().rmac_init) |cb| return cb(port, cfg);
-    return hal_abi.ra8_rmac_init(port, @ptrCast(cfg));
+    return hal_abi.rmac.init(port, @ptrCast(cfg));
 }
 pub fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_value: *u16) ErrCode {
     if (hooks.get().rmac_mdio_c22_read) |cb| return cb(port, phy_addr, reg_addr, out_value);
-    return hal_abi.ra8_rmac_mdio_c22_read(port, phy_addr, reg_addr, out_value);
+    return hal_abi.rmac.mdioC22Read(port, phy_addr, reg_addr, out_value);
 }
 pub fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u16) ErrCode {
     if (hooks.get().rmac_mdio_c22_write) |cb| return cb(port, phy_addr, reg_addr, value);
-    return hal_abi.ra8_rmac_mdio_c22_write(port, phy_addr, reg_addr, value);
+    return hal_abi.rmac.mdioC22Write(port, phy_addr, reg_addr, value);
 }
 
 pub fn resolveUartStreamInit() ?*const UartStreamInit {
@@ -164,16 +164,16 @@ pub fn fw_clock_bind(clk: *clock.FwClock, iface: *const clock.FwClockIface, ctx:
 }
 pub fn fw_clock_ra8_iface() *const clock.FwClockIface {
     if (hooks.get().fw_clock_ra8_iface) |cb| return cb();
-    return @ptrCast(@alignCast(if_cgc_abi.fw_clock_ra8_iface()));
+    return @ptrCast(@alignCast(if_cgc_abi.iface()));
 }
 
 pub fn ra8_gpt_init(channel: u8, cfg: *const GptCfg) ErrCode {
     if (hooks.get().gpt_init) |cb| return cb(channel, cfg);
-    return hal_abi.ra8_gpt_init(channel, @ptrCast(cfg));
+    return hal_abi.gpt.init(channel, @ptrCast(cfg));
 }
 pub fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const GptPwmPinCfg) ErrCode {
     if (hooks.get().gpt_pwm_pin_configure) |cb| return cb(channel, pin, cfg);
-    return hal_abi.ra8_gpt_pwm_pin_configure(channel, pin, @ptrCast(cfg));
+    return hal_abi.gpt.pwmPinConfigure(channel, pin, @ptrCast(cfg));
 }
 pub fn ra8_delay_ms(milliseconds: u32) void {
     if (hooks.get().delay_ms) |cb| {
@@ -193,7 +193,7 @@ pub fn resolveI2cAsOps() ?*const IoI2cAsOps {
 
 pub fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) ErrCode {
     if (hooks.get().i3c_init) |cb| return cb(channel, cfg);
-    return hal_abi.ra8_i3c_init(channel, cfg);
+    return hal_abi.i3c.init(channel, cfg);
 }
 pub fn ra8_touch_open(cfg: *const TouchCfg) ErrCode {
     if (hooks.get().touch_open) |cb| return cb(cfg);
@@ -239,52 +239,52 @@ pub const PdmMicConfig = extern struct {
 
 pub fn ra8_ssie_init(channel: u8, cfg: *const SsieCfg) ErrCode {
     if (hooks.get().ssie_init) |cb| return cb(channel, cfg);
-    return hal_abi.ra8_ssie_init(channel, cfg);
+    return hal_abi.ssie.init(channel, cfg);
 }
 pub fn ra8_ssie_write_buffer(channel: u8, data: [*]const u32, len: u16, out_written: *u16) ErrCode {
     if (hooks.get().ssie_write_buffer) |cb| return cb(channel, data, len, out_written);
-    return hal_abi.ra8_ssie_write_buffer(channel, data, len, out_written);
+    return hal_abi.ssie.writeBuffer(channel, data, len, out_written);
 }
 pub fn ra8_i2c_init(channel: u8, cfg: *const I2cCfg) ErrCode {
     if (hooks.get().i2c_init) |cb| return cb(channel, cfg);
-    return hal_abi.ra8_i2c_init(channel, @ptrCast(cfg));
+    return hal_abi.i2c.init(channel, @ptrCast(cfg));
 }
 pub fn ra8_i2c_write(channel: u8, addr_7b: u8, data: [*]const u8, len: usize, send_stop: bool) ErrCode {
     if (hooks.get().i2c_write) |cb| return cb(channel, addr_7b, data, len, send_stop);
-    return hal_abi.ra8_i2c_write(channel, addr_7b, data, @intCast(len), send_stop);
+    return hal_abi.i2c.write(channel, addr_7b, data, @intCast(len), send_stop);
 }
 pub fn ra8_gpio_input_init(pin: u16, pull: u32) ErrCode {
     if (hooks.get().gpio_input_init) |cb| return cb(pin, @intCast(pull));
-    return hal_abi.ra8_gpio_input_init(pin, @intCast(pull));
+    return hal_abi.gpio.inputInit(pin, @intCast(pull));
 }
 pub fn ra8_gpio_read(pin: u16, out_level: *u32) ErrCode {
     var lvl: u8 = 0;
     const rc = if (hooks.get().gpio_read) |cb|
         cb(pin, &lvl)
     else
-        hal_abi.ra8_gpio_read(pin, &lvl);
+        hal_abi.gpio.read(pin, &lvl);
     out_level.* = lvl;
     return rc;
 }
 pub fn ra8_gpio_release(pin: u16) ErrCode {
     if (hooks.get().gpio_release) |cb| return cb(pin);
-    return hal_abi.ra8_gpio_release(pin);
+    return hal_abi.gpio.release(pin);
 }
 pub fn ra8_mpc_set_open_drain(port: u8, pin_index: u8, enable: bool) ErrCode {
     if (hooks.get().mpc_set_open_drain) |cb| return cb(port, pin_index, enable);
-    return hal_abi.ra8_mpc_set_open_drain(port, pin_index, enable);
+    return hal_abi.gpio.mpcSetOpenDrain(port, pin_index, enable);
 }
 pub fn ra8_cgc_usbhs_pll_enable() ErrCode {
     if (hooks.get().cgc_usbhs_pll_enable) |cb| return cb();
-    return hal_abi.ra8_cgc_usbhs_pll_enable();
+    return hal_abi.cgc.usbhsPllEnable();
 }
 pub fn ra8_usb_device_init(speed: u32) ErrCode {
     if (hooks.get().usb_device_init) |cb| return cb(@intCast(speed));
-    return hal_abi.ra8_usb_device_init(@intCast(speed));
+    return hal_abi.usb.device.init(@intCast(speed));
 }
 pub fn ra8_usb_host_init(speed: u32) ErrCode {
     if (hooks.get().usb_host_init) |cb| return cb(@intCast(speed));
-    return hal_abi.ra8_usb_host_init(@intCast(speed));
+    return hal_abi.usb.hostInit(@intCast(speed));
 }
 
 /// `ra8_board_info_t` from the board's connectors header: three borrowed
@@ -297,13 +297,13 @@ pub const BoardInfo = extern struct {
 
 pub fn ra8_gpio_toggle(pin: u16) ErrCode {
     if (hooks.get().gpio_toggle) |cb| return cb(pin);
-    return hal_abi.ra8_gpio_toggle(pin);
+    return hal_abi.gpio.toggle(pin);
 }
 pub fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode {
     if (hooks.get().icu_configure_irq_pin) |cb| return cb(irq_num, cfg);
-    return hal_abi.ra8_icu_configure_irq_pin(irq_num, cfg);
+    return hal_abi.icu.configureIrqPin(irq_num, cfg);
 }
 pub fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
     if (hooks.get().isr_register) |cb| return cb(event, handler, ctx, priority, out_slot);
-    return hal_abi.ra8_isr_register(event, @ptrCast(handler), ctx, priority, out_slot);
+    return hal_abi.isr.register(event, @ptrCast(handler), ctx, priority, out_slot);
 }

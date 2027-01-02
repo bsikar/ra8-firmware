@@ -41,10 +41,10 @@ pub const nfcs_mask: u32 = 0xC000_0000;
 
 /// `ra8_poeg_cfg_t`.
 pub const Cfg = extern struct {
-    enable_pin: bool,
-    enable_ioc: bool,
-    enable_osc_stop: bool,
-    invert_input: bool,
+    enable_pin: bool = false,
+    enable_ioc: bool = false,
+    enable_osc_stop: bool = false,
+    invert_input: bool = false,
 };
 
 /// Extended POEG configuration adding ACMPHS0..3 trip (`CDRE0..3`) and

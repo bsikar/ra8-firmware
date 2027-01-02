@@ -161,7 +161,7 @@ fn covHookDisarm() void {
 fn covPrep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     _ = ext_ic.abi.ra8_sdcard_deinit();
 }
 
@@ -260,7 +260,7 @@ test "sdcard cov deinit mstp timeout" {
     defer {
         covHookDisarm();
         mocks.ra8_fake_mmio_reset();
-        _ = hal.abi.ra8_mstp_init();
+        _ = hal.mstp.init();
         _ = ext_ic.abi.ra8_sdcard_deinit();
     }
 

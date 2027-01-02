@@ -52,22 +52,22 @@ fn irqAutoEcho(i: u8) void {
     }
 
     var len: u16 = @intCast(state.ra8_usb_dcd_auto_echo_max);
-    const qo = ra8_hal.abi.ra8_usb_queue_out(state.dcd.speed, i, &dcd_auto_echo_buf, &len, true);
+    const qo = ra8_hal.usb.queueOut(state.dcd.speed, i, &dcd_auto_echo_buf, &len, true);
     if (qo == fw_core.err.ok and len > 0) {
         state.volInc(u32, &state.dcd_auto_echo_drain_ok);
         state.volWrite(u16, &state.dcd_auto_echo_last_len, len);
         const out_mps = state.dcd.pipes[i].max_pkt;
-        if (ra8_hal.abi.ra8_usb_queue_in(state.dcd.speed, state.dcd_auto_echo_in_pipe, &dcd_auto_echo_buf, len) == fw_core.err.ok) {
+        if (ra8_hal.usb.queueIn(state.dcd.speed, state.dcd_auto_echo_in_pipe, &dcd_auto_echo_buf, len) == fw_core.err.ok) {
             state.volInc(u32, &state.dcd_auto_echo_tx_ok);
             if (out_mps != 0 and (len % out_mps) == 0) {
-                _ = ra8_hal.abi.ra8_usb_queue_in(state.dcd.speed, state.dcd_auto_echo_in_pipe, &dcd_auto_echo_buf, 0);
+                _ = ra8_hal.usb.queueIn(state.dcd.speed, state.dcd_auto_echo_in_pipe, &dcd_auto_echo_buf, 0);
             }
         } else {
             state.volInc(u32, &state.dcd_auto_echo_tx_err);
         }
     } else {
         state.volInc(u32, &state.dcd_auto_echo_drain_skip);
-        _ = ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, i);
+        _ = ra8_hal.usb.rearmOutPipe(state.dcd.speed, i);
     }
 }
 
@@ -80,7 +80,7 @@ fn irqStageNextIn(tr: *usb_types.Transfer, i: u8) bool {
     const rem: u16 = total - sent;
     const chunk: u16 = if (rem > mps) mps else rem;
     const ptr = tr.data_ptr orelse return false;
-    if (ra8_hal.abi.ra8_usb_queue_in(
+    if (ra8_hal.usb.queueIn(
         state.dcd.speed,
         i,
         ptr + sent,
@@ -104,7 +104,7 @@ fn irqRecoverInNak(tr: *usb_types.Transfer, i: u8, reg: *volatile soc.usb.RUsbRe
     }
     if ((ctr & soc.usb.ra8_pipectr_inbufm) != 0) {
         state.volInc(u32, &state.diag.in_rearm_nak);
-        _ = ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, i);
+        _ = ra8_hal.usb.rearmOutPipe(state.dcd.speed, i);
         return true;
     }
     if ((reg.BEMPSTS & pipe_bit) == 0) {
@@ -142,7 +142,7 @@ fn irqCompleteIn(tr: *usb_types.Transfer, i: u8) void {
 
     if (tr.force_zlp == 1) {
         tr.force_zlp = 0;
-        _ = ra8_hal.abi.ra8_usb_queue_in(state.dcd.speed, i, tr.data_ptr, 0);
+        _ = ra8_hal.usb.queueIn(state.dcd.speed, i, tr.data_ptr, 0);
         return;
     }
 
@@ -153,7 +153,7 @@ fn irqCompleteIn(tr: *usb_types.Transfer, i: u8) void {
 }
 
 fn irqFinishOut(tr: *usb_types.Transfer, i: u8, now: u16) void {
-    _ = ra8_hal.abi.ra8_usb_park_out_pipe(state.dcd.speed, i);
+    _ = ra8_hal.usb.parkOutPipe(state.dcd.speed, i);
     var trace_op: u8 = state.dcd_trace_no_code;
     var trace_len: u16 = now;
     if (now == state.dcd_trace_cbw_len) {
@@ -204,7 +204,7 @@ fn irqCompleteOut(tr: *usb_types.Transfer, i: u8) void {
             want = mps;
         }
         var len: u16 = want;
-        const qo_err = ra8_hal.abi.ra8_usb_queue_out(
+        const qo_err = ra8_hal.usb.queueOut(
             state.dcd.speed,
             i,
             ptr + got,
@@ -227,7 +227,7 @@ fn irqCompleteOut(tr: *usb_types.Transfer, i: u8) void {
             return;
         }
     }
-    _ = ra8_hal.abi.ra8_usb_rearm_out_pipe(state.dcd.speed, i);
+    _ = ra8_hal.usb.rearmOutPipe(state.dcd.speed, i);
 }
 
 fn irqDrainOrphanOut(i: u8) void {
@@ -239,12 +239,12 @@ fn irqDrainOrphanOut(i: u8) void {
     if (state.orphan_len != 0) return;
 
     var len: u16 = state.ra8_usb_orphan_bytes;
-    if (ra8_hal.abi.ra8_usb_queue_out(state.dcd.speed, i, &state.orphan_buf, &len, false) == fw_core.err.ok) {
+    if (ra8_hal.usb.queueOut(state.dcd.speed, i, &state.orphan_buf, &len, false) == fw_core.err.ok) {
         if (len != 0) {
             state.orphan_pipe = i;
             state.orphan_len = len;
             state.traceEvent(state.dcd_trace_kind_ocap, state.orphan_buf[0], len);
-            _ = ra8_hal.abi.ra8_usb_park_out_pipe(state.dcd.speed, i);
+            _ = ra8_hal.usb.parkOutPipe(state.dcd.speed, i);
         }
     }
 }

@@ -34,27 +34,27 @@ fn assertPrc1Locked() !void {
 test "lpm_deep_standby_2_demo: init ok" {
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_unlock());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_init(&cfg));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_relock());
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrUnlock());
+    try std.testing.expectEqual(err.ok, hal.lpm.initRaw(&cfg));
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrRelock());
     try assertPrc1Locked();
 }
 
 test "lpm_deep_standby_2_demo: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_lpm_init(null));
+    try std.testing.expectEqual(err.null_ptr, hal.lpm.initRaw(null));
 }
 
 test "lpm_deep_standby_2_demo: arm DPSIER2.DRTCAIE" {
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_unlock());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_init(&cfg));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_relock());
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrUnlock());
+    try std.testing.expectEqual(err.ok, hal.lpm.initRaw(&cfg));
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrRelock());
     try assertPrc1Locked();
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.ra8_lpm_arm_dpsier(soc.lpm.ra8_lpm_dpsier_idx_2, @intCast(soc.lpm.ra8_lpm_dpsier2_drtcaie_mask)),
+        hal.lpm.armDpsier(soc.lpm.ra8_lpm_dpsier_idx_2, @intCast(soc.lpm.ra8_lpm_dpsier2_drtcaie_mask)),
     );
     try std.testing.expectEqual(
         @as(u8, @intCast(soc.lpm.ra8_lpm_dpsier2_drtcaie_mask)),
@@ -65,18 +65,18 @@ test "lpm_deep_standby_2_demo: arm DPSIER2.DRTCAIE" {
 test "lpm_deep_standby_2_demo: enter Deep Standby 2 ok" {
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_unlock());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_init(&cfg));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_relock());
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrUnlock());
+    try std.testing.expectEqual(err.ok, hal.lpm.initRaw(&cfg));
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrRelock());
     try assertPrc1Locked();
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.ra8_lpm_arm_dpsier(soc.lpm.ra8_lpm_dpsier_idx_2, @intCast(soc.lpm.ra8_lpm_dpsier2_drtcaie_mask)),
+        hal.lpm.armDpsier(soc.lpm.ra8_lpm_dpsier_idx_2, @intCast(soc.lpm.ra8_lpm_dpsier2_drtcaie_mask)),
     );
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen0_bits(@intCast(soc.lpm.ra8_lpm_wupen0_rtcalm)));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_unlock());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_enter_sleep(soc.lpm.ra8_sleep_mode_deep_standby_2));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_prcr_relock());
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen0Bits(@intCast(soc.lpm.ra8_lpm_wupen0_rtcalm)));
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrUnlock());
+    try std.testing.expectEqual(err.ok, hal.lpm.enterSleep(soc.lpm.ra8_sleep_mode_deep_standby_2));
+    try std.testing.expectEqual(err.ok, hal.lpm.prcrRelock());
     try assertPrc1Locked();
     try std.testing.expectEqual(@as(u8, 0), soc.lpm.ra8_lpm_sysc_reg8(soc.lpm.ra8_lpm_lpscr_off).*);
 }

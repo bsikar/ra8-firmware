@@ -37,11 +37,11 @@ pub const mstp_ids = [_]u16{ (3 << 8) | 28, (3 << 8) | 27, (3 << 8) | 26, (3 << 
 
 /// Mirror of ra8_acmphs_cfg_t.
 pub const Cfg = extern struct {
-    ivpsel: u8,
-    ivrefsel: u8,
-    edge: u8,
-    filter_en: bool,
-    invert_out: bool,
+    ivpsel: u8 = 0,
+    ivrefsel: u8 = 0,
+    edge: u8 = 0,
+    filter_en: bool = false,
+    invert_out: bool = false,
 };
 
 pub fn channelOk(channel: u8) bool {

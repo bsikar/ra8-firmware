@@ -119,22 +119,22 @@ fn close(_: ?*anyopaque, ch: Ch) u16 {
 
 fn start(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    return hal.abi.ra8_gpt_start(ch.index);
+    return hal.gpt.start(ch.index);
 }
 
 fn stop(_: ?*anyopaque, ch: Ch) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    return hal.abi.ra8_gpt_stop(ch.index);
+    return hal.gpt.stop(ch.index);
 }
 
 fn read(_: ?*anyopaque, ch: Ch, out_counts: ?*u32) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    return hal.abi.ra8_gpt_read(ch.index, out_counts);
+    return hal.gpt.read(ch.index, out_counts);
 }
 
 fn setPeriod(_: ?*anyopaque, ch: Ch, period: u32) u16 {
     if (!isOpen(ch)) return Err.invalid_state;
-    return hal.abi.ra8_gpt_period_set(ch.index, period);
+    return hal.gpt.periodSet(ch.index, period);
 }
 
 pub fn captureReadCcrWith(be: GptBackend, ch: Ch, ccr: u8, out_counts: ?*u32) u16 {
@@ -159,12 +159,12 @@ fn takeWrap(_: ?*anyopaque, ch: Ch, out_wrapped: ?*bool) u16 {
     const wrapped = out_wrapped orelse return Err.invalid_arg;
 
     var status: u32 = 0;
-    const err = hal.abi.ra8_gpt_get_status(ch.index, &status);
+    const err = hal.gpt.getStatus(ch.index, &status);
     if (err != Err.ok) return err;
 
     wrapped.* = (status & hal.gpt.Status.overflow) != 0;
     if (!wrapped.*) return Err.ok;
-    return hal.abi.ra8_gpt_clear_status(ch.index, hal.gpt.Status.overflow);
+    return hal.gpt.clearStatus(ch.index, hal.gpt.Status.overflow);
 }
 
 /// Static, context-free: the GPT block is a chip singleton.

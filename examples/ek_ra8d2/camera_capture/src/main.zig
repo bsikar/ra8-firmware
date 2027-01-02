@@ -69,10 +69,7 @@ const Ra8Ov5640I2cCtx = extern struct {
     bus: Ra8I2cBusOps = .{},
 };
 
-const Ra8CameraSource = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const Ra8CameraSource = hal.camera.Source;
 
 const Ra8CameraSourceInfo = extern struct {
     frame_bytes_max: u32 = 0,
@@ -82,14 +79,7 @@ const Ra8CameraSourceInfo = extern struct {
     format: u8 = 0,
 };
 
-const Ra8CameraSourceCeuState = extern struct {
-    info: Ra8CameraSourceInfo = .{},
-    capture_format: u8 = 0,
-    poll_interval_ms: u32 = 0,
-    poll_attempts: u32 = 0,
-    last_events: u32 = 0,
-    initialized: bool = false,
-};
+const Ra8CameraSourceCeuState = hal.camera.CeuState;
 
 const Ra8CameraBuffer = extern struct {
     data: ?[*]u8 = null,
@@ -158,12 +148,7 @@ const Ra8CeuConfig = extern struct {
     image_area_size: u32 = 0,
 };
 
-const Ra8CameraSourceCeuCfg = extern struct {
-    ceu: Ra8CeuConfig = .{},
-    output: Ra8CameraSourceInfo = .{},
-    poll_interval_ms: u32 = 0,
-    poll_attempts: u32 = 0,
-};
+const Ra8CameraSourceCeuCfg = hal.camera.CeuCfg;
 
 comptime {
     if (@sizeOf(Ra8I2cBusOps) != 16) @compileError("Ra8I2cBusOps");
@@ -193,10 +178,10 @@ var camera_frame = Ra8CameraFrame{};
 var camera_capture: [cam_image.cam_uyvy_frame_bytes]u8 align(cam_cache_line) = @splat(0);
 
 fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) u16 {
-    return hal.abi.ra8_i2c_scan(channel, peripheral_7b, out_acked);
+    return hal.i2c.scan(channel, peripheral_7b, out_acked);
 }
 fn ra8_i2c_transfer(channel: u8, peripheral_7b: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) u16 {
-    return hal.abi.ra8_i2c_transfer(channel, peripheral_7b, @ptrCast(wr), wr_len, @ptrCast(rd), rd_len);
+    return hal.i2c.transfer(channel, peripheral_7b, @ptrCast(wr), wr_len, @ptrCast(rd), rd_len);
 }
 fn fw_ov5640_bind_i2c(out_dev: ?*Ra8Ov5640, out_ctx: ?*Ra8Ov5640I2cCtx, ops: ?*const Ra8I2cBusOps, delay_ms: ?*const fn (?*anyopaque, u32) void) u16 {
     return ov5640.bindI2c(@ptrCast(@alignCast(out_dev)), @ptrCast(@alignCast(out_ctx)), @ptrCast(@alignCast(ops)), delay_ms);
@@ -274,7 +259,7 @@ fn captureSourceBind() u16 {
         .poll_interval_ms = cam_capture_poll_ms,
         .poll_attempts = cam_capture_tries,
     };
-    return hal.abi.fw_camera_source_ceu_init(&camera_source, &camera_source_state, &cfg);
+    return hal.camera.sourceCeuInit(&camera_source, &camera_source_state, &cfg);
 }
 
 fn frameIsPlausible(frame: *const Ra8CameraFrame) bool {
@@ -326,7 +311,7 @@ fn bringup() u16 {
     var bringup_out: board.bringup.Rates = .{};
     var err = board.bringup.run(&bringup_cfg, &bringup_out);
     if (err != core.err.ok) return err;
-    err = hal.abi.ra8_sdramc_init();
+    err = hal.sdramc.init();
     if (err != core.err.ok) return err;
     err = board.camera.xclkStart(cam_xclk_hz);
     if (err != core.err.ok) return err;
@@ -454,26 +439,19 @@ fn finishVerdict(frame_ok: bool) void {
     camPuts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
 }
 
-const VinModuleStatus = extern struct {
-    capture_active: bool = false,
-    active_video: bool = false,
-    even_field: bool = false,
-    frame_buffer_id: u8 = 0,
-    memory_active: bool = false,
-    latest_frame_buffer: u8 = 0,
-};
+const VinModuleStatus = hal.vin.ModuleStatus;
 
 fn ra8_ceu_get_status(out_mask: ?*u32) u16 {
-    return hal.abi.ra8_ceu_get_status(out_mask);
+    return hal.ceu.getStatus(out_mask);
 }
 fn ra8_vin_exit_stop() u16 {
-    return hal.abi.ra8_vin_exit_stop();
+    return hal.vin.exitStop();
 }
 fn ra8_vin_get_module_status(out_status: ?*VinModuleStatus) u16 {
-    return hal.abi.ra8_vin_get_module_status(out_status);
+    return hal.vin.getModuleStatus(out_status);
 }
 fn ra8_vin_enter_stop() u16 {
-    return hal.abi.ra8_vin_enter_stop();
+    return hal.vin.enterStop();
 }
 
 pub export var g_cam_ceu_status: u32 = 0;
@@ -501,10 +479,10 @@ fn runCamera() void {
 
     var cnt_ref: u32 = 0;
     var gpt_running = false;
-    _ = hal.abi.ra8_gpt_read(cam_xclk_gpt_ch, &cnt_ref);
+    _ = hal.gpt.read(cam_xclk_gpt_ch, &cnt_ref);
     for (0..cam_gpt_probe_iters) |_| {
         var cnt: u32 = 0;
-        _ = hal.abi.ra8_gpt_read(cam_xclk_gpt_ch, &cnt);
+        _ = hal.gpt.read(cam_xclk_gpt_ch, &cnt);
         if (cnt != cnt_ref) {
             gpt_running = true;
             break;

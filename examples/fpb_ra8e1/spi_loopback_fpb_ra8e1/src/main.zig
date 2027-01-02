@@ -40,7 +40,7 @@ pub fn main() void {
         .lsb_first = false,
         .loopback = true,
     };
-    if (hal.abi.ra8_spi_init(spi_channel, &spi_cfg) != ok) {
+    if (hal.spi.init(spi_channel, &spi_cfg) != ok) {
         failHalt("spi_loopback_fpb_ra8e1: FAIL init\r\n");
     }
 
@@ -48,13 +48,13 @@ pub fn main() void {
     while (i < pattern_len) : (i += 1) {
         const tx: u8 = pattern_base +% i;
         var rx: u8 = 0;
-        if (hal.abi.ra8_spi_xfer8(spi_channel, tx, &rx) != ok) {
+        if (hal.spi.xfer8(spi_channel, tx, &rx) != ok) {
             failHalt("spi_loopback_fpb_ra8e1: FAIL xfer\r\n");
         }
         if (rx != tx) failHalt("spi_loopback_fpb_ra8e1: FAIL mismatch\r\n");
     }
 
-    if (hal.abi.ra8_spi_deinit(spi_channel) != ok) {
+    if (hal.spi.deinit(spi_channel) != ok) {
         failHalt("spi_loopback_fpb_ra8e1: FAIL deinit\r\n");
     }
 

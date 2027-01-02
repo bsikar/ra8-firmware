@@ -46,19 +46,7 @@ pub const DmaCfg = extern struct {
 
 /// `ra8_dmac_config_t`, 20 bytes; the fields this file leaves at zero
 /// are zero exactly as the C designated initialisers leave them.
-pub const DmacConfig = extern struct {
-    src: u32 = 0,
-    dst: u32 = 0,
-    count: u16 = 0,
-    width: u8 = 0,
-    src_inc: bool = false,
-    dst_inc: bool = false,
-    mode: u8 = 0,
-    block_count: u16 = 0,
-    repeat_area: u8 = 0,
-    irq_each: bool = false,
-    enable_dtie: bool = false,
-};
+pub const DmacConfig = @import("dma.zig").Config;
 
 fn fail(hw: anytype, rc: u16, msg: [:0]const u8) u16 {
     hw.err(msg);

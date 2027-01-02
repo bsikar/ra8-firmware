@@ -62,9 +62,9 @@ fn makeMockBackend() fw_fs.Backend {
 
 test "fs_demo: pre-kernel CGC + SysTick" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(fw_err.ok, hal.cgc.init());
     var hz: u32 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_cpuclk0, &hz));
+    try std.testing.expectEqual(fw_err.ok, hal.cgc.getClockHz(defs.ra8_clock_id_cpuclk0, &hz));
     try std.testing.expectEqual(fw_err.ok, fw_core.time.init(hz));
 }
 

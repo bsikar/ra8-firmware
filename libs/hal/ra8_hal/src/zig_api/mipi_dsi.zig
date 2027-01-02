@@ -71,3 +71,5 @@ pub const dispatchReceive = disp_d.ra8_mipi_dsi_dispatch_receive;
 pub const dispatchFatal = disp_d.ra8_mipi_dsi_dispatch_fatal;
 pub const dispatchPhy = disp_d.ra8_mipi_dsi_dispatch_phy;
 pub const dispatch = disp_d.ra8_mipi_dsi_dispatch;
+
+pub const Timeouts = @import("../internal/mipi_dsi_lifecycle.zig").Timeouts;

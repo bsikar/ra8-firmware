@@ -39,8 +39,8 @@ const SvcResult = enum(u8) { none = 0, rx = 1, tx = 2 };
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 const I2cBus = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-const I3cCfg = extern struct { mode: u8 = 0, bus_hz: u32 = 0, pclka_hz: u32 = 0 };
-const I3cPeripheralCfg = extern struct { peripheral_addr_7b: u8 = 0, general_call: u8 = 0 };
+const I3cCfg = hal.i3c.Cfg;
+const I3cPeripheralCfg = hal.i3c.PeripheralCfg;
 
 comptime {
     if (@sizeOf(I2cBus) != 8) @compileError("I2cBus size mismatch");
@@ -48,10 +48,10 @@ comptime {
     if (@sizeOf(I3cPeripheralCfg) != 2) @compileError("I3cPeripheralCfg size mismatch");
 }
 
-const ra8_i3c_peripheral_open = hal.direct.ra8_i3c_peripheral_open;
-const ra8_i3c_peripheral_status = hal.direct.ra8_i3c_peripheral_status;
-const ra8_i3c_peripheral_receive = hal.direct.ra8_i3c_peripheral_receive;
-const ra8_i3c_peripheral_send = hal.direct.ra8_i3c_peripheral_send;
+const ra8_i3c_peripheral_open = hal.i3c.peripheralOpen;
+const ra8_i3c_peripheral_status = hal.i3c.peripheralStatus;
+const ra8_i3c_peripheral_receive = hal.i3c.peripheralReceive;
+const ra8_i3c_peripheral_send = hal.i3c.peripheralSend;
 var iic_bus: I2cBus = .{};
 
 const msg_boot = "iic_b facade: boot\r\n";
@@ -183,7 +183,7 @@ pub fn main() void {
     hal.isr.enableGlobals();
     iicPrint(msg_boot);
     const iic_cfg = I3cCfg{ .mode = ra8_i3c_mode_i2c, .bus_hz = iic_bus_hz, .pclka_hz = pclka_hz };
-    if (hal.abi.ra8_i3c_init(iic_channel, &iic_cfg) != ra8_ok) iicPanicHalt(msg_open);
+    if (hal.i3c.init(iic_channel, &iic_cfg) != ra8_ok) iicPanicHalt(msg_open);
     if (io.abi.ra8_io_i2c_bus_bind_i3c(&iic_bus, iic_channel) != ra8_ok) iicPanicHalt(msg_open);
     var id0: u8 = 0;
     const ctrl = controllerPhase(&id0);

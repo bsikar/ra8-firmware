@@ -46,11 +46,11 @@ fn panicHalt() noreturn {
 fn routeUsbOrHalt() void {
     if (board.io_expander.setUsbhsHostMode() != ok) panicHalt();
     if (board.usb.hsPowerSet(true) != ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_hs_vbus, ra8_psel_usb_hs, "fileops.hs_vbus") != ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_vbus, ra8_psel_usb_fs, "fileops.fs_vbus") != ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_vbusen, ra8_psel_usb_fs, "fileops.fs_vbusen") != ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_dp, ra8_psel_usb_fs, "fileops.fs_dp") != ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(fileops_pin_fs_dm, ra8_psel_usb_fs, "fileops.fs_dm") != ok) panicHalt();
+    if (hal.gpio.pfsRoutePeripheral(fileops_pin_hs_vbus, ra8_psel_usb_hs, "fileops.hs_vbus") != ok) panicHalt();
+    if (hal.gpio.pfsRoutePeripheral(fileops_pin_fs_vbus, ra8_psel_usb_fs, "fileops.fs_vbus") != ok) panicHalt();
+    if (hal.gpio.pfsRoutePeripheral(fileops_pin_fs_vbusen, ra8_psel_usb_fs, "fileops.fs_vbusen") != ok) panicHalt();
+    if (hal.gpio.pfsRoutePeripheral(fileops_pin_fs_dp, ra8_psel_usb_fs, "fileops.fs_dp") != ok) panicHalt();
+    if (hal.gpio.pfsRoutePeripheral(fileops_pin_fs_dm, ra8_psel_usb_fs, "fileops.fs_dm") != ok) panicHalt();
 }
 
 fn setupOrHalt() void {
@@ -60,8 +60,8 @@ fn setupOrHalt() void {
     };
     var bringup_out = board.bringup.Rates{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != ok) panicHalt();
-    if (hal.abi.ra8_cgc_usbhs_pll_enable() != ok) panicHalt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != ok) panicHalt();
+    if (hal.cgc.usbhsPllEnable() != ok) panicHalt();
+    if (hal.cgc.usbfsClockEnable() != ok) panicHalt();
     routeUsbOrHalt();
 }
 

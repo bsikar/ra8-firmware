@@ -9,41 +9,13 @@ const pvnd = @import("internal/usb_pvnd.zig");
 
 const tag = "USBPVND";
 
-inline fn ra8_usb_device_init(_p0: u8) u16 {
-    const target = @import("usb_device.zig").ra8_usb_device_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_usb_device_deinit(_p0: u8) u16 {
-    const target = @import("usb_device.zig").ra8_usb_device_deinit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_usb_device_attach(_p0: u8, _p1: bool) u16 {
-    const target = @import("usb_device.zig").ra8_usb_device_attach;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_usb_configure_endpoint(_p0: u8, _p1: u8, _p2: u8, _p3: u8, _p4: u8, _p5: u16) u16 {
-    const target = @import("usb_device.zig").ra8_usb_configure_endpoint;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4), common.coerceArg(P[5].?, _p5)));
-}
-inline fn ra8_usb_queue_in(_p0: u8, _p1: u8, _p2: [*]const u8, _p3: u16) u16 {
-    const target = @import("usb_xfer.zig").ra8_usb_queue_in;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
-}
-inline fn ra8_usb_queue_out(_p0: u8, _p1: u8, _p2: [*]u8, _p3: *u16, _p4: bool) u16 {
-    const target = @import("usb_xfer.zig").ra8_usb_queue_out;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
-}
-inline fn ra8_usb_control_response(_p0: u8, _p1: bool) u16 {
-    const target = @import("usb_xfer.zig").ra8_usb_control_response;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_usb_device_init = @import("usb_device.zig").ra8_usb_device_init;
+const ra8_usb_device_deinit = @import("usb_device.zig").ra8_usb_device_deinit;
+const ra8_usb_device_attach = @import("usb_device.zig").ra8_usb_device_attach;
+const ra8_usb_configure_endpoint = @import("usb_device.zig").ra8_usb_configure_endpoint;
+const ra8_usb_queue_in = @import("usb_xfer.zig").ra8_usb_queue_in;
+const ra8_usb_queue_out = @import("usb_xfer.zig").ra8_usb_queue_out;
+const ra8_usb_control_response = @import("usb_xfer.zig").ra8_usb_control_response;
 
 var state: pvnd.State = .{};
 

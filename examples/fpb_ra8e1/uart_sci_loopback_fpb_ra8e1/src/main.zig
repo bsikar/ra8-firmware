@@ -45,7 +45,7 @@ pub fn main() void {
         .stop_bits = 0,
         .pclk_hz = rates.pclka_hz,
     };
-    if (hal.abi.ra8_sci_init(sci_chan, &sci_cfg) != ok) {
+    if (hal.sci.init(sci_chan, &sci_cfg) != ok) {
         failHalt("uart_sci_loopback_fpb_ra8e1: FAIL sci_init\r\n");
     }
 
@@ -55,17 +55,17 @@ pub fn main() void {
     }
 
     const frame = "RA8E1-SCI3-FRAME\r\n";
-    if (hal.abi.ra8_sci_write_polling(sci_chan, frame.ptr, frame.len) != ok) {
+    if (hal.sci.writePolling(sci_chan, frame.ptr, frame.len) != ok) {
         failHalt("uart_sci_loopback_fpb_ra8e1: FAIL tx\r\n");
     }
-    if (hal.abi.ra8_sci_flush(sci_chan) != ok) {
+    if (hal.sci.flush(sci_chan) != ok) {
         failHalt("uart_sci_loopback_fpb_ra8e1: FAIL flush\r\n");
     }
     const csr = sci3_mmio.read32(sci_off_csr);
     if ((csr & sci_csr_tend) == 0) {
         failHalt("uart_sci_loopback_fpb_ra8e1: FAIL tend\r\n");
     }
-    if (hal.abi.ra8_sci_deinit(sci_chan) != ok) {
+    if (hal.sci.deinit(sci_chan) != ok) {
         failHalt("uart_sci_loopback_fpb_ra8e1: FAIL deinit\r\n");
     }
 

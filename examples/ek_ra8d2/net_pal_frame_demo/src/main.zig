@@ -296,6 +296,6 @@ pub fn main() void {
     }
 
     print(if (pass) "net_pal_frame_demo: ALL PASS\r\n" else "net_pal_frame_demo: ALL FAIL\r\n");
-    _ = hal.abi.ra8_sci_flush(npf_uart_chan);
+    _ = hal.sci.flush(npf_uart_chan);
     while (true) {}
 }

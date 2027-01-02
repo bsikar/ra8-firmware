@@ -36,38 +36,38 @@ fn makeCfg() defs.Ra8I3cCfg {
 // Golden-path bring-up replays main.zig i2c_demo_setup_or_halt.
 test "i3c_loopback: PFS + iic_b_init ok" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_pfs_route_peripheral(test_i3c_app_pin_scl, defs.ra8_psel_iic, "test.scl0"),
+        hal.gpio.pfsRoutePeripheral(test_i3c_app_pin_scl, defs.ra8_psel_iic, "test.scl0"),
     );
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_pfs_route_peripheral(test_i3c_app_pin_sda, defs.ra8_psel_iic, "test.sda0"),
+        hal.gpio.pfsRoutePeripheral(test_i3c_app_pin_sda, defs.ra8_psel_iic, "test.sda0"),
     );
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i3c_init(test_i3c_app_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.i3c.init(test_i3c_app_channel, &cfg));
 }
 
 // NULL config rejected by ra8_i3c_init.
 test "i3c_loopback: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_i3c_init(test_i3c_app_channel, null));
+    try std.testing.expectEqual(err.null_ptr, hal.i3c.init(test_i3c_app_channel, null));
 }
 
 // Bad channel rejected by ra8_i3c_init.
 test "i3c_loopback: bad channel rejected" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expect(hal.abi.ra8_i3c_init(test_i3c_app_bad_channel, &cfg) != err.ok);
+    try std.testing.expect(hal.i3c.init(test_i3c_app_bad_channel, &cfg) != err.ok);
 }
 
 // ra8_i3c_scan with NULL out_acked is rejected.
 test "i3c_loopback: scan rejects NULL out_acked" {
     resetWorld();
     const cfg = makeCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i3c_init(test_i3c_app_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.i3c.init(test_i3c_app_channel, &cfg));
     try std.testing.expect(
-        hal.direct.ra8_i3c_scan(test_i3c_app_channel, test_i3c_app_probe_addr, null) != err.ok,
+        hal.i3c.scanRaw(test_i3c_app_channel, test_i3c_app_probe_addr, null) != err.ok,
     );
 }

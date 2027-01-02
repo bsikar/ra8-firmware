@@ -123,37 +123,40 @@ pub const MramHalOps = struct {
     wdtRefresh: *const fn (ctx: ?*anyopaque) u16,
     systemReset: ?*const fn (ctx: ?*anyopaque) void = null,
 
-    /// Bind directly to `ra8_hal` (accepting `@import("ra8_hal")` or `@import("ra8_hal").abi`).
+    /// Bind directly to `ra8_hal` (typed `ra8_hal.{flash,wdt,iwdt}` facades or compatible test double).
     pub fn bindHal(comptime Hal: type) MramHalOps {
-        const Abi = if (@hasDecl(Hal, "abi")) Hal.abi else Hal;
+        const Flash = if (@hasDecl(Hal, "flash")) Hal.flash else Hal;
+        const Wdt = if (@hasDecl(Hal, "wdt")) Hal.wdt else Hal;
+        const Iwdt = if (@hasDecl(Hal, "iwdt")) Hal.iwdt else Hal;
         const Impl = struct {
             const default_flash_cfg: FlashCfg = .{};
 
             fn openHw(_: ?*anyopaque) u16 {
-                if (@hasDecl(Abi, "ra8_flash_open")) {
-                    return Abi.ra8_flash_open(&default_flash_cfg);
-                }
-                if (@hasDecl(Abi, "ra8_flash_init")) {
-                    return Abi.ra8_flash_init(&default_flash_cfg);
-                }
+                if (@hasDecl(Flash, "open")) return Flash.open(@ptrCast(&default_flash_cfg));
+                if (@hasDecl(Flash, "init")) return Flash.init(@ptrCast(&default_flash_cfg));
+                if (@hasDecl(Flash, "ra8_flash_open")) return Flash.ra8_flash_open(&default_flash_cfg);
+                if (@hasDecl(Flash, "ra8_flash_init")) return Flash.ra8_flash_init(&default_flash_cfg);
                 return impl.err.ok;
             }
 
             fn setWin(_: ?*anyopaque, low: usize, high: usize) u16 {
-                return Abi.ra8_flash_set_window(low, high);
+                if (@hasDecl(Flash, "setWindow")) return Flash.setWindow(low, high);
+                return Flash.ra8_flash_set_window(low, high);
             }
 
             fn erase(_: ?*anyopaque, mram_addr: u32, world: u8) u16 {
-                return Abi.ra8_flash_erase_block(mram_addr, world);
+                if (@hasDecl(Flash, "eraseBlock")) return Flash.eraseBlock(mram_addr, world);
+                return Flash.ra8_flash_erase_block(mram_addr, world);
             }
 
             fn write(_: ?*anyopaque, mram_addr: u32, src: [*]const u8, len: u32, world: u8) u16 {
-                return Abi.ra8_flash_write_block(mram_addr, src, len, world);
+                if (@hasDecl(Flash, "writeBlock")) return Flash.writeBlock(mram_addr, src, len, world);
+                return Flash.ra8_flash_write_block(mram_addr, src, len, world);
             }
 
             fn read(_: ?*anyopaque, mram_addr: u32, dst: [*]u8, len: u32) u16 {
-                if (@hasDecl(Abi, "ra8_flash_read_mem")) {
-                    return Abi.ra8_flash_read_mem(mram_addr, dst, len);
+                if (@hasDecl(Flash, "ra8_flash_read_mem")) {
+                    return Flash.ra8_flash_read_mem(mram_addr, dst, len);
                 }
                 if (builtin.os.tag == .freestanding) {
                     const src: [*]const volatile u8 = @ptrFromInt(@as(usize, mram_addr));
@@ -166,31 +169,39 @@ pub const MramHalOps = struct {
             }
 
             fn setStartup(_: ?*anyopaque, target: u8, temporary: bool) u16 {
-                return Abi.ra8_flash_set_startup_area(target, temporary);
+                if (@hasDecl(Flash, "setStartupArea")) return Flash.setStartupArea(target, temporary);
+                return Flash.ra8_flash_set_startup_area(target, temporary);
             }
 
             fn getStartup(_: ?*anyopaque, out_btflg: *u8, out_fspr: *u8) u16 {
-                return Abi.ra8_flash_get_startup_area(out_btflg, out_fspr);
+                if (@hasDecl(Flash, "getStartupArea")) return Flash.getStartupArea(out_btflg, out_fspr);
+                return Flash.ra8_flash_get_startup_area(out_btflg, out_fspr);
             }
 
             fn armWdt(_: ?*anyopaque, timeout_ms: u32) u16 {
                 const wcfg = wdtCfgForTimeoutMs(timeout_ms, 60_000_000);
-                if (@hasDecl(Abi, "ra8_wdt_init")) {
-                    return Abi.ra8_wdt_init(&wcfg);
-                }
-                if (@hasDecl(Abi, "ra8_iwdt_init")) {
-                    return Abi.ra8_iwdt_init();
-                }
+                if (@hasDecl(Wdt, "init")) return Wdt.init(@ptrCast(&wcfg));
+                if (@hasDecl(Wdt, "ra8_wdt_init")) return Wdt.ra8_wdt_init(&wcfg);
+                if (@hasDecl(Iwdt, "init")) return Iwdt.init();
+                if (@hasDecl(Iwdt, "ra8_iwdt_init")) return Iwdt.ra8_iwdt_init();
                 return impl.err.ok;
             }
 
             fn refreshWdt(_: ?*anyopaque) u16 {
-                if (@hasDecl(Abi, "ra8_wdt_refresh_deferred")) {
-                    Abi.ra8_wdt_refresh_deferred();
+                if (@hasDecl(Wdt, "refreshDeferred")) {
+                    Wdt.refreshDeferred();
                     return impl.err.ok;
                 }
-                if (@hasDecl(Abi, "ra8_iwdt_refresh_deferred")) {
-                    Abi.ra8_iwdt_refresh_deferred();
+                if (@hasDecl(Wdt, "ra8_wdt_refresh_deferred")) {
+                    Wdt.ra8_wdt_refresh_deferred();
+                    return impl.err.ok;
+                }
+                if (@hasDecl(Iwdt, "refreshDeferred")) {
+                    Iwdt.refreshDeferred();
+                    return impl.err.ok;
+                }
+                if (@hasDecl(Iwdt, "ra8_iwdt_refresh_deferred")) {
+                    Iwdt.ra8_iwdt_refresh_deferred();
                     return impl.err.ok;
                 }
                 return impl.err.hw_error;
@@ -208,13 +219,13 @@ pub const MramHalOps = struct {
 
         return .{
             .ctx = null,
-            .open = if (@hasDecl(Abi, "ra8_flash_open") or @hasDecl(Abi, "ra8_flash_init")) Impl.openHw else null,
-            .setWindow = if (@hasDecl(Abi, "ra8_flash_set_window")) Impl.setWin else null,
+            .open = if (@hasDecl(Flash, "open") or @hasDecl(Flash, "init") or @hasDecl(Flash, "ra8_flash_open") or @hasDecl(Flash, "ra8_flash_init")) Impl.openHw else null,
+            .setWindow = if (@hasDecl(Flash, "setWindow") or @hasDecl(Flash, "ra8_flash_set_window")) Impl.setWin else null,
             .eraseBlock = Impl.erase,
             .writeBlock = Impl.write,
             .readMem = Impl.read,
             .setStartupArea = Impl.setStartup,
-            .getStartupArea = if (@hasDecl(Abi, "ra8_flash_get_startup_area")) Impl.getStartup else null,
+            .getStartupArea = if (@hasDecl(Flash, "getStartupArea") or @hasDecl(Flash, "ra8_flash_get_startup_area")) Impl.getStartup else null,
             .wdtArm = Impl.armWdt,
             .wdtRefresh = Impl.refreshWdt,
             .systemReset = Impl.doReset,
@@ -881,7 +892,7 @@ test "MramBankAdapter drives full fw_ota RA8U bundle staging, swap, trial confir
     try std.testing.expectEqual(@as(u32, 2), ResetSpy.count);
 }
 
-test "wdtCfgForTimeoutMs produces legal WDTCR TOPS/CKS codes and bindHal resolves ra8_hal.abi" {
+test "wdtCfgForTimeoutMs produces legal WDTCR TOPS/CKS codes and bindHal resolves ra8_hal" {
     const cfg_short = wdtCfgForTimeoutMs(100, 60_000_000);
     try std.testing.expect(cfg_short.timeout <= 3);
     try std.testing.expectEqual(@as(u8, 1), cfg_short.on_expiry);
@@ -896,38 +907,40 @@ test "wdtCfgForTimeoutMs produces legal WDTCR TOPS/CKS codes and bindHal resolve
         var wdt_inits: u32 = 0;
         var wdt_kicks: u32 = 0;
 
-        pub const abi = struct {
-            pub fn ra8_flash_open(_: ?*const anyopaque) u16 {
+        pub const flash = struct {
+            pub fn open(_: ?*const anyopaque) u16 {
                 opened += 1;
                 return impl.err.ok;
             }
-            pub fn ra8_flash_set_window(_: usize, _: usize) u16 {
+            pub fn setWindow(_: usize, _: usize) u16 {
                 return impl.err.ok;
             }
-            pub fn ra8_flash_erase_block(_: u32, _: u8) u16 {
+            pub fn eraseBlock(_: u32, _: u8) u16 {
                 return impl.err.ok;
             }
-            pub fn ra8_flash_write_block(_: u32, _: ?[*]const u8, _: u32, _: u8) u16 {
+            pub fn writeBlock(_: u32, _: ?[*]const u8, _: u32, _: u8) u16 {
                 return impl.err.ok;
             }
             pub fn ra8_flash_read_mem(_: u32, dst: [*]u8, len: u32) u16 {
                 @memset(dst[0..len], 0x55);
                 return impl.err.ok;
             }
-            pub fn ra8_flash_set_startup_area(target: u8, _: bool) u16 {
+            pub fn setStartupArea(target: u8, _: bool) u16 {
                 startup_bank = target;
                 return impl.err.ok;
             }
-            pub fn ra8_flash_get_startup_area(out_btflg: ?*anyopaque, out_fspr: ?*anyopaque) u16 {
+            pub fn getStartupArea(out_btflg: ?*anyopaque, out_fspr: ?*anyopaque) u16 {
                 @as(*u8, @ptrCast(out_btflg.?)).* = 1;
                 @as(*u8, @ptrCast(out_fspr.?)).* = 1;
                 return impl.err.ok;
             }
-            pub fn ra8_wdt_init(_: ?*const anyopaque) u16 {
+        };
+        pub const wdt = struct {
+            pub fn init(_: ?*const anyopaque) u16 {
                 wdt_inits += 1;
                 return impl.err.ok;
             }
-            pub fn ra8_wdt_refresh_deferred() void {
+            pub fn refreshDeferred() void {
                 wdt_kicks += 1;
             }
         };

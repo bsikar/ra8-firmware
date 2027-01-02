@@ -39,8 +39,8 @@ fn resetIrqState() void {
     resetState();
     irq_fire_count = 0;
     last_irq_ctx = null;
-    _ = hal.direct.ra8_icu_init();
-    _ = hal.abi.ra8_isr_init();
+    _ = hal.icu.init();
+    _ = hal.isr.init();
 }
 
 fn makeIrqCfg() ht.Ra8GpioIrqCfg {
@@ -55,7 +55,7 @@ fn makeIrqCfg() ht.Ra8GpioIrqCfg {
 
 test "gpio output_init low" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_output_init(ra8_gpio_test_pin_valid_low, ht.ra8_level_low));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.outputInit(ra8_gpio_test_pin_valid_low, ht.ra8_level_low));
 
     const pfs = soc.pfs.ra8_pfs_pmn(ht.ra8_port_0, ht.ra8_pin_0);
     try std.testing.expect(pfs != null);
@@ -65,7 +65,7 @@ test "gpio output_init low" {
 
 test "gpio output_init high" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_output_init(ra8_gpio_test_pin_valid_high, ht.ra8_level_high));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.outputInit(ra8_gpio_test_pin_valid_high, ht.ra8_level_high));
 
     const pfs = soc.pfs.ra8_pfs_pmn(ht.ra8_port_14, ht.ra8_pin_15);
     try std.testing.expect(pfs != null);
@@ -77,7 +77,7 @@ test "gpio output_init invalid port" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.gpio_invalid_port,
-        hal.direct.ra8_gpio_output_init(ra8_gpio_test_pin_bad_port, ht.ra8_level_low),
+        hal.gpio.outputInit(ra8_gpio_test_pin_bad_port, ht.ra8_level_low),
     );
 }
 
@@ -85,22 +85,22 @@ test "gpio output_init invalid pin" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.gpio_invalid_pin,
-        hal.direct.ra8_gpio_output_init(ra8_gpio_test_pin_bad_pin, ht.ra8_level_low),
+        hal.gpio.outputInit(ra8_gpio_test_pin_bad_pin, ht.ra8_level_low),
     );
 }
 
 test "gpio output_init conflict" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_output_init(ra8_gpio_test_pin_alt, ht.ra8_level_low));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.outputInit(ra8_gpio_test_pin_alt, ht.ra8_level_low));
     try std.testing.expectEqual(
         fw_core.err.gpio_conflict,
-        hal.direct.ra8_gpio_output_init(ra8_gpio_test_pin_alt, ht.ra8_level_high),
+        hal.gpio.outputInit(ra8_gpio_test_pin_alt, ht.ra8_level_high),
     );
 }
 
 test "gpio input_init no pull" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_input_init(ra8_gpio_test_pin_valid_low, ht.ra8_pull_none));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.inputInit(ra8_gpio_test_pin_valid_low, ht.ra8_pull_none));
 
     const pfs = soc.pfs.ra8_pfs_pmn(ht.ra8_port_0, ht.ra8_pin_0);
     try std.testing.expectEqual(@as(u32, 0), pfs.?.*);
@@ -108,7 +108,7 @@ test "gpio input_init no pull" {
 
 test "gpio input_init pull up" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_input_init(ra8_gpio_test_pin_alt, ht.ra8_pull_up));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.inputInit(ra8_gpio_test_pin_alt, ht.ra8_pull_up));
 
     const pfs = soc.pfs.ra8_pfs_pmn(ht.ra8_port_1, ht.ra8_pin_2);
     try std.testing.expectEqual(@as(u32, soc.pfs.ra8_pfs_mask_pcr), pfs.?.*);
@@ -118,7 +118,7 @@ test "gpio input_init invalid port" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.gpio_invalid_port,
-        hal.direct.ra8_gpio_input_init(ra8_gpio_test_pin_bad_port, ht.ra8_pull_none),
+        hal.gpio.inputInit(ra8_gpio_test_pin_bad_port, ht.ra8_pull_none),
     );
 }
 
@@ -126,13 +126,13 @@ test "gpio input_init invalid pin" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.gpio_invalid_pin,
-        hal.direct.ra8_gpio_input_init(ra8_gpio_test_pin_bad_pin, ht.ra8_pull_none),
+        hal.gpio.inputInit(ra8_gpio_test_pin_bad_pin, ht.ra8_pull_none),
     );
 }
 
 test "gpio write high sets POSR" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_write(ra8_gpio_test_pin_alt, ht.ra8_level_high));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.write(ra8_gpio_test_pin_alt, ht.ra8_level_high));
 
     const port = soc.port.ra8_port(ht.ra8_port_1);
     try std.testing.expect(port != null);
@@ -142,7 +142,7 @@ test "gpio write high sets POSR" {
 
 test "gpio write low sets PORR" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_write(ra8_gpio_test_pin_alt, ht.ra8_level_low));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.write(ra8_gpio_test_pin_alt, ht.ra8_level_low));
 
     const port = soc.port.ra8_port(ht.ra8_port_1);
     const expected: u32 = (@as(u32, 1) << @intCast(ht.ra8_pin_2)) << @intCast(soc.port.ra8_pcntr_high_half_shift);
@@ -153,7 +153,7 @@ test "gpio write invalid port" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.gpio_invalid_port,
-        hal.direct.ra8_gpio_write(ra8_gpio_test_pin_bad_port, ht.ra8_level_low),
+        hal.gpio.write(ra8_gpio_test_pin_bad_port, ht.ra8_level_low),
     );
 }
 
@@ -161,7 +161,7 @@ test "gpio write invalid pin" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.gpio_invalid_pin,
-        hal.direct.ra8_gpio_write(ra8_gpio_test_pin_bad_pin, ht.ra8_level_low),
+        hal.gpio.write(ra8_gpio_test_pin_bad_pin, ht.ra8_level_low),
     );
 }
 
@@ -170,7 +170,7 @@ test "gpio toggle when low -> high" {
     const reg = soc.port.ra8_port(ht.ra8_port_1);
     reg.?.*.PCNTR1 = 0;
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_toggle(ra8_gpio_test_pin_alt));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.toggle(ra8_gpio_test_pin_alt));
     const expected: u32 = @as(u32, 1) << @intCast(ht.ra8_pin_2);
     try std.testing.expectEqual(expected, reg.?.*.PCNTR3);
 }
@@ -180,19 +180,19 @@ test "gpio toggle when high -> low" {
     const reg = soc.port.ra8_port(ht.ra8_port_1);
     reg.?.*.PCNTR1 = (@as(u32, 1) << @intCast(ht.ra8_pin_2)) << @intCast(soc.port.ra8_pcntr_high_half_shift);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_toggle(ra8_gpio_test_pin_alt));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.toggle(ra8_gpio_test_pin_alt));
     const expected: u32 = (@as(u32, 1) << @intCast(ht.ra8_pin_2)) << @intCast(soc.port.ra8_pcntr_high_half_shift);
     try std.testing.expectEqual(expected, reg.?.*.PCNTR3);
 }
 
 test "gpio toggle invalid port" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.gpio_invalid_port, hal.direct.ra8_gpio_toggle(ra8_gpio_test_pin_bad_port));
+    try std.testing.expectEqual(fw_core.err.gpio_invalid_port, hal.gpio.toggle(ra8_gpio_test_pin_bad_port));
 }
 
 test "gpio toggle invalid pin" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.gpio_invalid_pin, hal.direct.ra8_gpio_toggle(ra8_gpio_test_pin_bad_pin));
+    try std.testing.expectEqual(fw_core.err.gpio_invalid_pin, hal.gpio.toggle(ra8_gpio_test_pin_bad_pin));
 }
 
 test "gpio read both levels" {
@@ -201,38 +201,38 @@ test "gpio read both levels" {
 
     reg.?.*.PCNTR2 = @as(u32, 1) << @intCast(ht.ra8_pin_2);
     var got_high: ht.Ra8Level = ht.ra8_level_low;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_read(ra8_gpio_test_pin_alt, &got_high));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.read(ra8_gpio_test_pin_alt, &got_high));
     try std.testing.expectEqual(ht.ra8_level_high, got_high);
 
     reg.?.*.PCNTR2 = 0;
     var got_low: ht.Ra8Level = ht.ra8_level_high;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_read(ra8_gpio_test_pin_alt, &got_low));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.read(ra8_gpio_test_pin_alt, &got_low));
     try std.testing.expectEqual(ht.ra8_level_low, got_low);
 }
 
 test "gpio read null out" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_gpio_read(ra8_gpio_test_pin_valid_low, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.gpio.read(ra8_gpio_test_pin_valid_low, null));
 }
 
 test "gpio read invalid port" {
     resetState();
     var got: ht.Ra8Level = ht.ra8_level_low;
-    try std.testing.expectEqual(fw_core.err.gpio_invalid_port, hal.direct.ra8_gpio_read(ra8_gpio_test_pin_bad_port, &got));
+    try std.testing.expectEqual(fw_core.err.gpio_invalid_port, hal.gpio.read(ra8_gpio_test_pin_bad_port, &got));
 }
 
 test "gpio read invalid pin" {
     resetState();
     var got: ht.Ra8Level = ht.ra8_level_low;
-    try std.testing.expectEqual(fw_core.err.gpio_invalid_pin, hal.direct.ra8_gpio_read(ra8_gpio_test_pin_bad_pin, &got));
+    try std.testing.expectEqual(fw_core.err.gpio_invalid_pin, hal.gpio.read(ra8_gpio_test_pin_bad_pin, &got));
 }
 
 test "gpio release pin" {
     resetState();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_output_init(ra8_gpio_test_pin_alt, ht.ra8_level_low));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.outputInit(ra8_gpio_test_pin_alt, ht.ra8_level_low));
     try std.testing.expect(fw_core.pin_validator.isClaimed(ra8_gpio_test_pin_alt));
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_release(ra8_gpio_test_pin_alt));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.release(ra8_gpio_test_pin_alt));
     try std.testing.expect(!fw_core.pin_validator.isClaimed(ra8_gpio_test_pin_alt));
 }
 
@@ -240,7 +240,7 @@ test "pfs route peripheral happy" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pfs_route_peripheral(ra8_gpio_test_pin_alt, ht.ra8_psel_sci_async, "TEST"),
+        hal.gpio.pfsRoutePeripheral(ra8_gpio_test_pin_alt, ht.ra8_psel_sci_async, "TEST"),
     );
 
     const pfs = soc.pfs.ra8_pfs_pmn(ht.ra8_port_1, ht.ra8_pin_2);
@@ -253,7 +253,7 @@ test "pfs route peripheral null owner" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_pfs_route_peripheral(ra8_gpio_test_pin_alt, ht.ra8_psel_sci_async, null),
+        hal.gpio.pfsRoutePeripheral(ra8_gpio_test_pin_alt, ht.ra8_psel_sci_async, null),
     );
 }
 
@@ -261,7 +261,7 @@ test "pfs route peripheral invalid port" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.gpio_invalid_port,
-        hal.direct.ra8_pfs_route_peripheral(ra8_gpio_test_pin_bad_port, ht.ra8_psel_sci_async, "TEST"),
+        hal.gpio.pfsRoutePeripheral(ra8_gpio_test_pin_bad_port, ht.ra8_psel_sci_async, "TEST"),
     );
 }
 
@@ -269,7 +269,7 @@ test "pfs route peripheral invalid pin" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.gpio_invalid_pin,
-        hal.direct.ra8_pfs_route_peripheral(ra8_gpio_test_pin_bad_pin, ht.ra8_psel_sci_async, "TEST"),
+        hal.gpio.pfsRoutePeripheral(ra8_gpio_test_pin_bad_pin, ht.ra8_psel_sci_async, "TEST"),
     );
 }
 
@@ -277,11 +277,11 @@ test "pfs route peripheral conflict" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pfs_route_peripheral(ra8_gpio_test_pin_alt, ht.ra8_psel_sci_async, "FIRST"),
+        hal.gpio.pfsRoutePeripheral(ra8_gpio_test_pin_alt, ht.ra8_psel_sci_async, "FIRST"),
     );
     try std.testing.expectEqual(
         fw_core.err.gpio_conflict,
-        hal.direct.ra8_pfs_route_peripheral(ra8_gpio_test_pin_alt, ht.ra8_psel_sci_async, "SECOND"),
+        hal.gpio.pfsRoutePeripheral(ra8_gpio_test_pin_alt, ht.ra8_psel_sci_async, "SECOND"),
     );
 }
 
@@ -289,11 +289,11 @@ test "vtable output_init + write" {
     resetState();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pin_interface_default().output_init.?(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt, ht.ra8_level_low),
+        hal.gpio.pinInterfaceDefault().output_init.?(hal.gpio.pinInterfaceDefault().ctx, ra8_gpio_test_pin_alt, ht.ra8_level_low),
     );
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pin_interface_default().write.?(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt, ht.ra8_level_high),
+        hal.gpio.pinInterfaceDefault().write.?(hal.gpio.pinInterfaceDefault().ctx, ra8_gpio_test_pin_alt, ht.ra8_level_high),
     );
 }
 
@@ -302,12 +302,12 @@ test "vtable read + toggle" {
     var got: ht.Ra8Level = ht.ra8_level_low;
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pin_interface_default().read.?(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt, &got),
+        hal.gpio.pinInterfaceDefault().read.?(hal.gpio.pinInterfaceDefault().ctx, ra8_gpio_test_pin_alt, &got),
     );
     try std.testing.expectEqual(ht.ra8_level_low, got);
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_pin_interface_default().toggle.?(hal.direct.ra8_pin_interface_default().ctx, ra8_gpio_test_pin_alt),
+        hal.gpio.pinInterfaceDefault().toggle.?(hal.gpio.pinInterfaceDefault().ctx, ra8_gpio_test_pin_alt),
     );
 }
 
@@ -316,11 +316,11 @@ test "gpio attach_irq happy" {
     const cfg = makeIrqCfg();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpio_attach_irq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num, &cfg, stubIrqHandler, @ptrFromInt(0xC0DE)),
+        hal.gpio.attachIrq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num, &cfg, stubIrqHandler, @ptrFromInt(0xC0DE)),
     );
 
     var irqcr: u8 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_icu_read_irqcr(ra8_gpio_test_irq_num, &irqcr));
+    try std.testing.expectEqual(fw_core.err.ok, hal.icu.readIrqcr(ra8_gpio_test_irq_num, &irqcr));
     try std.testing.expect(irqcr != 0);
     try std.testing.expect(fw_core.pin_validator.isClaimed(ra8_gpio_test_pin_alt));
 }
@@ -329,7 +329,7 @@ test "gpio attach_irq null cfg" {
     resetIrqState();
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_gpio_attach_irq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num, null, stubIrqHandler, null),
+        hal.gpio.attachIrq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num, null, stubIrqHandler, null),
     );
 }
 
@@ -338,7 +338,7 @@ test "gpio attach_irq null handler" {
     const cfg = makeIrqCfg();
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_gpio_attach_irq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num, &cfg, null, null),
+        hal.gpio.attachIrq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num, &cfg, null, null),
     );
 }
 
@@ -347,7 +347,7 @@ test "gpio attach_irq bad irq num" {
     const cfg = makeIrqCfg();
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_gpio_attach_irq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_bad_num, &cfg, stubIrqHandler, null),
+        hal.gpio.attachIrq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_bad_num, &cfg, stubIrqHandler, null),
     );
 }
 
@@ -356,7 +356,7 @@ test "gpio attach_irq bad pin" {
     const cfg = makeIrqCfg();
     try std.testing.expectEqual(
         fw_core.err.gpio_invalid_port,
-        hal.direct.ra8_gpio_attach_irq(ra8_gpio_test_pin_bad_port, ra8_gpio_test_irq_num, &cfg, stubIrqHandler, null),
+        hal.gpio.attachIrq(ra8_gpio_test_pin_bad_port, ra8_gpio_test_irq_num, &cfg, stubIrqHandler, null),
     );
 }
 
@@ -365,14 +365,14 @@ test "gpio detach_irq happy" {
     const cfg = makeIrqCfg();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpio_attach_irq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num, &cfg, stubIrqHandler, null),
+        hal.gpio.attachIrq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num, &cfg, stubIrqHandler, null),
     );
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpio_detach_irq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpio.detachIrq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num));
     try std.testing.expect(!fw_core.pin_validator.isClaimed(ra8_gpio_test_pin_alt));
 
     var irqcr: u8 = gpio_poison_irqcr;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_icu_read_irqcr(ra8_gpio_test_irq_num, &irqcr));
+    try std.testing.expectEqual(fw_core.err.ok, hal.icu.readIrqcr(ra8_gpio_test_irq_num, &irqcr));
     try std.testing.expectEqual(@as(u8, 0), irqcr);
 }
 
@@ -380,7 +380,7 @@ test "gpio detach_irq bad irq num" {
     resetIrqState();
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_gpio_detach_irq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_bad_num),
+        hal.gpio.detachIrq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_bad_num),
     );
 }
 
@@ -388,6 +388,6 @@ test "gpio detach_irq not attached" {
     resetIrqState();
     try std.testing.expectEqual(
         fw_core.err.not_found,
-        hal.direct.ra8_gpio_detach_irq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num),
+        hal.gpio.detachIrq(ra8_gpio_test_pin_alt, ra8_gpio_test_irq_num),
     );
 }

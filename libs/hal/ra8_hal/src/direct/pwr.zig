@@ -12,10 +12,7 @@ const pwr = @import("../internal/pwr.zig");
 const tag = "PWR";
 const block = pwr.Block{};
 
-inline fn ra8_mstp_init() u16 {
-    const target = @import("../mstp.zig").ra8_mstp_init;
-    return common.coerceRet(u16, target());
-}
+const ra8_mstp_init = @import("../mstp.zig").ra8_mstp_init;
 const ra8_cgc_get_clock_hz = @import("cgc.zig").ra8_cgc_get_clock_hz;
 
 /// `ra8_err_t ra8_pwr_init(void)`.

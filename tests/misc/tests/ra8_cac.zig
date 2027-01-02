@@ -26,7 +26,7 @@ fn stubCacCb(ctx: ?*anyopaque, mask: u8) void {
 
 fn prepW43() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     cac_cb_count = 0;
     cac_cb_last_mask = 0;
 }
@@ -66,7 +66,7 @@ test "cac init wait seam delayed and exhausted" {
 test "cac init propagates MSTP timeout" {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
     try std.testing.expectEqual(err.hw_timeout, hal.cac.ra8_cac_init(1, 0));
 

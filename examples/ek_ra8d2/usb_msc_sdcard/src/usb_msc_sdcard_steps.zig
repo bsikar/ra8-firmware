@@ -135,7 +135,7 @@ extern var s_usb_msc_sdcard_blocks: u32;
 
 const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
 const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
-const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
+const ra8_usb_device_attach = hal.usb.device.attach;
 const usbDcdInit = usb_dcd.ra8UsbDcdInit;
 fn usbDevicePortStackOps() *const anyopaque {
     return @ptrCast(usb_dcd.portStackOps());

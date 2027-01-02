@@ -187,7 +187,7 @@ pub fn main() void {
     print("devcfg_record_demo: boot\r\n");
     if (bringup_err != core.err.ok) {
         print("devcfg_record_demo: bringup FAIL\r\n");
-        _ = hal.abi.ra8_sci_flush(uart_chan);
+        _ = hal.sci.flush(uart_chan);
         while (true) {}
     }
 
@@ -198,6 +198,6 @@ pub fn main() void {
     }
     probeUnit();
 
-    _ = hal.abi.ra8_sci_flush(uart_chan);
+    _ = hal.sci.flush(uart_chan);
     while (true) {}
 }

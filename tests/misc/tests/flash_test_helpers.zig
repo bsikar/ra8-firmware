@@ -3,6 +3,7 @@
 
 //! Zig flash test fixture types and constants for `tests/misc/tests/ra8_flash*.zig`.
 
+const hal = @import("ra8_hal");
 const err = @import("fw_core").err;
 pub const Ra8Err = err.Err;
 
@@ -35,38 +36,13 @@ pub const ra8_flash_arc_nsec_2: Ra8FlashArcId = 4;
 pub const ra8_flash_arc_nsec_3: Ra8FlashArcId = 5;
 pub const ra8_flash_arc_count: Ra8FlashArcId = 6;
 
-pub const Ra8FlashCfg = extern struct {
-    mrcfreq_mhz: u16 = 0,
-    mrefreq_mhz: u8 = 0,
-    prefetch_en: bool = false,
-    ecc_encoder_enable: bool = false,
-    ecc_decoder_enable: bool = false,
-};
+pub const Ra8FlashCfg = hal.flash.Cfg;
 
-pub const Ra8FlashStatusExt = extern struct {
-    mrcps: u8 = 0,
-    mastat: u8 = 0,
-    mrezs: u8 = 0,
-    mcmdr: u16 = 0,
-    mstatr: u32 = 0,
-};
+pub const Ra8FlashStatusExt = hal.flash.StatusExt;
 
-pub const Ra8FlashStatus = extern struct {
-    programming_busy: bool = false,
-    erase_busy: bool = false,
-    illegal_command: bool = false,
-    voltage_error: bool = false,
-    sector_protected: bool = false,
-    program_error: bool = false,
-    ecc_error: bool = false,
-};
+pub const Ra8FlashStatus = hal.flash.IsrStatus;
 
-pub const Ra8FlashIsrEvent = extern struct {
-    src: Ra8FlashIrqSrc = 0,
-    fault_addr: u32 = 0,
-    status_word: u32 = 0,
-    user_ctx: ?*anyopaque = null,
-};
+pub const Ra8FlashIsrEvent = hal.flash.IsrEvent;
 
 pub const Ra8FlashCallback = ?*const fn (?*const Ra8FlashIsrEvent) void;
 

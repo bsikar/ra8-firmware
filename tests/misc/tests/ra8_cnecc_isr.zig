@@ -61,8 +61,8 @@ fn stubCneccCb(ctx: ?*anyopaque, instance: u8, is_2bit: bool, err_addr: u16) voi
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_isr_init();
+    _ = hal.mstp.init();
+    _ = hal.isr.init();
     cb_count = 0;
     cb_last_instance = 0;
     cb_last_is_2bit = false;
@@ -207,14 +207,14 @@ test "cnecc attach_isr routes CAN0/CAN1 MRAM_ERI" {
 
     var s0: u16 = @as(u16, 0xFFFF);
     var s1: u16 = @as(u16, 0xFFFF);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_lookup_slot(soc.elc.ra8_elc_event_can0_mram_eri, &s0));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_lookup_slot(soc.elc.ra8_elc_event_can1_mram_eri, &s1));
+    try std.testing.expectEqual(err.ok, hal.isr.lookupSlot(soc.elc.ra8_elc_event_can0_mram_eri, &s0));
+    try std.testing.expectEqual(err.ok, hal.isr.lookupSlot(soc.elc.ra8_elc_event_can1_mram_eri, &s1));
     try std.testing.expect(s0 != @as(u16, 0xFFFF));
     try std.testing.expect(s1 != @as(u16, 0xFFFF));
 
     try std.testing.expectEqual(err.ok, hal.cnecc.ra8_cnecc_detach_isr());
     var s0_after: u16 = @as(u16, 0xFFFF);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_isr_lookup_slot(soc.elc.ra8_elc_event_can0_mram_eri, &s0_after));
+    try std.testing.expectEqual(err.ok, hal.isr.lookupSlot(soc.elc.ra8_elc_event_can0_mram_eri, &s0_after));
     try std.testing.expectEqual(@as(u16, 0xFFFF), s0_after);
 }
 

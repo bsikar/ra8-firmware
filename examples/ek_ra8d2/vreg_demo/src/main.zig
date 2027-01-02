@@ -70,17 +70,17 @@ fn setupOrHalt() void {
 }
 
 fn runSelfTest() bool {
-    if (hal.abi.ra8_vreg_init(null) != err_null_ptr) return false;
-    if (hal.abi.ra8_vreg_get_status(null) != err_null_ptr) return false;
+    if (hal.vreg.init(null) != err_null_ptr) return false;
+    if (hal.vreg.getStatus(null) != err_null_ptr) return false;
 
     const bad_mode = VregCfg{ .mode = 2 };
-    if (hal.abi.ra8_vreg_init(&bad_mode) != err_invalid_arg) return false;
+    if (hal.vreg.init(&bad_mode) != err_invalid_arg) return false;
 
     const bad_lv = VregCfg{ .lv_profile = 3 };
-    if (hal.abi.ra8_vreg_init(&bad_lv) != err_invalid_arg) return false;
+    if (hal.vreg.init(&bad_lv) != err_invalid_arg) return false;
 
-    if (hal.abi.ra8_vreg_set_lv_profile(3) != err_invalid_arg) return false;
-    if (hal.abi.ra8_vreg_enter_standby(5) != err_invalid_arg) return false;
+    if (hal.vreg.setLvProfile(3) != err_invalid_arg) return false;
+    if (hal.vreg.enterStandby(5) != err_invalid_arg) return false;
 
     const cfg = VregCfg{
         .mode = 0,
@@ -90,30 +90,30 @@ fn runSelfTest() bool {
         .ldo_boost = false,
         .lv_profile = 0,
     };
-    if (hal.abi.ra8_vreg_init(&cfg) != err_ok) return false;
-    if (hal.abi.ra8_vreg_set_lv_profile(0) != err_ok) return false;
+    if (hal.vreg.init(&cfg) != err_ok) return false;
+    if (hal.vreg.setLvProfile(0) != err_ok) return false;
 
     var st = VregStatus{};
-    if (hal.abi.ra8_vreg_get_status(&st) != err_ok) return false;
+    if (hal.vreg.getStatus(&st) != err_ok) return false;
     if (st.lv_profile != 0 or st.dcdc_ready) return false;
 
-    if (hal.abi.ra8_vreg_set_mode(0) != err_not_supported) return false;
-    if (hal.abi.ra8_vreg_set_vccsel(0) != err_not_supported) return false;
-    if (hal.abi.ra8_vreg_set_ocp(0) != err_not_supported) return false;
-    if (hal.abi.ra8_vreg_set_fast_startup(false) != err_not_supported) return false;
-    if (hal.abi.ra8_vreg_set_ldo_boost(false) != err_not_supported) return false;
-    if (hal.abi.ra8_vreg_clear_status(0) != err_not_supported) return false;
+    if (hal.vreg.setMode(0) != err_not_supported) return false;
+    if (hal.vreg.setVccsel(0) != err_not_supported) return false;
+    if (hal.vreg.setOcp(0) != err_not_supported) return false;
+    if (hal.vreg.setFastStartup(false) != err_not_supported) return false;
+    if (hal.vreg.setLdoBoost(false) != err_not_supported) return false;
+    if (hal.vreg.clearStatus(0) != err_not_supported) return false;
 
     var ctx: HandlerCtx = .{};
-    if (hal.abi.ra8_vreg_attach_handler(@ptrCast(&onVregEvent), &ctx) != err_ok) return false;
-    hal.abi.ra8_vreg_dispatch();
+    if (hal.vreg.attachHandler(@ptrCast(&onVregEvent), &ctx) != err_ok) return false;
+    hal.vreg.dispatch();
     if (ctx.calls != 1) return false;
-    if (hal.abi.ra8_vreg_attach_handler(null, null) != err_ok) return false;
+    if (hal.vreg.attachHandler(null, null) != err_ok) return false;
 
-    if (hal.abi.ra8_vreg_enter_standby(0) != err_ok) return false;
-    if (hal.abi.ra8_vreg_exit_stop() != err_ok) return false;
-    if (hal.abi.ra8_vreg_reset() != err_ok) return false;
-    if (hal.abi.ra8_vreg_deinit() != err_ok) return false;
+    if (hal.vreg.enterStandby(0) != err_ok) return false;
+    if (hal.vreg.exitStop() != err_ok) return false;
+    if (hal.vreg.reset() != err_ok) return false;
+    if (hal.vreg.deinit() != err_ok) return false;
     return true;
 }
 

@@ -53,21 +53,21 @@ pub const mrcps_errors: u8 = 0x03;
 
 /// ra8_flash_isr_event_t.
 pub const Event = extern struct {
-    src: u8,
-    fault_addr: u32,
-    status_word: u32,
-    user_ctx: ?*anyopaque,
+    src: u8 = 0,
+    fault_addr: u32 = 0,
+    status_word: u32 = 0,
+    user_ctx: ?*anyopaque = null,
 };
 
 /// ra8_flash_status_t: seven flags.
 pub const Status = extern struct {
-    programming_busy: bool,
-    erase_busy: bool,
-    illegal_command: bool,
-    voltage_error: bool,
-    sector_protected: bool,
-    program_error: bool,
-    ecc_error: bool,
+    programming_busy: bool = false,
+    erase_busy: bool = false,
+    illegal_command: bool = false,
+    voltage_error: bool = false,
+    sector_protected: bool = false,
+    program_error: bool = false,
+    ecc_error: bool = false,
 };
 
 comptime {

@@ -58,3 +58,8 @@ pub const getDualMode = ops_d.ra8_mipi_phy_get_dual_mode;
 pub const dualModeCanAcquire = ops_d.ra8_mipi_phy_dual_mode_can_acquire;
 pub const setPclkaFreqHz = ops_d.ra8_mipi_phy_set_pclka_freq_hz;
 pub const selectTiming = tim_d.ra8_mipi_phy_select_timing;
+
+pub const enterStop = @import("../direct/mipi_phy.zig").ra8_mipi_phy_deinit;
+pub const exitStop = @import("../direct/mipi_phy.zig").ra8_mipi_phy_init;
+
+pub const StatusDecoded = @import("../internal/mipi_phy_ops.zig").Status;

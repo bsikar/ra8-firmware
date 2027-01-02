@@ -37,7 +37,7 @@ pub const Stats = extern struct {
 };
 
 /// `ra8_etha_phy_open_t`.
-pub const PhyOpen = extern struct { phy_addr: u8, advertise: u16, timeout_ms: u32 };
+pub const PhyOpen = extern struct { phy_addr: u8 = 0, advertise: u16 = 0, timeout_ms: u32 = 0 };
 
 fn ringArgsOk(tx: u16, rx: u16, buf: u16) bool {
     return tx >= ring_count_min and tx <= ring_count_max and

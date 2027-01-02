@@ -15,7 +15,7 @@ const lpm_deep_baud: u32 = 115200;
 
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
-const LpmConfig = extern struct { io_port_keep: bool = false, opa_bus_keep: bool = false, sscr_fast_return: bool = false, dcdc_softstart: u8 = 0, sscr_low_power: u8 = 0 };
+const LpmConfig = hal.lpm.Config;
 
 comptime {
     if (@sizeOf(LpmConfig) != 5) @compileError("LpmConfig size mismatch");
@@ -38,9 +38,9 @@ fn setupOrHalt() void {
     var out = BringupOut{};
     if (board.bringup.run(&cfg, &out) != ok) panicHalt();
     const lpm_cfg = LpmConfig{ .io_port_keep = false, .opa_bus_keep = true, .sscr_fast_return = false, .dcdc_softstart = ra8_lpm_dcssmode_128us, .sscr_low_power = ra8_lpm_ss2lp_default };
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) panicHalt();
-    const lpm_err = hal.abi.ra8_lpm_init(&lpm_cfg);
-    if (hal.abi.ra8_lpm_prcr_relock() != ok) panicHalt();
+    if (hal.lpm.prcrUnlock() != ok) panicHalt();
+    const lpm_err = hal.lpm.initRaw(&lpm_cfg);
+    if (hal.lpm.prcrRelock() != ok) panicHalt();
     if (lpm_err != ok) panicHalt();
 }
 
@@ -50,9 +50,9 @@ pub fn main() void {
     _ = board.console.write(msg_boot);
     const pre: *volatile u32 = &g_lpm_deep_pre_count;
     pre.* += 1;
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) panicHalt();
-    const sleep_err = hal.abi.ra8_lpm_enter_sleep(ra8_sleep_mode_deep_sleep);
-    if (hal.abi.ra8_lpm_prcr_relock() != ok) panicHalt();
+    if (hal.lpm.prcrUnlock() != ok) panicHalt();
+    const sleep_err = hal.lpm.enterSleep(ra8_sleep_mode_deep_sleep);
+    if (hal.lpm.prcrRelock() != ok) panicHalt();
     if (sleep_err != ok) panicHalt();
     const wake: *volatile u32 = &g_lpm_deep_wake_count;
     wake.* += 1;

@@ -12,89 +12,15 @@
 const common = @import("hal_common.zig");
 const std = @import("std");
 
-/// `ra8_ceu_edge_info_t`: which VIO_CLK edge samples each input signal.
-pub const EdgeInfo = extern struct {
-    data: u8 = 0,
-    hsync: u8 = 0,
-    vsync: u8 = 0,
-    field: u8 = 0,
-};
+const ceu_regs_int = @import("internal/ceu_init_regs.zig");
+const ceu_int = @import("internal/ceu.zig");
 
-/// `ra8_ceu_byte_swap_t`: CDOCR.COBS/COWS/COLS output swapping.
-pub const ByteSwap = extern struct {
-    swap_8_bit: bool = false,
-    swap_16_bit: bool = false,
-    swap_32_bit: bool = false,
-};
-
-/// `ra8_ceu_scale_t`: CFLCR scale factors with their CFSZR output clips.
-pub const Scale = extern struct {
-    h_mantissa: u16 = 0,
-    h_fraction: u16 = 0,
-    v_mantissa: u16 = 0,
-    v_fraction: u16 = 0,
-    h_output_clip: u16 = 0,
-    v_output_clip: u16 = 0,
-};
-
-/// `ra8_ceu_config_t`: the whole register descriptor programmed at init. The
-/// backend forwards it untouched and reads only `capture_format` and
-/// `image_area_size` out of it.
-pub const Config = extern struct {
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    x_start_px: u16 = 0,
-    y_start_px: u16 = 0,
-    x_capture_px: u16 = 0,
-    y_capture_lines: u16 = 0,
-    dst_stride: u16 = 0,
-    frame_drop: u8 = 0,
-    bytes_per_pixel: u8 = 0,
-    interrupts: u32 = 0,
-    capture_format: u8 = 0,
-    capture_mode: u8 = 0,
-    data_bus: u8 = 0,
-    hsync_polarity: u8 = 0,
-    vsync_polarity: u8 = 0,
-    field_polarity: u8 = 0,
-    input_order: u8 = 0,
-    output_format: u8 = 0,
-    burst_mode: u8 = 0,
-    first_field: u8 = 0,
-    edge: EdgeInfo = .{},
-    byte_swap: ByteSwap = .{},
-    scale: Scale = .{},
-    interlace: bool = false,
-    one_field_only: bool = false,
-    bundle_write: bool = false,
-    low_pass_filter: bool = false,
-    image_area_size: u32 = 0,
-};
-
-/// `ra8_ceu_status_t`: one observed snapshot of CETCR, CDSSR and CSTSR.
-pub const Status = extern struct {
-    events: u32 = 0,
-    data_size: u32 = 0,
-    capturing: bool = false,
-    reset_in_flight: bool = false,
-    active_plane: u8 = 0,
-    top_field: bool = false,
-};
-
-/// `ra8_ceu_buffers_t`: the DMA destination addresses armed for one capture.
-/// This backend fills `y_top` only; every other row stays null, exactly as the
-/// C did with its designated initializer.
-pub const Buffers = extern struct {
-    y_top: ?[*]u8 = null,
-    c_top: ?[*]u8 = null,
-    y_bottom: ?[*]u8 = null,
-    c_bottom: ?[*]u8 = null,
-    y_top_2: ?[*]u8 = null,
-    c_top_2: ?[*]u8 = null,
-    y_bottom_2: ?[*]u8 = null,
-    c_bottom_2: ?[*]u8 = null,
-    bundle_size_bytes: u32 = 0,
-};
+pub const EdgeInfo = ceu_regs_int.Edge;
+pub const ByteSwap = ceu_regs_int.ByteSwap;
+pub const Scale = ceu_regs_int.Scale;
+pub const Config = ceu_regs_int.Config;
+pub const Status = ceu_int.Status;
+pub const Buffers = ceu_int.Buffers;
 
 const ptr_bytes = @sizeOf(usize);
 
@@ -150,45 +76,35 @@ pub fn setHooks(next: Hooks) void {
 /// Claim the CEU and program one capture descriptor: Closed to Idle.
 pub inline fn ra8_ceu_init(_p0: *const Config) u16 {
     if (hooks.init) |cb| return cb(_p0);
-    const target = @import("ceu.zig").ra8_ceu_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("ceu.zig").ra8_ceu_init(_p0);
 }
 
 /// Release the CEU claim: Idle to Closed.
 pub inline fn ra8_ceu_deinit() u16 {
     if (hooks.deinit) |cb| return cb();
-    const target = @import("ceu.zig").ra8_ceu_deinit;
-    return common.coerceRet(u16, target());
+    return @import("ceu.zig").ra8_ceu_deinit();
 }
 
 /// Software-reset an in-flight capture: Capturing to Idle.
 pub inline fn ra8_ceu_reset() u16 {
     if (hooks.reset) |cb| return cb();
-    const target = @import("ceu.zig").ra8_ceu_reset;
-    return common.coerceRet(u16, target());
+    return @import("ceu.zig").ra8_ceu_reset();
 }
 
 /// Clear the named CETCR event latches.
 pub inline fn ra8_ceu_clear_status(_p0: u32) u16 {
     if (hooks.clear_status) |cb| return cb(_p0);
-    const target = @import("ceu.zig").ra8_ceu_clear_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("ceu.zig").ra8_ceu_clear_status(_p0);
 }
 
 /// Copy the sticky CETCR latches into caller-owned storage.
 pub inline fn ra8_ceu_status_snapshot(_p0: *Status) u16 {
     if (hooks.status_snapshot) |cb| return cb(_p0);
-    const target = @import("ceu.zig").ra8_ceu_status_snapshot;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("ceu.zig").ra8_ceu_status_snapshot(_p0);
 }
 
 /// Program a capture buffer bundle and start one capture: Idle to Capturing.
 pub inline fn ra8_ceu_capture_start_ex(_p0: *const Buffers) u16 {
     if (hooks.capture_start_ex) |cb| return cb(_p0);
-    const target = @import("ceu.zig").ra8_ceu_capture_start_ex;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
+    return @import("ceu.zig").ra8_ceu_capture_start_ex(_p0);
 }

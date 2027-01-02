@@ -20,7 +20,7 @@ const t_screen_h: u16 = 480;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 test "ra8_nsc_gpt_init forwards + null rejected" {
@@ -33,7 +33,7 @@ test "ra8_nsc_gpt_init forwards + null rejected" {
     cfg.duty_a = t_pwm_duty;
     cfg.duty_b = 0;
     cfg.auto_start = true;
-    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_gpt_init(0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_gpt_init(0, @ptrCast(&cfg)));
     var cnt: u32 = 0;
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_gpt_read(0, &cnt));
     try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_gpt_read(0, null));
@@ -72,7 +72,7 @@ test "ra8_nsc_{glcdc,sdramc,pdm,eth,dcache} forwards" {
     glcfg.width_px = t_screen_w;
     glcfg.height_px = t_screen_h;
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_sdramc_init());
-    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_glcdc_init(&glcfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_glcdc_init(@ptrCast(&glcfg)));
     try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_glcdc_init(null));
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_glcdc_set_background_color(0));
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_glcdc_start(true));

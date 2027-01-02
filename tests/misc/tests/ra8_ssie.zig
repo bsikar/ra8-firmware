@@ -20,7 +20,7 @@ fn ssieRegs(ch: u8) *volatile soc.ssie.RSsieRegs {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn makeControllerI2sCfg() p.Ra8SsieCfg {
@@ -48,7 +48,7 @@ test "ssie init happy (controller I2S)" {
     prep();
 
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg_ptr = soc.ssie.ra8_ssie(p.ra8_ssie_test_ch0);
     try std.testing.expect(reg_ptr != null);
@@ -77,12 +77,12 @@ test "ssie init propagates MSTP timeout" {
     mocks.ra8_fake_mmio_reset();
     const cfg = makeControllerI2sCfg();
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&soc.mstp.ra8_mstp().*.MSTPCRC));
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.hw_timeout, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     prep();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_deinit(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.deinit(p.ra8_ssie_test_ch0));
 }
 
 test "ssie init peripheral TDM-4 24-bit" {
@@ -95,7 +95,7 @@ test "ssie init peripheral TDM-4 24-bit" {
     cfg.system_word = p.ra8_ssie_swl_32;
     cfg.use_gpt_clk = true;
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch1, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch1, &cfg));
 
     const reg_ptr = soc.ssie.ra8_ssie(p.ra8_ssie_test_ch1);
     try std.testing.expect(reg_ptr != null);
@@ -130,7 +130,7 @@ test "ssie init covers all seven formats" {
         prep();
         var cfg = makeControllerI2sCfg();
         cfg.format = tc.fmt;
-        try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+        try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
         const reg = ssieRegs(p.ra8_ssie_test_ch0);
         try std.testing.expectEqual(tc.omod, reg.SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_omod));
@@ -163,7 +163,7 @@ test "ssie init walks all 13 CKDV values" {
         prep();
         var cfg = makeControllerI2sCfg();
         cfg.bclk_div = div;
-        try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+        try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
         const reg = ssieRegs(p.ra8_ssie_test_ch0);
         try std.testing.expectEqual(
@@ -200,7 +200,7 @@ test "ssie init covers every SWL+DWL combination" {
             var cfg = makeControllerI2sCfg();
             cfg.system_word = s;
             cfg.data_word = d;
-            try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+            try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
             const reg = ssieRegs(p.ra8_ssie_test_ch0);
             try std.testing.expectEqual(
@@ -226,7 +226,7 @@ test "ssie init exposes every polarity flag" {
     cfg.enable_aucke = true;
     cfg.tx_threshold = ssie_cfg_tx_threshold;
     cfg.rx_threshold = 1;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_del)) != 0);
@@ -244,7 +244,7 @@ test "ssie init: LRCONT wins over BCKASTP when both requested" {
     var cfg = makeControllerI2sCfg();
     cfg.lr_continue = true;
     cfg.bck_idle_stop = true;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     try std.testing.expect((reg.SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_lrcont)) != 0);
@@ -255,7 +255,7 @@ test "ssie init: BCKASTP alone is honoured" {
     prep();
     var cfg = makeControllerI2sCfg();
     cfg.bck_idle_stop = true;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     try std.testing.expect((reg.SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_bckastp)) != 0);
@@ -263,59 +263,59 @@ test "ssie init: BCKASTP alone is honoured" {
 
 test "ssie init null cfg" {
     prep();
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, null));
+    try std.testing.expectEqual(err.null_ptr, hal.ssie.init(p.ra8_ssie_test_ch0, null));
 }
 
 test "ssie init bad channel" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch_bad, &cfg));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch_way, &cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.init(p.ra8_ssie_test_ch_bad, &cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.init(p.ra8_ssie_test_ch_way, &cfg));
 }
 
 test "ssie init rejects threshold > 0x1F" {
     prep();
     var cfg = makeControllerI2sCfg();
     cfg.tx_threshold = ssie_cfg_tx_threshold2;
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     cfg = makeControllerI2sCfg();
     cfg.rx_threshold = ssie_cfg_rx_threshold;
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 }
 
 test "ssie deinit clears TEN/REN + AUCKE" {
     prep();
 
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     reg.SSICR = reg.SSICR | @as(u32, soc.ssie.ra8_ssie_mask_ren_ten);
     reg.SSIFCR = reg.SSIFCR | @as(u32, soc.ssie.ra8_ssie_mask_aucke);
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_deinit(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.ssie.deinit(p.ra8_ssie_test_ch0));
     try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_ren_ten));
     try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, soc.ssie.ra8_ssie_mask_aucke));
 
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_deinit(p.ra8_ssie_test_ch_bad));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.deinit(p.ra8_ssie_test_ch_bad));
 }
 
 test "ssie start TX sets TEN + TIE + TUIEN" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     reg.SSISR = soc.ssie.ra8_ssie_mask_iirq;
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx));
+    try std.testing.expectEqual(err.ok, hal.ssie.start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx));
     try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_ten)) != 0);
     try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_ren));
     try std.testing.expect((reg.SSICR & (@as(u32, 1) << @intCast(soc.ssie.ra8_ssie_bit_tuien))) != 0);
     try std.testing.expect((reg.SSIFCR & @as(u32, soc.ssie.ra8_ssie_mask_tie)) != 0);
     try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, soc.ssie.ra8_ssie_mask_rie));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_stop(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.ssie.stop(p.ra8_ssie_test_ch0));
     try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_ren_ten));
     try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_err_ien));
     try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_iien)) != 0);
@@ -325,86 +325,86 @@ test "ssie start TX sets TEN + TIE + TUIEN" {
 test "ssie start refuses when SSIE not idle" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     reg.SSISR = 0;
-    try std.testing.expectEqual(err.busy, hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_rx));
+    try std.testing.expectEqual(err.busy, hal.ssie.start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_rx));
 
     reg.SSISR = soc.ssie.ra8_ssie_mask_iirq;
     reg.SSICR = reg.SSICR | @as(u32, soc.ssie.ra8_ssie_mask_ten);
-    try std.testing.expectEqual(err.busy, hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_rx));
+    try std.testing.expectEqual(err.busy, hal.ssie.start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_rx));
 }
 
 test "ssie start is idempotent when already in mode" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     reg.SSISR = soc.ssie.ra8_ssie_mask_iirq;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx));
+    try std.testing.expectEqual(err.ok, hal.ssie.start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx));
+    try std.testing.expectEqual(err.ok, hal.ssie.start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx));
 }
 
 test "ssie start rejects bad dir / bad channel" {
     prep();
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch_bad, p.ra8_ssie_dir_tx),
+        hal.ssie.start(p.ra8_ssie_test_ch_bad, p.ra8_ssie_dir_tx),
     );
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, 0));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.start(p.ra8_ssie_test_ch0, 0));
 }
 
 test "ssie stop bad channel" {
     prep();
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_stop(p.ra8_ssie_test_ch_bad));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.stop(p.ra8_ssie_test_ch_bad));
 }
 
 test "ssie start_recovery clears error flags + SSIRST" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     reg.SSISR = @as(u32, soc.ssie.ra8_ssie_mask_err_all) | @as(u32, soc.ssie.ra8_ssie_mask_iirq);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_start_recovery(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.ok, hal.ssie.startRecovery(p.ra8_ssie_test_ch0));
     try std.testing.expectEqual(@as(u32, 0), reg.SSISR & @as(u32, soc.ssie.ra8_ssie_mask_err_all));
     try std.testing.expectEqual(@as(u32, 0), reg.SSIFCR & @as(u32, soc.ssie.ra8_ssie_mask_ssirst));
 
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_start_recovery(p.ra8_ssie_test_ch_bad));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.startRecovery(p.ra8_ssie_test_ch_bad));
 }
 
 test "ssie mute toggles SSICR.MUEN" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_mute(p.ra8_ssie_test_ch0, true));
+    try std.testing.expectEqual(err.ok, hal.ssie.mute(p.ra8_ssie_test_ch0, true));
     try std.testing.expect((reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_muen)) != 0);
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_mute(p.ra8_ssie_test_ch0, false));
+    try std.testing.expectEqual(err.ok, hal.ssie.mute(p.ra8_ssie_test_ch0, false));
     try std.testing.expectEqual(@as(u32, 0), reg.SSICR & @as(u32, soc.ssie.ra8_ssie_mask_muen));
 
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_mute(p.ra8_ssie_test_ch_bad, true));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.mute(p.ra8_ssie_test_ch_bad, true));
 }
 
 test "ssie set_thresholds writes SSISCR" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_set_thresholds(p.ra8_ssie_test_ch0, 0x10, 0x05));
+    try std.testing.expectEqual(err.ok, hal.ssie.setFifoThreshold(p.ra8_ssie_test_ch0, 0x10, 0x05));
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     try std.testing.expectEqual((@as(u32, 0x10) << @intCast(soc.ssie.ra8_ssie_shift_tdes)) | 0x05, reg.SSISCR);
 
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_set_thresholds(p.ra8_ssie_test_ch0, 0x40, 0),
+        hal.ssie.setFifoThreshold(p.ra8_ssie_test_ch0, 0x40, 0),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_set_thresholds(p.ra8_ssie_test_ch_bad, 0, 0),
+        hal.ssie.setFifoThreshold(p.ra8_ssie_test_ch_bad, 0, 0),
     );
 }
 
@@ -414,20 +414,20 @@ test "ssie reset wait timeouts" {
     const cfg = makeControllerI2sCfg();
     const reg = ssieRegs(p.ra8_ssie_test_ch0);
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&reg.SSIFCR));
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.hw_timeout, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     prep();
     mocks.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     reg.SSISR = soc.ssie.ra8_ssie_mask_iirq;
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&reg.SSIFCR));
     try std.testing.expectEqual(
         err.hw_timeout,
-        hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx),
+        hal.ssie.start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx),
     );
 
     mocks.ra8_fake_mmio_reset();
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&reg.SSIFCR));
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_ssie_start_recovery(p.ra8_ssie_test_ch0));
+    try std.testing.expectEqual(err.hw_timeout, hal.ssie.startRecovery(p.ra8_ssie_test_ch0));
     mocks.ra8_fake_mmio_reset();
 }

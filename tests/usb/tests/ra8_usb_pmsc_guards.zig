@@ -64,8 +64,8 @@ const test_storage = hal.usb.PmscStorage{
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_pmsc_close();
+    _ = hal.mstp.init();
+    _ = hal.usb.pmscClose();
 }
 
 test "attach_storage / step / feed_cbw / dispatch / build_csw reject pre-init" {
@@ -75,71 +75,71 @@ test "attach_storage / step / feed_cbw / dispatch / build_csw reject pre-init" {
     var data_len: u32 = 0;
     var status: u8 = defs.pmsc_csw_status_passed;
 
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pmsc_attach_storage(&test_storage));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pmsc_step());
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pmsc_feed_cbw(&buf));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pmscAttachStorage(&test_storage));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pmscStep());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pmscFeedCbw(&buf));
     try std.testing.expectEqual(
         fw_err.invalid_state,
-        hal.abi.ra8_usb_pmsc_dispatch_command(&buf, test_pmsc_cbw_len, &data_len, &status),
+        hal.usb.pmscDispatchCommand(&buf, test_pmsc_cbw_len, &data_len, &status),
     );
     try std.testing.expectEqual(
         fw_err.invalid_state,
-        hal.abi.ra8_usb_pmsc_build_csw(defs.pmsc_csw_status_passed, 0, &buf),
+        hal.usb.pmscBuildCsw(defs.pmsc_csw_status_passed, 0, &buf),
     );
 }
 
 test "step / feed_cbw / dispatch reject pre-attach (post-init)" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscInit(hal.usb.speed_fs));
 
     var buf: [test_pmsc_cbw_len]u8 = @splat(0);
     var data_len: u32 = 0;
     var status: u8 = defs.pmsc_csw_status_passed;
 
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pmsc_step());
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pmsc_feed_cbw(&buf));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pmscStep());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pmscFeedCbw(&buf));
     try std.testing.expectEqual(
         fw_err.invalid_state,
-        hal.abi.ra8_usb_pmsc_dispatch_command(&buf, test_pmsc_cbw_len, &data_len, &status),
+        hal.usb.pmscDispatchCommand(&buf, test_pmsc_cbw_len, &data_len, &status),
     );
 }
 
 test "attach_storage rejects NULL struct + NULL callbacks" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscInit(hal.usb.speed_fs));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pmsc_attach_storage(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pmscAttachStorage(null));
 
     var bad = test_storage;
     bad.read_block = null;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pmsc_attach_storage(&bad));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pmscAttachStorage(&bad));
 
     bad = test_storage;
     bad.write_block = null;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pmsc_attach_storage(&bad));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pmscAttachStorage(&bad));
 
     bad = test_storage;
     bad.get_capacity = null;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pmsc_attach_storage(&bad));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pmscAttachStorage(&bad));
 
     bad = test_storage;
     bad.get_inquiry = null;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pmsc_attach_storage(&bad));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pmscAttachStorage(&bad));
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_attach_storage(&test_storage));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscAttachStorage(&test_storage));
 }
 
 test "feed_cbw rejects NULL pointer" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_init(hal.usb.speed_fs));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_attach_storage(&test_storage));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pmsc_feed_cbw(null));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscInit(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscAttachStorage(&test_storage));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pmscFeedCbw(null));
 }
 
 test "dispatch_command rejects NULL output pointers" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_init(hal.usb.speed_fs));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_attach_storage(&test_storage));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscInit(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscAttachStorage(&test_storage));
 
     var data: [test_pmsc_data_len]u8 = @splat(0);
     var dl: u32 = 0;
@@ -147,20 +147,20 @@ test "dispatch_command rejects NULL output pointers" {
 
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.abi.ra8_usb_pmsc_dispatch_command(null, test_pmsc_data_len, &dl, &status),
+        hal.usb.pmscDispatchCommand(null, test_pmsc_data_len, &dl, &status),
     );
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.abi.ra8_usb_pmsc_dispatch_command(&data, test_pmsc_data_len, null, &status),
+        hal.usb.pmscDispatchCommand(&data, test_pmsc_data_len, null, &status),
     );
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.abi.ra8_usb_pmsc_dispatch_command(&data, test_pmsc_data_len, &dl, null),
+        hal.usb.pmscDispatchCommand(&data, test_pmsc_data_len, &dl, null),
     );
 }
 
 test "build_csw rejects NULL output" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_init(hal.usb.speed_fs));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pmsc_build_csw(defs.pmsc_csw_status_passed, 0, null));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscInit(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pmscBuildCsw(defs.pmsc_csw_status_passed, 0, null));
 }

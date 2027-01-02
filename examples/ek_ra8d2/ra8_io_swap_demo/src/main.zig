@@ -60,8 +60,8 @@ const ra8_log_init = core.log.init;
 inline fn fw_clock_rate_for(clk: *const FwClock, module: FwClockModule, out_hz: *u32) Ra8Err {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
 }
-const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_pfs_route_peripheral = hal.gpio.pfsRoutePeripheral;
+const ra8_sci_flush = hal.sci.flush;
 const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
 const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;
 const ra8_io_vfs_unmount = io.abi.ra8_io_vfs_unmount;
@@ -157,7 +157,7 @@ fn swapRunAll(out_failed: *?[:0]const u8) Ra8Err {
     out_failed.* = null;
     var e = io.abi.ra8_io_blockdev_ram_init(@ptrCast(&ram_bd), @ptrCast(@alignCast(&ram_state)), &ram_disk, ram_blocks, false);
     if (e != ok) return e;
-    e = hal.abi.ra8_xspi_init(xspi_inst, @as(u32, ra8_xspi_lio_1s1s1s));
+    e = hal.ospi.init(xspi_inst, @as(u32, ra8_xspi_lio_1s1s1s));
     if (e != ok) return e;
     e = io.abi.ra8_io_blockdev_xspi_init(@ptrCast(&xspi_bd), &xspi_state, xspi_inst, xspi_base, xspi_blocks, false);
     if (e != ok) return e;
@@ -200,7 +200,7 @@ fn setupOrHalt() void {
         while (true) {}
     }
     const scfg = Ra8SciCfg{ .baud = uart_baud, .data_bits = ra8_sci_data_8, .parity = ra8_sci_parity_none, .stop_bits = ra8_sci_stop_1, .pclk_hz = pclka_hz };
-    if (hal.abi.ra8_sci_init(uart_chan, @ptrCast(&scfg)) != ok) while (true) {};
+    if (hal.sci.init(uart_chan, @ptrCast(&scfg)) != ok) while (true) {};
 }
 
 pub fn main() void {

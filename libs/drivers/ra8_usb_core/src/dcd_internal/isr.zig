@@ -49,7 +49,7 @@ pub fn usbfsIsr(ctx: ?*anyopaque) void {
     _ = ctx;
     state.volInc(u32, &state.isr_invocations);
 
-    const intsts0 = ra8_hal.abi.ra8_usb_intsts0_snapshot(ra8_hal.usb.speed_fs);
+    const intsts0 = ra8_hal.usb.intsts0Snapshot(ra8_hal.usb.speed_fs);
     const event_msk = eventMask();
 
     state.volOr(u16, &state.isr_intsts0_or, intsts0);
@@ -65,14 +65,14 @@ pub fn usbfsIsr(ctx: ?*anyopaque) void {
     }
 
     isrBumpCounts(intsts0);
-    ra8_hal.abi.ra8_usb_dispatch(ra8_hal.usb.speed_fs);
+    ra8_hal.usb.dispatch(ra8_hal.usb.speed_fs);
 }
 
 fn ackSpurious(speed: u8, intsts0: u16) void {
     const stuck_mask: u16 = (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_rsme)) |
         (@as(u16, 1) << @intCast(soc.usb.ra8_int0_bit_sofr));
     if ((intsts0 & stuck_mask) != 0) {
-        _ = ra8_hal.abi.ra8_usb_clear_status(speed, intsts0 & stuck_mask);
+        _ = ra8_hal.usb.clearStatus(speed, intsts0 & stuck_mask);
     }
     if (speed == ra8_hal.usb.speed_hs) {
         if (state.regBlock(ra8_hal.usb.speed_hs)) |reg| {
@@ -89,7 +89,7 @@ pub fn usbhsIsr(ctx: ?*anyopaque) void {
     _ = ctx;
     state.volInc(u32, &state.isr_invocations);
 
-    const intsts0 = ra8_hal.abi.ra8_usb_intsts0_snapshot(ra8_hal.usb.speed_hs);
+    const intsts0 = ra8_hal.usb.intsts0Snapshot(ra8_hal.usb.speed_hs);
     const event_msk = eventMask();
 
     state.volOr(u16, &state.isr_intsts0_or, intsts0);
@@ -105,7 +105,7 @@ pub fn usbhsIsr(ctx: ?*anyopaque) void {
     state.volWrite(u32, &state.isr_spurious_run, 0);
 
     isrBumpCounts(intsts0);
-    ra8_hal.abi.ra8_usb_dispatch(ra8_hal.usb.speed_hs);
+    ra8_hal.usb.dispatch(ra8_hal.usb.speed_hs);
 }
 
 pub fn pickEvent(speed: u8) u16 {

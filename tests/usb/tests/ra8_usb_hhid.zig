@@ -23,8 +23,8 @@ var attach_last_ctx: ?*anyopaque = null;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_hhid_close();
+    _ = hal.mstp.init();
+    _ = hal.usb.hhidClose();
     attach_count = 0;
     attach_last_device = .{};
     attach_last_ctx = null;
@@ -39,12 +39,12 @@ fn stubOnAttach(ctx: ?*anyopaque, device: *const defs.HhidDevice) void {
 fn walkToAttach() !void {
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_hhid_attach_callback(&stubOnAttach, @ptrFromInt(test_hhid_ctx_token)),
+        hal.usb.hhidAttachCallback(&stubOnAttach, @ptrFromInt(test_hhid_ctx_token)),
     );
     for (0..test_hhid_max_steps) |_| {
         if (attach_count != 0) break;
         soc.usb.ra8_usb_fs().*.DCPCTR = 0;
-        try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_step());
+        try std.testing.expectEqual(fw_err.ok, hal.usb.hhidStep());
     }
     try std.testing.expectEqual(@as(u32, 1), attach_count);
 }
@@ -58,7 +58,7 @@ fn mirrorHhidReportTypeOk(t: u8) i32 {
 test "ra8_usb_hhid_init FS returns ra8_ok and flips DCFM" {
     prep();
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
 
     const reg = soc.usb.ra8_usb_fs();
     const dcfm: u16 = @as(u16, 1) << @intCast(soc.usb.ra8_syscfg_bit_dcfm);
@@ -73,18 +73,18 @@ test "ra8_usb_hhid_init rejects bogus speed" {
     prep();
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_hhid_init(@as(u8, 9)),
+        hal.usb.hhidInit(@as(u8, 9)),
     );
 }
 
 test "ra8_usb_hhid_close before init returns invalid_state" {
     prep();
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_close());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidClose());
 }
 
 test "attach callback fires once after the enum step machine completes" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
 
     try std.testing.expectEqual(test_hhid_ctx_token, @intFromPtr(attach_last_ctx));
@@ -102,76 +102,76 @@ test "attach callback fires once after the enum step machine completes" {
 test "attach_callback / step / get_report / set_report / set_idle / set_protocol / get_input_report reject pre-init" {
     prep();
 
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_attach_callback(&stubOnAttach, null));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_step());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidAttachCallback(&stubOnAttach, null));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidStep());
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
     try std.testing.expectEqual(
         fw_err.invalid_state,
-        hal.abi.ra8_usb_hhid_get_report(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
+        hal.usb.hhidGetReport(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
     );
     try std.testing.expectEqual(
         fw_err.invalid_state,
-        hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_output, 0, &buf, buf.len),
+        hal.usb.hhidSetReport(defs.hhid_report_type_output, 0, &buf, buf.len),
     );
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_set_idle(0, 0));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_set_protocol(defs.hhid_proto_boot));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_get_input_report(&buf, buf.len, &got));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidSetIdle(0, 0));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidSetProtocol(defs.hhid_proto_boot));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidGetInputReport(&buf, buf.len, &got));
 }
 
 test "class API rejects pre-attach with invalid_state" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
     try std.testing.expectEqual(
         fw_err.invalid_state,
-        hal.abi.ra8_usb_hhid_get_report(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
+        hal.usb.hhidGetReport(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
     );
     try std.testing.expectEqual(
         fw_err.invalid_state,
-        hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_output, 0, &buf, buf.len),
+        hal.usb.hhidSetReport(defs.hhid_report_type_output, 0, &buf, buf.len),
     );
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_set_idle(0, 0));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_set_protocol(defs.hhid_proto_report));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_hhid_get_input_report(&buf, buf.len, &got));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidSetIdle(0, 0));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidSetProtocol(defs.hhid_proto_report));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.hhidGetInputReport(&buf, buf.len, &got));
 }
 
 test "get_report / get_input_report reject NULL out_buf / got_len" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
 
     var buf: [8]u8 = @splat(0);
     var got: u16 = 0;
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.abi.ra8_usb_hhid_get_report(defs.hhid_report_type_input, 0, null, buf.len, &got),
+        hal.usb.hhidGetReport(defs.hhid_report_type_input, 0, null, buf.len, &got),
     );
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.abi.ra8_usb_hhid_get_report(defs.hhid_report_type_input, 0, &buf, buf.len, null),
+        hal.usb.hhidGetReport(defs.hhid_report_type_input, 0, &buf, buf.len, null),
     );
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_hhid_get_input_report(null, buf.len, &got));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_hhid_get_input_report(&buf, buf.len, null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.hhidGetInputReport(null, buf.len, &got));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.hhidGetInputReport(&buf, buf.len, null));
 }
 
 test "set_report rejects (NULL, len > 0) post-attach" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_output, 0, null, 8),
+        hal.usb.hhidSetReport(defs.hhid_report_type_output, 0, null, 8),
     );
 }
 
 test "get_report / set_report reject bogus report_type; set_protocol rejects bogus selector; get_input_report rejects max_len=0" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
@@ -179,26 +179,26 @@ test "get_report / set_report reject bogus report_type; set_protocol rejects bog
     var got: u16 = 0;
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_hhid_get_report(@as(u8, 9), 0, &buf, buf.len, &got),
+        hal.usb.hhidGetReport(@as(u8, 9), 0, &buf, buf.len, &got),
     );
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_hhid_set_report(@as(u8, 9), 0, &buf, buf.len),
+        hal.usb.hhidSetReport(@as(u8, 9), 0, &buf, buf.len),
     );
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_hhid_set_protocol(@as(u8, 9)),
+        hal.usb.hhidSetProtocol(@as(u8, 9)),
     );
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_hhid_get_input_report(&buf, 0, &got));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.hhidGetInputReport(&buf, 0, &got));
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_hhid_get_report(defs.hhid_report_type_input, 0, &buf, 0, &got),
+        hal.usb.hhidGetReport(defs.hhid_report_type_input, 0, &buf, 0, &got),
     );
 }
 
 test "ra8_usb_hhid_get_report stages bmRequestType=0xA1 + bRequest=0x01" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
@@ -206,7 +206,7 @@ test "ra8_usb_hhid_get_report stages bmRequestType=0xA1 + bRequest=0x01" {
     var got: u16 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_hhid_get_report(defs.hhid_report_type_input, 0x05, &buf, buf.len, &got),
+        hal.usb.hhidGetReport(defs.hhid_report_type_input, 0x05, &buf, buf.len, &got),
     );
     try std.testing.expectEqual(@as(u16, 0x01A1), soc.usb.ra8_usb_fs().*.USBREQ);
     try std.testing.expectEqual(@as(u16, 0x0105), soc.usb.ra8_usb_fs().*.USBVAL);
@@ -215,11 +215,11 @@ test "ra8_usb_hhid_get_report stages bmRequestType=0xA1 + bRequest=0x01" {
 
 test "ra8_usb_hhid_set_idle stages bmRequestType=0x21 + bRequest=0x0A" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_set_idle(10, 0));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidSetIdle(10, 0));
     try std.testing.expectEqual(@as(u16, 0x0A21), soc.usb.ra8_usb_fs().*.USBREQ);
     try std.testing.expectEqual(@as(u16, 0x0A00), soc.usb.ra8_usb_fs().*.USBVAL);
     try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.USBLENG);
@@ -227,29 +227,29 @@ test "ra8_usb_hhid_set_idle stages bmRequestType=0x21 + bRequest=0x0A" {
 
 test "ra8_usb_hhid_set_protocol stages bmRequestType=0x21 + bRequest=0x0B" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_set_protocol(defs.hhid_proto_report));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidSetProtocol(defs.hhid_proto_report));
     try std.testing.expectEqual(@as(u16, 0x0B21), soc.usb.ra8_usb_fs().*.USBREQ);
     try std.testing.expectEqual(@as(u16, 1), soc.usb.ra8_usb_fs().*.USBVAL);
 
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_set_protocol(defs.hhid_proto_boot));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidSetProtocol(defs.hhid_proto_boot));
     try std.testing.expectEqual(@as(u16, 0), soc.usb.ra8_usb_fs().*.USBVAL);
 }
 
 test "ra8_usb_hhid_set_report stages bmRequestType=0x21 + bRequest=0x09" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
     const led_payload = [1]u8{0x07};
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_output, 0x00, &led_payload, led_payload.len),
+        hal.usb.hhidSetReport(defs.hhid_report_type_output, 0x00, &led_payload, led_payload.len),
     );
     try std.testing.expectEqual(@as(u16, 0x0921), soc.usb.ra8_usb_fs().*.USBREQ);
     try std.testing.expectEqual(@as(u16, 0x0200), soc.usb.ra8_usb_fs().*.USBVAL);
@@ -258,7 +258,7 @@ test "ra8_usb_hhid_set_report stages bmRequestType=0x21 + bRequest=0x09" {
 
 test "ra8_usb_hhid_get_report drains EP0 IN FIFO into out_buf" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
@@ -270,7 +270,7 @@ test "ra8_usb_hhid_get_report drains EP0 IN FIFO into out_buf" {
     var got: u16 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_hhid_get_report(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
+        hal.usb.hhidGetReport(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
     );
     try std.testing.expectEqual(@as(u16, 2), got);
     try std.testing.expectEqual(@as(u8, 0xFE), buf[0]);
@@ -279,7 +279,7 @@ test "ra8_usb_hhid_get_report drains EP0 IN FIFO into out_buf" {
 
 test "ra8_usb_hhid_get_report returns got_len=0 when FIFO never ready" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
@@ -289,14 +289,14 @@ test "ra8_usb_hhid_get_report returns got_len=0 when FIFO never ready" {
     var got: u16 = t_got_unset;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_hhid_get_report(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
+        hal.usb.hhidGetReport(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
     );
     try std.testing.expectEqual(@as(u16, 0), got);
 }
 
 test "ra8_usb_hhid_get_report caps drained byte count at max_len" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
     soc.usb.ra8_usb_fs().*.DCPCTR = 0;
 
@@ -308,7 +308,7 @@ test "ra8_usb_hhid_get_report caps drained byte count at max_len" {
     var got: u16 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_usb_hhid_get_report(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
+        hal.usb.hhidGetReport(defs.hhid_report_type_input, 0, &buf, buf.len, &got),
     );
     try std.testing.expectEqual(@as(u16, 1), got);
     try std.testing.expectEqual(@as(u8, 0xEF), buf[0]);
@@ -316,47 +316,47 @@ test "ra8_usb_hhid_get_report caps drained byte count at max_len" {
 
 test "hhid MC/DC: init / set_report / set_protocol / report_type_ok" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_hs));
     prep();
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_hhid_init(@as(u8, 9)),
+        hal.usb.hhidInit(@as(u8, 9)),
     );
 
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_hhid_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.hhidInit(hal.usb.speed_fs));
     try walkToAttach();
 
     var buf: [16]u8 = @splat(0);
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_input, 0, null, 4),
+        hal.usb.hhidSetReport(defs.hhid_report_type_input, 0, null, 4),
     );
-    const b_v1 = hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_input, 0, null, 0);
+    const b_v1 = hal.usb.hhidSetReport(defs.hhid_report_type_input, 0, null, 0);
     try std.testing.expect(b_v1 != fw_err.null_ptr);
-    const b_v2 = hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_input, 0, &buf, 4);
+    const b_v2 = hal.usb.hhidSetReport(defs.hhid_report_type_input, 0, &buf, 4);
     try std.testing.expect(b_v2 != fw_err.null_ptr);
 
-    const c_v1 = hal.abi.ra8_usb_hhid_set_protocol(defs.hhid_proto_boot);
+    const c_v1 = hal.usb.hhidSetProtocol(defs.hhid_proto_boot);
     try std.testing.expect(c_v1 != fw_err.invalid_arg);
-    const c_v2 = hal.abi.ra8_usb_hhid_set_protocol(defs.hhid_proto_report);
+    const c_v2 = hal.usb.hhidSetProtocol(defs.hhid_proto_report);
     try std.testing.expect(c_v2 != fw_err.invalid_arg);
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_hhid_set_protocol(@as(u8, 99)),
+        hal.usb.hhidSetProtocol(@as(u8, 99)),
     );
 
-    const d_in = hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_input, 0, &buf, 4);
+    const d_in = hal.usb.hhidSetReport(defs.hhid_report_type_input, 0, &buf, 4);
     try std.testing.expect(d_in != fw_err.invalid_arg);
-    const d_out = hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_output, 0, &buf, 4);
+    const d_out = hal.usb.hhidSetReport(defs.hhid_report_type_output, 0, &buf, 4);
     try std.testing.expect(d_out != fw_err.invalid_arg);
-    const d_feat = hal.abi.ra8_usb_hhid_set_report(defs.hhid_report_type_feature, 0, &buf, 4);
+    const d_feat = hal.usb.hhidSetReport(defs.hhid_report_type_feature, 0, &buf, 4);
     try std.testing.expect(d_feat != fw_err.invalid_arg);
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_usb_hhid_set_report(@as(u8, 0x77), 0, &buf, 4),
+        hal.usb.hhidSetReport(@as(u8, 0x77), 0, &buf, 4),
     );
 }
 

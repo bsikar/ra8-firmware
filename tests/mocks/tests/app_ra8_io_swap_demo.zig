@@ -183,7 +183,7 @@ test "swap RAM+xSPI integration" {
 
     mocks.ra8_fake_mmio_reset();
     mocks.ra8_fake_xspi_flash_install();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_xspi_init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
+    try std.testing.expectEqual(fw_err.ok, hal.ospi.init(0, soc.ospi.ra8_xspi_lio_1s1s1s));
 
     var ram_bd: ra8_io.Blockdev = .{};
     var ram_state: ra8_io.BlockdevRamState = .{};

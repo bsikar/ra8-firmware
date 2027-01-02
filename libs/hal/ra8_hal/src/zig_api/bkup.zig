@@ -3,7 +3,6 @@
 //!
 //! Zig API bindings for `ra8_hal` VBATT backup domain helpers.
 
-const hal_common = @import("../hal_common.zig");
 const bkup_mod = @import("../internal/bkup.zig");
 const sec_mod = @import("../internal/bkup_security.zig");
 const tamper_mod = @import("../internal/bkup_tamper.zig");
@@ -44,96 +43,31 @@ pub const TamperChanCfg = tamper_mod.ChanCfg;
 pub const TamperConfig = tamper_mod.Config;
 pub const EventFn = *const fn (ctx: ?*anyopaque, tamper_flags: u8) void;
 
-pub inline fn ra8_bkup_init(_p0: ?*const Config) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_bkup_deinit() u16 {
-    const target = @import("../bkup.zig").ra8_bkup_deinit;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_bkup_cold_start_init(_p0: u8, _p1: u32) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_cold_start_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_bkup_warm_start_check(_p0: ?*bool, _p1: u32) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_warm_start_check;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_bkup_no_switch_init(_p0: u32) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_no_switch_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_bkup_get_status(_p0: ?*Status) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_get_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_bkup_clear_status(_p0: u8) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_clear_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_bkup_read_word(_p0: u8, _p1: ?*u32) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_read_word;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_bkup_write_word(_p0: u8, _p1: u32) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_write_word;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_bkup_read_byte(_p0: u16, _p1: ?*u8) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_read_byte;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_bkup_write_byte(_p0: u16, _p1: u8) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_write_byte;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_bkup_zero_all() u16 {
-    const target = @import("../bkup.zig").ra8_bkup_zero_all;
-    return hal_common.coerceRet(u16, target());
-}
+pub const ra8_bkup_init = @import("../bkup.zig").ra8_bkup_init;
+pub const ra8_bkup_deinit = @import("../bkup.zig").ra8_bkup_deinit;
+pub const ra8_bkup_cold_start_init = @import("../bkup.zig").ra8_bkup_cold_start_init;
+pub const ra8_bkup_warm_start_check = @import("../bkup.zig").ra8_bkup_warm_start_check;
+pub const ra8_bkup_no_switch_init = @import("../bkup.zig").ra8_bkup_no_switch_init;
+pub const ra8_bkup_get_status = @import("../bkup.zig").ra8_bkup_get_status;
+pub const ra8_bkup_clear_status = @import("../bkup.zig").ra8_bkup_clear_status;
+pub const ra8_bkup_read_word = @import("../bkup.zig").ra8_bkup_read_word;
+pub const ra8_bkup_write_word = @import("../bkup.zig").ra8_bkup_write_word;
+pub const ra8_bkup_read_byte = @import("../bkup.zig").ra8_bkup_read_byte;
+pub const ra8_bkup_write_byte = @import("../bkup.zig").ra8_bkup_write_byte;
+pub const ra8_bkup_zero_all = @import("../bkup.zig").ra8_bkup_zero_all;
 const tamper_unit = @import("../bkup_tamper.zig");
 pub const ra8_bkup_tamper_init = tamper_unit.ra8_bkup_tamper_init;
 pub const ra8_bkup_tamper_disable = tamper_unit.ra8_bkup_tamper_disable;
 pub const ra8_bkup_read_input = tamper_unit.ra8_bkup_read_input;
 pub const ra8_bkup_set_input_enable = tamper_unit.ra8_bkup_set_input_enable;
-pub inline fn ra8_bkup_set_voltage_monitor(_p0: bool) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_set_voltage_monitor;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_bkup_get_voltage_monitor_enabled(_p0: ?*bool) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_get_voltage_monitor_enabled;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
+pub const ra8_bkup_set_voltage_monitor = @import("../bkup.zig").ra8_bkup_set_voltage_monitor;
+pub const ra8_bkup_get_voltage_monitor_enabled = @import("../bkup.zig").ra8_bkup_get_voltage_monitor_enabled;
 const sec_unit = @import("../bkup_security.zig");
 pub const ra8_bkup_security_apply = sec_unit.ra8_bkup_security_apply;
 pub const ra8_bkup_security_get = sec_unit.ra8_bkup_security_get;
-pub inline fn ra8_bkup_attach_handler(_p0: ?EventFn, _p1: ?*anyopaque) u16 {
-    const target = @import("../bkup.zig").ra8_bkup_attach_handler;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_bkup_isr_handle() u16 {
-    const target = @import("../bkup.zig").ra8_bkup_isr_handle;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_bkup_dispatch(_p0: u8) void {
-    const target = @import("../bkup.zig").ra8_bkup_dispatch;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    target(hal_common.coerceArg(P[0].?, _p0));
-}
+pub const ra8_bkup_attach_handler = @import("../bkup.zig").ra8_bkup_attach_handler;
+pub const ra8_bkup_isr_handle = @import("../bkup.zig").ra8_bkup_isr_handle;
+pub const ra8_bkup_dispatch = @import("../bkup.zig").ra8_bkup_dispatch;
 
 pub const init = ra8_bkup_init;
 pub const deinit = ra8_bkup_deinit;

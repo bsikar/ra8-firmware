@@ -33,56 +33,13 @@ const FwAudioFrame = extern struct {
 
 const FwAudioFrameCallback = *const fn (?*anyopaque, ?*const FwAudioFrame) void;
 
-const FwAudioSource = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const FwAudioSource = hal.audio.Source;
 
-const Ra8PdmChannelCfg = extern struct {
-    sound_detect_lower: i32 = 0,
-    sound_detect_upper: i32 = 0,
-    short_circuit_high: u16 = 0,
-    short_circuit_low: u16 = 0,
-    hpf_h: [ra8_pdm_hpf_h_count]u16 = @splat(0),
-    comp_h: [ra8_pdm_comp_h_count]u16 = @splat(0),
-    lpf_h1: [ra8_pdm_lpf_h1_count]u16 = @splat(0),
-    clk_div: u8 = 0,
-    sinc_order: u8 = 0,
-    sinc_ratio: u8 = 0,
-    sinc_shift: u8 = 0,
-    hpf_shift: u8 = 0,
-    hpf_k: u8 = 0,
-    lpf_h0: u8 = 0,
-    data_edge: u8 = 0,
-    pcm_width: u8 = 0,
-    short_circuit_enable: bool = false,
-};
+const Ra8PdmChannelCfg = hal.audio.PdmChannelCfg;
 
-const FwAudioSourcePdmCfg = extern struct {
-    pdm: Ra8PdmChannelCfg = .{},
-    sample_rate_hz: u32 = 0,
-    samples_per_frame: u32 = 0,
-    settle_ms: u32 = 0,
-    discard_samples: u32 = 0,
-    poll_attempts: u32 = 0,
-    channel: u8 = 0,
-    valid_bits: u8 = 0,
-    irq_priority: u8 = 0,
-};
+const FwAudioSourcePdmCfg = hal.audio.PdmCfg;
 
-const FwAudioSourcePdmState = extern struct {
-    buffer: FwAudioBuffer = .{},
-    cb: ?FwAudioFrameCallback = null,
-    cb_ctx: ?*anyopaque = null,
-    sample_rate_hz: u32 = 0,
-    samples_per_frame: u32 = 0,
-    poll_attempts: u32 = 0,
-    write_idx: u32 = 0,
-    discard_remaining: u32 = 0,
-    channel: u8 = 0,
-    valid_bits: u8 = 0,
-    streaming: bool = false,
-};
+const FwAudioSourcePdmState = hal.audio.PdmState;
 
 const fw_audio = @import("fw_audio");
 inline fn fw_audio_source_stream_start(
@@ -143,7 +100,7 @@ pub fn start() Ra8Err {
         .valid_bits = board.valid_bits,
         .irq_priority = wav.irq_priority,
     };
-    err = hal.abi.fw_audio_source_pdm_init(&audio_source, &audio_state, &cfg);
+    err = hal.audio.sourcePdmInit(&audio_source, &audio_state, &cfg);
     if (err != core.err.ok) return err;
 
     const buffer: FwAudioBuffer = .{

@@ -7,16 +7,13 @@ const std = @import("std");
 const err = @import("fw_core").err;
 const mocks = @import("ra8_test_mocks");
 
-const RmacPhyLink = extern struct {
-    up: bool = false,
-    speed: u8 = 0,
-};
+const RmacPhyLink = hal.rmac.PhyLink;
 const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn defaultEthaCfg(mode: soc.etha.Ra8EthaOpc) hal.etha.Config {
@@ -73,37 +70,37 @@ test "etha rx_drop counter saturates rather than wraps" {
 test "rmac auto_neg_wait timeout leaves status registers consistent" {
     prep();
     const cfg = defaultRmacCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_rmac_init(soc.rmac.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.rmac.init(soc.rmac.ra8_rmac_port_0, &cfg));
     var lk: RmacPhyLink = .{
         .up = true,
         .speed = @as(u8, 4),
     };
     try std.testing.expectEqual(
         err.hw_timeout,
-        hal.abi.ra8_rmac_phy_auto_neg_wait(soc.rmac.ra8_rmac_port_0, 1, 1, &lk),
+        hal.rmac.phy.autoNegWait(soc.rmac.ra8_rmac_port_0, 1, 1, &lk),
     );
     try std.testing.expect(!lk.up);
     try std.testing.expectEqual(@as(u8, 0), lk.speed);
     try std.testing.expectEqual(
         err.hw_timeout,
-        hal.abi.ra8_rmac_phy_auto_neg_wait(soc.rmac.ra8_rmac_port_0, 1, 1, &lk),
+        hal.rmac.phy.autoNegWait(soc.rmac.ra8_rmac_port_0, 1, 1, &lk),
     );
 }
 
 test "rmac pause-frame packing across 802.3x and PFC modes" {
     prep();
     const cfg = defaultRmacCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_rmac_init(soc.rmac.ra8_rmac_port_0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.rmac.init(soc.rmac.ra8_rmac_port_0, &cfg));
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_rmac_set_pause_frame(soc.rmac.ra8_rmac_port_0, soc.rmac.ra8_rmac_pause_mode_802_3x, 0xFFFF, 0xFF, 0x1F),
+        hal.rmac.setPauseFrame(soc.rmac.ra8_rmac_port_0, soc.rmac.ra8_rmac_pause_mode_802_3x, 0xFFFF, 0xFF, 0x1F),
     );
     const want_mtpfc: u32 = (@as(u32, 0xFFFF) << 0) | (@as(u32, 0xFF) << 16) | (@as(u32, 0x1F) << 27);
     try std.testing.expectEqual(want_mtpfc, soc.rmac.ra8_rmac(soc.rmac.ra8_rmac_port_0).*.MTPFC);
     try std.testing.expectEqual(@as(u32, 0), soc.rmac.ra8_rmac(soc.rmac.ra8_rmac_port_0).*.MTPFC2);
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_rmac_set_pause_frame(soc.rmac.ra8_rmac_port_0, soc.rmac.ra8_rmac_pause_mode_pfc, 0x0001, 0x01, 0x00),
+        hal.rmac.setPauseFrame(soc.rmac.ra8_rmac_port_0, soc.rmac.ra8_rmac_pause_mode_pfc, 0x0001, 0x01, 0x00),
     );
     try std.testing.expectEqual(@as(u32, 1) << 26, soc.rmac.ra8_rmac(soc.rmac.ra8_rmac_port_0).*.MTPFC2);
 }

@@ -55,13 +55,7 @@ const BringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-const FlashCfg = extern struct {
-    mrcfreq_mhz: u16 = 0,
-    mrefreq_mhz: u8 = 0,
-    prefetch_en: bool = false,
-    ecc_encoder_enable: bool = false,
-    ecc_decoder_enable: bool = false,
-};
+const FlashCfg = hal.flash.Cfg;
 
 const IoBlockdev = extern struct {
     iface: ?*const anyopaque = null,
@@ -86,8 +80,8 @@ extern const g_ra8_ls_sidata: u8;
 
 const ra8_log_init = core.log.init;
 const ra8_board_uart_console_flush = board.console.flush;
-const ra8_flash_init = hal.abi.ra8_flash_init;
-const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
+const ra8_flash_init = hal.flash.init;
+const ra8_flash_set_window = hal.flash.setWindow;
 
 var bd_state: IoBlockdev = .{};
 var mstate: IoBlockdevMramState = .{};

@@ -46,17 +46,17 @@ pub fn main() void {
     // Verify SW1 (P009, active-low with pull-up) reads high when released
     if (board.switches.init(board.switches.sw1) != ok) failHalt("gpio_icu_extint_fpb_ra8e1: FAIL sw1\r\n");
     var sw_level: u8 = 0;
-    if (hal.abi.ra8_gpio_read(board.pins.switches_pins.sw1, &sw_level) != ok or sw_level != 1) {
+    if (hal.gpio.read(board.pins.switches_pins.sw1, &sw_level) != ok or sw_level != 1) {
         failHalt("gpio_icu_extint_fpb_ra8e1: FAIL sw1_rd\r\n");
     }
 
     // Verify GPIO output drive & PODR latch readback on LED2 (P408)
     const pin = board.pins.leds_pins.led2;
-    if (hal.abi.ra8_gpio_write(pin, 1) != ok) failHalt("gpio_icu_extint_fpb_ra8e1: FAIL wr1\r\n");
+    if (hal.gpio.write(pin, 1) != ok) failHalt("gpio_icu_extint_fpb_ra8e1: FAIL wr1\r\n");
     if ((port4_mmio.read32(0) & led2_podr_bit) == 0) {
         failHalt("gpio_icu_extint_fpb_ra8e1: FAIL podr1\r\n");
     }
-    if (hal.abi.ra8_gpio_write(pin, 0) != ok) failHalt("gpio_icu_extint_fpb_ra8e1: FAIL wr0\r\n");
+    if (hal.gpio.write(pin, 0) != ok) failHalt("gpio_icu_extint_fpb_ra8e1: FAIL wr0\r\n");
     if ((port4_mmio.read32(0) & led2_podr_bit) != 0) {
         failHalt("gpio_icu_extint_fpb_ra8e1: FAIL podr0\r\n");
     }
@@ -67,11 +67,11 @@ pub fn main() void {
         .filter_div = fclksel_pclkb_64,
         .filter_en = true,
     };
-    if (hal.abi.ra8_icu_configure_irq_pin(sw1_irq, &icfg) != ok) {
+    if (hal.icu.configureIrqPin(sw1_irq, &icfg) != ok) {
         failHalt("gpio_icu_extint_fpb_ra8e1: FAIL icu_cfg\r\n");
     }
     var irqcr: u8 = 0;
-    if (hal.direct.ra8_icu_read_irqcr(sw1_irq, &irqcr) != ok) {
+    if (hal.icu.readIrqcr(sw1_irq, &irqcr) != ok) {
         failHalt("gpio_icu_extint_fpb_ra8e1: FAIL irqcr\r\n");
     }
     if ((irqcr & 0xB3) != 0xB0) failHalt("gpio_icu_extint_fpb_ra8e1: FAIL irqcr_val\r\n");

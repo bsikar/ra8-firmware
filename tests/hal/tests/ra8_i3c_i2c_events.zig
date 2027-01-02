@@ -23,7 +23,7 @@ var iic_b_cb_err: i32 = 0;
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn stubIicBCb(ctx: ?*anyopaque, err_mask: u8) void {
@@ -34,12 +34,12 @@ fn stubIicBCb(ctx: ?*anyopaque, err_mask: u8) void {
 
 test "ra8_i3c_i2c_scan: arg validation" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_i3c_i2c_init(0, &iic_b_cfg));
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_i3c_i2c_scan(0, ra8_i3c_i2c_test_target, null));
+    try std.testing.expectEqual(fw_core.err.ok, hal.i3c_i2c.init(0, &iic_b_cfg));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.i3c_i2c.scan(0, ra8_i3c_i2c_test_target, null));
     var acked: bool = false;
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_i3c_i2c_scan(ra8_i3c_i2c_test_ch_oor, ra8_i3c_i2c_test_target, &acked),
+        hal.i3c_i2c.scan(ra8_i3c_i2c_test_ch_oor, ra8_i3c_i2c_test_target, &acked),
     );
 }
 
@@ -47,13 +47,13 @@ test "ra8_i3c_i2c_attach_handler: out-of-range channel rejected" {
     prep();
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_i3c_i2c_attach_handler(ra8_i3c_i2c_test_ch_oor, stubIicBCb, null),
+        hal.i3c_i2c.attachHandler(ra8_i3c_i2c_test_ch_oor, stubIicBCb, null),
     );
 }
 
 test "ra8_i3c_i2c_dispatch_eri: out-of-range channel is a no-op" {
     prep();
     iic_b_cb_count = 0;
-    hal.direct.ra8_i3c_i2c_dispatch_eri(ra8_i3c_i2c_test_ch_oor);
+    hal.i3c_i2c.dispatchEri(ra8_i3c_i2c_test_ch_oor);
     try std.testing.expectEqual(@as(i32, 0), iic_b_cb_count);
 }

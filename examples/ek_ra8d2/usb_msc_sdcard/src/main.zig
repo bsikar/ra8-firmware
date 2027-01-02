@@ -64,7 +64,7 @@ const Ra8SdmmcSpiTransport = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
+const ra8_cgc_usbfs_clock_enable = hal.cgc.usbfsClockEnable;
 inline fn fw_clock_rate_for(clk: *const anyopaque, module: FwClockModule, out_hz: *u32) u16 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
 }

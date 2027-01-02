@@ -28,13 +28,13 @@ fn tryDeferCtrlOut(setup: *const ra8_hal.usb.Setup, tr: *usb_types.Transfer) boo
     if ((setup.bm_request_type & state.ra8_usb_setup_dir_mask) == 0) {
         if (setup.w_length > 0) {
             if (setup.w_length > ep0_buf_bytes) {
-                _ = ra8_hal.abi.ra8_usb_control_response(state.dcd.speed, false);
+                _ = ra8_hal.usb.controlResponse(state.dcd.speed, false);
                 return true;
             }
             state.ctrl_out_tr = tr;
             state.volWrite(u16, &state.ctrl_out_wlen, setup.w_length);
             state.volWrite(bool, &state.ctrl_out_pending, true);
-            _ = ra8_hal.abi.ra8_usb_dcp_out_arm(state.dcd.speed);
+            _ = ra8_hal.usb.dcpOutArm(state.dcd.speed);
             return true;
         }
     }
@@ -103,7 +103,7 @@ fn ctrtDispatchFreshSetup(speed: u8, fingerprint: u64, captured_setup: ra8_hal.u
     const rc = dispatchSetup(&setup);
     if ((setup.bm_request_type & state.ra8_usb_setup_dir_mask) == 0) {
         if (setup.w_length == 0) {
-            _ = ra8_hal.abi.ra8_usb_control_response(speed, rc == usb_types.status_ok);
+            _ = ra8_hal.usb.controlResponse(speed, rc == usb_types.status_ok);
             state.traceEvent(state.dcd_trace_kind_ccpl, setup.b_request, @truncate(rc));
         }
     }
@@ -153,10 +153,10 @@ pub fn handleCtrt(speed: u8, intsts0: u16) void {
 
     switch (ctsq) {
         soc.usb.ra8_ctsq_rdss, soc.usb.ra8_ctsq_wrss, soc.usb.ra8_ctsq_wrnd => {
-            _ = ra8_hal.abi.ra8_usb_control_response(speed, true);
+            _ = ra8_hal.usb.controlResponse(speed, true);
         },
         soc.usb.ra8_ctsq_sqer => {
-            _ = ra8_hal.abi.ra8_usb_control_response(speed, false);
+            _ = ra8_hal.usb.controlResponse(speed, false);
         },
         else => {},
     }
@@ -177,22 +177,22 @@ pub fn handleCtrlOutData(speed: u8) void {
 
     const wlen = state.volRead(u16, &state.ctrl_out_wlen);
     if (wlen > ep0_buf_bytes) {
-        _ = ra8_hal.abi.ra8_usb_control_response(speed, false);
+        _ = ra8_hal.usb.controlResponse(speed, false);
         return;
     }
     var rx: u16 = 0;
-    if (ra8_hal.abi.ra8_usb_dcp_out_read(
+    if (ra8_hal.usb.dcpOutRead(
         speed,
         data_ptr,
         wlen,
         &rx,
     ) != fw_core.err.ok) {
-        _ = ra8_hal.abi.ra8_usb_control_response(speed, false);
+        _ = ra8_hal.usb.controlResponse(speed, false);
         return;
     }
     valid_tr.actual_len = rx;
     state.volWrite(u32, &state.ctrl_out_rx, rx);
     state.volWrite(bool, &state.ctrl_out_done, true);
     _ = runtime_hooks.deviceStackControlRequestProcess(valid_tr);
-    _ = ra8_hal.abi.ra8_usb_control_response(speed, true);
+    _ = ra8_hal.usb.controlResponse(speed, true);
 }

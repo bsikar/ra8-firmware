@@ -23,7 +23,7 @@ const test_multi_len: usize = 3;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn bringUpSpiB() !void {
@@ -33,7 +33,7 @@ fn bringUpSpiB() !void {
         .mode = p.ra8_spi_mode_0,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_spi_init(test_spi_b_ch, &cfg));
+    try std.testing.expectEqual(err.ok, hal.spi.init(test_spi_b_ch, &cfg));
     soc.spi.ra8_spi(test_spi_b_ch).?.SPSR = soc.spi.ra8_spsr_mask_sptef | soc.spi.ra8_spsr_mask_sprf;
 }
 
@@ -44,7 +44,7 @@ fn bringUpSciSpi() !void {
         .mode = p.ra8_spi_mode_0,
         .lsb_first = false,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sci_spi_init(test_sci_ch, &cfg));
+    try std.testing.expectEqual(err.ok, hal.sci_spi.initRaw(test_sci_ch, &cfg));
     const reg = soc.sci.ra8_sci(test_sci_ch).?;
     reg.*.CSR = (@as(u32, 1) << @intCast(soc.sci.ra8_sci_csr_bit_tdre)) |
         (@as(u32, 1) << @intCast(soc.sci.ra8_sci_csr_bit_rdrf));
@@ -127,7 +127,7 @@ test "ra8_io_spi_bus: SPI_B xfer8 / write_read / set_clock forward" {
     );
     try std.testing.expect((soc.spi.ra8_spi(test_spi_b_ch).?.SPCR3 & soc.spi.ra8_spcr3_mask_spbr) != 0);
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_spi_deinit(test_spi_b_ch));
+    try std.testing.expectEqual(err.ok, hal.spi.deinit(test_spi_b_ch));
 }
 
 test "ra8_io_spi_bus: SCI xfer8 / write_read / set_clock forward" {
@@ -162,7 +162,7 @@ test "ra8_io_spi_bus: SCI xfer8 / write_read / set_clock forward" {
     );
     try std.testing.expect(reg.*.CCR2 != 0);
 
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_sci_spi_deinit(test_sci_ch));
+    try std.testing.expectEqual(err.ok, hal.sci_spi.deinit(test_sci_ch));
 }
 
 test "ra8_io_spi_bus: SCI backend rejects non-8-bit widths" {
@@ -206,5 +206,5 @@ test "ra8_io_spi_bus_as_ops: seam trampoline forwards + guards" {
 
     try std.testing.expectEqual(err.null_ptr, ops.xfer8.?(null, test_tx_byte, &rx));
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_spi_deinit(test_spi_b_ch));
+    try std.testing.expectEqual(err.ok, hal.spi.deinit(test_spi_b_ch));
 }

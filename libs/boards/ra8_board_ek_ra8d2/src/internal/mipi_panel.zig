@@ -95,18 +95,18 @@ pub const dsi_config = DsiConfig{
     .timeouts = .{},
 };
 
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 fn ra8_mipi_phy_init(cfg: *const PhyConfig) ErrCode {
     if (hooks.get().mipi_phy_init) |cb| return cb(cfg);
-    return hal_abi.ra8_mipi_phy_init(cfg);
+    return hal_abi.mipi_phy.exitStop(@ptrCast(cfg));
 }
 fn ra8_mipi_dsi_init(cfg: *const DsiConfig) ErrCode {
     if (hooks.get().mipi_dsi_init) |cb| return cb(cfg);
-    return hal_abi.ra8_mipi_dsi_init(cfg);
+    return hal_abi.mipi_dsi.init(@ptrCast(cfg));
 }
 fn ra8_mipi_dsi_hs_clock_start() ErrCode {
     if (hooks.get().mipi_dsi_hs_clock_start) |cb| return cb();
-    return hal_abi.ra8_mipi_dsi_hs_clock_start();
+    return hal_abi.mipi_dsi.hsClockStart();
 }
 
 /// PHY, then the DSI link layer, then the HS clock; the first failure is

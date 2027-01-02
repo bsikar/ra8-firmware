@@ -34,7 +34,7 @@ const test_gtior_low: u32 = 0x00000146;
 
 fn pwmBound() !fw_pwm.Pwm {
     var pwm: fw_pwm.Pwm = .{};
-    try std.testing.expectEqual(err_mod.ok, if_ra8_gpt.abi.fw_pwm_ra8_bind(&pwm));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_gpt.pwm.bind(&pwm));
     return pwm;
 }
 
@@ -162,7 +162,7 @@ test "a channel held by one adapter is busy and closed to the other" {
     mocks.ra8_fake_mmap_reset();
     const pwm = try pwmBound();
     var tmr: fw_timer.Timer = .{};
-    try std.testing.expectEqual(err_mod.ok, if_ra8_gpt.abi.fw_timer_ra8_bind(&tmr));
+    try std.testing.expectEqual(err_mod.ok, if_ra8_gpt.timer.bind(&tmr));
     const tch: fw_timer.Ch = .{ .index = @intCast(test_ch) };
 
     try openHigh(&pwm, test_ch);

@@ -67,25 +67,11 @@ const expect_dot: i32 = 1240;
 
 const Ra8NpuRegionCount = 8;
 
-const Ra8NpuJob = extern struct {
-    cmd_stream: ?*const anyopaque = null,
-    cmd_stream_bytes: u32 = 0,
-    region_count: u8 = 0,
-    region_base: [Ra8NpuRegionCount]u64 = @splat(0),
-};
+const Ra8NpuJob = hal.npu.NpuJob;
 
-const Ra8NpuArena = extern struct {
-    base: [*]u8,
-    bytes: u32,
-};
+const Ra8NpuArena = hal.npu.NpuArena;
 
-const Ra8NpuStatus = extern struct {
-    raw: u32 = 0,
-    running: bool = false,
-    irq_raised: bool = false,
-    cmd_end: bool = false,
-    fault: bool = false,
-};
+const Ra8NpuStatus = hal.npu.NpuStatus;
 
 const Report = struct {
     id: u32 = 0,
@@ -100,25 +86,25 @@ const Report = struct {
 };
 
 fn ra8_npu_read_config(out_config: *u32) u16 {
-    return hal.abi.ra8_npu_read_config(out_config);
+    return hal.npu.readConfig(out_config);
 }
 fn ra8_npu_read_prot(out_prot: *u32) u16 {
-    return hal.abi.ra8_npu_read_prot(out_prot);
+    return hal.npu.readProt(out_prot);
 }
 fn ra8_npu_read_qread(out_qread: *u32) u16 {
-    return hal.abi.ra8_npu_read_qread(out_qread);
+    return hal.npu.readQread(out_qread);
 }
 fn ra8_npu_read_status(out: *Ra8NpuStatus) u16 {
-    return hal.abi.ra8_npu_read_status(out);
+    return hal.npu.readStatus(out);
 }
 fn ra8_npu_clear_irq() u16 {
-    return hal.abi.ra8_npu_clear_irq();
+    return hal.npu.clearIrq();
 }
 fn ra8_npu_arena_bytes(blob: [*]const u8, blob_bytes: u32, out_bytes: *u32) u16 {
-    return hal.abi.ra8_npu_arena_bytes(@ptrCast(blob), blob_bytes, out_bytes);
+    return hal.npu.arenaBytes(@ptrCast(blob), blob_bytes, out_bytes);
 }
 fn ra8_npu_load(blob: [*]const u8, blob_bytes: u32, arena: *const Ra8NpuArena, out_job: *Ra8NpuJob) u16 {
-    return hal.abi.ra8_npu_load(@ptrCast(blob), blob_bytes, arena, out_job);
+    return hal.npu.load(@ptrCast(blob), blob_bytes, arena, out_job);
 }
 
 var npu_arena: [arena_bytes]u8 align(arena_align) = @splat(0);
@@ -169,7 +155,7 @@ fn park() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
+    if (hal.cgc.init() != core.err.ok) panicHalt();
     if (board.console.init(baud) != core.err.ok) panicHalt();
 }
 
@@ -272,9 +258,9 @@ fn runPipeline(out: *Report) void {
     seedQ8AndWeights();
     const edge_ok = verifyVqrshlEdges();
 
-    if (hal.abi.ra8_npu_init() != core.err.ok) return;
+    if (hal.npu.init() != core.err.ok) return;
 
-    const id_ok = hal.abi.ra8_npu_read_id(&out.id) == core.err.ok and out.id == expect_id;
+    const id_ok = hal.npu.readId(&out.id) == core.err.ok and out.id == expect_id;
     const cfg_ok = ra8_npu_read_config(&out.cfg) == core.err.ok and out.cfg == expect_cfg;
     const prot_ok = ra8_npu_read_prot(&out.prot) == core.err.ok and out.prot == expect_prot;
 
@@ -302,9 +288,9 @@ fn runPipeline(out: *Report) void {
     var qread_pre: u32 = std.math.maxInt(u32);
     var st_done: Ra8NpuStatus = .{};
     var st_clear: Ra8NpuStatus = .{};
-    const sub_ok = hal.abi.ra8_npu_submit(&job) == core.err.ok and
+    const sub_ok = hal.npu.submit(&job) == core.err.ok and
         ra8_npu_read_qread(&qread_pre) == core.err.ok and qread_pre == 0;
-    const run_ok = sub_ok and hal.abi.ra8_npu_run() == core.err.ok and hal.abi.ra8_npu_wait() == core.err.ok;
+    const run_ok = sub_ok and hal.npu.run() == core.err.ok and hal.npu.wait() == core.err.ok;
     const post_ok = run_ok and
         ra8_npu_read_status(&st_done) == core.err.ok and
         st_done.cmd_end and !st_done.running and !st_done.fault and

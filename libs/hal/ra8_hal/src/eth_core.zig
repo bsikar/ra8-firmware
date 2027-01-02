@@ -15,55 +15,16 @@ const hosted = common.hosted;
 
 const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u32) void;
 
-inline fn ra8_etha_set_mode(_p0: u8, _p1: u8) u16 {
-    const target = @import("etha_life.zig").ra8_etha_set_mode;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_rmac_set_mac_address(_p0: u8, _p1: *const [6]u8) u16 {
-    const target = @import("rmac.zig").ra8_rmac_set_mac_address;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_rmac_deinit(_p0: u8) u16 {
-    const target = @import("rmac.zig").ra8_rmac_deinit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_eth_mfwd_set_forwarding_masks(_p0: *const [3]u8) u16 {
-    const target = @import("eth_mfwd.zig").ra8_eth_mfwd_set_forwarding_masks;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_eth_mfwd_route_queue(_p0: u8, _p1: u8) u16 {
-    const target = @import("eth_mfwd.zig").ra8_eth_mfwd_route_queue;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_eth_gwca_default_open(_p0: *eth.GwcaDefaultState) u16 {
-    const target = @import("eth_gwca_open.zig").ra8_eth_gwca_default_open;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_eth_gwca_default_send(_p0: *eth.GwcaDefaultState, _p1: [*]const u8, _p2: u32) u16 {
-    const target = @import("direct/eth_gwca_send.zig").ra8_eth_gwca_default_send;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
-}
-inline fn ra8_eth_gwca_default_recv(_p0: *eth.GwcaDefaultState, _p1: [*]u8, _p2: u32, _p3: *u32) u16 {
-    const target = @import("direct/eth_gwca_recv.zig").ra8_eth_gwca_default_recv;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
-}
-inline fn ra8_eth_gwca_deinit() u16 {
-    const target = @import("eth_gwca_life.zig").ra8_eth_gwca_deinit;
-    return common.coerceRet(u16, target());
-}
-inline fn ra8_eth_link_status(_p0: *eth.Link) u16 {
-    const target = @import("eth_link.zig").ra8_eth_link_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
+const ra8_etha_set_mode = @import("etha_life.zig").ra8_etha_set_mode;
+const ra8_rmac_set_mac_address = @import("rmac.zig").ra8_rmac_set_mac_address;
+const ra8_rmac_deinit = @import("rmac.zig").ra8_rmac_deinit;
+const ra8_eth_mfwd_set_forwarding_masks = @import("eth_mfwd.zig").ra8_eth_mfwd_set_forwarding_masks;
+const ra8_eth_mfwd_route_queue = @import("eth_mfwd.zig").ra8_eth_mfwd_route_queue;
+const ra8_eth_gwca_default_open = @import("eth_gwca_open.zig").ra8_eth_gwca_default_open;
+const ra8_eth_gwca_default_send = @import("direct/eth_gwca_send.zig").ra8_eth_gwca_default_send;
+const ra8_eth_gwca_default_recv = @import("direct/eth_gwca_recv.zig").ra8_eth_gwca_default_recv;
+const ra8_eth_gwca_deinit = @import("eth_gwca_life.zig").ra8_eth_gwca_deinit;
+const ra8_eth_link_status = @import("eth_link.zig").ra8_eth_link_status;
 const ra8_delay_ms = common.delayMs;
 
 var eth_fn: ?EventFn = null;

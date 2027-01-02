@@ -108,7 +108,7 @@ pub fn main() void {
         .hfnmiena = false,
     };
 
-    if (mpu.abi.ra8_mpu_configure(&cfg) != core.err.ok) panicHalt();
+    if (mpu.configure(@ptrCast(&cfg)) != core.err.ok) panicHalt();
 
     if (probe() == core.err.ok) {
         const mm: *volatile u32 = @ptrCast(&g_mpu_simple_mismatch);

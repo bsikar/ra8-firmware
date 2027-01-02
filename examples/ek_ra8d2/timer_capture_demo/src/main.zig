@@ -19,8 +19,8 @@ const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, en
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 
 const ra8_board_led_toggle = board.leds.toggle;
-const ra8_gpt_start_free_run = hal.direct.ra8_gpt_start_free_run;
-const ra8_gpt_read = hal.abi.ra8_gpt_read;
+const ra8_gpt_start_free_run = hal.gpt.startFreeRun;
+const ra8_gpt_read = hal.gpt.read;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 

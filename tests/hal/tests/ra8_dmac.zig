@@ -42,13 +42,13 @@ fn prepDmacExt() void {
     dmac_full_count = 0;
     dmac_half_count = 0;
     dmac_last_ctx = null;
-    _ = hal.direct.ra8_dmac_attach_callback(ra8_dmac_test_channel_valid, null, null);
-    _ = hal.direct.ra8_dmac_attach_half_complete_handler(ra8_dmac_test_channel_valid, null, null);
+    _ = hal.dmac.dmac0.attachCallback(ra8_dmac_test_channel_valid, null, null);
+    _ = hal.dmac.dmac0.attachHalfCompleteHandler(ra8_dmac_test_channel_valid, null, null);
 }
 
 test "dmac start null cfg" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_dmac_start(ra8_dmac_test_channel_valid, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.dmac.dmac0.start(ra8_dmac_test_channel_valid, null));
 }
 
 test "dmac start bad channel" {
@@ -62,7 +62,7 @@ test "dmac start bad channel" {
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(fw_core.err.out_of_range, hal.direct.ra8_dmac_start(ra8_dmac_test_channel_bad, &cfg));
+    try std.testing.expectEqual(fw_core.err.out_of_range, hal.dmac.dmac0.start(ra8_dmac_test_channel_bad, &cfg));
 }
 
 test "dmac start happy both inc" {
@@ -76,7 +76,7 @@ test "dmac start happy both inc" {
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_start(ra8_dmac_test_channel_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.start(ra8_dmac_test_channel_valid, &cfg));
 
     const reg = soc.dmac.ra8_dmac(ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
@@ -97,7 +97,7 @@ test "dmac start no src inc" {
         .src_inc = false,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_start(ra8_dmac_test_channel_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.start(ra8_dmac_test_channel_valid, &cfg));
 }
 
 test "dmac start no dst inc" {
@@ -111,7 +111,7 @@ test "dmac start no dst inc" {
         .src_inc = true,
         .dst_inc = false,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_start(ra8_dmac_test_channel_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.start(ra8_dmac_test_channel_valid, &cfg));
 }
 
 test "dmac start neither inc" {
@@ -125,13 +125,13 @@ test "dmac start neither inc" {
         .src_inc = false,
         .dst_inc = false,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_start(ra8_dmac_test_channel_last, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.start(ra8_dmac_test_channel_last, &cfg));
 }
 
 test "dmac stop happy" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_stop(ra8_dmac_test_channel_valid));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.stop(ra8_dmac_test_channel_valid));
 
     const reg = soc.dmac.ra8_dmac(ra8_dmac_test_channel_valid);
     try std.testing.expectEqual(@as(u8, 0), reg.?.*.DMCNT);
@@ -139,7 +139,7 @@ test "dmac stop happy" {
 
 test "dmac stop bad channel" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.out_of_range, hal.direct.ra8_dmac_stop(ra8_dmac_test_channel_bad));
+    try std.testing.expectEqual(fw_core.err.out_of_range, hal.dmac.dmac0.stop(ra8_dmac_test_channel_bad));
 }
 
 test "dmac start_repeat sets MD=01b" {
@@ -154,7 +154,7 @@ test "dmac start_repeat sets MD=01b" {
         .dst_inc = true,
         .repeat_area = ht.ra8_dmac_repeat_area_dest,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_start_repeat(ra8_dmac_test_channel_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.startRepeat(ra8_dmac_test_channel_valid, &cfg));
 
     const reg = soc.dmac.ra8_dmac(ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
@@ -164,7 +164,7 @@ test "dmac start_repeat sets MD=01b" {
 
 test "dmac start_repeat null cfg" {
     prepDmacExt();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_dmac_start_repeat(ra8_dmac_test_channel_valid, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.dmac.dmac0.startRepeat(ra8_dmac_test_channel_valid, null));
 }
 
 test "dmac start_block sets MD=10b and DMCRB" {
@@ -180,7 +180,7 @@ test "dmac start_block sets MD=10b and DMCRB" {
         .block_count = 4,
         .repeat_area = ht.ra8_dmac_repeat_area_src,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_start_block(ra8_dmac_test_channel_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.startBlock(ra8_dmac_test_channel_valid, &cfg));
 
     const reg = soc.dmac.ra8_dmac(ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
@@ -197,7 +197,7 @@ test "dmac start_block rejects block_count=0" {
         .count = ra8_dmac_test_count,
         .width = ht.ra8_dmac_width_word,
     };
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_dmac_start_block(ra8_dmac_test_channel_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.dmac.dmac0.startBlock(ra8_dmac_test_channel_valid, &cfg));
 }
 
 test "dmac set_address_mode writes SM/DM" {
@@ -211,10 +211,10 @@ test "dmac set_address_mode writes SM/DM" {
         .src_inc = true,
         .dst_inc = true,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_start(ra8_dmac_test_channel_valid, &cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.start(ra8_dmac_test_channel_valid, &cfg));
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_dmac_set_address_mode(ra8_dmac_test_channel_valid, ht.ra8_dmac_addr_decrement, ht.ra8_dmac_addr_offset),
+        hal.dmac.dmac0.setAddressMode(ra8_dmac_test_channel_valid, ht.ra8_dmac_addr_decrement, ht.ra8_dmac_addr_offset),
     );
 
     const reg = soc.dmac.ra8_dmac(ra8_dmac_test_channel_valid);
@@ -228,11 +228,11 @@ test "dmac set_address_mode rejects invalid args" {
     prepDmacExt();
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_dmac_set_address_mode(ra8_dmac_test_channel_valid, 0x77, ht.ra8_dmac_addr_fixed),
+        hal.dmac.dmac0.setAddressMode(ra8_dmac_test_channel_valid, 0x77, ht.ra8_dmac_addr_fixed),
     );
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_dmac_set_address_mode(ra8_dmac_test_channel_bad, ht.ra8_dmac_addr_fixed, ht.ra8_dmac_addr_fixed),
+        hal.dmac.dmac0.setAddressMode(ra8_dmac_test_channel_bad, ht.ra8_dmac_addr_fixed, ht.ra8_dmac_addr_fixed),
     );
 }
 
@@ -241,18 +241,18 @@ test "dmac half-complete handler dispatches" {
     var sentinel: i32 = dmac_ctx_token_small;
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_dmac_attach_half_complete_handler(ra8_dmac_test_channel_valid, stubDmacHalfCb, &sentinel),
+        hal.dmac.dmac0.attachHalfCompleteHandler(ra8_dmac_test_channel_valid, stubDmacHalfCb, &sentinel),
     );
-    hal.direct.ra8_dmac_dispatch_half(ra8_dmac_test_channel_valid);
+    hal.dmac.dmac0.dispatchHalf(ra8_dmac_test_channel_valid);
     try std.testing.expectEqual(@as(u32, 1), dmac_half_count);
     try std.testing.expect(dmac_last_ctx == @as(?*anyopaque, @ptrCast(&sentinel)));
 
-    hal.direct.ra8_dmac_dispatch_half(ra8_dmac_test_channel_bad);
+    hal.dmac.dmac0.dispatchHalf(ra8_dmac_test_channel_bad);
     try std.testing.expectEqual(@as(u32, 1), dmac_half_count);
 
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_dmac_attach_half_complete_handler(ra8_dmac_test_channel_bad, stubDmacHalfCb, null),
+        hal.dmac.dmac0.attachHalfCompleteHandler(ra8_dmac_test_channel_bad, stubDmacHalfCb, null),
     );
 }
 
@@ -261,22 +261,22 @@ test "dmac per-channel callback dispatches" {
     var sentinel: i32 = dmac_ctx_token_wide;
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_dmac_attach_callback(ra8_dmac_test_channel_valid, stubDmacFullCb, &sentinel),
+        hal.dmac.dmac0.attachCallback(ra8_dmac_test_channel_valid, stubDmacFullCb, &sentinel),
     );
-    hal.direct.ra8_dmac_dispatch(ra8_dmac_test_channel_valid);
+    hal.dmac.dmac0.dispatch(ra8_dmac_test_channel_valid);
     try std.testing.expectEqual(@as(u32, 1), dmac_full_count);
     try std.testing.expect(dmac_last_ctx == @as(?*anyopaque, @ptrCast(&sentinel)));
 
-    hal.direct.ra8_dmac_dispatch(ra8_dmac_test_channel_bad);
+    hal.dmac.dmac0.dispatch(ra8_dmac_test_channel_bad);
     try std.testing.expectEqual(@as(u32, 1), dmac_full_count);
 
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_dmac_attach_callback(ra8_dmac_test_channel_bad, stubDmacFullCb, null),
+        hal.dmac.dmac0.attachCallback(ra8_dmac_test_channel_bad, stubDmacFullCb, null),
     );
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_attach_callback(ra8_dmac_test_channel_valid, null, null));
-    hal.direct.ra8_dmac_dispatch(ra8_dmac_test_channel_valid);
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.attachCallback(ra8_dmac_test_channel_valid, null, null));
+    hal.dmac.dmac0.dispatch(ra8_dmac_test_channel_valid);
     try std.testing.expectEqual(@as(u32, 1), dmac_full_count);
 }
 
@@ -285,30 +285,30 @@ test "dmac set_address_mode MC/DC: src>dec || dest>dec" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_dmac_set_address_mode(ra8_dmac_test_channel_valid, ht.ra8_dmac_addr_fixed, ht.ra8_dmac_addr_fixed),
+        hal.dmac.dmac0.setAddressMode(ra8_dmac_test_channel_valid, ht.ra8_dmac_addr_fixed, ht.ra8_dmac_addr_fixed),
     );
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_dmac_set_address_mode(ra8_dmac_test_channel_valid, 99, ht.ra8_dmac_addr_fixed),
+        hal.dmac.dmac0.setAddressMode(ra8_dmac_test_channel_valid, 99, ht.ra8_dmac_addr_fixed),
     );
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_dmac_set_address_mode(ra8_dmac_test_channel_valid, ht.ra8_dmac_addr_fixed, 99),
+        hal.dmac.dmac0.setAddressMode(ra8_dmac_test_channel_valid, ht.ra8_dmac_addr_fixed, 99),
     );
 }
 
 test "dmac MC/DC: mode_disables_dts OR" {
-    try std.testing.expect(!hal.helpers.dmac.modeDisablesDts(
+    try std.testing.expect(!hal.dmac.modeDisablesDts(
         ht.ra8_dmac_mode_normal,
         ht.ra8_dmac_mode_repeat_block,
         ht.ra8_dmac_mode_repeat,
     ));
-    try std.testing.expect(hal.helpers.dmac.modeDisablesDts(
+    try std.testing.expect(hal.dmac.modeDisablesDts(
         ht.ra8_dmac_mode_normal,
         ht.ra8_dmac_mode_repeat_block,
         ht.ra8_dmac_mode_normal,
     ));
-    try std.testing.expect(hal.helpers.dmac.modeDisablesDts(
+    try std.testing.expect(hal.dmac.modeDisablesDts(
         ht.ra8_dmac_mode_normal,
         ht.ra8_dmac_mode_repeat_block,
         ht.ra8_dmac_mode_repeat_block,
@@ -316,17 +316,17 @@ test "dmac MC/DC: mode_disables_dts OR" {
 }
 
 test "dmac MC/DC: dmint_extra_irq AND" {
-    try std.testing.expect(!hal.helpers.dmac.dmintExtraIrq(
+    try std.testing.expect(!hal.dmac.dmintExtraIrq(
         false,
         ht.ra8_dmac_mode_repeat_block,
         ht.ra8_dmac_mode_normal,
     ));
-    try std.testing.expect(hal.helpers.dmac.dmintExtraIrq(
+    try std.testing.expect(hal.dmac.dmintExtraIrq(
         true,
         ht.ra8_dmac_mode_repeat_block,
         ht.ra8_dmac_mode_normal,
     ));
-    try std.testing.expect(!hal.helpers.dmac.dmintExtraIrq(
+    try std.testing.expect(!hal.dmac.dmintExtraIrq(
         true,
         ht.ra8_dmac_mode_repeat_block,
         ht.ra8_dmac_mode_repeat_block,
@@ -336,13 +336,13 @@ test "dmac MC/DC: dmint_extra_irq AND" {
 test "dmac software_trigger sets DMREQ.SWREQ" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_software_trigger(ra8_dmac_test_channel_valid));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.softwareTrigger(ra8_dmac_test_channel_valid));
 
     const reg = soc.dmac.ra8_dmac(ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
     try std.testing.expect((reg.?.*.DMREQ & soc.dmac.ra8_dmreq_swreq_mask) != 0);
 
-    try std.testing.expectEqual(fw_core.err.out_of_range, hal.direct.ra8_dmac_software_trigger(ra8_dmac_test_channel_bad));
+    try std.testing.expectEqual(fw_core.err.out_of_range, hal.dmac.dmac0.softwareTrigger(ra8_dmac_test_channel_bad));
 }
 
 test "dmac is_active mirrors DMSTS.ACT" {
@@ -350,20 +350,20 @@ test "dmac is_active mirrors DMSTS.ACT" {
 
     var active: bool = true;
 
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_dmac_is_active(ra8_dmac_test_channel_valid, null));
-    try std.testing.expectEqual(fw_core.err.out_of_range, hal.direct.ra8_dmac_is_active(ra8_dmac_test_channel_bad, &active));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.dmac.dmac0.isActive(ra8_dmac_test_channel_valid, null));
+    try std.testing.expectEqual(fw_core.err.out_of_range, hal.dmac.dmac0.isActive(ra8_dmac_test_channel_bad, &active));
 
     const reg = soc.dmac.ra8_dmac(ra8_dmac_test_channel_valid);
     try std.testing.expect(reg != null);
 
     reg.?.*.DMSTS = 0;
     active = true;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_is_active(ra8_dmac_test_channel_valid, &active));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.isActive(ra8_dmac_test_channel_valid, &active));
     try std.testing.expect(!active);
 
     reg.?.*.DMSTS = soc.dmac.ra8_dmsts_act_mask;
     active = false;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_is_active(ra8_dmac_test_channel_valid, &active));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.isActive(ra8_dmac_test_channel_valid, &active));
     try std.testing.expect(active);
 }
 
@@ -374,13 +374,13 @@ test "dmac wait_idle polls DMSTS.ACT" {
     try std.testing.expect(reg != null);
 
     reg.?.*.DMSTS = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_dmac_wait_idle(ra8_dmac_test_channel_valid, ra8_dmac_test_poll_limit));
+    try std.testing.expectEqual(fw_core.err.ok, hal.dmac.dmac0.waitIdle(ra8_dmac_test_channel_valid, ra8_dmac_test_poll_limit));
 
     reg.?.*.DMSTS = soc.dmac.ra8_dmsts_act_mask;
-    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.direct.ra8_dmac_wait_idle(ra8_dmac_test_channel_valid, ra8_dmac_test_poll_limit));
+    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.dmac.dmac0.waitIdle(ra8_dmac_test_channel_valid, ra8_dmac_test_poll_limit));
 
     reg.?.*.DMSTS = 0;
-    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.direct.ra8_dmac_wait_idle(ra8_dmac_test_channel_valid, 0));
+    try std.testing.expectEqual(fw_core.err.hw_timeout, hal.dmac.dmac0.waitIdle(ra8_dmac_test_channel_valid, 0));
 
-    try std.testing.expectEqual(fw_core.err.out_of_range, hal.direct.ra8_dmac_wait_idle(ra8_dmac_test_channel_bad, ra8_dmac_test_poll_limit));
+    try std.testing.expectEqual(fw_core.err.out_of_range, hal.dmac.dmac0.waitIdle(ra8_dmac_test_channel_bad, ra8_dmac_test_poll_limit));
 }

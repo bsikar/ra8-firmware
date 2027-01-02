@@ -54,15 +54,15 @@ pub const EventFn = *const fn (ctx: ?*anyopaque, channel: u8, event_mask: u32, m
 pub const IrqFn = *const fn (ctx: ?*anyopaque, channel: u8, event_id: u8) void;
 
 pub const Config = extern struct {
-    channel: u8,
-    reset_fifo: bool,
-    clear_status: bool,
-    event_mask: u32,
+    channel: u8 = 0,
+    reset_fifo: bool = false,
+    clear_status: bool = false,
+    event_mask: u32 = 0,
 };
 
 pub const Attr = extern struct {
-    world: u8,
-    access: u8,
+    world: u8 = 0,
+    access: u8 = 0,
 };
 
 pub const IrqSlot = struct {

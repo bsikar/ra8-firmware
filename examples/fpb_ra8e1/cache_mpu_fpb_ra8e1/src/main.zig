@@ -57,12 +57,12 @@ pub fn main() void {
     if (board.bringup.run(&bcfg, &rates) != ok) failHalt("cache_mpu_fpb_ra8e1: FAIL bringup\r\n");
     hal.isr.enableGlobals();
 
-    hal.abi.ra8_cache_icache_enable();
-    hal.abi.ra8_cache_dcache_enable();
+    hal.sys.cache.ra8_cache_icache_enable();
+    hal.sys.cache.ra8_cache_dcache_enable();
     for (0..buf_len) |i| {
         cache_buf[i] = @truncate((i *% 31) +% 7);
     }
-    if (hal.abi.ra8_cache_dcache_clean_invalidate_by_addr(&cache_buf, buf_len) != ok) {
+    if (hal.sys.cache.ra8_cache_dcache_clean_invalidate_by_addr(&cache_buf, buf_len) != ok) {
         failHalt("cache_mpu_fpb_ra8e1: FAIL dcache_maint\r\n");
     }
     for (0..buf_len) |i| {

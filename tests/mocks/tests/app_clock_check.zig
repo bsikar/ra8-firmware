@@ -25,25 +25,25 @@ fn resetWorld() void {
 // CGC init -- the first step main() runs.
 test "clock_check: ra8_cgc_init succeeds" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
 }
 
 // Read CPUCLK0 back -- the value the app feeds to ra8_time_init.
 // MC/DC: `ra8_cgc_get_clock_hz(...) != ok` + `hz != 0`.
 test "clock_check: get_clock_hz(CPUCLK0) returns non-zero" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
     var hz: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_cpuclk0, &hz));
+    try std.testing.expectEqual(err.ok, hal.cgc.getClockHz(defs.ra8_clock_id_cpuclk0, &hz));
     try std.testing.expect(hz > 0);
 }
 
 // Programme SysTick at the readback clock -- third step.
 test "clock_check: ra8_time_init at post-PLL CPUCLK0" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
     var hz: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_cpuclk0, &hz));
+    try std.testing.expectEqual(err.ok, hal.cgc.getClockHz(defs.ra8_clock_id_cpuclk0, &hz));
     try std.testing.expectEqual(err.ok, fw_core.time.init(hz));
 }
 
@@ -62,16 +62,16 @@ test "clock_check: init + toggle all three LEDs" {
 // Out-of-range clock id is rejected by ra8_cgc_get_clock_hz.
 test "clock_check: get_clock_hz rejects bad id" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
     var hz: u32 = 0;
     try std.testing.expect(
-        hal.abi.ra8_cgc_get_clock_hz(@intCast(test_cc_clock_id_bad), &hz) != err.ok,
+        hal.cgc.getClockHz(@intCast(test_cc_clock_id_bad), &hz) != err.ok,
     );
 }
 
 // NULL out-pointer is rejected by ra8_cgc_get_clock_hz.
 test "clock_check: get_clock_hz rejects NULL out" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
-    try std.testing.expect(hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_cpuclk0, null) != err.ok);
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
+    try std.testing.expect(hal.cgc.getClockHz(defs.ra8_clock_id_cpuclk0, null) != err.ok);
 }

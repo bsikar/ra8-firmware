@@ -30,17 +30,11 @@ const Ra8BoardBringupCfg = board.bringup.Cfg;
 
 const Ra8BoardBringupOut = board.bringup.Rates;
 
-const Ra8LpmConfig = extern struct {
-    io_port_keep: bool,
-    opa_bus_keep: bool,
-    sscr_fast_return: bool,
-    dcdc_softstart: u8,
-    sscr_low_power: u8,
-};
+const Ra8LpmConfig = hal.lpm.Config;
 
 const Ra8PowerProfileStats = fw_power_profile.Stats;
 
-const ra8_lpm_ulpt_standby_ms = hal.direct.ra8_lpm_ulpt_standby_ms;
+const ra8_lpm_ulpt_standby_ms = hal.lpm.ulptStandbyMs;
 var profiler: fw_power_profile.Profiler = .{};
 
 const pp_demo_pass_msg = "pp: profile OK\r\n";
@@ -67,12 +61,12 @@ fn setupOrHalt() void {
         .dcdc_softstart = ra8_lpm_dcssmode_128us,
         .sscr_low_power = ra8_lpm_ss2lp_default,
     };
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) panicHalt();
-    const lpm_err = hal.abi.ra8_lpm_init(&lpm_cfg);
-    if (hal.abi.ra8_lpm_prcr_relock() != ok) panicHalt();
+    if (hal.lpm.prcrUnlock() != ok) panicHalt();
+    const lpm_err = hal.lpm.initRaw(&lpm_cfg);
+    if (hal.lpm.prcrRelock() != ok) panicHalt();
     if (lpm_err != ok) panicHalt();
     if (hal.isr.init() != ok) panicHalt();
-    if (hal.abi.ra8_lpm_ulpt_wake_prepare(null, null, ra8_lpm_ulpt_default_isr_prio) != ok) panicHalt();
+    if (hal.lpm.ulptWakePrepare(null, null, ra8_lpm_ulpt_default_isr_prio) != ok) panicHalt();
 
     profiler.reset();
     if (board.leds.init(ra8_board_led1) != ok) panicHalt();
@@ -88,9 +82,9 @@ fn cycleModes() bool {
     if (profiler.markExit(region_active, ppDemoNowUs()) != .closed) return false;
 
     profiler.markEnter(region_sleep, ppDemoNowUs());
-    if (hal.abi.ra8_lpm_prcr_unlock() != ok) return false;
-    const sleep_err = hal.abi.ra8_lpm_enter_sleep(ra8_sleep_mode_sleep);
-    if (hal.abi.ra8_lpm_prcr_relock() != ok) return false;
+    if (hal.lpm.prcrUnlock() != ok) return false;
+    const sleep_err = hal.lpm.enterSleep(ra8_sleep_mode_sleep);
+    if (hal.lpm.prcrRelock() != ok) return false;
     if (sleep_err != ok) return false;
     if (profiler.markExit(region_sleep, ppDemoNowUs()) != .closed) return false;
 

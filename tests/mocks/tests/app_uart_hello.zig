@@ -32,8 +32,8 @@ fn resetWorld() void {
 // MC/DC: Both TXD + RXD PFS routes ok vector.
 test "uart_hello: PFS routes TXD8 + RXD8" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_pfs_route_peripheral(test_uart_pin_txd, defs.ra8_psel_sci_async, "test.txd8"));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_pfs_route_peripheral(test_uart_pin_rxd, defs.ra8_psel_sci_async, "test.rxd8"));
+    try std.testing.expectEqual(err.ok, hal.gpio.pfsRoutePeripheral(test_uart_pin_txd, defs.ra8_psel_sci_async, "test.txd8"));
+    try std.testing.expectEqual(err.ok, hal.gpio.pfsRoutePeripheral(test_uart_pin_rxd, defs.ra8_psel_sci_async, "test.rxd8"));
 }
 
 // MC/DC: Decision `ra8_sci_init() != ra8_ok` (ok vector).
@@ -46,14 +46,14 @@ test "uart_hello: ra8_sci_init 115200 8N1" {
         .stop_bits = defs.ra8_sci_stop_1,
         .pclk_hz = test_uart_pclk_hz,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sci_init(test_uart_sci_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.sci.init(test_uart_sci_channel, &cfg));
 }
 
 // MC/DC: Compound decision `write_polling != ok || led_toggle != ok` (both ok vector).
 test "uart_hello: write+toggle loop" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_pfs_route_peripheral(test_uart_pin_txd, defs.ra8_psel_sci_async, "test.txd8"));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_pfs_route_peripheral(test_uart_pin_rxd, defs.ra8_psel_sci_async, "test.rxd8"));
+    try std.testing.expectEqual(err.ok, hal.gpio.pfsRoutePeripheral(test_uart_pin_txd, defs.ra8_psel_sci_async, "test.txd8"));
+    try std.testing.expectEqual(err.ok, hal.gpio.pfsRoutePeripheral(test_uart_pin_rxd, defs.ra8_psel_sci_async, "test.rxd8"));
     const cfg: defs.Ra8SciCfg = .{
         .baud = test_uart_baud,
         .data_bits = defs.ra8_sci_data_8,
@@ -61,7 +61,7 @@ test "uart_hello: write+toggle loop" {
         .stop_bits = defs.ra8_sci_stop_1,
         .pclk_hz = test_uart_pclk_hz,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_sci_init(test_uart_sci_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.sci.init(test_uart_sci_channel, &cfg));
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led1));
 
     const sci_reg = soc.sci.ra8_sci(test_uart_sci_channel);
@@ -70,7 +70,7 @@ test "uart_hello: write+toggle loop" {
         sci_reg.?.CSR = @as(u32, 1) << @intCast(soc.sci.ra8_sci_csr_bit_tdre);
         try std.testing.expectEqual(
             err.ok,
-            hal.abi.ra8_sci_write_polling(test_uart_sci_channel, test_uart_greeting.ptr, test_uart_greeting.len),
+            hal.sci.writePolling(test_uart_sci_channel, test_uart_greeting.ptr, test_uart_greeting.len),
         );
         try std.testing.expectEqual(err.ok, board.abi.ra8_board_led_toggle(defs.ra8_board_led1));
     }
@@ -86,18 +86,18 @@ test "uart_hello: ra8_sci_init rejects channel 99" {
         .stop_bits = defs.ra8_sci_stop_1,
         .pclk_hz = test_uart_pclk_hz,
     };
-    try std.testing.expect(hal.abi.ra8_sci_init(test_uart_bad_channel, &cfg) != err.ok);
+    try std.testing.expect(hal.sci.init(test_uart_bad_channel, &cfg) != err.ok);
 }
 
 // MC/DC: Decision `cfg == nullptr` (NULL vector).
 test "uart_hello: ra8_sci_init rejects NULL cfg" {
     resetWorld();
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_sci_init(test_uart_sci_channel, null));
+    try std.testing.expectEqual(err.null_ptr, hal.sci.init(test_uart_sci_channel, null));
 }
 
 // MC/DC: Decision `ra8_pfs_route_peripheral` failure vector.
 test "uart_hello: PFS route rejects bad port" {
     resetWorld();
     const bad_pin: defs.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, defs.ra8_pin_0);
-    try std.testing.expect(hal.abi.ra8_pfs_route_peripheral(bad_pin, defs.ra8_psel_sci_async, "test.bad") != err.ok);
+    try std.testing.expect(hal.gpio.pfsRoutePeripheral(bad_pin, defs.ra8_psel_sci_async, "test.bad") != err.ok);
 }

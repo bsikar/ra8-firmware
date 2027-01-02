@@ -41,7 +41,7 @@ const io = @import("ra8_io");
 const sec_app = @import("fw_secure_app");
 
 const ra8_log_init = core.log.init;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_sci_flush = hal.sci.flush;
 const fw_key_vault_init = sec_app.abi.fw_key_vault_init;
 const fw_key_vault_store = sec_app.abi.fw_key_vault_store;
 const fw_key_vault_sha256_xor_challenge = sec_app.abi.fw_key_vault_sha256_xor_challenge;

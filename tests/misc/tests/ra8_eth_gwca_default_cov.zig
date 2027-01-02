@@ -56,7 +56,7 @@ comptime {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn makeValidState(
@@ -279,7 +279,7 @@ test "default_open happy path" {
 
 test "default_open init saturation" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     for (0..gwca_drain_attempts) |_| {
         try std.testing.expectEqual(err.ok, hal.eth_gwca.ra8_eth_gwca_init());
     }

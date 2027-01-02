@@ -48,10 +48,10 @@ const gfclr_spin_max: u16 = 1024;
 
 /// Mirrors ra8_mipi_csi_short_packet_t.
 pub const ShortPacket = extern struct {
-    payload: u16,
-    data_type: u8,
-    vc: u8,
-    raw: u32,
+    payload: u16 = 0,
+    data_type: u8 = 0,
+    vc: u8 = 0,
+    raw: u32 = 0,
 };
 
 /// Which per-index register block a status call targets.

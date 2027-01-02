@@ -12,21 +12,9 @@ const tag = "USBCOMP";
 const ok = m.ok;
 const hw_init_failed: u16 = 0x201;
 
-inline fn ra8_usb_device_init(_p0: u8) u16 {
-    const target = @import("usb_device.zig").ra8_usb_device_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_usb_device_deinit(_p0: u8) u16 {
-    const target = @import("usb_device.zig").ra8_usb_device_deinit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_usb_set_address(_p0: u8, _p1: u8) u16 {
-    const target = @import("usb_device.zig").ra8_usb_set_address;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_usb_device_init = @import("usb_device.zig").ra8_usb_device_init;
+const ra8_usb_device_deinit = @import("usb_device.zig").ra8_usb_device_deinit;
+const ra8_usb_set_address = @import("usb_device.zig").ra8_usb_set_address;
 
 var mux: m.Mux = .{};
 

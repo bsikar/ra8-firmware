@@ -206,7 +206,7 @@ test "recoverable transition validation and safety checks" {
 }
 
 test "default hardware accessor validation" {
-    const hw = hal.sys.dlm.ra8_dlm_default_hw() orelse return error.NullDefaultHw;
+    const hw = hal.sys.dlm.ra8_dlm_default_hw();
     try std.testing.expect(hw.read32 != null);
     try std.testing.expect(hw.write32 != null);
 }

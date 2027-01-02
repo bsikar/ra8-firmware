@@ -23,21 +23,21 @@ const ra8_rtc_irq_periodic: u8 = 4;
 
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const Ra8RtcDatetime = extern struct { year: u16 = 0, month: u8 = 0, day: u8 = 0, weekday: u8 = 0, hour: u8 = 0, minute: u8 = 0, second: u8 = 0 };
+const Ra8RtcDatetime = hal.rtc.Datetime;
 
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
-const ra8_rtc_clock_init = hal.direct.ra8_rtc_clock_init;
-const ra8_rtc_init = hal.abi.ra8_rtc_init;
-const ra8_rtc_set = hal.abi.ra8_rtc_set;
-const ra8_rtc_get = hal.abi.ra8_rtc_get;
-const ra8_rtc_set_alarm = hal.abi.ra8_rtc_set_alarm;
-const ra8_rtc_set_irq_enable = hal.abi.ra8_rtc_set_irq_enable;
+const ra8_rtc_clock_init = hal.rtc.clockInit;
+const ra8_rtc_init = hal.rtc.init;
+const ra8_rtc_set = hal.rtc.set;
+const ra8_rtc_get = hal.rtc.get;
+const ra8_rtc_set_alarm = hal.rtc.setAlarm;
+const ra8_rtc_set_irq_enable = hal.rtc.setIrqEnable;
 fn ra8_rtc_get_status(out_mask: *u8) u16 {
-    return hal.abi.ra8_rtc_get_status(out_mask);
+    return hal.rtc.getStatus(out_mask);
 }
 fn ra8_rtc_clear_status(mask: u8) u16 {
-    return hal.abi.ra8_rtc_clear_status(mask);
+    return hal.rtc.clearStatus(mask);
 }
 
 const rtc_demo_boot_msg = "rtc: boot\r\n";

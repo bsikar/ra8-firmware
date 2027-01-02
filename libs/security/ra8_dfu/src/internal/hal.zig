@@ -36,16 +36,16 @@ comptime {
     std.debug.assert(@offsetOf(Setup, "w_length") == 6);
 }
 
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const core_time = @import("fw_core").time;
-const ra8_usb_host_init = hal_abi.ra8_usb_host_init;
-const ra8_usb_host_deinit = hal_abi.ra8_usb_host_deinit;
-const ra8_usb_host_bus_reset = hal_abi.ra8_usb_host_bus_reset;
-const ra8_usb_host_set_uact = hal_abi.ra8_usb_host_set_uact;
-const ra8_usb_host_set_target = hal_abi.ra8_usb_host_set_target;
-const ra8_usb_host_line_state = hal_abi.ra8_usb_host_line_state;
+const ra8_usb_host_init = hal_abi.usb.hostInit;
+const ra8_usb_host_deinit = hal_abi.usb.hostDeinit;
+const ra8_usb_host_bus_reset = hal_abi.usb.hostBusReset;
+const ra8_usb_host_set_uact = hal_abi.usb.hostSetUact;
+const ra8_usb_host_set_target = hal_abi.usb.hostSetTarget;
+const ra8_usb_host_line_state = hal_abi.usb.hostLineState;
 fn ra8_usb_host_control_xfer(speed: u8, setup: *const Setup, data: ?[*]u8, data_len: u16, out_received: ?*u16) u16 {
-    return hal_abi.ra8_usb_host_control_xfer(speed, setup, data, data_len, out_received);
+    return hal_abi.usb.hostControlXfer(speed, @ptrCast(setup), data, data_len, out_received);
 }
 const ra8_time_ms = core_time.ms;
 const ra8_delay_ms = core_time.delayMs;

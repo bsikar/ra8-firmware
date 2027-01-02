@@ -31,7 +31,7 @@ fn stubUlptCb(ctx: ?*anyopaque, ch: u8) void {
 
 fn prepW43() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     ulpt_cb_count = 0;
     ulpt_cb_last_ch = 0;
 }
@@ -44,14 +44,14 @@ test "ulpt init clears regs" {
     const reg: *volatile soc.ulpt.RUlptRegs = @ptrCast(reg_ptr);
     reg.ULPTCR = t_ulptcr_all_ones;
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_init());
+    try std.testing.expectEqual(err.ok, hal.ulpt.init());
     try std.testing.expectEqual(@as(u8, 0), reg.ULPTCR);
 }
 
 test "ulpt start channel 0" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_start(ra8_ulpt_test_ch_0, ra8_ulpt_test_period));
+    try std.testing.expectEqual(err.ok, hal.ulpt.start(ra8_ulpt_test_ch_0, ra8_ulpt_test_period));
 
     const reg = ulptRegs(ra8_ulpt_test_ch_0);
     try std.testing.expectEqual(ra8_ulpt_test_period, reg.ULPTCNT);
@@ -60,21 +60,21 @@ test "ulpt start channel 0" {
 
 test "ulpt start channel 1" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_start(ra8_ulpt_test_ch_1, ra8_ulpt_test_period));
+    try std.testing.expectEqual(err.ok, hal.ulpt.start(ra8_ulpt_test_ch_1, ra8_ulpt_test_period));
 }
 
 test "ulpt start bad channel" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ulpt_start(ra8_ulpt_test_ch_bad, 0));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ulpt_start(ra8_ulpt_test_ch_way, 0));
+    try std.testing.expectEqual(err.invalid_arg, hal.ulpt.start(ra8_ulpt_test_ch_bad, 0));
+    try std.testing.expectEqual(err.invalid_arg, hal.ulpt.start(ra8_ulpt_test_ch_way, 0));
 }
 
 test "ulpt stop happy" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_start(ra8_ulpt_test_ch_0, ra8_ulpt_test_period));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_stop(ra8_ulpt_test_ch_0));
+    try std.testing.expectEqual(err.ok, hal.ulpt.start(ra8_ulpt_test_ch_0, ra8_ulpt_test_period));
+    try std.testing.expectEqual(err.ok, hal.ulpt.stop(ra8_ulpt_test_ch_0));
 
     const reg = ulptRegs(ra8_ulpt_test_ch_0);
     try std.testing.expectEqual(@as(u8, 0), reg.ULPTCR);
@@ -82,15 +82,15 @@ test "ulpt stop happy" {
 
 test "ulpt stop bad channel" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ulpt_stop(ra8_ulpt_test_ch_bad));
+    try std.testing.expectEqual(err.invalid_arg, hal.ulpt.stop(ra8_ulpt_test_ch_bad));
 }
 
 test "ulpt stop confirms TCSTF low" {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
 
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_start(ra8_ulpt_test_ch_0, ra8_ulpt_test_period));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_stop(ra8_ulpt_test_ch_0));
+    try std.testing.expectEqual(err.ok, hal.ulpt.start(ra8_ulpt_test_ch_0, ra8_ulpt_test_period));
+    try std.testing.expectEqual(err.ok, hal.ulpt.stop(ra8_ulpt_test_ch_0));
 
     const reg_ptr = soc.ulpt.ra8_ulpt(ra8_ulpt_test_ch_0);
     try std.testing.expect(reg_ptr != null);
@@ -107,28 +107,28 @@ test "ulpt stop TCSTF stuck -> timeout" {
     const reg: *volatile soc.ulpt.RUlptRegs = @ptrCast(reg_ptr);
 
     try std.testing.expectEqual(err.ok, mocks.ra8_fake_mmio_fail_wait(&reg.ULPTCR));
-    try std.testing.expectEqual(err.hw_timeout, hal.abi.ra8_ulpt_stop(ra8_ulpt_test_ch_0));
+    try std.testing.expectEqual(err.hw_timeout, hal.ulpt.stop(ra8_ulpt_test_ch_0));
 
     mocks.ra8_fake_mmio_reset();
 }
 
 test "ulpt deinit" {
     prepW43();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_init());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_deinit(ra8_ulpt_test_ch_0));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ulpt_deinit(ra8_ulpt_test_ch_bad));
+    try std.testing.expectEqual(err.ok, hal.ulpt.init());
+    try std.testing.expectEqual(err.ok, hal.ulpt.deinit(ra8_ulpt_test_ch_0));
+    try std.testing.expectEqual(err.invalid_arg, hal.ulpt.deinit(ra8_ulpt_test_ch_bad));
 }
 
 test "ulpt set_period + status" {
     prepW43();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_init());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_set_period(ra8_ulpt_test_ch_0, 0x1234));
+    try std.testing.expectEqual(err.ok, hal.ulpt.init());
+    try std.testing.expectEqual(err.ok, hal.ulpt.setPeriod(ra8_ulpt_test_ch_0, 0x1234));
     try std.testing.expectEqual(@as(u32, 0x1234), ulptRegs(ra8_ulpt_test_ch_0).ULPTCNT);
 
     var mask: u8 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_get_status(ra8_ulpt_test_ch_0, &mask));
-    try std.testing.expectEqual(err.null_ptr, hal.abi.ra8_ulpt_get_status(ra8_ulpt_test_ch_0, null));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ulpt_set_period(ra8_ulpt_test_ch_bad, 0));
+    try std.testing.expectEqual(err.ok, hal.ulpt.getStatus(ra8_ulpt_test_ch_0, &mask));
+    try std.testing.expectEqual(err.null_ptr, hal.ulpt.getStatus(ra8_ulpt_test_ch_0, null));
+    try std.testing.expectEqual(err.invalid_arg, hal.ulpt.setPeriod(ra8_ulpt_test_ch_bad, 0));
 }
 
 test "ulpt attach + dispatch" {
@@ -136,21 +136,21 @@ test "ulpt attach + dispatch" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ulpt_attach_handler(stubUlptCb, @ptrFromInt(0x77)),
+        hal.ulpt.attachHandler(stubUlptCb, @ptrFromInt(0x77)),
     );
-    hal.abi.ra8_ulpt_dispatch(ra8_ulpt_test_ch_1);
+    hal.ulpt.dispatch(ra8_ulpt_test_ch_1);
     try std.testing.expectEqual(@as(u32, 1), ulpt_cb_count);
     try std.testing.expectEqual(ra8_ulpt_test_ch_1, ulpt_cb_last_ch);
 
-    hal.abi.ra8_ulpt_dispatch(ra8_ulpt_test_ch_bad);
+    hal.ulpt.dispatch(ra8_ulpt_test_ch_bad);
     try std.testing.expectEqual(@as(u32, 1), ulpt_cb_count);
 }
 
 test "ulpt power transition" {
     prepW43();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_init());
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_enter_stop(ra8_ulpt_test_ch_0));
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ulpt_exit_stop(ra8_ulpt_test_ch_0));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ulpt_enter_stop(ra8_ulpt_test_ch_bad));
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ulpt_exit_stop(ra8_ulpt_test_ch_bad));
+    try std.testing.expectEqual(err.ok, hal.ulpt.init());
+    try std.testing.expectEqual(err.ok, hal.ulpt.enterStop(ra8_ulpt_test_ch_0));
+    try std.testing.expectEqual(err.ok, hal.ulpt.exitStop(ra8_ulpt_test_ch_0));
+    try std.testing.expectEqual(err.invalid_arg, hal.ulpt.enterStop(ra8_ulpt_test_ch_bad));
+    try std.testing.expectEqual(err.invalid_arg, hal.ulpt.exitStop(ra8_ulpt_test_ch_bad));
 }

@@ -13,13 +13,7 @@ pub const err_hw_timeout: u16 = 0x203;
 pub const err_hw_error: u16 = 0x204;
 pub const err_null_ptr: u16 = 0x504;
 
-pub const SetupPacket = extern struct {
-    bm_request_type: u8,
-    b_request: u8,
-    w_value: u16,
-    w_index: u16,
-    w_length: u16,
-};
+pub const SetupPacket = @import("usb_core.zig").SetupPacket;
 
 pub const off_dvstctr0: usize = 0x008;
 pub const off_cfifoctr: usize = 0x022;

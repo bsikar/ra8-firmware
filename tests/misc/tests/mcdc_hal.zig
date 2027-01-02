@@ -107,33 +107,33 @@ fn i2cPrimeAll(channel: u8) void {
 
 test "i2c MC/DC: internal_i2c_finish_tx (err!=ok) || send_stop" {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_init(i2c_ch, &i2c_cfg));
+    _ = hal.mstp.init();
+    try std.testing.expectEqual(err.ok, hal.i2c.init(i2c_ch, &i2c_cfg));
     i2cPrimeAll(i2c_ch);
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_i2c_write(i2c_ch, i2c_periph, &i2c_payload, i2c_payload.len, false),
+        hal.i2c.write(i2c_ch, i2c_periph, &i2c_payload, i2c_payload.len, false),
     );
 
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_init(i2c_ch, &i2c_cfg));
+    _ = hal.mstp.init();
+    try std.testing.expectEqual(err.ok, hal.i2c.init(i2c_ch, &i2c_cfg));
     i2cPrimeAll(i2c_ch);
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_i2c_write(i2c_ch, i2c_periph, &i2c_payload, i2c_payload.len, true),
+        hal.i2c.write(i2c_ch, i2c_periph, &i2c_payload, i2c_payload.len, true),
     );
     const reg2: *const volatile soc.i2c.RI2cRegs = @ptrCast(soc.i2c.ra8_i2c_regs(i2c_ch).?);
     try std.testing.expect((reg2.ICCR2 & @as(u8, @intCast(soc.i2c.ra8_i2c_msk_iccr2_sp))) != 0);
 
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_init(i2c_ch, &i2c_cfg));
+    _ = hal.mstp.init();
+    try std.testing.expectEqual(err.ok, hal.i2c.init(i2c_ch, &i2c_cfg));
     const reg3: *volatile soc.i2c.RI2cRegs = @ptrCast(soc.i2c.ra8_i2c_regs(i2c_ch).?);
     reg3.ICSR2 = @intCast(soc.i2c.ra8_i2c_msk_icsr2_tdre);
     try std.testing.expectEqual(
         err.hw_timeout,
-        hal.abi.ra8_i2c_write(i2c_ch, i2c_periph, &i2c_payload, i2c_payload.len, false),
+        hal.i2c.write(i2c_ch, i2c_periph, &i2c_payload, i2c_payload.len, false),
     );
     try std.testing.expect((reg3.ICCR2 & @as(u8, @intCast(soc.i2c.ra8_i2c_msk_iccr2_sp))) != 0);
 }
@@ -157,7 +157,7 @@ fn tgtMakeCfg() p.Ra8I2cPeripheralCfg {
 
 fn tgtPrep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_i2c_peripheral_deinit(tgt_ch);
+    _ = hal.i2c.peripheralDeinit(tgt_ch);
 }
 
 test "i2c-target MC/DC: drain (rdrf) && (count<capacity)" {
@@ -166,38 +166,38 @@ test "i2c-target MC/DC: drain (rdrf) && (count<capacity)" {
     const cfg = tgtMakeCfg();
 
     tgtPrep();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_peripheral_init(tgt_ch, &cfg));
+    try std.testing.expectEqual(err.ok, hal.i2c.peripheralInit(tgt_ch, &cfg));
     const reg1: *volatile soc.i2c.RI2cRegs = @ptrCast(soc.i2c.ra8_i2c_regs(tgt_ch).?);
     reg1.ICSR2 = @intCast(soc.i2c.ra8_i2c_msk_icsr2_rdrf | soc.i2c.ra8_i2c_msk_icsr2_stop);
     reg1.ICDRR = tgt_byte;
     got = 0;
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.i2c_target_drain_rx(@ptrCast(reg1), &buf, tgt_cap_big, &got),
+        hal.i2c.targetDrainRx(@ptrCast(reg1), &buf, tgt_cap_big, &got),
     );
     try std.testing.expectEqual(@as(u32, 1), got);
     try std.testing.expectEqual(tgt_byte, buf[0]);
 
     tgtPrep();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_peripheral_init(tgt_ch, &cfg));
+    try std.testing.expectEqual(err.ok, hal.i2c.peripheralInit(tgt_ch, &cfg));
     const reg2: *volatile soc.i2c.RI2cRegs = @ptrCast(soc.i2c.ra8_i2c_regs(tgt_ch).?);
     reg2.ICSR2 = @intCast(soc.i2c.ra8_i2c_msk_icsr2_stop);
     got = 0;
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.i2c_target_drain_rx(@ptrCast(reg2), &buf, tgt_cap_big, &got),
+        hal.i2c.targetDrainRx(@ptrCast(reg2), &buf, tgt_cap_big, &got),
     );
     try std.testing.expectEqual(@as(u32, 0), got);
 
     tgtPrep();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_i2c_peripheral_init(tgt_ch, &cfg));
+    try std.testing.expectEqual(err.ok, hal.i2c.peripheralInit(tgt_ch, &cfg));
     const reg3: *volatile soc.i2c.RI2cRegs = @ptrCast(soc.i2c.ra8_i2c_regs(tgt_ch).?);
     reg3.ICSR2 = @intCast(soc.i2c.ra8_i2c_msk_icsr2_rdrf);
     reg3.ICDRR = tgt_byte;
     got = 0;
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.i2c_target_drain_rx(@ptrCast(reg3), &buf, tgt_cap, &got),
+        hal.i2c.targetDrainRx(@ptrCast(reg3), &buf, tgt_cap, &got),
     );
     try std.testing.expectEqual(tgt_cap, got);
 }

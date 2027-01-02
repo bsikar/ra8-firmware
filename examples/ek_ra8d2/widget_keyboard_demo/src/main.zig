@@ -134,9 +134,9 @@ const kbd = @import("fw_keyboard");
 const fw_widget = @import("fw_widget");
 
 const ra8_log_init = core.log.init;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_sci_flush = hal.sci.flush;
 const ra8_delay_ms = core.time.delayMs;
-const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
+const ra8_sdramc_init = hal.sdramc.init;
 inline fn display_pal_bind_glcdc(out: *?*DisplayHandle, fb: *const DisplayFbCfg, timing: *const Ra8GlcdcTiming) Ra8Err {
     display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
         board.abi.ra8_board_lcd_panel_power_on,

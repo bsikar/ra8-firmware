@@ -22,27 +22,14 @@ pub const cdc_req_set_control_line_state: u8 = 0x22;
 pub const cdc_line_state_dtr: u16 = 0x0001;
 pub const cdc_line_state_rts: u16 = 0x0002;
 
-pub const CdcLineCoding = extern struct {
-    dte_rate: u32 = 0,
-    char_format: u8 = 0,
-    parity_type: u8 = 0,
-    data_bits: u8 = 0,
-};
+pub const CdcLineCoding = hal.usb.CdcLineCoding;
 
 // ---- HMSC ----------------------------------------------------------------
 pub const hmsc_csw_status_passed: u8 = 0x00;
 pub const hmsc_csw_status_failed: u8 = 0x01;
 pub const hmsc_csw_status_phase_error: u8 = 0x02;
 
-pub const HmscInquiryResponse = extern struct {
-    peripheral_qualifier: u8 = 0,
-    peripheral_device_type: u8 = 0,
-    removable: u8 = 0,
-    version: u8 = 0,
-    vendor_id: [8]u8 = @splat(0),
-    product_id: [16]u8 = @splat(0),
-    product_revision: [4]u8 = @splat(0),
-};
+pub const HmscInquiryResponse = hal.usb.HmscInquiryResponse;
 
 // ---- PAUD ----------------------------------------------------------------
 pub const paud_req_set_cur: u8 = 0x01;
@@ -76,32 +63,10 @@ pub const CompositeInitFn = ?*const fn (?*anyopaque) fw_err.Err;
 pub const CompositeSetupFn = ?*const fn (?*anyopaque, *const hal.usb.Setup) fw_err.Err;
 pub const CompositeCloseFn = ?*const fn (?*anyopaque) fw_err.Err;
 
-pub const CompositeClass = extern struct {
-    interface_number_first: u8 = 0,
-    interface_number_count: u8 = 0,
-    init: CompositeInitFn = null,
-    handle_setup: CompositeSetupFn = null,
-    close: CompositeCloseFn = null,
-    ctx: ?*anyopaque = null,
-};
+pub const CompositeClass = hal.usb.CompositeClass;
 
 // ---- HAUD ----------------------------------------------------------------
-pub const HaudDevice = extern struct {
-    device_address: u8 = 0,
-    ac_interface: u8 = 0,
-    as_interface: u8 = 0,
-    feature_unit_id: u8 = 0,
-    iso_in_ep: u8 = 0,
-    iso_out_ep: u8 = 0,
-    channel_count: u8 = 0,
-    bits_per_sample: u8 = 0,
-    iso_in_max_packet: u16 = 0,
-    iso_out_max_packet: u16 = 0,
-    vendor_id: u16 = 0,
-    product_id: u16 = 0,
-    sample_rate_min_hz: u32 = 0,
-    sample_rate_max_hz: u32 = 0,
-};
+pub const HaudDevice = hal.usb.HaudDevice;
 
 // ---- HHID ----------------------------------------------------------------
 pub const hhid_report_type_input: u8 = 0x01;
@@ -110,33 +75,14 @@ pub const hhid_report_type_feature: u8 = 0x03;
 pub const hhid_proto_boot: u8 = 0;
 pub const hhid_proto_report: u8 = 1;
 
-pub const HhidDevice = extern struct {
-    device_address: u8 = 0,
-    intr_in_ep: u8 = 0,
-    intr_out_ep: u8 = 0,
-    interface_number: u8 = 0,
-    subclass: u8 = 0,
-    protocol: u8 = 0,
-    intr_in_max_packet: u16 = 0,
-    intr_out_max_packet: u16 = 0,
-    vendor_id: u16 = 0,
-    product_id: u16 = 0,
-    report_descriptor_len: u16 = 0,
-    hid_descriptor: ?[*]const u8 = null,
-    report_descriptor: ?[*]const u8 = null,
-};
+pub const HhidDevice = hal.usb.HhidDevice;
 
 // ---- HHUB ----------------------------------------------------------------
 pub const hhub_feature_port_reset: u16 = 4;
 pub const hhub_feature_port_power: u16 = 8;
 pub const hhub_feature_c_port_reset: u16 = 20;
 
-pub const HhubDevice = extern struct {
-    device_address: u8 = 0,
-    port_count: u8 = 0,
-    vendor_id: u16 = 0,
-    product_id: u16 = 0,
-};
+pub const HhubDevice = hal.usb.HhubDevice;
 
 // ---- PHID ----------------------------------------------------------------
 pub const phid_req_get_report: u8 = 0x01;

@@ -27,20 +27,16 @@ const modes = [num_modes]u8{ 1, 2, 3 };
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 
-const TsnConfig = extern struct {
-    high_ref_degc: i16,
-    low_ref_degc: i16,
-    stab_us: u16,
-};
+const TsnConfig = hal.tsn.Config;
 
-const ra8_adc_exit_stop = hal.direct.ra8_adc_exit_stop;
-const ra8_adc_self_diagnose = hal.direct.ra8_adc_self_diagnose;
-const ra8_adc_read_internal_channel = hal.direct.ra8_adc_read_internal_channel;
+const ra8_adc_exit_stop = hal.adc.exitStop;
+const ra8_adc_self_diagnose = hal.adc.selfDiagnose;
+const ra8_adc_read_internal_channel = hal.adc.readInternalChannel;
 fn ra8_tsn_init(cfg: *const TsnConfig) u16 {
-    return hal.abi.ra8_tsn_init(cfg);
+    return hal.tsn.init(cfg);
 }
 fn ra8_tsn_read_die_temp_milli_c(out_milli_c: *i32) u16 {
-    return hal.abi.ra8_tsn_read_die_temp_milli_c(out_milli_c);
+    return hal.tsn.readDieTempMilliC(out_milli_c);
 }
 
 fn panicHalt() noreturn {
@@ -146,7 +142,7 @@ fn armAdcAndTsn() u16 {
     if (stop_err != core.err.ok) {
         return stop_err;
     }
-    const adc_err = hal.abi.ra8_adc_init();
+    const adc_err = hal.adc.init();
     if (adc_err != core.err.ok) {
         return adc_err;
     }

@@ -15,11 +15,11 @@ const s_wdt_cfg = abi.WdtCfg{
     .stop_in_sleep = 1, // stop count in sleep
 };
 
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 fn ra8_wdt_init(cfg: *const abi.WdtCfg) abi.Err {
-    return hal_abi.ra8_wdt_init(cfg);
+    return hal_abi.wdt.init(@ptrCast(cfg));
 }
-const ra8_wdt_refresh_deferred = hal_abi.ra8_wdt_refresh_deferred;
+const ra8_wdt_refresh_deferred = hal_abi.wdt.refreshDeferred;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn wdtStart() callconv(.c) abi.Err {

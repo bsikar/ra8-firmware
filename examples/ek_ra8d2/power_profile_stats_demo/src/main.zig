@@ -149,7 +149,7 @@ pub fn main() void {
     print("power_profile_stats_demo: boot\r\n");
     if (bringup_err != ok) {
         print("power_profile_stats_demo: bringup FAIL\r\n");
-        _ = hal.abi.ra8_sci_flush(pp_uart_chan);
+        _ = hal.sci.flush(pp_uart_chan);
         while (true) {}
     }
 
@@ -183,6 +183,6 @@ pub fn main() void {
     }
 
     print(if (pass) "power_profile_stats_demo: ALL PASS\r\n" else "power_profile_stats_demo: ALL FAIL\r\n");
-    _ = hal.abi.ra8_sci_flush(pp_uart_chan);
+    _ = hal.sci.flush(pp_uart_chan);
     while (true) {}
 }

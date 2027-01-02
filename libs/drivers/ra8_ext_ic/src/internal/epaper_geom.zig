@@ -24,25 +24,25 @@ pub const lut_a2_m641: u8 = 4;
 pub const lut_a2_generic: u8 = 6;
 
 /// `ra8_epaper_area_t`.
-pub const Area = extern struct { x: u16, y: u16, width: u16, height: u16 };
+pub const Area = extern struct { x: u16 = 0, y: u16 = 0, width: u16 = 0, height: u16 = 0 };
 
 /// `ra8_epaper_waveform_cfg_t`.
-pub const Waveform = extern struct { init: u8, du: u8, gc16: u8, a2: u8 };
+pub const Waveform = extern struct { init: u8 = 0, du: u8 = 0, gc16: u8 = 0, a2: u8 = 0 };
 
 pub const BusOps = @import("fw_if").spi_bus_ops.BusOps;
 
 /// `ra8_epaper_cfg_t`.
 pub const Cfg = extern struct {
-    bus: BusOps,
-    waveform: Waveform,
-    reset_pin: u16,
-    busy_pin: u16,
-    panel_width: u16,
-    panel_height: u16,
+    bus: BusOps = .{},
+    waveform: Waveform = .{},
+    reset_pin: u16 = 0,
+    busy_pin: u16 = 0,
+    panel_width: u16 = 0,
+    panel_height: u16 = 0,
 };
 
 /// The leading fields of `ra8_epaper_dev_info_t`.
-pub const InfoHead = extern struct { panel_width: u16, panel_height: u16 };
+pub const InfoHead = extern struct { panel_width: u16 = 0, panel_height: u16 = 0 };
 
 comptime {
     const p = @sizeOf(usize);

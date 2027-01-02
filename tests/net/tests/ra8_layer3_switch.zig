@@ -52,12 +52,12 @@ fn regAt(off: usize) *volatile u32 {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_layer3_switch_close();
+    _ = hal.layer3_switch.close();
 }
 
 test "open rejects null cfg" {
     prep();
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_layer3_switch_open(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.layer3_switch.open(null));
 }
 
 test "open rejects zero ports and zero mtu" {
@@ -67,11 +67,11 @@ test "open rejects zero ports and zero mtu" {
         .mtu_bytes = test_l3_mtu,
         .promiscuous = 0,
     };
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.layer3_switch.open(&cfg));
 
     cfg.port_count = test_l3_ports;
     cfg.mtu_bytes = 0;
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.layer3_switch.open(&cfg));
 }
 
 test "open close lifecycle and double-open rejected" {
@@ -81,14 +81,14 @@ test "open close lifecycle and double-open rejected" {
         .mtu_bytes = test_l3_mtu,
         .promiscuous = 0,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.layer3_switch.open(&cfg));
     try std.testing.expectEqual(fwlthtim_iog, regAt(off_fwlthtim).*);
     try std.testing.expectEqual(fwpc0_l3_strict, regAt(off_fwpc00).*);
     try std.testing.expectEqual(fwpc0_l3_strict, regAt(off_fwpc00 + fwpc_stride).*);
-    try std.testing.expectEqual(fw_err.exists, hal.abi.ra8_layer3_switch_open(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_layer3_switch_close());
+    try std.testing.expectEqual(fw_err.exists, hal.layer3_switch.open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.layer3_switch.close());
     try std.testing.expectEqual(@as(u32, 0), regAt(off_fwpc00).*);
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_layer3_switch_close());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.layer3_switch.close());
 }
 
 test "route_add guards and programs R_MFWD FWLTHTL0..9 table" {
@@ -98,30 +98,30 @@ test "route_add guards and programs R_MFWD FWLTHTL0..9 table" {
         .mask = test_l3_mask,
         .egress_port = 1,
     };
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_layer3_switch_route_add(null));
-    try std.testing.expectEqual(fw_err.not_initialized, hal.abi.ra8_layer3_switch_route_add(&route));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.layer3_switch.routeAdd(null));
+    try std.testing.expectEqual(fw_err.not_initialized, hal.layer3_switch.routeAdd(&route));
 
     const cfg = Layer3Cfg{
         .port_count = test_l3_ports,
         .mtu_bytes = test_l3_mtu,
         .promiscuous = 0,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_layer3_switch_open(&cfg));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_layer3_switch_route_add(&route));
+    try std.testing.expectEqual(fw_err.ok, hal.layer3_switch.open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.layer3_switch.routeAdd(&route));
     try std.testing.expectEqual(test_l3_dst_ip, regAt(off_fwlthtl1).*);
     try std.testing.expectEqual(test_l3_mask, regAt(off_fwlthtl2).*);
     try std.testing.expectEqual(fwlthtl0_fmt_ipv4_other, regAt(off_fwlthtl0).*);
     try std.testing.expectEqual(@as(u32, 1 << 1), regAt(off_fwlthtl9).*);
 
     const bad_route = Layer3Route{ .dst_ip = test_l3_dst_ip, .mask = test_l3_mask, .egress_port = test_l3_ports };
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_layer3_switch_route_add(&bad_route));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.layer3_switch.routeAdd(&bad_route));
 }
 
 test "route_delete guards and clears programmed R_MFWD L3 entry" {
     prep();
     try std.testing.expectEqual(
         fw_err.not_initialized,
-        hal.abi.ra8_layer3_switch_route_delete(test_l3_dst_ip, test_l3_mask),
+        hal.layer3_switch.routeDelete(test_l3_dst_ip, test_l3_mask),
     );
 
     const cfg = Layer3Cfg{
@@ -129,10 +129,10 @@ test "route_delete guards and clears programmed R_MFWD L3 entry" {
         .mtu_bytes = test_l3_mtu,
         .promiscuous = 0,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.layer3_switch.open(&cfg));
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_layer3_switch_route_delete(test_l3_dst_ip, test_l3_mask),
+        hal.layer3_switch.routeDelete(test_l3_dst_ip, test_l3_mask),
     );
 
     const route = Layer3Route{
@@ -140,16 +140,16 @@ test "route_delete guards and clears programmed R_MFWD L3 entry" {
         .mask = test_l3_mask,
         .egress_port = 0,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_layer3_switch_route_add(&route));
+    try std.testing.expectEqual(fw_err.ok, hal.layer3_switch.routeAdd(&route));
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_layer3_switch_route_delete(test_l3_dst_ip, test_l3_mask),
+        hal.layer3_switch.routeDelete(test_l3_dst_ip, test_l3_mask),
     );
     try std.testing.expectEqual(fwlthtl0_fmt_ipv4_other | fwlthtl0_lthed, regAt(off_fwlthtl0).*);
     try std.testing.expectEqual(@as(u32, 0), regAt(off_fwlthtl9).*);
     try std.testing.expectEqual(
         fw_err.invalid_arg,
-        hal.abi.ra8_layer3_switch_route_delete(test_l3_dst_ip, test_l3_mask),
+        hal.layer3_switch.routeDelete(test_l3_dst_ip, test_l3_mask),
     );
 }
 
@@ -157,17 +157,17 @@ test "status_get reflects open and promiscuous flags" {
     prep();
     var op: u8 = 0;
     var pr: u8 = 0;
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_layer3_switch_status_get(null, &pr));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_layer3_switch_status_get(&op, null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.layer3_switch.statusGet(null, &pr));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.layer3_switch.statusGet(&op, null));
 
     const cfg = Layer3Cfg{
         .port_count = test_l3_ports,
         .mtu_bytes = test_l3_mtu,
         .promiscuous = 1,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_layer3_switch_open(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.layer3_switch.open(&cfg));
     try std.testing.expectEqual(fwpc0_l3_promisc, regAt(off_fwpc00).*);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_layer3_switch_status_get(&op, &pr));
+    try std.testing.expectEqual(fw_err.ok, hal.layer3_switch.statusGet(&op, &pr));
     try std.testing.expectEqual(@as(u8, 1), op);
     try std.testing.expectEqual(@as(u8, 1), pr);
 }

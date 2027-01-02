@@ -24,7 +24,7 @@ fn stubMfwdCb(ctx: ?*anyopaque, mask: u32) void {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     mfwd_cb_count = 0;
     mfwd_cb_last_mask = 0;
 }

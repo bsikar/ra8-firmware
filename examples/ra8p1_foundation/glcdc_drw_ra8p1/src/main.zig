@@ -57,7 +57,7 @@ pub fn main() void {
         (board.panel.glcdcInit(0) == core.err.ok);
 
     var glcdc_st: u32 = 0;
-    const glcdc_stat_ok = hal.direct.ra8_glcdc_get_status(&glcdc_st) == core.err.ok;
+    const glcdc_stat_ok = hal.glcdc.getStatus(&glcdc_st) == core.err.ok;
 
     @memset(&drw_fb, 0);
     const drw_cfg = DrwConfig{
@@ -75,9 +75,9 @@ pub fn main() void {
         .color_argb8888 = fill_argb,
     };
     var drw_ok = false;
-    if (hal.abi.ra8_drw_init(&drw_cfg) == core.err.ok) {
-        if (hal.abi.ra8_drw_fill_rect(&rect) == core.err.ok and
-            hal.abi.ra8_drw_wait_idle(idle_budget) == core.err.ok)
+    if (hal.drw.init(&drw_cfg) == core.err.ok) {
+        if (hal.drw.fillRect(&rect) == core.err.ok and
+            hal.drw.waitIdle(idle_budget) == core.err.ok)
         {
             const inside_idx: usize = 16 * @as(usize, fb_dim) + 16;
             const outside_idx: usize = 0;

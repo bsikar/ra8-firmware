@@ -25,7 +25,7 @@ fn ssieRegs(ch: u8) *volatile soc.ssie.RSsieRegs {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn makeControllerI2sCfg() p.Ra8SsieCfg {
@@ -53,13 +53,13 @@ test "ssie MC/DC build_ssiofr lrcont && controller" {
     prep();
     var cfg = makeControllerI2sCfg();
     cfg.lr_continue = true;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expect((ssieRegs(p.ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_lrcont)) != 0);
 
     prep();
     cfg = makeControllerI2sCfg();
     cfg.lr_continue = false;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
         ssieRegs(p.ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_lrcont),
@@ -69,7 +69,7 @@ test "ssie MC/DC build_ssiofr lrcont && controller" {
     cfg = makeControllerI2sCfg();
     cfg.lr_continue = true;
     cfg.role = p.ra8_ssie_role_peripheral;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
         ssieRegs(p.ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_lrcont),
@@ -80,13 +80,13 @@ test "ssie MC/DC build_ssiofr bckastp && controller && !lrcont" {
     prep();
     var cfg = makeControllerI2sCfg();
     cfg.bck_idle_stop = true;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expect((ssieRegs(p.ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_bckastp)) != 0);
 
     prep();
     cfg = makeControllerI2sCfg();
     cfg.bck_idle_stop = false;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
         ssieRegs(p.ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_bckastp),
@@ -96,7 +96,7 @@ test "ssie MC/DC build_ssiofr bckastp && controller && !lrcont" {
     cfg = makeControllerI2sCfg();
     cfg.bck_idle_stop = true;
     cfg.role = p.ra8_ssie_role_peripheral;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
         ssieRegs(p.ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_bckastp),
@@ -106,7 +106,7 @@ test "ssie MC/DC build_ssiofr bckastp && controller && !lrcont" {
     cfg = makeControllerI2sCfg();
     cfg.bck_idle_stop = true;
     cfg.lr_continue = true;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
         ssieRegs(p.ra8_ssie_test_ch0).SSIOFR & @as(u32, soc.ssie.ra8_ssie_mask_bckastp),
@@ -117,13 +117,13 @@ test "ssie MC/DC build_ssifcr aucke && controller" {
     prep();
     var cfg = makeControllerI2sCfg();
     cfg.enable_aucke = true;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expect((ssieRegs(p.ra8_ssie_test_ch0).SSIFCR & @as(u32, soc.ssie.ra8_ssie_mask_aucke)) != 0);
 
     prep();
     cfg = makeControllerI2sCfg();
     cfg.enable_aucke = false;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
         ssieRegs(p.ra8_ssie_test_ch0).SSIFCR & @as(u32, soc.ssie.ra8_ssie_mask_aucke),
@@ -133,7 +133,7 @@ test "ssie MC/DC build_ssifcr aucke && controller" {
     cfg = makeControllerI2sCfg();
     cfg.enable_aucke = true;
     cfg.role = p.ra8_ssie_role_peripheral;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         @as(u32, 0),
         ssieRegs(p.ra8_ssie_test_ch0).SSIFCR & @as(u32, soc.ssie.ra8_ssie_mask_aucke),
@@ -145,60 +145,60 @@ test "ssie MC/DC init threshold range" {
     var cfg = makeControllerI2sCfg();
     cfg.tx_threshold = ssie_mcdc_thresh_in;
     cfg.rx_threshold = ssie_mcdc_thresh_in;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     prep();
     cfg = makeControllerI2sCfg();
     cfg.tx_threshold = ssie_mcdc_thresh_over;
     cfg.rx_threshold = ssie_mcdc_thresh_in;
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     prep();
     cfg = makeControllerI2sCfg();
     cfg.tx_threshold = ssie_mcdc_thresh_in;
     cfg.rx_threshold = ssie_mcdc_thresh_over;
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 }
 
 test "ssie MC/DC start dir != rx && != tx && != tx_rx" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
-    const r1 = hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_rx);
+    const r1 = hal.ssie.start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_rx);
     try std.testing.expect(r1 != err.invalid_arg);
-    const r2 = hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx);
+    const r2 = hal.ssie.start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx);
     try std.testing.expect(r2 != err.invalid_arg);
-    const r3 = hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx_rx);
+    const r3 = hal.ssie.start(p.ra8_ssie_test_ch0, p.ra8_ssie_dir_tx_rx);
     try std.testing.expect(r3 != err.invalid_arg);
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_start(p.ra8_ssie_test_ch0, ssie_mcdc_dir_bad),
+        hal.ssie.start(p.ra8_ssie_test_ch0, ssie_mcdc_dir_bad),
     );
 }
 
 test "ssie MC/DC set_thresholds range" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_set_thresholds(p.ra8_ssie_test_ch0, ssie_mcdc_thresh_in, ssie_mcdc_thresh_in),
+        hal.ssie.setFifoThreshold(p.ra8_ssie_test_ch0, ssie_mcdc_thresh_in, ssie_mcdc_thresh_in),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_set_thresholds(p.ra8_ssie_test_ch0, ssie_mcdc_thresh_over, ssie_mcdc_thresh_in),
+        hal.ssie.setFifoThreshold(p.ra8_ssie_test_ch0, ssie_mcdc_thresh_over, ssie_mcdc_thresh_in),
     );
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_set_thresholds(p.ra8_ssie_test_ch0, ssie_mcdc_thresh_in, ssie_mcdc_thresh_over),
+        hal.ssie.setFifoThreshold(p.ra8_ssie_test_ch0, ssie_mcdc_thresh_in, ssie_mcdc_thresh_over),
     );
 }
 
 test "ssie MC/DC validate_dma_cfg !want_tx && !want_rx" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const dma1: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_valid,
@@ -208,7 +208,7 @@ test "ssie MC/DC validate_dma_cfg !want_tx && !want_rx" {
         .tx_samples = 4,
         .rx_samples = 4,
     };
-    _ = hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &dma1);
+    _ = hal.ssie.attachDma(p.ra8_ssie_test_ch0, &dma1);
 
     const dma2: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_bad,
@@ -218,7 +218,7 @@ test "ssie MC/DC validate_dma_cfg !want_tx && !want_rx" {
         .tx_samples = 0,
         .rx_samples = 4,
     };
-    _ = hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &dma2);
+    _ = hal.ssie.attachDma(p.ra8_ssie_test_ch0, &dma2);
 
     const dma3: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_bad,
@@ -228,13 +228,13 @@ test "ssie MC/DC validate_dma_cfg !want_tx && !want_rx" {
         .tx_samples = 0,
         .rx_samples = 0,
     };
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &dma3));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &dma3));
 }
 
 test "ssie MC/DC validate_dma_cfg want_tx && (buf==NULL || samples==0)" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const v1cfg: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_valid,
@@ -244,7 +244,7 @@ test "ssie MC/DC validate_dma_cfg want_tx && (buf==NULL || samples==0)" {
         .tx_samples = 4,
         .rx_samples = 4,
     };
-    _ = hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &v1cfg);
+    _ = hal.ssie.attachDma(p.ra8_ssie_test_ch0, &v1cfg);
 
     const v2cfg: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_bad,
@@ -254,7 +254,7 @@ test "ssie MC/DC validate_dma_cfg want_tx && (buf==NULL || samples==0)" {
         .tx_samples = 0,
         .rx_samples = 4,
     };
-    _ = hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &v2cfg);
+    _ = hal.ssie.attachDma(p.ra8_ssie_test_ch0, &v2cfg);
 
     const v3cfg: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_valid,
@@ -264,7 +264,7 @@ test "ssie MC/DC validate_dma_cfg want_tx && (buf==NULL || samples==0)" {
         .tx_samples = 4,
         .rx_samples = 4,
     };
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &v3cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &v3cfg));
 
     const v4cfg: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_valid,
@@ -274,13 +274,13 @@ test "ssie MC/DC validate_dma_cfg want_tx && (buf==NULL || samples==0)" {
         .tx_samples = 0,
         .rx_samples = 4,
     };
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &v4cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &v4cfg));
 }
 
 test "ssie MC/DC validate_dma_cfg want_rx && (buf==NULL || samples==0)" {
     prep();
     const cfg = makeControllerI2sCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_ssie_init(p.ra8_ssie_test_ch0, &cfg));
+    try std.testing.expectEqual(err.ok, hal.ssie.init(p.ra8_ssie_test_ch0, &cfg));
 
     const v1cfg: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_valid,
@@ -290,7 +290,7 @@ test "ssie MC/DC validate_dma_cfg want_rx && (buf==NULL || samples==0)" {
         .tx_samples = 4,
         .rx_samples = 4,
     };
-    _ = hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &v1cfg);
+    _ = hal.ssie.attachDma(p.ra8_ssie_test_ch0, &v1cfg);
 
     const v2cfg: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_valid,
@@ -300,7 +300,7 @@ test "ssie MC/DC validate_dma_cfg want_rx && (buf==NULL || samples==0)" {
         .tx_samples = 4,
         .rx_samples = 0,
     };
-    _ = hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &v2cfg);
+    _ = hal.ssie.attachDma(p.ra8_ssie_test_ch0, &v2cfg);
 
     const v3cfg: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_valid,
@@ -310,7 +310,7 @@ test "ssie MC/DC validate_dma_cfg want_rx && (buf==NULL || samples==0)" {
         .tx_samples = 4,
         .rx_samples = 4,
     };
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &v3cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &v3cfg));
 
     const v4cfg: p.Ra8SsieDmaCfg = .{
         .tx_dma_channel = ssie_mcdc_dma_valid,
@@ -320,28 +320,28 @@ test "ssie MC/DC validate_dma_cfg want_rx && (buf==NULL || samples==0)" {
         .tx_samples = 4,
         .rx_samples = 0,
     };
-    try std.testing.expectEqual(err.invalid_arg, hal.abi.ra8_ssie_attach_dma(p.ra8_ssie_test_ch0, &v4cfg));
+    try std.testing.expectEqual(err.invalid_arg, hal.ssie.attachDma(p.ra8_ssie_test_ch0, &v4cfg));
 }
 
 test "ssie MC/DC attach_dma_pair both-out-of-range guard" {
     prep();
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_attach_dma_pair(p.ra8_ssie_test_ch0, ssie_mcdc_dma_valid, ssie_mcdc_dma_valid),
+        hal.ssie.attachDmaPair(p.ra8_ssie_test_ch0, ssie_mcdc_dma_valid, ssie_mcdc_dma_valid),
     );
     prep();
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_attach_dma_pair(p.ra8_ssie_test_ch0, ssie_mcdc_dma_bad, ssie_mcdc_dma_valid),
+        hal.ssie.attachDmaPair(p.ra8_ssie_test_ch0, ssie_mcdc_dma_bad, ssie_mcdc_dma_valid),
     );
     prep();
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_ssie_attach_dma_pair(p.ra8_ssie_test_ch0, ssie_mcdc_dma_valid, ssie_mcdc_dma_bad),
+        hal.ssie.attachDmaPair(p.ra8_ssie_test_ch0, ssie_mcdc_dma_valid, ssie_mcdc_dma_bad),
     );
     prep();
     try std.testing.expectEqual(
         err.invalid_arg,
-        hal.abi.ra8_ssie_attach_dma_pair(p.ra8_ssie_test_ch0, ssie_mcdc_dma_bad, ssie_mcdc_dma_bad),
+        hal.ssie.attachDmaPair(p.ra8_ssie_test_ch0, ssie_mcdc_dma_bad, ssie_mcdc_dma_bad),
     );
 }

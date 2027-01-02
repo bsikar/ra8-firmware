@@ -29,11 +29,11 @@ test "ipc_demo: resolve M85 send + recv channel ids" {
     var recv_ch: u8 = ipc_ch_unset;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
+        hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
     );
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.direct.ra8_ipc_channel_for_recv(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
+        hal.ipc.channelForRecvRaw(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
     );
     try std.testing.expect(send_ch < 4);
     try std.testing.expect(recv_ch < 4);
@@ -46,11 +46,11 @@ test "ipc_demo: init send + recv channels" {
     var recv_ch: u8 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
+        hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
     );
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.direct.ra8_ipc_channel_for_recv(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
+        hal.ipc.channelForRecvRaw(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
     );
 
     const cfg_send: defs.Ra8IpcConfig = .{
@@ -65,8 +65,8 @@ test "ipc_demo: init send + recv channels" {
         .clear_status = true,
         .event_mask = @as(u32, defs.ra8_ipc_event_msg_ready),
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_ipc_init(&cfg_send));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_ipc_init(&cfg_recv));
+    try std.testing.expectEqual(fw_err.ok, hal.ipc.initRaw(&cfg_send));
+    try std.testing.expectEqual(fw_err.ok, hal.ipc.initRaw(&cfg_recv));
 }
 
 // MC/DC: Decision `ra8_ipc_send_message_retry` exit vector.
@@ -75,7 +75,7 @@ test "ipc_demo: send_message_retry(ping)" {
     var send_ch: u8 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
+        hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &send_ch),
     );
     const cfg: defs.Ra8IpcConfig = .{
         .channel = send_ch,
@@ -83,9 +83,9 @@ test "ipc_demo: send_message_retry(ping)" {
         .clear_status = true,
         .event_mask = 0,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.ipc.initRaw(&cfg));
 
-    const err = hal.direct.ra8_ipc_send_message_retry(send_ch, test_ipc_ping_word, test_ipc_retry_max);
+    const err = hal.ipc.sendMessageRetry(send_ch, test_ipc_ping_word, test_ipc_retry_max);
     try std.testing.expect(err == fw_err.ok or err == fw_err.hw_timeout);
 }
 
@@ -95,7 +95,7 @@ test "ipc_demo: recv on empty channel returns no_data" {
     var recv_ch: u8 = 0;
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.direct.ra8_ipc_channel_for_recv(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
+        hal.ipc.channelForRecvRaw(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, &recv_ch),
     );
     const cfg: defs.Ra8IpcConfig = .{
         .channel = recv_ch,
@@ -103,10 +103,10 @@ test "ipc_demo: recv on empty channel returns no_data" {
         .clear_status = true,
         .event_mask = 0,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_ipc_init(&cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.ipc.initRaw(&cfg));
 
     var msg: u32 = 0;
-    const err = hal.direct.ra8_ipc_recv_message(recv_ch, &msg);
+    const err = hal.ipc.recvMessageRaw(recv_ch, &msg);
     try std.testing.expect(err == fw_err.no_data or err == fw_err.ok);
 }
 
@@ -115,7 +115,7 @@ test "ipc_demo: channel_for_send rejects NULL out" {
     resetWorld();
     try std.testing.expectEqual(
         fw_err.null_ptr,
-        hal.direct.ra8_ipc_channel_for_send(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, null),
+        hal.ipc.channelForSendRaw(soc.ipc.ra8_ipc_core_cpu0, test_ipc_pair_zero, null),
     );
 }
 
@@ -124,6 +124,6 @@ test "ipc_demo: channel_for_recv rejects bad pair" {
     resetWorld();
     var out: u8 = 0;
     try std.testing.expect(
-        hal.direct.ra8_ipc_channel_for_recv(soc.ipc.ra8_ipc_core_cpu0, test_ipc_bad_pair, &out) != fw_err.ok,
+        hal.ipc.channelForRecvRaw(soc.ipc.ra8_ipc_core_cpu0, test_ipc_bad_pair, &out) != fw_err.ok,
     );
 }

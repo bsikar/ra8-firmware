@@ -94,30 +94,30 @@ fn runSelfTest() bool {
     var cfg = SramConfig{
         .apply_security = true,
     };
-    if (hal.abi.ra8_sram_init(&cfg) != err_ok) return false;
+    if (hal.sram.init(&cfg) != err_ok) return false;
 
-    if (hal.abi.ra8_sram_set_security(0x10) != err_invalid_arg) return false;
-    if (hal.abi.ra8_sram_set_boundary(4, 0) != err_invalid_arg) return false;
-    if (hal.abi.ra8_sram_set_boundary(0, 0x1000) != err_invalid_arg) return false;
+    if (hal.sram.setSecurity(0x10) != err_invalid_arg) return false;
+    if (hal.sram.setBoundary(4, 0) != err_invalid_arg) return false;
+    if (hal.sram.setBoundary(0, 0x1000) != err_invalid_arg) return false;
 
-    if (hal.abi.ra8_sram_set_security(0) != err_ok) return false;
-    if (hal.abi.ra8_sram_set_ecc_security(false) != err_ok) return false;
-    if (hal.abi.ra8_sram_set_boundary(2, 0) != err_ok) return false;
+    if (hal.sram.setSecurity(0) != err_ok) return false;
+    if (hal.sram.setEccSecurity(false) != err_ok) return false;
+    if (hal.sram.setBoundary(2, 0) != err_ok) return false;
 
-    if (hal.abi.ra8_sram_attach_handler(null, null) != err_null_ptr) return false;
-    if (hal.abi.ra8_sram_attach_bank_handler(4, @ptrCast(&onBankSramErr), null) != err_invalid_arg) return false;
+    if (hal.sram.attachHandler(null, null) != err_null_ptr) return false;
+    if (hal.sram.attachBankHandler(4, @ptrCast(&onBankSramErr), null) != err_invalid_arg) return false;
 
     var ctx: DispatchCtx = .{};
-    if (hal.abi.ra8_sram_attach_handler(@ptrCast(&onGlobalSramErr), &ctx) != err_ok) return false;
-    if (hal.abi.ra8_sram_attach_bank_handler(2, @ptrCast(&onBankSramErr), &ctx) != err_ok) return false;
+    if (hal.sram.attachHandler(@ptrCast(&onGlobalSramErr), &ctx) != err_ok) return false;
+    if (hal.sram.attachBankHandler(2, @ptrCast(&onBankSramErr), &ctx) != err_ok) return false;
 
     const sample_addr: usize = @intFromPtr(&g_rmpu_window);
-    hal.abi.ra8_sram_dispatch(2, false, sample_addr);
+    hal.sram.dispatch(2, false, sample_addr);
     if (ctx.global_calls != 1 or ctx.bank_calls != 1) return false;
     if (ctx.last_bank != 2 or ctx.last_2bit or ctx.last_addr != sample_addr) return false;
 
     var esr_st = SramStatus{};
-    const fired = hal.abi.ra8_sram_dispatch_from_esr(&esr_st);
+    const fired = hal.sram.dispatchFromEsr(&esr_st);
     if (fired != 0 or esr_st.raw_esr != 0) return false;
 
     const start_addr: u32 = @truncate(@intFromPtr(&g_rmpu_window));

@@ -19,9 +19,9 @@ const test_usbmsc_over_max: u32 = 65536;
 
 fn prep() !void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_hmsc_close();
-    try std.testing.expectEqual(fw_core.err.ok, hal.abi.ra8_usb_hmsc_init(ra8_usb_speed_fs));
+    _ = hal.mstp.init();
+    _ = hal.usb.hmscClose();
+    try std.testing.expectEqual(fw_core.err.ok, hal.usb.hmscInit(ra8_usb_speed_fs));
 }
 
 fn bind(bd: *ra8_io.blockdev.Device, state: *ra8_io.blockdev_usbmsc.State) !void {
@@ -30,7 +30,7 @@ fn bind(bd: *ra8_io.blockdev.Device, state: *ra8_io.blockdev_usbmsc.State) !void
 
 test "usbmsc_init guards + bind" {
     try prep();
-    defer _ = hal.abi.ra8_usb_hmsc_close();
+    defer _ = hal.usb.hmscClose();
 
     var state: ra8_io.blockdev_usbmsc.State = undefined;
     var bd: ra8_io.blockdev.Device = .{};
@@ -47,7 +47,7 @@ test "usbmsc_init guards + bind" {
 
 test "usbmsc read bounds the run and forwards the bound LUN" {
     try prep();
-    defer _ = hal.abi.ra8_usb_hmsc_close();
+    defer _ = hal.usb.hmscClose();
 
     var state: ra8_io.blockdev_usbmsc.State = undefined;
     var bd: ra8_io.blockdev.Device = .{};
@@ -64,7 +64,7 @@ test "usbmsc read bounds the run and forwards the bound LUN" {
 
 test "usbmsc write bounds the run and forwards the bound LUN" {
     try prep();
-    defer _ = hal.abi.ra8_usb_hmsc_close();
+    defer _ = hal.usb.hmscClose();
 
     var state: ra8_io.blockdev_usbmsc.State = undefined;
     var bd: ra8_io.blockdev.Device = .{};
@@ -81,7 +81,7 @@ test "usbmsc write bounds the run and forwards the bound LUN" {
 
 test "usbmsc get_caps propagates the class-layer refusal" {
     try prep();
-    defer _ = hal.abi.ra8_usb_hmsc_close();
+    defer _ = hal.usb.hmscClose();
 
     var state: ra8_io.blockdev_usbmsc.State = undefined;
     var bd: ra8_io.blockdev.Device = .{};
@@ -99,7 +99,7 @@ test "usbmsc get_caps propagates the class-layer refusal" {
 
 test "usbmsc erase is unsupported and sync is a no-op" {
     try prep();
-    defer _ = hal.abi.ra8_usb_hmsc_close();
+    defer _ = hal.usb.hmscClose();
 
     var state: ra8_io.blockdev_usbmsc.State = undefined;
     var bd: ra8_io.blockdev.Device = .{};
@@ -111,7 +111,7 @@ test "usbmsc erase is unsupported and sync is a no-op" {
 
 test "usbmsc vtable ops reject a lost backend context" {
     try prep();
-    defer _ = hal.abi.ra8_usb_hmsc_close();
+    defer _ = hal.usb.hmscClose();
 
     var state: ra8_io.blockdev_usbmsc.State = undefined;
     var bd: ra8_io.blockdev.Device = .{};
@@ -127,7 +127,7 @@ test "usbmsc vtable ops reject a lost backend context" {
 
 test "usbmsc vtable ops reject a NULL buffer through the backend seam" {
     try prep();
-    defer _ = hal.abi.ra8_usb_hmsc_close();
+    defer _ = hal.usb.hmscClose();
 
     var state: ra8_io.blockdev_usbmsc.State = undefined;
     var bd: ra8_io.blockdev.Device = .{};

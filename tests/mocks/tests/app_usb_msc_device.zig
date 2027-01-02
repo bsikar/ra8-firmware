@@ -39,9 +39,9 @@ fn testMscLbaInRange(lba: u32, blocks: u32) bool {
 // MC/DC: Chained `!= ok` early-return guards in demo_pins_init (all-ok vector).
 test "usb_msc_device: PFS routes USB-FS pins" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_msc_pin_vbus, defs.ra8_psel_usb_fs, "test.vbus"));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_msc_pin_dp, defs.ra8_psel_usb_fs, "test.dp"));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_msc_pin_dm, defs.ra8_psel_usb_fs, "test.dm"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_msc_pin_vbus, defs.ra8_psel_usb_fs, "test.vbus"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_msc_pin_dp, defs.ra8_psel_usb_fs, "test.dp"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_msc_pin_dm, defs.ra8_psel_usb_fs, "test.dm"));
 }
 
 // MC/DC: Decision `ep_open != ok` for both directions (all-valid vector).
@@ -92,7 +92,7 @@ test "usb_msc_device: SCSI WRITE last block fits" {
 test "usb_msc_device: PFS rejects out-of-range port" {
     resetWorld();
     const bad_pin: defs.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, defs.ra8_pin_0);
-    try std.testing.expect(hal.abi.ra8_pfs_route_peripheral(bad_pin, defs.ra8_psel_usb_fs, "test.bad") != fw_err.ok);
+    try std.testing.expect(hal.gpio.pfsRoutePeripheral(bad_pin, defs.ra8_psel_usb_fs, "test.bad") != fw_err.ok);
 }
 
 // MC/DC: Out-of-range vector for `(lba + number_blocks) > N`.

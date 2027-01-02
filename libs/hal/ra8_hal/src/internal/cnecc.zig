@@ -54,13 +54,13 @@ pub const events = [2]u16{ 0x338, 0x339 };
 pub const prio_max: u8 = 15;
 
 pub const InstanceCfg = extern struct {
-    correct_1bit: bool,
-    irq_1bit: bool,
-    irq_2bit: bool,
-    enable: bool,
+    correct_1bit: bool = false,
+    irq_1bit: bool = false,
+    irq_2bit: bool = false,
+    enable: bool = false,
 };
 
-pub const Config = extern struct { instances: [2]InstanceCfg };
+pub const Config = extern struct { instances: [2]InstanceCfg = @splat(.{}) };
 
 pub const Counters = extern struct {
     one_bit_count: u32 = 0,
@@ -68,28 +68,28 @@ pub const Counters = extern struct {
     overflow_count: u32 = 0,
 };
 
-pub const Inject = extern struct { substitute: u32, one_bit_flip: bool };
+pub const Inject = extern struct { substitute: u32 = 0, one_bit_flip: bool = false };
 
 pub const Status = extern struct {
-    raw_ctl: u32,
-    raw_tmc: u16,
-    reserved0: u16,
-    one_bit_count: u32,
-    two_bit_count: u32,
-    overflow_count: u32,
-    last_addr: u16,
-    err_present: bool,
-    err_1bit: bool,
-    err_2bit: bool,
-    overflow: bool,
-    addr_is_1bit: bool,
-    addr_is_2bit: bool,
-    judgment_active: bool,
-    correct_enabled: bool,
-    irq1_enabled: bool,
-    irq2_enabled: bool,
-    test_mode: bool,
-    reserved1: bool,
+    raw_ctl: u32 = 0,
+    raw_tmc: u16 = 0,
+    reserved0: u16 = 0,
+    one_bit_count: u32 = 0,
+    two_bit_count: u32 = 0,
+    overflow_count: u32 = 0,
+    last_addr: u16 = 0,
+    err_present: bool = false,
+    err_1bit: bool = false,
+    err_2bit: bool = false,
+    overflow: bool = false,
+    addr_is_1bit: bool = false,
+    addr_is_2bit: bool = false,
+    judgment_active: bool = false,
+    correct_enabled: bool = false,
+    irq1_enabled: bool = false,
+    irq2_enabled: bool = false,
+    test_mode: bool = false,
+    reserved1: bool = false,
 };
 
 pub const ErrorFn = *const fn (ctx: ?*anyopaque, instance: u8, is_2bit: bool, err_addr: u16) void;

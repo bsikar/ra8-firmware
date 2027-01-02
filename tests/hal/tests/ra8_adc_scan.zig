@@ -55,11 +55,11 @@ fn makeScanCfg() ht.Ra8AdcScanGroupCfg {
 test "adc scan-group: configure happy" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     const cfg = makeScanCfg();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_configure_scan_group(ra8_adc_test_group_one, &cfg),
+        hal.adc.configureScanGroup(ra8_adc_test_group_one, &cfg),
     );
 
     const expected: u32 = (@as(u32, 1) << @intCast(ra8_adc_test_group_one)) | 1;
@@ -83,12 +83,12 @@ test "adc scan-group: configure happy" {
 test "adc scan-group: ELC trigger arms ADTRGENR" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     var cfg = makeScanCfg();
     cfg.trigger = ht.ra8_adc_trig_src_elc;
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_configure_scan_group(ra8_adc_test_group_one, &cfg),
+        hal.adc.configureScanGroup(ra8_adc_test_group_one, &cfg),
     );
     try std.testing.expect(
         (soc.adc_b.ra8_adc_b_adtrgenr().* & (@as(u32, 1) << @intCast(ra8_adc_test_group_one))) != 0,
@@ -99,7 +99,7 @@ test "adc scan-group: null cfg" {
     mocks.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_adc_configure_scan_group(0, null),
+        hal.adc.configureScanGroup(0, null),
     );
 }
 
@@ -108,37 +108,37 @@ test "adc scan-group: out-of-range group/channels" {
     const cfg = makeScanCfg();
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_configure_scan_group(ra8_adc_test_group_oor, &cfg),
+        hal.adc.configureScanGroup(ra8_adc_test_group_oor, &cfg),
     );
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_configure_scan_group(ra8_adc_test_group_huge, &cfg),
+        hal.adc.configureScanGroup(ra8_adc_test_group_huge, &cfg),
     );
 
     var bad_cfg = makeScanCfg();
     bad_cfg.num_channels = 0;
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_configure_scan_group(0, &bad_cfg),
+        hal.adc.configureScanGroup(0, &bad_cfg),
     );
 
     bad_cfg = makeScanCfg();
     bad_cfg.channels[0] = @intCast(soc.adc_b.ra8_adc_b_max_channels);
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_configure_scan_group(0, &bad_cfg),
+        hal.adc.configureScanGroup(0, &bad_cfg),
     );
 }
 
 test "adc scan-group: start/stop sets ADSTR" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_start_group(ra8_adc_test_group_one));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.startGroup(ra8_adc_test_group_one));
     try std.testing.expect(
         (soc.adc_b.ra8_adc_b_adstr(ra8_adc_test_group_one).?.* & soc.adc_b.ra8_adstr_mask_adst) != 0,
     );
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_stop_group(ra8_adc_test_group_one));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.stopGroup(ra8_adc_test_group_one));
     try std.testing.expect(
         (soc.adc_b.ra8_adc_b_adsger().* & (@as(u32, 1) << @intCast(ra8_adc_test_group_one))) == 0,
     );
@@ -149,22 +149,22 @@ test "adc scan-group: start/stop sets ADSTR" {
 
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_start_group(ra8_adc_test_group_oor),
+        hal.adc.startGroup(ra8_adc_test_group_oor),
     );
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_stop_group(ra8_adc_test_group_huge),
+        hal.adc.stopGroup(ra8_adc_test_group_huge),
     );
 }
 
 test "adc scan-group: read multi-channel results" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     const cfg = makeScanCfg();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_configure_scan_group(ra8_adc_test_group_one, &cfg),
+        hal.adc.configureScanGroup(ra8_adc_test_group_one, &cfg),
     );
 
     soc.adc_b.ra8_adc_b_addr(cfg.channels[0]).?.* = adc_code_ch0;
@@ -175,7 +175,7 @@ test "adc scan-group: read multi-channel results" {
     var count: u8 = 0;
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_read_group_results(ra8_adc_test_group_one, &buf, &count),
+        hal.adc.readGroupResults(ra8_adc_test_group_one, &buf, &count),
     );
     try std.testing.expectEqual(cfg.num_channels, count);
     try std.testing.expectEqual(adc_code_ch0, buf[0]);
@@ -186,34 +186,34 @@ test "adc scan-group: read multi-channel results" {
 test "adc scan-group: read rejects null/oor/unconfigured" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     var buf = [_]u16{0};
     var count: u8 = 0;
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_adc_read_group_results(0, null, &count),
+        hal.adc.readGroupResults(0, null, &count),
     );
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_adc_read_group_results(0, &buf, null),
+        hal.adc.readGroupResults(0, &buf, null),
     );
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_read_group_results(ra8_adc_test_group_oor, &buf, &count),
+        hal.adc.readGroupResults(ra8_adc_test_group_oor, &buf, &count),
     );
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_read_group_results(ra8_adc_test_group_one, &buf, &count),
+        hal.adc.readGroupResults(ra8_adc_test_group_one, &buf, &count),
     );
 }
 
 test "adc scan-group: continuous-scan toggles ADMDR" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_set_continuous_scan(ra8_adc_test_group_one, true),
+        hal.adc.setContinuousScan(ra8_adc_test_group_one, true),
     );
     try std.testing.expectEqual(
         ra8_adc_test_admd0_continuous,
@@ -222,7 +222,7 @@ test "adc scan-group: continuous-scan toggles ADMDR" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_set_continuous_scan(ra8_adc_test_group_one, false),
+        hal.adc.setContinuousScan(ra8_adc_test_group_one, false),
     );
     try std.testing.expectEqual(
         ra8_adc_test_admd0_single_scan,
@@ -231,17 +231,17 @@ test "adc scan-group: continuous-scan toggles ADMDR" {
 
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_set_continuous_scan(ra8_adc_test_group_oor, true),
+        hal.adc.setContinuousScan(ra8_adc_test_group_oor, true),
     );
 }
 
 test "adc compare-window: programs ADCMPTBR/MDR/ENR" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_set_compare_window(
+        hal.adc.setCompareWindow(
             ra8_adc_test_cmp_table,
             ra8_adc_test_window_low,
             ra8_adc_test_window_high,
@@ -273,11 +273,11 @@ test "adc compare-window: rejects high<low and oor table" {
 
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_adc_set_compare_window(0, ra8_adc_test_window_high, ra8_adc_test_window_low),
+        hal.adc.setCompareWindow(0, ra8_adc_test_window_high, ra8_adc_test_window_low),
     );
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_set_compare_window(
+        hal.adc.setCompareWindow(
             ra8_adc_test_cmp_oor,
             ra8_adc_test_window_low,
             ra8_adc_test_window_high,
@@ -288,11 +288,11 @@ test "adc compare-window: rejects high<low and oor table" {
 test "adc oversampling: AVEMD/ADC encoding" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_set_oversampling(ra8_adc_test_ch_valid, ht.ra8_adc_oversample_16x),
+        hal.adc.setOversampling(ra8_adc_test_ch_valid, ht.ra8_adc_oversample_16x),
     );
     const opcrb = soc.adc_b.ra8_adc_b_addopcrb(ra8_adc_test_ch_valid).?.*;
     try std.testing.expectEqual(
@@ -306,7 +306,7 @@ test "adc oversampling: AVEMD/ADC encoding" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_set_oversampling(ra8_adc_test_ch_valid, ht.ra8_adc_oversample_off),
+        hal.adc.setOversampling(ra8_adc_test_ch_valid, ht.ra8_adc_oversample_off),
     );
     const opcrb_after = soc.adc_b.ra8_adc_b_addopcrb(ra8_adc_test_ch_valid).?.*;
     try std.testing.expectEqual(
@@ -319,48 +319,48 @@ test "adc oversampling: rejects bad mode and oor channel" {
     mocks.ra8_fake_mmap_reset();
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_adc_set_oversampling(0, @as(ht.Ra8AdcOversample, 0xFF)),
+        hal.adc.setOversampling(0, @as(ht.Ra8AdcOversample, 0xFF)),
     );
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_set_oversampling(ra8_adc_test_ch_oor, ht.ra8_adc_oversample_4x),
+        hal.adc.setOversampling(ra8_adc_test_ch_oor, ht.ra8_adc_oversample_4x),
     );
 }
 
 test "adc MC/DC: read_channel OR + validate_group_cfg OR" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     var raw: u16 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_valid, &raw));
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.readChannel(ra8_adc_test_ch_valid, &raw));
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_hcr_no_addr, &raw),
+        hal.adc.readChannel(ra8_adc_test_ch_hcr_no_addr, &raw),
     );
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_read_channel(ra8_adc_test_ch_oor, &raw),
+        hal.adc.readChannel(ra8_adc_test_ch_oor, &raw),
     );
 
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_adc_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.adc.init());
     const good = makeScanCfg();
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_adc_configure_scan_group(ra8_adc_test_group_one, &good),
+        hal.adc.configureScanGroup(ra8_adc_test_group_one, &good),
     );
 
     var zero = makeScanCfg();
     zero.num_channels = 0;
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_configure_scan_group(ra8_adc_test_group_one, &zero),
+        hal.adc.configureScanGroup(ra8_adc_test_group_one, &zero),
     );
 
     var big = makeScanCfg();
     big.num_channels = @intCast(ht.ra8_adc_scan_group_max_channels + 1);
     try std.testing.expectEqual(
         fw_core.err.out_of_range,
-        hal.direct.ra8_adc_configure_scan_group(ra8_adc_test_group_one, &big),
+        hal.adc.configureScanGroup(ra8_adc_test_group_one, &big),
     );
 }
 

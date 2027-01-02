@@ -21,9 +21,9 @@ pub const offset_max: u8 = 127;
 
 /// `ra8_canfd_tdc_cfg_t`.
 pub const Cfg = extern struct {
-    enable: bool,
-    manual: bool,
-    offset: u8,
+    enable: bool = false,
+    manual: bool = false,
+    offset: u8 = 0,
 };
 
 /// The channel's register block base, or null when out of range.

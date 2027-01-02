@@ -75,19 +75,19 @@ fn roundTrip(counter: u32, echoed: *u32) u16 {
     @as(*volatile u32, &g_fj_last_counter).* = counter;
     packRecord(counter, &rec);
 
-    if (hal.abi.ra8_xspi_flash_erase_sector(journal_xspi_instance, journal_record_addr) != ok) {
+    if (hal.ospi.flashEraseSector(journal_xspi_instance, journal_record_addr) != ok) {
         @as(*volatile u32, &g_fj_last_step).* = fj_step_erase_failed;
         return hw_error;
     }
     @as(*volatile u32, &g_fj_last_step).* = fj_step_erase_ok;
 
-    if (hal.abi.ra8_xspi_flash_program(journal_xspi_instance, journal_record_addr, &rec, journal_record_bytes) != ok) {
+    if (hal.ospi.flashProgram(journal_xspi_instance, journal_record_addr, &rec, journal_record_bytes) != ok) {
         @as(*volatile u32, &g_fj_last_step).* = fj_step_program_failed;
         return hw_error;
     }
     @as(*volatile u32, &g_fj_last_step).* = fj_step_program_ok;
 
-    if (hal.abi.ra8_xspi_flash_read(journal_xspi_instance, journal_record_addr, &back, journal_record_bytes) != ok) {
+    if (hal.ospi.flashRead(journal_xspi_instance, journal_record_addr, &back, journal_record_bytes) != ok) {
         @as(*volatile u32, &g_fj_last_step).* = fj_step_read_failed;
         return hw_error;
     }
@@ -108,10 +108,10 @@ fn setupOrHalt() void {
     @as(*volatile u32, &g_fj_expander_err).* = exp_err;
 
     if (board.pins.xspiInit() != ok) panicHalt();
-    if (hal.abi.ra8_xspi_init(journal_xspi_instance, ra8_xspi_lio_1s1s1s) != ok) panicHalt();
+    if (hal.ospi.init(journal_xspi_instance, ra8_xspi_lio_1s1s1s) != ok) panicHalt();
 
     var jedec_id: u32 = 0;
-    _ = hal.abi.ra8_xspi_flash_read_id(journal_xspi_instance, &jedec_id);
+    _ = hal.ospi.flashReadId(journal_xspi_instance, &jedec_id);
     @as(*volatile u32, &g_fj_jedec_id).* = jedec_id;
 }
 

@@ -29,8 +29,8 @@ fn testFailCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_pprn_close();
+    _ = hal.mstp.init();
+    _ = hal.usb.pprnClose();
     cb_calls = 0;
 }
 
@@ -39,15 +39,15 @@ test "ra8_usb_pprn_init maps a controller-init failure to hw_init_failed" {
 
     var i: u16 = 0;
     while (i < test_pprn_mstp_saturate) : (i += 1) {
-        _ = hal.abi.ra8_mstp_enable(soc.mstp.ra8_mstp_usbfs);
+        _ = hal.mstp.enable(soc.mstp.ra8_mstp_usbfs);
     }
 
-    try std.testing.expectEqual(fw_err.hw_init_failed, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.hw_init_failed, hal.usb.pprnInit(hal.usb.speed_fs));
 }
 
 test "ra8_usb_pprn_recv delivers a drained OUT packet and stamps got_len" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
 
     const reg = soc.usb.ra8_usb_fs();
     reg.*.BRDYSTS = test_pprn_brdy_bit;
@@ -55,27 +55,27 @@ test "ra8_usb_pprn_recv delivers a drained OUT packet and stamps got_len" {
 
     var buf: [test_pprn_recv_cap]u8 = @splat(0);
     var got: u16 = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_recv(&buf, test_pprn_recv_cap, &got));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnRecv(&buf, test_pprn_recv_cap, &got));
     try std.testing.expectEqual(test_pprn_dtln, got);
 }
 
 test "ra8_usb_pprn_recv reports no_data and zeroes got_len on an empty pipe" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
 
     const reg = soc.usb.ra8_usb_fs();
     reg.*.BRDYSTS = 0;
 
     var buf: [test_pprn_recv_cap]u8 = @splat(0);
     var got: u16 = test_pprn_recv_cap;
-    try std.testing.expectEqual(fw_err.no_data, hal.abi.ra8_usb_pprn_recv(&buf, test_pprn_recv_cap, &got));
+    try std.testing.expectEqual(fw_err.no_data, hal.usb.pprnRecv(&buf, test_pprn_recv_cap, &got));
     try std.testing.expectEqual(@as(u16, 0), got);
 }
 
 test "ra8_usb_pprn_handle_setup STALLs the control endpoint on callback error" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_init(hal.usb.speed_fs));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_attach_setup_handler(&testFailCb, null));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnInit(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnAttachSetupHandler(&testFailCb, null));
 
     var setup: hal.usb.Setup = .{};
     setup.bm_request_type = test_pprn_iface_in;
@@ -84,6 +84,6 @@ test "ra8_usb_pprn_handle_setup STALLs the control endpoint on callback error" {
     setup.w_index = 0;
     setup.w_length = t_wlen_device_id;
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pprn_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pprnHandleSetup(&setup));
     try std.testing.expectEqual(@as(i32, 1), cb_calls);
 }

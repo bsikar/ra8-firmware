@@ -57,30 +57,30 @@ pub fn computeSciBrr(pclk_hz: u32, baud: u32) u8 {
 
 fn gpioOutputInit(pin: u16, level: u8) u16 {
     if (hooks_mod.get().gpio_output_init) |cb| return cb(pin, level);
-    _ = hal.abi.ra8_gpio_release(pin);
-    return hal.abi.ra8_gpio_output_init(pin, level);
+    _ = hal.gpio.release(pin);
+    return hal.gpio.outputInit(pin, level);
 }
 
 fn gpioInputInit(pin: u16, pull: u8) u16 {
     if (hooks_mod.get().gpio_input_init) |cb| return cb(pin, pull);
-    _ = hal.abi.ra8_gpio_release(pin);
-    return hal.abi.ra8_gpio_input_init(pin, pull);
+    _ = hal.gpio.release(pin);
+    return hal.gpio.inputInit(pin, pull);
 }
 
 fn gpioWrite(pin: u16, level: u8) u16 {
     if (hooks_mod.get().gpio_write) |cb| return cb(pin, level);
-    return hal.abi.ra8_gpio_write(pin, level);
+    return hal.gpio.write(pin, level);
 }
 
 fn gpioRead(pin: u16, out_level: *u8) u16 {
     if (hooks_mod.get().gpio_read) |cb| return cb(pin, out_level);
-    return hal.abi.ra8_gpio_read(pin, out_level);
+    return hal.gpio.read(pin, out_level);
 }
 
 fn pfsRoute(pin: u16, psel: u8, owner: [*:0]const u8) u16 {
     if (hooks_mod.get().pfs_route_peripheral) |cb| return cb(pin, psel, owner);
-    _ = hal.abi.ra8_gpio_release(pin);
-    return hal.abi.ra8_pfs_route_peripheral(pin, psel, owner);
+    _ = hal.gpio.release(pin);
+    return hal.gpio.pfsRoutePeripheral(pin, psel, owner);
 }
 
 fn defaultMstpInit() u16 {
@@ -97,7 +97,7 @@ fn defaultIsrEnable() void {
         cb();
         return;
     }
-    hal.abi.ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 }
 
 fn initSci9VcomBaud(baud: u32) u16 {
@@ -289,7 +289,7 @@ pub const switches = struct {
         if (hooks_mod.get().isr_register) |reg_fn| {
             return reg_fn(@as(u16, 1) + pins_impl.switches.sw1_irq, h, ctx, 8, null);
         }
-        return hal.abi.ra8_isr_register(@as(u16, 1) + pins_impl.switches.sw1_irq, h, ctx, 8, null);
+        return hal.isr.register(@as(u16, 1) + pins_impl.switches.sw1_irq, h, ctx, 8, null);
     }
 };
 

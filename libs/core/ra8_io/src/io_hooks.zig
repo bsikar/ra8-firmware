@@ -178,15 +178,15 @@ pub const I2cHooks = struct {
     transfer: *const fn (u8, u8, ?[*]const u8, u32, ?[*]u8, u32) u16 = defaultTransfer,
 
     fn defaultWrite(ch: u8, addr: u8, data: ?[*]const u8, len: u32, send_stop: bool) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_i2c_write(ch, addr, data, len, send_stop);
+        if (comptime has_platform) return @import("ra8_hal").i2c.write(ch, addr, data, len, send_stop);
         return unboundHostFallback();
     }
     fn defaultRead(ch: u8, addr: u8, data: ?[*]u8, len: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_i2c_read(ch, addr, data, len);
+        if (comptime has_platform) return @import("ra8_hal").i2c.read(ch, addr, data, len);
         return unboundHostFallback();
     }
     fn defaultTransfer(ch: u8, addr: u8, tx: ?[*]const u8, tx_len: u32, rx: ?[*]u8, rx_len: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_i2c_transfer(ch, addr, @ptrCast(tx), tx_len, @ptrCast(rx), rx_len);
+        if (comptime has_platform) return @import("ra8_hal").i2c.transfer(ch, addr, @ptrCast(tx), tx_len, @ptrCast(rx), rx_len);
         return unboundHostFallback();
     }
 };
@@ -197,15 +197,15 @@ pub const I3cHooks = struct {
     transfer: *const fn (u8, u8, ?[*]const u8, u32, ?[*]u8, u32) u16 = defaultTransfer,
 
     fn defaultWrite(ch: u8, addr: u8, data: ?[*]const u8, len: u32, restart: bool) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_i3c_write(ch, addr, data, len, restart);
+        if (comptime has_platform) return @import("ra8_hal").i3c.writeRaw(ch, addr, data, len, restart);
         return unboundHostFallback();
     }
     fn defaultRead(ch: u8, addr: u8, data: ?[*]u8, len: u32, restart: bool) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_i3c_read(ch, addr, data, len, restart);
+        if (comptime has_platform) return @import("ra8_hal").i3c.readRaw(ch, addr, data, len, restart);
         return unboundHostFallback();
     }
     fn defaultTransfer(ch: u8, addr: u8, tx: ?[*]const u8, tx_len: u32, rx: ?[*]u8, rx_len: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_i3c_transfer(ch, addr, @ptrCast(tx), tx_len, @ptrCast(rx), rx_len);
+        if (comptime has_platform) return @import("ra8_hal").i3c.transferRaw(ch, addr, @ptrCast(tx), tx_len, @ptrCast(rx), rx_len);
         return unboundHostFallback();
     }
 };
@@ -216,15 +216,15 @@ pub const SpiBHooks = struct {
     set_clock: *const fn (u8, u32, u32) u16 = defaultSetClock,
 
     fn defaultXfer8(ch: u8, tx: u8, rx: ?*u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_spi_xfer8(ch, tx, rx);
+        if (comptime has_platform) return @import("ra8_hal").spi.xfer8(ch, tx, rx);
         return unboundHostFallback();
     }
     fn defaultWriteRead(ch: u8, tx: ?*const anyopaque, rx: ?*anyopaque, len: u32, bit_width: u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_spi_write_read(ch, tx, rx, len, bit_width);
+        if (comptime has_platform) return @import("ra8_hal").spi.writeRead(ch, tx, rx, len, bit_width);
         return unboundHostFallback();
     }
     fn defaultSetClock(ch: u8, baud_hz: u32, pclka_hz: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_spi_set_clock(ch, baud_hz, pclka_hz);
+        if (comptime has_platform) return @import("ra8_hal").spi.setClock(ch, baud_hz, pclka_hz);
         return unboundHostFallback();
     }
 };
@@ -235,15 +235,15 @@ pub const SciSpiHooks = struct {
     set_clock: *const fn (u8, u32, u32) u16 = defaultSetClock,
 
     fn defaultXfer8(ch: u8, tx: u8, rx: ?*u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_spi_xfer8(ch, tx, rx);
+        if (comptime has_platform) return @import("ra8_hal").sci_spi.xfer8(ch, tx, rx);
         return unboundHostFallback();
     }
     fn defaultXfer(ch: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_spi_xfer(ch, tx, rx, len);
+        if (comptime has_platform) return @import("ra8_hal").sci_spi.xfer(ch, tx, rx, len);
         return unboundHostFallback();
     }
     fn defaultSetClock(ch: u8, baud_hz: u32, pclk_hz: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_spi_set_clock(ch, baud_hz, pclk_hz);
+        if (comptime has_platform) return @import("ra8_hal").sci_spi.setClock(ch, baud_hz, pclk_hz);
         return unboundHostFallback();
     }
 };
@@ -253,11 +253,11 @@ pub const UartHooks = struct {
     flush: *const fn (u8) u16 = defaultFlush,
 
     fn defaultWrite(ch: u8, data: [*]const u8, len: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_write_polling(ch, data, len);
+        if (comptime has_platform) return @import("ra8_hal").sci.writePolling(ch, data, len);
         return unboundHostFallback();
     }
     fn defaultFlush(ch: u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sci_flush(ch);
+        if (comptime has_platform) return @import("ra8_hal").sci.flush(ch);
         return unboundHostFallback();
     }
 };
@@ -334,15 +334,15 @@ pub const XspiHooks = struct {
     erase_sector: *const fn (u8, u32) u16 = defaultErase,
 
     fn defaultRead(inst: u8, off: u32, dst: ?[*]u8, len: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_xspi_flash_read(inst, off, dst, len);
+        if (comptime has_platform) return @import("ra8_hal").ospi.flashRead(inst, off, dst, len);
         return unboundHostFallback();
     }
     fn defaultProgram(inst: u8, off: u32, data: ?[*]const u8, len: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_xspi_flash_program(inst, off, data, len);
+        if (comptime has_platform) return @import("ra8_hal").ospi.flashProgram(inst, off, data, len);
         return unboundHostFallback();
     }
     fn defaultErase(inst: u8, off: u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_xspi_flash_erase_sector(inst, off);
+        if (comptime has_platform) return @import("ra8_hal").ospi.flashEraseSector(inst, off);
         return unboundHostFallback();
     }
 };
@@ -353,15 +353,15 @@ pub const UsbMscHooks = struct {
     read_capacity: *const fn (u8, *u32, *u32) u16 = defaultCap,
 
     fn defaultRead10(lun: u8, lba: u32, blocks: u16, buf: ?[*]u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_usb_hmsc_read10(lun, lba, blocks, @ptrCast(buf));
+        if (comptime has_platform) return @import("ra8_hal").usb.hmscRead10(lun, lba, blocks, @ptrCast(buf));
         return unboundHostFallback();
     }
     fn defaultWrite10(lun: u8, lba: u32, blocks: u16, buf: ?[*]const u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_usb_hmsc_write10(lun, lba, blocks, @ptrCast(buf));
+        if (comptime has_platform) return @import("ra8_hal").usb.hmscWrite10(lun, lba, blocks, @ptrCast(buf));
         return unboundHostFallback();
     }
     fn defaultCap(lun: u8, out_blocks: *u32, out_bs: *u32) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_usb_hmsc_read_capacity(lun, @ptrCast(out_blocks), @ptrCast(out_bs));
+        if (comptime has_platform) return @import("ra8_hal").usb.hmscReadCapacity(lun, @ptrCast(out_blocks), @ptrCast(out_bs));
         return unboundHostFallback();
     }
 };
@@ -370,7 +370,7 @@ pub const MramHooks = struct {
     write_block: *const fn (u32, [*]const u8, u32, u8) u16 = defaultWrite,
 
     fn defaultWrite(addr: u32, data: [*]const u8, len: u32, flags: u8) u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_flash_write_block(addr, data, len, flags);
+        if (comptime has_platform) return @import("ra8_hal").flash.writeBlock(addr, data, len, flags);
         return unboundHostFallback();
     }
 };
@@ -379,7 +379,7 @@ pub const SdramHooks = struct {
     init: *const fn () u16 = defaultInit,
 
     fn defaultInit() u16 {
-        if (comptime has_platform) return @import("ra8_hal").abi.ra8_sdramc_init();
+        if (comptime has_platform) return @import("ra8_hal").sdramc.init();
         return unboundHostFallback();
     }
 };

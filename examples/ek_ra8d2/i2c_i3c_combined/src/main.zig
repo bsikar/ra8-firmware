@@ -32,14 +32,10 @@ const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-const I3cCfg = extern struct {
-    mode: u8 = 0,
-    bus_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const I3cCfg = hal.i3c.Cfg;
 
 fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: *bool) u16 {
-    return hal.abi.ra8_i2c_scan(channel, peripheral_7b, out_acked);
+    return hal.i2c.scan(channel, peripheral_7b, out_acked);
 }
 
 fn panicHalt() noreturn {
@@ -54,10 +50,10 @@ fn clocksOrHalt() u32 {
 }
 
 fn pfsOrHalt() void {
-    if (hal.abi.ra8_pfs_route_peripheral(combo_pin_i3c_scl, ra8_psel_iic, "combo.scl0") != ok) panicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(combo_pin_i3c_sda, ra8_psel_iic, "combo.sda0") != ok) panicHalt();
-    if (hal.abi.ra8_mpc_set_open_drain(ra8_port_4, ra8_pin_0, true) != ok) panicHalt();
-    if (hal.abi.ra8_mpc_set_open_drain(ra8_port_4, ra8_pin_1, true) != ok) panicHalt();
+    if (hal.gpio.pfsRoutePeripheral(combo_pin_i3c_scl, ra8_psel_iic, "combo.scl0") != ok) panicHalt();
+    if (hal.gpio.pfsRoutePeripheral(combo_pin_i3c_sda, ra8_psel_iic, "combo.sda0") != ok) panicHalt();
+    if (hal.gpio.mpcSetOpenDrain(ra8_port_4, ra8_pin_0, true) != ok) panicHalt();
+    if (hal.gpio.mpcSetOpenDrain(ra8_port_4, ra8_pin_1, true) != ok) panicHalt();
 }
 
 fn setupOrHalt() void {
@@ -70,7 +66,7 @@ fn setupOrHalt() void {
         .bus_hz = combo_bus_hz,
         .pclka_hz = pclka_hz,
     };
-    if (hal.abi.ra8_i3c_init(combo_i3c_channel, &i3c_cfg) != ok) panicHalt();
+    if (hal.i3c.init(combo_i3c_channel, &i3c_cfg) != ok) panicHalt();
     if (board.leds.init(ra8_board_led1) != ok) panicHalt();
 }
 

@@ -39,10 +39,10 @@ pub const an_poll_max_iters: u32 = 80;
 
 /// ra8_eth_link_t: u8, u16, u8, u16 with natural C padding.
 pub const Link = extern struct {
-    link_up: u8,
-    speed_mbps: u16,
-    full_duplex: u8,
-    bmsr: u16,
+    link_up: u8 = 0,
+    speed_mbps: u16 = 0,
+    full_duplex: u8 = 0,
+    bmsr: u16 = 0,
 };
 
 const Neg = struct { speed: u8, duplex: u8 };

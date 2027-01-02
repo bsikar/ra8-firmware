@@ -22,7 +22,7 @@ const launch = @import("launch");
 /// the hand-off stops after its guards.
 const off_target = builtin.target.os.tag != .freestanding;
 
-const ra8_scb_set_vtor = @import("ra8_hal").abi.ra8_scb_set_vtor;
+const ra8_scb_set_vtor = @import("ra8_hal").hw.scbSetVtor;
 
 /// Order the image stores against the fetch that follows them. The
 /// instructions only exist on the target.

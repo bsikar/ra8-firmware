@@ -9,37 +9,11 @@ const hal = @import("ra8_hal");
 
 const ok: u16 = 0;
 
-const VregStatus = extern struct {
-    dcdcctl: u8 = 0,
-    vccsel: u8 = 0,
-    lvocr: u8 = 0,
-    mode: u8 = 0,
-    vccsel_dec: u8 = 0,
-    lv_profile: u8 = 0,
-    ocp: u8 = 0,
-    dcdc_ready: bool = false,
-    fast_startup: bool = false,
-    ldo_boost: bool = false,
-    io_buf_on: bool = false,
-};
+const VregStatus = hal.vreg.Status;
 
-const LvdCfg = extern struct {
-    threshold: u8,
-    edge: u8,
-    irq_type: u8,
-    response: u8,
-    negate: u8,
-    hysteresis: u8,
-    filter_div: u8,
-    filter_en: bool,
-    irq_enable: bool,
-    clear_status: bool,
-};
+const LvdCfg = hal.lvd.Cfg;
 
-const LvdStatus = extern struct {
-    crossed: bool = false,
-    above: bool = false,
-};
+const LvdStatus = hal.lvd.Status;
 
 fn halt() noreturn {
     while (true) {
@@ -49,7 +23,7 @@ fn halt() noreturn {
 
 pub fn main() void {
     // Initialize PWR/MSTP gate before board.bringup.run() enables console SCI clock.
-    const pwr_ok = hal.abi.ra8_pwr_init() == ok;
+    const pwr_ok = hal.system.pwr.init() == ok;
 
     const bcfg: board.bringup.Cfg = .{
         .console_baud = 115200,
@@ -63,14 +37,14 @@ pub fn main() void {
 
     var cpuclk0_hz: u32 = 0;
     var pclka_hz: u32 = 0;
-    if (hal.abi.ra8_cgc_get_clock_hz(0, &cpuclk0_hz) != ok or cpuclk0_hz == 0) all_ok = false;
-    if (hal.abi.ra8_cgc_get_clock_hz(2, &pclka_hz) != ok or pclka_hz == 0) all_ok = false;
+    if (hal.cgc.getClockHz(0, &cpuclk0_hz) != ok or cpuclk0_hz == 0) all_ok = false;
+    if (hal.cgc.getClockHz(2, &pclka_hz) != ok or pclka_hz == 0) all_ok = false;
 
     var pwr_clk_hz: u32 = 0;
-    if (hal.direct.ra8_pwr_get_clock_hz(0, &pwr_clk_hz) != ok or pwr_clk_hz == 0) all_ok = false;
+    if (hal.system.pwr.getClockHz(0, &pwr_clk_hz) != ok or pwr_clk_hz == 0) all_ok = false;
 
     var vreg_st: VregStatus = .{};
-    if (hal.abi.ra8_vreg_get_status(&vreg_st) != ok) all_ok = false;
+    if (hal.vreg.getStatus(&vreg_st) != ok) all_ok = false;
 
     const lvd_cfg: LvdCfg = .{
         .threshold = 9,
@@ -85,9 +59,9 @@ pub fn main() void {
         .clear_status = true,
     };
     var lvd_st: LvdStatus = .{};
-    if (hal.abi.ra8_lvd_channel_init(1, &lvd_cfg) != ok) all_ok = false;
-    if (hal.abi.ra8_lvd_get_status(1, &lvd_st) != ok) all_ok = false;
-    _ = hal.abi.ra8_lvd_channel_deinit(1);
+    if (hal.lvd.channelInit(1, &lvd_cfg) != ok) all_ok = false;
+    if (hal.lvd.getStatus(1, &lvd_st) != ok) all_ok = false;
+    _ = hal.lvd.channelDeinit(1);
 
     if (all_ok) {
         _ = board.console.write("sprint4_hal_power_clock_demo: ALL PASS (cgc+pwr+vreg+lvd)\r\n");

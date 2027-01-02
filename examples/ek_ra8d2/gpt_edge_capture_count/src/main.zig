@@ -33,7 +33,7 @@ const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
 const GptCfg = hal.gpt.Cfg;
 
-const ra8_gpt_event_count_configure = hal.direct.ra8_gpt_event_count_configure;
+const ra8_gpt_event_count_configure = hal.gpt.eventCountConfigure;
 pub export var g_gpt_ecc_last_period: u32 = 0;
 pub export var g_gpt_ecc_capture_events: u32 = 0;
 pub export var g_gpt_ecc_pulse_count: u32 = 0;
@@ -69,10 +69,10 @@ fn gptEccClocksOrHalt() void {
 }
 
 fn gptEccRoutePinsOrHalt() void {
-    if (hal.abi.ra8_pfs_route_peripheral(gpt_ecc_pin_capture, ra8_psel_gpt0, "gpt_ecc.gtioc0a") != core.err.ok) {
+    if (hal.gpio.pfsRoutePeripheral(gpt_ecc_pin_capture, ra8_psel_gpt0, "gpt_ecc.gtioc0a") != core.err.ok) {
         gptEccPanicHalt();
     }
-    if (hal.abi.ra8_pfs_route_peripheral(gpt_ecc_pin_count, ra8_psel_gpt0, "gpt_ecc.gtioc1a") != core.err.ok) {
+    if (hal.gpio.pfsRoutePeripheral(gpt_ecc_pin_count, ra8_psel_gpt0, "gpt_ecc.gtioc1a") != core.err.ok) {
         gptEccPanicHalt();
     }
 }
@@ -86,11 +86,11 @@ fn gptEccTimersOrHalt() void {
         .duty_b = 0,
         .auto_start = true,
     };
-    if (hal.abi.ra8_gpt_init(gpt_ecc_capture_channel, &cfg) != core.err.ok) gptEccPanicHalt();
-    if (hal.abi.ra8_gpt_capture_configure(gpt_ecc_capture_channel, ra8_gpt_ccr_a, ra8_gpt_cap_src_ioca_rising) != core.err.ok) {
+    if (hal.gpt.init(gpt_ecc_capture_channel, &cfg) != core.err.ok) gptEccPanicHalt();
+    if (hal.gpt.captureConfigure(gpt_ecc_capture_channel, ra8_gpt_ccr_a, ra8_gpt_cap_src_ioca_rising) != core.err.ok) {
         gptEccPanicHalt();
     }
-    if (hal.abi.ra8_gpt_init(gpt_ecc_count_channel, &cfg) != core.err.ok) gptEccPanicHalt();
+    if (hal.gpt.init(gpt_ecc_count_channel, &cfg) != core.err.ok) gptEccPanicHalt();
     if (ra8_gpt_event_count_configure(gpt_ecc_count_channel, ra8_gpt_cnt_src_ioca_rising, ra8_gpt_cnt_src_none) != core.err.ok) {
         gptEccPanicHalt();
     }
@@ -98,11 +98,11 @@ fn gptEccTimersOrHalt() void {
 
 fn gptEccServiceCapture(prev_latch: *u32) bool {
     var status: u32 = 0;
-    if (hal.abi.ra8_gpt_get_status(gpt_ecc_capture_channel, &status) != core.err.ok) return false;
+    if (hal.gpt.getStatus(gpt_ecc_capture_channel, &status) != core.err.ok) return false;
     if ((status & ra8_gpt_status_ccra) == 0) return false;
 
     var latch: u32 = 0;
-    if (hal.abi.ra8_gpt_capture_read(gpt_ecc_capture_channel, ra8_gpt_ccr_a, &latch) == core.err.ok) {
+    if (hal.gpt.captureRead(gpt_ecc_capture_channel, ra8_gpt_ccr_a, &latch) == core.err.ok) {
         const delta = latch -% prev_latch.*;
         prev_latch.* = latch;
         if (gptEccPeriodValid(delta)) {
@@ -111,7 +111,7 @@ fn gptEccServiceCapture(prev_latch: *u32) bool {
             _ = board.leds.toggle(ra8_board_led1);
         }
     }
-    _ = hal.abi.ra8_gpt_clear_status(gpt_ecc_capture_channel, ra8_gpt_status_ccra);
+    _ = hal.gpt.clearStatus(gpt_ecc_capture_channel, ra8_gpt_status_ccra);
     return true;
 }
 
@@ -129,12 +129,12 @@ pub fn main() void {
         _ = gptEccServiceCapture(&prev_latch);
 
         var pulses: u32 = 0;
-        if (hal.abi.ra8_gpt_read(gpt_ecc_count_channel, &pulses) == core.err.ok) {
+        if (hal.gpt.read(gpt_ecc_count_channel, &pulses) == core.err.ok) {
             writeVol(&g_gpt_ecc_pulse_count, pulses);
         }
 
         var now_free: u32 = 0;
-        if (hal.abi.ra8_gpt_read(gpt_ecc_capture_channel, &now_free) == core.err.ok) {
+        if (hal.gpt.read(gpt_ecc_capture_channel, &now_free) == core.err.ok) {
             if (have_prev and now_free != prev_free) {
                 writeVol(&g_gpt_ecc_tick, readVol(&g_gpt_ecc_tick) +% 1);
             }

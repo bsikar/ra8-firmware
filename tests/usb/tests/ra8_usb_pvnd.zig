@@ -35,8 +35,8 @@ fn testSetupCb(ctx: ?*anyopaque, setup: *const hal.usb.Setup) fw_err.Err {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_pvnd_close();
+    _ = hal.mstp.init();
+    _ = hal.usb.pvndClose();
     setup_cb_calls = 0;
     setup_cb_last_breq = 0;
     setup_cb_return_code = fw_err.ok;
@@ -44,12 +44,12 @@ fn prep() void {
 
 test "ra8_usb_pvnd_init succeeds on FS" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
 }
 
 test "ra8_usb_pvnd_init rejects bogus speed" {
     prep();
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pvnd_init(9));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pvndInit(9));
 }
 
 test "Vendor class code matches USB-IF registry (0xFF)" {
@@ -65,38 +65,38 @@ test "PVND API rejects calls before init" {
     var got: u16 = 0;
     var setup: hal.usb.Setup = .{};
 
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pvnd_close());
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pvndClose());
     try std.testing.expectEqual(
         fw_err.invalid_state,
-        hal.abi.ra8_usb_pvnd_set_descriptors(&sample_desc, @intCast(sample_desc.len)),
+        hal.usb.pvndSetDescriptors(&sample_desc, @intCast(sample_desc.len)),
     );
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pvnd_send(&buf, 4));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pvnd_recv(&buf, 8, &got));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pvnd_attach_setup_handler(&testSetupCb, null));
-    try std.testing.expectEqual(fw_err.invalid_state, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pvndSend(&buf, 4));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pvndRecv(&buf, 8, &got));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pvndAttachSetupHandler(&testSetupCb, null));
+    try std.testing.expectEqual(fw_err.invalid_state, hal.usb.pvndHandleSetup(&setup));
 }
 
 test "ra8_usb_pvnd_send / recv validate args" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
 
     var buf: [16]u8 = @splat(0);
     var got: u16 = 0;
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pvnd_send(null, 4));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pvnd_send(&buf, 0));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pvndSend(null, 4));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pvndSend(&buf, 0));
     var big: [t_oversize_buf]u8 = @splat(0);
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pvnd_send(&big, @intCast(big.len)));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pvndSend(&big, @intCast(big.len)));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pvnd_recv(null, 8, &got));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pvnd_recv(&buf, 8, null));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pvnd_recv(&buf, 0, &got));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pvndRecv(null, 8, &got));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pvndRecv(&buf, 8, null));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pvndRecv(&buf, 0, &got));
 }
 
 test "ra8_usb_pvnd_handle_setup forwards every vendor envelope to callback" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_attach_setup_handler(&testSetupCb, null));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndAttachSetupHandler(&testSetupCb, null));
 
     var setup: hal.usb.Setup = .{};
     setup.bm_request_type = @intCast(defs.pvnd_bm_vendor_dev_in);
@@ -104,23 +104,23 @@ test "ra8_usb_pvnd_handle_setup forwards every vendor envelope to callback" {
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = 4;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndHandleSetup(&setup));
     try std.testing.expectEqual(@as(i32, 1), setup_cb_calls);
     try std.testing.expectEqual(@as(u8, 0x42), setup_cb_last_breq);
 
     setup.bm_request_type = @intCast(defs.pvnd_bm_vendor_iface_out);
     setup.b_request = t_breq_unhandled;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndHandleSetup(&setup));
     try std.testing.expectEqual(@as(i32, 2), setup_cb_calls);
 
     setup.bm_request_type = @intCast(defs.pvnd_bm_vendor_ep_in);
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndHandleSetup(&setup));
     try std.testing.expectEqual(@as(i32, 3), setup_cb_calls);
 }
 
 test "ra8_usb_pvnd_handle_setup rejects standard / class / NULL" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
 
     var setup: hal.usb.Setup = .{};
     setup.bm_request_type = t_bmreq_std_in;
@@ -128,17 +128,17 @@ test "ra8_usb_pvnd_handle_setup rejects standard / class / NULL" {
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = 0;
-    try std.testing.expectEqual(fw_err.not_supported, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.not_supported, hal.usb.pvndHandleSetup(&setup));
 
     setup.bm_request_type = t_bmreq_class_out;
-    try std.testing.expectEqual(fw_err.not_supported, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.not_supported, hal.usb.pvndHandleSetup(&setup));
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pvnd_handle_setup(null));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pvndHandleSetup(null));
 }
 
 test "ra8_usb_pvnd_handle_setup stalls vendor SETUP when no callback registered" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
 
     var setup: hal.usb.Setup = .{};
     setup.bm_request_type = @intCast(defs.pvnd_bm_vendor_dev_out);
@@ -146,28 +146,28 @@ test "ra8_usb_pvnd_handle_setup stalls vendor SETUP when no callback registered"
     setup.w_value = 0;
     setup.w_index = 0;
     setup.w_length = 0;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndHandleSetup(&setup));
     try std.testing.expectEqual(@as(i32, 0), setup_cb_calls);
 }
 
 test "pvnd MC/DC: init / send envelope / vendor OR chain" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_hs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_hs));
     prep();
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pvnd_init(9));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pvndInit(9));
 
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_init(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndInit(hal.usb.speed_fs));
 
     var buf: [16]u8 = @splat(0);
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pvnd_send(null, 0));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.abi.ra8_usb_pvnd_send(null, 4));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_send(&buf, 4));
-    try std.testing.expectEqual(fw_err.invalid_arg, hal.abi.ra8_usb_pvnd_send(&buf, 1024));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pvndSend(null, 0));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.usb.pvndSend(null, 4));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndSend(&buf, 4));
+    try std.testing.expectEqual(fw_err.invalid_arg, hal.usb.pvndSend(&buf, 1024));
 
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_attach_setup_handler(&testSetupCb, null));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pvndAttachSetupHandler(&testSetupCb, null));
     var setup: hal.usb.Setup = .{};
     setup.bm_request_type = @intCast(defs.pvnd_bm_vendor_dev_in);
     setup.b_request = 0x10;
@@ -185,10 +185,10 @@ test "pvnd MC/DC: init / send envelope / vendor OR chain" {
     };
     for (bms) |bm| {
         setup.bm_request_type = bm;
-        try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+        try std.testing.expectEqual(fw_err.ok, hal.usb.pvndHandleSetup(&setup));
     }
     setup.bm_request_type = t_bmreq_std_in;
-    try std.testing.expectEqual(fw_err.not_supported, hal.abi.ra8_usb_pvnd_handle_setup(&setup));
+    try std.testing.expectEqual(fw_err.not_supported, hal.usb.pvndHandleSetup(&setup));
 }
 
 fn mirrorIsVendorEnvelope(bm: u8) bool {

@@ -256,7 +256,7 @@ pub fn main() void {
     print("audio_memory_source_demo: boot\r\n");
     if (bringup_err != core.err.ok) {
         print("audio_memory_source_demo: bringup FAIL\r\n");
-        _ = hal.abi.ra8_sci_flush(uart_chan);
+        _ = hal.sci.flush(uart_chan);
         while (true) {}
     }
 
@@ -266,6 +266,6 @@ pub fn main() void {
         print("audio_memory_source_demo: memory source FAIL\r\n");
     }
 
-    _ = hal.abi.ra8_sci_flush(uart_chan);
+    _ = hal.sci.flush(uart_chan);
     while (true) {}
 }

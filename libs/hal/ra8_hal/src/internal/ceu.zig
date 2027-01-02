@@ -69,12 +69,12 @@ const cstsr_crst: u32 = 1 << 24;
 pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) void;
 
 pub const Status = extern struct {
-    events: u32,
-    data_size: u32,
-    capturing: bool,
-    reset_in_flight: bool,
-    active_plane: u8,
-    top_field: bool,
+    events: u32 = 0,
+    data_size: u32 = 0,
+    capturing: bool = false,
+    reset_in_flight: bool = false,
+    active_plane: u8 = 0,
+    top_field: bool = false,
 };
 
 pub const Buffers = extern struct {

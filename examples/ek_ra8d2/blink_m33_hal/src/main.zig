@@ -47,7 +47,7 @@ pub fn main() void {
         core.log.emitInfo("M85", "VCOM console init failed -- HIL banner unavailable");
     }
     core.log.emitInfo("M85", "releasing Cortex-M33 secondary core ...");
-    const err = hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top));
+    const err = hal.dual_core.release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top));
     core.log.emitInfoVal("M85", "ra8_cpu1_release rc (0 = ok)", err);
     if (err != core.err.ok) {
         core.log.emitInfo("M85", "release FAILED -- halting");

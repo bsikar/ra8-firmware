@@ -51,23 +51,23 @@ test "mpu_partition_simple: configure single RO region" {
     resetWorld();
     const region = makeRegion(test_mpu_simple_size);
     const cfg = makeCfg(&region);
-    try std.testing.expectEqual(err.ok, ra8_mpu.abi.ra8_mpu_configure(&cfg));
+    try std.testing.expectEqual(err.ok, ra8_mpu.configure(&cfg));
 }
 
 test "mpu_partition_simple: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(ra8_mpu.abi.ra8_mpu_configure(null) != err.ok);
+    try std.testing.expect(ra8_mpu.configure(null) != err.ok);
 }
 
 test "mpu_partition_simple: non-power-of-two size rejected" {
     resetWorld();
     const region = makeRegion(test_mpu_simple_size_bad);
     const cfg = makeCfg(&region);
-    try std.testing.expect(ra8_mpu.abi.ra8_mpu_configure(&cfg) != err.ok);
+    try std.testing.expect(ra8_mpu.configure(&cfg) != err.ok);
 }
 
 test "mpu_partition_simple: enable/disable round-trip" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, ra8_mpu.abi.ra8_mpu_disable());
-    try std.testing.expectEqual(err.ok, ra8_mpu.abi.ra8_mpu_enable());
+    try std.testing.expectEqual(err.ok, ra8_mpu.disable());
+    try std.testing.expectEqual(err.ok, ra8_mpu.enable());
 }

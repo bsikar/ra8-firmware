@@ -424,38 +424,3 @@ pub fn fakeMmioWrite1Clear32(reg: *volatile u32, w1c_mask: u32, value: u32) void
     const prev = reg.*;
     reg.* = (prev & ~(value & w1c_mask)) | (value & ~w1c_mask);
 }
-
-pub inline fn castPtr(comptime Child: type, v: anytype) Child {
-    if (@typeInfo(@TypeOf(v)) == .@"fn") {
-        return @ptrCast(&v);
-    }
-    const ci = @typeInfo(Child);
-    if (ci == .pointer and ci.pointer.child == anyopaque) {
-        return @ptrCast(v);
-    }
-    return @ptrCast(@alignCast(v));
-}
-
-pub inline fn coerceArg(comptime T: type, val: anytype) T {
-    const V = @TypeOf(val);
-    if (V == T) return val;
-    if (V == @TypeOf(null)) return null;
-    if (@typeInfo(T) == .@"enum" and @typeInfo(V) == .int) {
-        return @fromBackingInt(@intCast(val));
-    }
-    if (@typeInfo(T) == .int and @typeInfo(V) == .@"enum") {
-        return @backingInt(val);
-    }
-    if (@typeInfo(T) == .optional) {
-        const Inner = @typeInfo(T).optional.child;
-        if (@typeInfo(V) == .optional) {
-            return if (val) |v| castPtr(Inner, v) else null;
-        }
-        return castPtr(Inner, val);
-    }
-    return castPtr(T, val);
-}
-
-pub inline fn coerceRet(comptime T: type, val: anytype) T {
-    return coerceArg(T, val);
-}

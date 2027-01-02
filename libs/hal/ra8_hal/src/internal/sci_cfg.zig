@@ -7,11 +7,11 @@
 
 /// Mirrors ra8_sci_cfg_t.
 pub const Cfg = extern struct {
-    baud: u32,
-    data_bits: u8,
-    parity: u8,
-    stop_bits: u8,
-    pclk_hz: u32,
+    baud: u32 = 0,
+    data_bits: u8 = 0,
+    parity: u8 = 0,
+    stop_bits: u8 = 0,
+    pclk_hz: u32 = 0,
 };
 
 pub const parity_none: u8 = 0;

@@ -25,7 +25,7 @@ pub const ErrCode = vocab.ErrCode;
 const Level = vocab.Level;
 const Pull = vocab.Pull;
 
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const hal_glcdc = @import("ra8_hal").glcdc;
 const IcuIrqCfg = hooks.IcuIrqCfg;
 const I2cCfg = hooks.I2cCfg;
@@ -36,17 +36,17 @@ pub const off_target: bool = builtin.os.tag != .freestanding;
 fn ra8_gpio_output_init(pin: u16, init_level: u8) ErrCode {
     if (hooks.get().gpio_output_init) |cb| return cb(pin, init_level);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_gpio_output_init(pin, init_level);
+    return hal_abi.gpio.outputInit(pin, init_level);
 }
 fn ra8_gpio_input_init(pin: u16, pull: u8) ErrCode {
     if (hooks.get().gpio_input_init) |cb| return cb(pin, pull);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_gpio_input_init(pin, pull);
+    return hal_abi.gpio.inputInit(pin, pull);
 }
 fn ra8_gpio_write(pin: u16, level: u8) ErrCode {
     if (hooks.get().gpio_write) |cb| return cb(pin, level);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_gpio_write(pin, level);
+    return hal_abi.gpio.write(pin, level);
 }
 fn ra8_gpio_read(pin: u16, out_level: *u8) ErrCode {
     if (hooks.get().gpio_read) |cb| return cb(pin, out_level);
@@ -54,27 +54,27 @@ fn ra8_gpio_read(pin: u16, out_level: *u8) ErrCode {
         out_level.* = Level.high;
         return Err.ok;
     }
-    return hal_abi.ra8_gpio_read(pin, out_level);
+    return hal_abi.gpio.read(pin, out_level);
 }
 fn ra8_gpio_toggle(pin: u16) ErrCode {
     if (hooks.get().gpio_toggle) |cb| return cb(pin);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_gpio_toggle(pin);
+    return hal_abi.gpio.toggle(pin);
 }
 fn ra8_pfs_route_peripheral(pin: u16, psel: u8, label: [*:0]const u8) ErrCode {
     if (hooks.get().pfs_route_peripheral) |cb| return cb(pin, psel, label);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_pfs_route_peripheral(pin, psel, label);
+    return hal_abi.gpio.pfsRoutePeripheral(pin, psel, label);
 }
 fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) ErrCode {
     if (hooks.get().icu_configure_irq_pin) |cb| return cb(irq_num, cfg);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_icu_configure_irq_pin(irq_num, cfg);
+    return hal_abi.icu.configureIrqPin(irq_num, cfg);
 }
 fn ra8_isr_register(event: u16, handler: hooks.IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) ErrCode {
     if (hooks.get().isr_register) |cb| return cb(event, handler, ctx, priority, out_slot);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_isr_register(event, handler, ctx, priority, out_slot);
+    return hal_abi.isr.register(event, handler, ctx, priority, out_slot);
 }
 fn ra8_isr_globals_enable() void {
     if (hooks.get().bringup_isr_globals_enable) |cb| {
@@ -86,12 +86,12 @@ fn ra8_isr_globals_enable() void {
         return;
     }
     if (comptime off_target) return;
-    hal_abi.ra8_isr_globals_enable();
+    hal_abi.isr.enableGlobals();
 }
 fn ra8_cgc_init() ErrCode {
     if (hooks.get().cgc_init) |cb| return cb();
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_cgc_init();
+    return hal_abi.cgc.init();
 }
 fn ra8_cgc_get_clock_hz(clock_id: u8, out_hz: *u32) ErrCode {
     if (hooks.get().bringup_get_clock_hz) |cb| return cb(clock_id, out_hz);
@@ -105,41 +105,41 @@ fn ra8_cgc_get_clock_hz(clock_id: u8, out_hz: *u32) ErrCode {
         };
         return Err.ok;
     }
-    return hal_abi.ra8_cgc_get_clock_hz(clock_id, out_hz);
+    return hal_abi.cgc.getClockHz(clock_id, out_hz);
 }
 fn ra8_mstp_init() ErrCode {
     if (hooks.get().bringup_mstp_init) |cb| return cb();
     if (hooks.get().mstp_init) |cb| return cb();
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_mstp_init();
+    return hal_abi.mstp.init();
 }
 fn ra8_mstp_enable(mstp_id: u32) ErrCode {
     if (hooks.get().mstp_enable) |cb| return cb(mstp_id);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_mstp_enable(@intCast(mstp_id));
+    return hal_abi.mstp.enable(@intCast(mstp_id));
 }
 fn ra8_cgc_usbfs_clock_enable() ErrCode {
     if (hooks.get().cgc_usbfs_clock_enable) |cb| return cb();
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_cgc_usbfs_clock_enable();
+    return hal_abi.cgc.usbfsClockEnable();
 }
 fn ra8_cgc_usbhs_pll_enable() ErrCode {
     if (hooks.get().cgc_usbhs_pll_enable) |cb| return cb();
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_cgc_usbhs_pll_enable();
+    return hal_abi.cgc.usbhsPllEnable();
 }
 fn ra8_sdramc_init(_: u32) ErrCode {
     if (hooks.get().sdramc_init) |cb| return cb();
     if (comptime off_target) return Err.ok;
     for (pins.Sdram.routes) |r| {
-        _ = hal_abi.ra8_gpio_release(r.pin);
+        _ = hal_abi.gpio.release(r.pin);
     }
-    return hal_abi.ra8_sdramc_init();
+    return hal_abi.sdramc.init();
 }
 fn ra8_xspi0_init() ErrCode {
     if (hooks.get().xspi_init) |cb| return cb(pins.Ospi.instance, 0);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_xspi_init(pins.Ospi.instance, 0);
+    return hal_abi.ospi.init(pins.Ospi.instance, 0);
 }
 fn ra8_pmic_write_reg(addr7: u8, reg: u8, val: u8) ErrCode {
     var pclkb_hz: u32 = bringup_mod.StandardRates.pclkb_hz;
@@ -153,7 +153,7 @@ fn ra8_pmic_write_reg(addr7: u8, reg: u8, val: u8) ErrCode {
     else if (comptime off_target)
         Err.ok
     else
-        hal_abi.ra8_i2c_init(peripherals.pmic_i2c_channel, &i2c_cfg);
+        hal_abi.i2c.init(peripherals.pmic_i2c_channel, &i2c_cfg);
     if (init_err != Err.ok) return init_err;
 
     const payload = [2]u8{ reg, val };
@@ -161,7 +161,7 @@ fn ra8_pmic_write_reg(addr7: u8, reg: u8, val: u8) ErrCode {
         return cb(peripherals.pmic_i2c_channel, addr7, &payload, payload.len, true);
     }
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_i2c_write(peripherals.pmic_i2c_channel, addr7, &payload, payload.len, true);
+    return hal_abi.i2c.write(peripherals.pmic_i2c_channel, addr7, &payload, payload.len, true);
 }
 
 pub fn delayCycles(cycles: u32) void {
@@ -464,11 +464,11 @@ pub fn panelGlcdcInit(fmt: u8) ErrCode {
     else if (comptime off_target)
         Err.ok
     else
-        hal_abi.ra8_glcdc_init(&cfg);
+        hal_abi.glcdc.init(&cfg);
     if (err != Err.ok) return err;
     if (hooks.get().glcdc_start) |cb| return cb(true);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_glcdc_start(true);
+    return hal_abi.glcdc.start(true);
 }
 
 pub fn panelMipiDsiInit() ErrCode {
@@ -482,7 +482,7 @@ pub fn panelMipiDsiInit() ErrCode {
     const cfg = MipiDsiCfg{};
     if (hooks.get().mipi_dsi_init) |cb| return cb(&cfg);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_mipi_dsi_init(&cfg);
+    return hal_abi.mipi_dsi.init(&cfg);
 }
 
 const SsieCfg = extern struct {
@@ -524,13 +524,13 @@ pub fn audioInit(sample_rate_hz: u32, bit_depth: u8, channels: u8) ErrCode {
     else if (comptime off_target)
         Err.ok
     else
-        hal_abi.ra8_ssie_init(pins.Audio.ssie_channel, &cfg);
+        hal_abi.ssie.init(pins.Audio.ssie_channel, &cfg);
     if (ierr != Err.ok) return ierr;
 
     const dir_tx: u8 = 1;
     if (hooks.get().ssie_start) |cb| return cb(pins.Audio.ssie_channel, dir_tx);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_ssie_start(pins.Audio.ssie_channel, dir_tx);
+    return hal_abi.ssie.start(pins.Audio.ssie_channel, dir_tx);
 }
 
 pub fn audioPlaySampleBlock(buf: []const i16) ErrCode {
@@ -541,7 +541,7 @@ pub fn audioPlaySampleBlock(buf: []const i16) ErrCode {
         else if (comptime off_target)
             Err.ok
         else
-            hal_abi.ra8_ssie_write_sample(pins.Audio.ssie_channel, word);
+            hal_abi.ssie.writeSample(pins.Audio.ssie_channel, word);
         if (err != Err.ok) return err;
     }
     return Err.ok;
@@ -587,7 +587,7 @@ pub fn usbHsDeviceInit() ErrCode {
     if (err != Err.ok) return err;
     if (hooks.get().usb_device_init) |cb| return cb(vocab.Usb.speed_hs);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_usb_device_init(vocab.Usb.speed_hs);
+    return hal_abi.usb.device.init(vocab.Usb.speed_hs);
 }
 
 pub fn usbHsHostInit() ErrCode {
@@ -597,7 +597,7 @@ pub fn usbHsHostInit() ErrCode {
     if (err != Err.ok) return err;
     if (hooks.get().usb_host_init) |cb| return cb(vocab.Usb.speed_hs);
     if (comptime off_target) return Err.ok;
-    return hal_abi.ra8_usb_host_init(vocab.Usb.speed_hs);
+    return hal_abi.usb.hostInit(vocab.Usb.speed_hs);
 }
 
 pub fn usbPortInit(port: u32, role: u32) ErrCode {

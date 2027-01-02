@@ -119,7 +119,7 @@ fn printLine(fs_type: u8, suffix: []const u8) void {
 fn spiSetClock(ctx: ?*anyopaque, hz: u32) u16 {
     const raw = ctx orelse return invalid_state;
     const pclka_ptr: *const u32 = @ptrCast(@alignCast(raw));
-    return hal.abi.ra8_sci_spi_set_clock(fs_fmt_spi_channel, hz, pclka_ptr.*);
+    return hal.sci_spi.setClock(fs_fmt_spi_channel, hz, pclka_ptr.*);
 }
 
 fn spiCs(ctx: ?*anyopaque, asserted: bool) u16 {
@@ -129,7 +129,7 @@ fn spiCs(ctx: ?*anyopaque, asserted: bool) u16 {
 
 fn spiXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     _ = ctx;
-    return hal.abi.ra8_sci_spi_xfer(fs_fmt_spi_channel, tx, rx, len);
+    return hal.sci_spi.xfer(fs_fmt_spi_channel, tx, rx, len);
 }
 
 fn setupOrHalt(out_pclka_hz: *u32) void {
@@ -151,7 +151,7 @@ fn setupOrHalt(out_pclka_hz: *u32) void {
         .mode = .cpol0_cpha0,
         .lsb_first = false,
     };
-    if (hal.abi.ra8_sci_spi_init(fs_fmt_spi_channel, &spi_cfg) != ok) panicHalt();
+    if (hal.sci_spi.init(fs_fmt_spi_channel, &spi_cfg) != ok) panicHalt();
     out_pclka_hz.* = pclka_hz;
 }
 

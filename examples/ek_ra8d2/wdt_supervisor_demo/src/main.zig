@@ -90,13 +90,13 @@ fn rtosUptimeMs() u32 {
 
 const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const WdtCfg = extern struct { timeout: u8 = 0, clock_div: u8 = 0, window_start: u8 = 0, window_end: u8 = 0, on_expiry: u8 = 0, stop_in_sleep: u8 = 0 };
+const WdtCfg = hal.wdt.Cfg;
 fn refreshWdt() void {
     ra8_wdt_refresh_deferred();
 }
 
-const ra8_wdt_init = hal.abi.ra8_wdt_init;
-const ra8_wdt_refresh_deferred = hal.abi.ra8_wdt_refresh_deferred;
+const ra8_wdt_init = hal.wdt.init;
+const ra8_wdt_refresh_deferred = hal.wdt.refreshDeferred;
 
 var kernel: Kernel = undefined;
 var thread_a_stack: [stack_bytes]u8 align(8) = undefined;

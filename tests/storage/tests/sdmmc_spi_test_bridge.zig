@@ -26,7 +26,7 @@ pub const null_ptr = fw_core.err.null_ptr;
 
 pub const ra8_log_set_byte_sink = fw_core.log.setByteSink;
 pub const ra8_fake_mmap_reset = mocks.ra8_fake_mmap_reset;
-pub const ra8_mstp_init = hal.abi.ra8_mstp_init;
+pub const ra8_mstp_init = hal.mstp.init;
 pub const ra8_sci = soc.sci.ra8_sci;
 pub const ra8_sci_csr_bit_rdrf = soc.sci.ra8_sci_csr_bit_rdrf;
 pub const ra8_sci_csr_bit_tdre = soc.sci.ra8_sci_csr_bit_tdre;

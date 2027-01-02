@@ -64,7 +64,7 @@ fn fw_psa_key_import(out_handle: *?*anyopaque, attr: *const KeyAttr, data: [*]co
 const fw_psa_key_destroy = psa_abi.fw_psa_key_destroy;
 const fw_psa_hash_compute = psa_abi.fw_psa_hash_compute;
 const fw_psa_verify_hash = psa_abi.fw_psa_verify_hash;
-const ra8_rsip_sha256 = @import("ra8_hal").abi.ra8_rsip_sha256;
+const ra8_rsip_sha256 = @import("ra8_hal").rsip.sha256Raw;
 
 /// The provisioned NIST P-256 root public key, `0x04 || X(32) || Y(32)`
 /// (SEC1 v2 Sec 2.3.3), from the signing-key ceremony

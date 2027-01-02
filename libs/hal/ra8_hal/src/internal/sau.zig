@@ -24,26 +24,26 @@ pub const on_target = builtin.os.tag == .freestanding;
 
 /// Mirrors `RSauRegs`.
 pub const Regs = extern struct {
-    ctrl: u32,
-    type: u32,
-    rnr: u32,
-    rbar: u32,
-    rlar: u32,
+    ctrl: u32 = 0,
+    type: u32 = 0,
+    rnr: u32 = 0,
+    rbar: u32 = 0,
+    rlar: u32 = 0,
 };
 
 /// Mirrors `ra8_sau_region_t`. `attr` stays a raw byte so an out-of-range
 /// value from C is rejected rather than being an illegal enum.
 pub const Region = extern struct {
-    base: usize,
-    size: u32,
-    attr: u8,
+    base: usize = 0,
+    size: u32 = 0,
+    attr: u8 = 0,
 };
 
 /// Mirrors `ra8_sau_cfg_t`.
 pub const Cfg = extern struct {
-    regions: ?[*]const Region,
-    region_count: u8,
-    all_ns: bool,
+    regions: ?[*]const Region = null,
+    region_count: u8 = 0,
+    all_ns: bool = false,
 };
 
 pub const Error = error{ NullPtr, InvalidArg };

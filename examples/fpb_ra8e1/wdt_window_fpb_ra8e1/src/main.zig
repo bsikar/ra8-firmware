@@ -56,14 +56,14 @@ pub fn main() void {
         .on_expiry = wdt_on_expiry_nmi,
         .stop_in_sleep = wdt_sleep_stop,
     };
-    if (hal.abi.ra8_wdt_init(&cfg) != ok) failHalt("wdt_window_fpb_ra8e1: FAIL init\r\n");
+    if (hal.wdt.init(&cfg) != ok) failHalt("wdt_window_fpb_ra8e1: FAIL init\r\n");
 
     var ms: u32 = 0;
     var in_win = false;
     var before_refresh: u16 = 0;
     while (ms < poll_limit_ms) : (ms += 1) {
         var counter: u16 = 0;
-        if (hal.direct.ra8_wdt_get_counter(&counter) != ok) {
+        if (hal.wdt.getCounter(&counter) != ok) {
             failHalt("wdt_window_fpb_ra8e1: FAIL counter\r\n");
         }
         if (counter >= window_low and counter <= window_high) {
@@ -74,11 +74,11 @@ pub fn main() void {
         core.time.delayMs(1);
     }
     if (!in_win) failHalt("wdt_window_fpb_ra8e1: FAIL window_timeout\r\n");
-    if (hal.abi.ra8_wdt_refresh_for(wdt0) != ok) failHalt("wdt_window_fpb_ra8e1: FAIL refresh\r\n");
-    if (hal.direct.ra8_wdt_clear_status() != ok) failHalt("wdt_window_fpb_ra8e1: FAIL clear\r\n");
+    if (hal.wdt.refreshFor(wdt0) != ok) failHalt("wdt_window_fpb_ra8e1: FAIL refresh\r\n");
+    if (hal.wdt.clearStatus() != ok) failHalt("wdt_window_fpb_ra8e1: FAIL clear\r\n");
 
     var after_refresh: u16 = 0;
-    if (hal.direct.ra8_wdt_get_counter(&after_refresh) != ok or after_refresh <= before_refresh) {
+    if (hal.wdt.getCounter(&after_refresh) != ok or after_refresh <= before_refresh) {
         failHalt("wdt_window_fpb_ra8e1: FAIL reload\r\n");
     }
 
@@ -89,9 +89,9 @@ pub fn main() void {
 
     while (true) {
         var counter: u16 = 0;
-        if (hal.direct.ra8_wdt_get_counter(&counter) == ok and counter >= window_low and counter <= window_high) {
-            _ = hal.abi.ra8_wdt_refresh_for(wdt0);
-            _ = hal.direct.ra8_wdt_clear_status();
+        if (hal.wdt.getCounter(&counter) == ok and counter >= window_low and counter <= window_high) {
+            _ = hal.wdt.refreshFor(wdt0);
+            _ = hal.wdt.clearStatus();
         }
         core.time.delayMs(5);
     }

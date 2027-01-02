@@ -182,7 +182,7 @@ pub fn main() void {
     print("audio_memory_replay_demo: boot\r\n");
     if (bringup_err != core.err.ok) {
         print("audio_memory_replay_demo: bringup FAIL\r\n");
-        _ = hal.abi.ra8_sci_flush(uart_chan);
+        _ = hal.sci.flush(uart_chan);
         while (true) {}
     }
 
@@ -195,6 +195,6 @@ pub fn main() void {
         print("audio_memory_replay_demo: memory replay PASS\r\n");
     }
 
-    _ = hal.abi.ra8_sci_flush(uart_chan);
+    _ = hal.sci.flush(uart_chan);
     while (true) {}
 }

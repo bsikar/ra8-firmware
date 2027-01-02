@@ -27,7 +27,7 @@ const c6_probe_hs_poll_ms: u32 = 5;
 const c6_probe_xfer_per_mode: usize = 4;
 const c6_probe_gap_ms: u32 = 100;
 
-const ra8_sci_spi_deinit = hal.direct.ra8_sci_spi_deinit;
+const ra8_sci_spi_deinit = hal.sci_spi.deinit;
 var c6_tx: [frm.c6_proto_buf_size]u8 = @splat(0);
 var c6_rx: [frm.c6_proto_buf_size]u8 = @splat(0);
 
@@ -38,7 +38,7 @@ fn fillIdleTx() void {
 }
 
 fn cs(level: u8) void {
-    const pins = hal.abi.ra8_pin_interface_default();
+    const pins = hal.gpio.pinInterfaceDefault();
     _ = pins.write.?(pins.ctx, ra8_board_pmod1_spi_cs, level);
     core.time.delayMs(c6_probe_cs_hold_ms);
 }
@@ -65,10 +65,10 @@ fn transfer(pre: *sb.C6SidebandSample, mid: *sb.C6SidebandSample, post: *sb.C6Si
     fillIdleTx();
     sb.c6_probe_sample_sideband(pre);
     cs(ra8_level_low);
-    var err = hal.abi.ra8_sci_spi_xfer(ra8_board_pmod1_sci_channel, &c6_tx, &c6_rx, frm.c6_proto_hdr_size);
+    var err = hal.sci_spi.xfer(ra8_board_pmod1_sci_channel, &c6_tx, &c6_rx, frm.c6_proto_hdr_size);
     sb.c6_probe_sample_sideband(mid);
     if (err == ok) {
-        err = hal.abi.ra8_sci_spi_xfer(
+        err = hal.sci_spi.xfer(
             ra8_board_pmod1_sci_channel,
             c6_tx[frm.c6_proto_hdr_size..].ptr,
             c6_rx[frm.c6_proto_hdr_size..].ptr,
@@ -128,13 +128,13 @@ fn oneXfer(index: u32, hs_idx: u8, st: *sb.C6ProbeStats) u8 {
 }
 
 pub fn c6_probe_spi_pins_init() u16 {
-    var err = hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_spi_sck, ra8_psel_sci_async, "c6probe.sck");
+    var err = hal.gpio.pfsRoutePeripheral(ra8_board_pmod1_spi_sck, ra8_psel_sci_async, "c6probe.sck");
     if (err != ok) return err;
-    err = hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_spi_cipo, ra8_psel_sci_async, "c6probe.cipo");
+    err = hal.gpio.pfsRoutePeripheral(ra8_board_pmod1_spi_cipo, ra8_psel_sci_async, "c6probe.cipo");
     if (err != ok) return err;
-    err = hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_spi_copi, ra8_psel_sci_async, "c6probe.copi");
+    err = hal.gpio.pfsRoutePeripheral(ra8_board_pmod1_spi_copi, ra8_psel_sci_async, "c6probe.copi");
     if (err != ok) return err;
-    const pins = hal.abi.ra8_pin_interface_default();
+    const pins = hal.gpio.pinInterfaceDefault();
     return pins.output_init.?(pins.ctx, ra8_board_pmod1_spi_cs, ra8_level_high);
 }
 
@@ -152,7 +152,7 @@ pub fn c6_probe_sweep_mode(mode: u8, pclka_hz: u32, st_opt: ?*sb.C6ProbeStats, h
     con.c6_probe_puts(" sck_hz=");
     con.c6_probe_put_u32(c6_probe_sck_hz);
     con.c6_probe_puts("\r\n");
-    if (hal.abi.ra8_sci_spi_init(ra8_board_pmod1_sci_channel, &cfg) != ok) {
+    if (hal.sci_spi.init(ra8_board_pmod1_sci_channel, &cfg) != ok) {
         con.c6_probe_puts("c6_probe: sci spi init failed\r\n");
         return false;
     }

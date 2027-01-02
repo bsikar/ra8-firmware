@@ -31,17 +31,12 @@ const Ra8BoardBringupOut = board.bringup.Rates;
 
 const Ra8GptCfg = hal.gpt.Cfg;
 
-const Ra8PoegCfg = extern struct {
-    enable_pin: bool,
-    enable_ioc: bool,
-    enable_osc_stop: bool,
-    invert_input: bool,
-};
+const Ra8PoegCfg = hal.poeg.Cfg;
 
-const ra8_poeg_init = hal.direct.ra8_poeg_init;
-const ra8_poeg_trigger_stop = hal.direct.ra8_poeg_trigger_stop;
-const ra8_poeg_get_status = hal.direct.ra8_poeg_get_status;
-const ra8_poeg_clear_status = hal.direct.ra8_poeg_clear_status;
+const ra8_poeg_init = hal.poeg.init;
+const ra8_poeg_trigger_stop = hal.poeg.triggerStop;
+const ra8_poeg_get_status = hal.poeg.getStatus;
+const ra8_poeg_clear_status = hal.poeg.clearStatus;
 pub export var g_poeg_shutoffs: u32 = 0;
 pub export var g_poeg_last_status: u32 = 0;
 pub export var g_poeg_heartbeat: u32 = 0;
@@ -74,7 +69,7 @@ fn armGpt() u32 {
         .duty_b = poeg_demo_gpt_duty,
         .auto_start = true,
     };
-    return hal.abi.ra8_gpt_init(poeg_demo_gpt_channel, &cfg);
+    return hal.gpt.init(poeg_demo_gpt_channel, &cfg);
 }
 
 fn armPoeg() u32 {
@@ -91,7 +86,7 @@ fn poegDemoCycle(out_ok: *bool) u32 {
     out_ok.* = false;
 
     var before: u32 = 0;
-    const rd0 = hal.abi.ra8_gpt_read(poeg_demo_gpt_channel, &before);
+    const rd0 = hal.gpt.read(poeg_demo_gpt_channel, &before);
     if (rd0 != ra8_ok) return rd0;
 
     const terr = ra8_poeg_trigger_stop(poeg_demo_group);
@@ -117,7 +112,7 @@ fn poegDemoCycle(out_ok: *bool) u32 {
     const reenabled = (cleared & ra8_poeg_status_ssf) == 0;
 
     var after: u32 = 0;
-    const rd1 = hal.abi.ra8_gpt_read(poeg_demo_gpt_channel, &after);
+    const rd1 = hal.gpt.read(poeg_demo_gpt_channel, &after);
     if (rd1 != ra8_ok) return rd1;
 
     const running = after != before;

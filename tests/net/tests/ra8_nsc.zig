@@ -28,13 +28,13 @@ fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
     mocks.ra8_fake_xspi_flash_install();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     _ = ra8_net_pal.deinit();
 }
 
 test "ra8_nsc_xspi_read: arg validation + model-flash forward" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_xspi_init(0, ra8_regs.ospi.ra8_xspi_lio_1s1s1s));
+    try std.testing.expectEqual(fw_err.ok, hal.ospi.init(0, ra8_regs.ospi.ra8_xspi_lio_1s1s1s));
 
     var buf: [t_buf_cap]u8 = @splat(0);
     try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_xspi_read(0, null, 64));
@@ -50,7 +50,7 @@ test "ra8_nsc_xspi_read: arg validation + model-flash forward" {
 
 test "ra8_nsc_xspi_status: forwards to ra8_xspi" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_xspi_init(0, ra8_regs.ospi.ra8_xspi_lio_1s1s1s));
+    try std.testing.expectEqual(fw_err.ok, hal.ospi.init(0, ra8_regs.ospi.ra8_xspi_lio_1s1s1s));
 
     var mask: u32 = t_mask_unset;
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_xspi_status(0, &mask));

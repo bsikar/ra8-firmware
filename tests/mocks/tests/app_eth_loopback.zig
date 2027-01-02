@@ -18,7 +18,7 @@ const test_eth_app_burst: u32 = 4;
 
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 // Golden bring-up: init + ring + mode + account + stats.

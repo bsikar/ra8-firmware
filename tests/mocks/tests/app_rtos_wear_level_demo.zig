@@ -25,23 +25,23 @@ fn resetWorld() void {
 
 test "rtos_wear_level_demo: pre-kernel CGC + SysTick" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
     var hz: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_get_clock_hz(defs.ra8_clock_id_cpuclk0, &hz));
+    try std.testing.expectEqual(err.ok, hal.cgc.getClockHz(defs.ra8_clock_id_cpuclk0, &hz));
     try std.testing.expectEqual(err.ok, fw_core.time.init(hz));
 }
 
 // MC/DC: Decision `ra8_board_uart_console_init() != ra8_ok` (baud=115200 ok vector).
 test "rtos_wear_level_demo: console init at 115200" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_uart_console_init(test_wl_baud));
 }
 
 // MC/DC: Decision `ra8_board_uart_console_write != ra8_ok` (ok-loop vector).
 test "rtos_wear_level_demo: console heartbeat N iterations" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_uart_console_init(test_wl_baud));
     const heartbeat = "[lx] cycle\r\n";
     const sci_reg = soc.sci.ra8_sci(@intCast(defs.ra8_board_uart_console_sci_channel));
@@ -58,7 +58,7 @@ test "rtos_wear_level_demo: console heartbeat N iterations" {
 // MC/DC: Decision `ra8_board_uart_console_init() != ok` (baud=0 reject vector).
 test "rtos_wear_level_demo: console init rejects baud=0" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_cgc_init());
+    try std.testing.expectEqual(err.ok, hal.cgc.init());
     try std.testing.expect(board.abi.ra8_board_uart_console_init(0) != err.ok);
 }
 

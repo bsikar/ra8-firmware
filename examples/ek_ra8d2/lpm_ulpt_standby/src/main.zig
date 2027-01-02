@@ -52,7 +52,7 @@ fn setupOrHalt() void {
 fn armWake() Ra8Err {
     const err = hal.isr.init();
     if (err != core.err.ok) return err;
-    return hal.abi.ra8_lpm_ulpt_wake_prepare(&ulptIsr, null, ra8_isr_prio_default);
+    return hal.lpm.ulptWakePrepare(&ulptIsr, null, ra8_isr_prio_default);
 }
 
 pub fn main() void {
@@ -64,7 +64,7 @@ pub fn main() void {
     _ = board.console.flush();
 
     while (true) {
-        if (hal.abi.ra8_lpm_ulpt_standby_ticks(lus_period_ticks) != core.err.ok) break;
+        if (hal.lpm.ulptStandbyTicks(lus_period_ticks) != core.err.ok) break;
         if (board.console.write(lus_wake_msg) != core.err.ok) break;
         _ = board.console.flush();
     }

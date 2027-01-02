@@ -46,14 +46,14 @@ pub const Ra8I2cCfg = hal.i2c.Cfg;
 pub const ra8_i2c_speed_standard = common.ra8_i2c_speed_standard;
 
 pub const ra8_mstp_init = ceu_h.ra8_mstp_init;
-pub const ra8_mstp_get_refcount = hal.abi.ra8_mstp_get_refcount;
-pub const ra8_cgc_init = hal.abi.ra8_cgc_init;
+pub const ra8_mstp_get_refcount = hal.mstp.getRefcount;
+pub const ra8_cgc_init = hal.cgc.init;
 pub const ra8_cgc_get_clock_hz = ceu_h.ra8_cgc_get_clock_hz;
-pub const ra8_gpio_output_init = hal.abi.ra8_gpio_output_init;
-pub const ra8_i2c_init = hal.abi.ra8_i2c_init;
-pub const ra8_pdm_init = hal.abi.ra8_pdm_init;
-pub const ra8_pdm_deinit = hal.abi.ra8_pdm_deinit;
-pub const ra8_pdm_configure = hal.abi.ra8_pdm_configure;
+pub const ra8_gpio_output_init = hal.gpio.outputInit;
+pub const ra8_i2c_init = hal.i2c.init;
+pub const ra8_pdm_init = hal.pdm.init;
+pub const ra8_pdm_deinit = hal.pdm.deinit;
+pub const ra8_pdm_configure = hal.pdm.configure;
 pub const ra8_touch_close = ext_ic.abi.ra8_touch_close;
 
 // Port, GPIO, Time, Bit Constants, CGC, ISR, Fake IRQ, Exception

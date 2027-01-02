@@ -34,15 +34,15 @@ const err_null_ptr: u16 = 0x504;
 // Link-time seams
 
 const log = @import("fw_core").log;
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const ra8_log_emit_error = log.emitError;
 const ra8_log_emit_error_val = log.emitErrorVal;
 const ra8_log_emit_info = log.emitInfo;
-const ra8_usb_device_init = hal_abi.ra8_usb_device_init;
-const ra8_usb_device_deinit = hal_abi.ra8_usb_device_deinit;
-const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
+const ra8_usb_device_init = hal_abi.usb.device.init;
+const ra8_usb_device_deinit = hal_abi.usb.device.deinit;
+const ra8_usb_device_attach = hal_abi.usb.device.attach;
 fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?UsbEventFn, ctx: ?*anyopaque) void {
-    hal_abi.ra8_usb_attach_handler(speed, fn_ptr, ctx);
+    hal_abi.usb.attachHandler(speed, fn_ptr, ctx);
 }
 
 pub const UsbEventFn = *const fn (ctx: ?*anyopaque, speed: u8, status_mask: u16) void;
@@ -387,8 +387,7 @@ const abi_tests = struct {
         return err_ok;
     }
 
-    fn mockUsbAttachHandler(speed: u8, fn_ptr_raw: ?*const anyopaque, ctx: ?*anyopaque) void {
-        const fn_ptr: ?abi.UsbEventFn = if (fn_ptr_raw) |raw| @ptrCast(@alignCast(raw)) else null;
+    fn mockUsbAttachHandler(speed: u8, fn_ptr: ?abi.UsbEventFn, ctx: ?*anyopaque) void {
         _ = ctx;
         usb_handler_speed = speed;
         usb_handler = fn_ptr;
@@ -412,10 +411,10 @@ const abi_tests = struct {
         test_fw_core.log.on_error = mockLogEmitError;
         test_fw_core.log.on_error_val = mockLogEmitErrorVal;
         test_fw_core.log.on_info = mockLogEmitInfo;
-        test_ra8_hal.abi.on_device_init = mockUsbDeviceInit;
-        test_ra8_hal.abi.on_device_deinit = mockUsbDeviceDeinit;
-        test_ra8_hal.abi.on_device_attach = mockUsbDeviceAttach;
-        test_ra8_hal.abi.on_attach_handler = mockUsbAttachHandler;
+        test_ra8_hal.on_device_init = mockUsbDeviceInit;
+        test_ra8_hal.on_device_deinit = mockUsbDeviceDeinit;
+        test_ra8_hal.on_device_attach = mockUsbDeviceAttach;
+        test_ra8_hal.on_attach_handler = mockUsbAttachHandler;
         abi.testResetState();
         log_error_count = 0;
         log_info_count = 0;

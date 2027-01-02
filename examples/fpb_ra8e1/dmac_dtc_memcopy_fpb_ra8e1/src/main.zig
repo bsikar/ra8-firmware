@@ -78,7 +78,7 @@ pub fn main() void {
     }
 
     // 1. DMAC0 software-triggered word copy
-    if (hal.abi.ra8_dma_init() != ok) failHalt("dmac_dtc_memcopy_fpb_ra8e1: FAIL dma_init\r\n");
+    if (hal.dmac.dmaInit() != ok) failHalt("dmac_dtc_memcopy_fpb_ra8e1: FAIL dma_init\r\n");
     dmac0_mmio.write8(off_dmcnt, 0);
     dmac0_mmio.write32(off_dmsar, @intCast(@intFromPtr(&dma_src)));
     dmac0_mmio.write32(off_dmdar, @intCast(@intFromPtr(&dma_dst)));
@@ -92,8 +92,8 @@ pub fn main() void {
 
     var step: usize = 0;
     while (step < word_count) : (step += 1) {
-        if (hal.abi.ra8_dmac_software_trigger(0) != ok) failHalt("dmac_dtc_memcopy_fpb_ra8e1: FAIL dmac_trig\r\n");
-        if (hal.abi.ra8_dmac_wait_idle(0, 100_000) != ok) failHalt("dmac_dtc_memcopy_fpb_ra8e1: FAIL dmac_wait\r\n");
+        if (hal.dmac.dmac0.softwareTrigger(0) != ok) failHalt("dmac_dtc_memcopy_fpb_ra8e1: FAIL dmac_trig\r\n");
+        if (hal.dmac.dmac0.waitIdle(0, 100_000) != ok) failHalt("dmac_dtc_memcopy_fpb_ra8e1: FAIL dmac_wait\r\n");
     }
     dmac0_mmio.write8(off_dmcnt, 0);
 

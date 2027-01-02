@@ -184,7 +184,7 @@ fn demoWorkerStartDcd() bool {
     @as(*volatile u32, &boot_probe).* = 8;
     if (usbDcdInit(ra8_usb_speed_hs) != ok) return false;
     @as(*volatile u32, &boot_probe).* = 10;
-    if (hal.abi.ra8_usb_device_attach(ra8_usb_speed_hs, true) != ok) return false;
+    if (hal.usb.device.attach(ra8_usb_speed_hs, true) != ok) return false;
     @as(*volatile u32, &boot_probe).* = 11;
     return true;
 }

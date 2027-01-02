@@ -25,7 +25,7 @@ test "ra8_mpc_route_peripheral: PMR+PSEL set" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.mpc.ra8_mpc_route_peripheral(p.ra8_port_1, 5, ra8_mpc_psel_sci0),
+        hal.gpio.mpcRoutePeripheral(p.ra8_port_1, 5, ra8_mpc_psel_sci0),
     );
 
     const pfs = soc.pfs.ra8_pfs_pmn(p.ra8_port_1, p.ra8_pin_5);
@@ -45,7 +45,7 @@ test "ra8_mpc_set_gpio output: clears PMR, sets PDR" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.mpc.ra8_mpc_set_gpio(p.ra8_port_3, 7, ra8_mpc_dir_output),
+        hal.gpio.mpcSetGpio(p.ra8_port_3, 7, ra8_mpc_dir_output),
     );
     try std.testing.expectEqual(@as(u32, soc.pfs.ra8_pfs_mask_pdr), soc.pfs.ra8_pfs_pmn(p.ra8_port_3, 7).?.*);
 }
@@ -59,20 +59,20 @@ test "ra8_mpc_set_gpio input: all bits clear" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.mpc.ra8_mpc_set_gpio(p.ra8_port_2, 0, ra8_mpc_dir_input),
+        hal.gpio.mpcSetGpio(p.ra8_port_2, 0, ra8_mpc_dir_input),
     );
     try std.testing.expectEqual(@as(u32, 0), soc.pfs.ra8_pfs_pmn(p.ra8_port_2, 0).?.*);
 }
 
 test "ra8_mpc_set_analog: ASEL set" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.ok, hal.direct.mpc.ra8_mpc_set_analog(p.ra8_port_0, 1));
+    try std.testing.expectEqual(err.ok, hal.gpio.mpcSetAnalog(p.ra8_port_0, 1));
     try std.testing.expectEqual(@as(u32, soc.pfs.ra8_pfs_mask_asel), soc.pfs.ra8_pfs_pmn(p.ra8_port_0, 1).?.*);
 }
 
 test "ra8_mpc_set_irq: ISEL set" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.ok, hal.direct.mpc.ra8_mpc_set_irq(p.ra8_port_4, 2));
+    try std.testing.expectEqual(err.ok, hal.gpio.mpcSetIrq(p.ra8_port_4, 2));
     try std.testing.expectEqual(@as(u32, soc.pfs.ra8_pfs_mask_isel), soc.pfs.ra8_pfs_pmn(p.ra8_port_4, 2).?.*);
 }
 
@@ -81,14 +81,14 @@ test "ra8_mpc_set_pull: up -> off" {
 
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.mpc.ra8_mpc_set_pull(p.ra8_port_5, 3, ra8_mpc_pull_up),
+        hal.gpio.mpcSetPull(p.ra8_port_5, 3, ra8_mpc_pull_up),
     );
     const pfs = soc.pfs.ra8_pfs_pmn(p.ra8_port_5, 3);
     try std.testing.expect((pfs.?.* & soc.pfs.ra8_pfs_mask_pcr) != 0);
 
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.mpc.ra8_mpc_set_pull(p.ra8_port_5, 3, ra8_mpc_pull_off),
+        hal.gpio.mpcSetPull(p.ra8_port_5, 3, ra8_mpc_pull_off),
     );
     try std.testing.expectEqual(@as(u32, 0), pfs.?.* & soc.pfs.ra8_pfs_mask_pcr);
 }
@@ -96,24 +96,24 @@ test "ra8_mpc_set_pull: up -> off" {
 test "ra8_mpc_set_open_drain: NCODR toggled" {
     mocks.ra8_fake_mmap_reset();
 
-    try std.testing.expectEqual(err.ok, hal.direct.mpc.ra8_mpc_set_open_drain(p.ra8_port_6, 4, true));
+    try std.testing.expectEqual(err.ok, hal.gpio.mpcSetOpenDrain(p.ra8_port_6, 4, true));
     const pfs = soc.pfs.ra8_pfs_pmn(p.ra8_port_6, 4);
     try std.testing.expect((pfs.?.* & soc.pfs.ra8_pfs_mask_ncodr) != 0);
 
-    try std.testing.expectEqual(err.ok, hal.direct.mpc.ra8_mpc_set_open_drain(p.ra8_port_6, 4, false));
+    try std.testing.expectEqual(err.ok, hal.gpio.mpcSetOpenDrain(p.ra8_port_6, 4, false));
     try std.testing.expectEqual(@as(u32, 0), pfs.?.* & soc.pfs.ra8_pfs_mask_ncodr);
 }
 
 test "ra8_mpc_read_pfs: NULL out rejected" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.null_ptr, hal.direct.mpc.ra8_mpc_read_pfs(p.ra8_port_0, 0, null));
+    try std.testing.expectEqual(err.null_ptr, hal.gpio.mpcReadPfs(p.ra8_port_0, 0, null));
 }
 
 test "ra8_mpc_read_pfs: round-trip" {
     mocks.ra8_fake_mmap_reset();
-    try std.testing.expectEqual(err.ok, hal.direct.mpc.ra8_mpc_set_analog(p.ra8_port_0, 2));
+    try std.testing.expectEqual(err.ok, hal.gpio.mpcSetAnalog(p.ra8_port_0, 2));
     var v: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.direct.mpc.ra8_mpc_read_pfs(p.ra8_port_0, 2, &v));
+    try std.testing.expectEqual(err.ok, hal.gpio.mpcReadPfs(p.ra8_port_0, 2, &v));
     try std.testing.expectEqual(@as(u32, soc.pfs.ra8_pfs_mask_asel), v);
 }
 
@@ -124,27 +124,27 @@ test "ra8_mpc: bounds checks" {
     const bad_pin: p.Ra8Pin = p.ra8_pin_max + 1;
     try std.testing.expectEqual(
         err.gpio_invalid_port,
-        hal.direct.mpc.ra8_mpc_set_gpio(bad_port, 0, ra8_mpc_dir_input),
+        hal.gpio.mpcSetGpio(bad_port, 0, ra8_mpc_dir_input),
     );
     try std.testing.expectEqual(
         err.gpio_invalid_pin,
-        hal.direct.mpc.ra8_mpc_set_gpio(p.ra8_port_0, bad_pin, ra8_mpc_dir_input),
+        hal.gpio.mpcSetGpio(p.ra8_port_0, bad_pin, ra8_mpc_dir_input),
     );
 
-    try std.testing.expectEqual(err.gpio_invalid_port, hal.direct.mpc.ra8_mpc_set_analog(bad_port, 0));
-    try std.testing.expectEqual(err.gpio_invalid_pin, hal.direct.mpc.ra8_mpc_set_irq(p.ra8_port_0, bad_pin));
+    try std.testing.expectEqual(err.gpio_invalid_port, hal.gpio.mpcSetAnalog(bad_port, 0));
+    try std.testing.expectEqual(err.gpio_invalid_pin, hal.gpio.mpcSetIrq(p.ra8_port_0, bad_pin));
     try std.testing.expectEqual(
         err.gpio_invalid_port,
-        hal.direct.mpc.ra8_mpc_set_pull(bad_port, 0, ra8_mpc_pull_off),
+        hal.gpio.mpcSetPull(bad_port, 0, ra8_mpc_pull_off),
     );
     try std.testing.expectEqual(
         err.gpio_invalid_pin,
-        hal.direct.mpc.ra8_mpc_set_open_drain(p.ra8_port_0, bad_pin, false),
+        hal.gpio.mpcSetOpenDrain(p.ra8_port_0, bad_pin, false),
     );
     try std.testing.expectEqual(
         err.gpio_invalid_port,
-        hal.direct.mpc.ra8_mpc_route_peripheral(bad_port, 0, ra8_mpc_psel_gpio),
+        hal.gpio.mpcRoutePeripheral(bad_port, 0, ra8_mpc_psel_gpio),
     );
     var v: u32 = 0;
-    try std.testing.expectEqual(err.gpio_invalid_pin, hal.direct.mpc.ra8_mpc_read_pfs(p.ra8_port_0, bad_pin, &v));
+    try std.testing.expectEqual(err.gpio_invalid_pin, hal.gpio.mpcReadPfs(p.ra8_port_0, bad_pin, &v));
 }

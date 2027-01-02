@@ -18,7 +18,7 @@ const sdhi_demo = @import("sdhi_demo.zig");
 const ra8_sdcard_init = ext_ic.abi.ra8_sdcard_init;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_log_init = core.log.init;
-const ra8_sdhi_get_status = hal.direct.ra8_sdhi_get_status;
+const ra8_sdhi_get_status = hal.sdhi.getStatus;
 pub export var g_sdhi_status: u32 = 0;
 
 fn puts(msg: []const u8) void {

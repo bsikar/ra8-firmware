@@ -35,7 +35,7 @@ const BusCtx = struct {
     pclka_hz: u32 = 0,
 };
 
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const sdmmc = @import("ra8_sdmmc_spi");
 const sdmmc_abi = sdmmc.abi;
 const fw_fs = @import("fw_fs");
@@ -48,14 +48,14 @@ var active_backend: fw_fs.Backend = .{};
 fn setClock(ctx: ?*anyopaque, hz: u32) u16 {
     if (builtin.is_test) return err.not_found else {
         const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-        return hal_abi.ra8_sci_spi_set_clock(bus.channel, hz, bus.pclka_hz);
+        return hal_abi.sci_spi.setClock(bus.channel, hz, bus.pclka_hz);
     }
 }
 
 fn chipSelect(ctx: ?*anyopaque, asserted: bool) u16 {
     if (builtin.is_test) return err.not_found else {
         const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-        const pin_iface = hal_abi.ra8_pin_interface_default();
+        const pin_iface = hal_abi.gpio.pinInterfaceDefault();
         const level: u8 = if (asserted) level_low else level_high;
         return pin_iface.write.?(pin_iface.ctx, bus.cs_pin, level);
     }
@@ -64,7 +64,7 @@ fn chipSelect(ctx: ?*anyopaque, asserted: bool) u16 {
 fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     if (builtin.is_test) return err.not_found else {
         const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-        return hal_abi.ra8_sci_spi_xfer(bus.channel, tx, rx, len);
+        return hal_abi.sci_spi.xfer(bus.channel, tx, rx, len);
     }
 }
 
@@ -72,10 +72,10 @@ pub fn bringUpSpi(channel: u8, pclka_hz: u32, pins: Pins) u16 {
     if (builtin.is_test) return err.not_found else {
         const psel_sci: u8 = 0x04;
         for ([_]u16{ pins.sck, pins.cipo, pins.copi }) |pin| {
-            const r = hal_abi.ra8_pfs_route_peripheral(pin, psel_sci, "sdfont");
+            const r = hal_abi.gpio.pfsRoutePeripheral(pin, psel_sci, "sdfont");
             if (r != err.ok) return r;
         }
-        const pin_iface = hal_abi.ra8_pin_interface_default();
+        const pin_iface = hal_abi.gpio.pinInterfaceDefault();
         const cs_err = pin_iface.output_init.?(pin_iface.ctx, pins.cs, level_high);
         if (cs_err != err.ok) return cs_err;
 
@@ -84,7 +84,7 @@ pub fn bringUpSpi(channel: u8, pclka_hz: u32, pins: Pins) u16 {
             .pclk_hz = pclka_hz,
             .mode = 0,
         };
-        const init_err = hal_abi.ra8_sci_spi_init(channel, &spi_cfg);
+        const init_err = hal_abi.sci_spi.initRaw(channel, &spi_cfg);
         if (init_err != err.ok) return init_err;
 
         active_bus = .{ .channel = channel, .cs_pin = pins.cs, .pclka_hz = pclka_hz };

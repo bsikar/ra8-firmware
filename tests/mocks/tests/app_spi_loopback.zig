@@ -23,7 +23,7 @@ fn resetWorld() void {
 // MC/DC: Decision `ra8_spi_init != ok` (valid vector).
 test "spi_loopback: ra8_spi_init ok" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
     const cfg: defs.Ra8SpiCfg = .{
         .baud_hz = test_spi_app_baud_hz,
         .pclka_hz = test_spi_app_pclka_hz,
@@ -31,13 +31,13 @@ test "spi_loopback: ra8_spi_init ok" {
         .lsb_first = false,
         .loopback = false,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_spi_init(test_spi_app_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.spi.init(test_spi_app_channel, &cfg));
 }
 
 // MC/DC: Decision `cfg->loopback ? SPLP : 0` (loopback=true vector).
 test "spi_loopback: SPCR2.SPLP programmed by init" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_mstp_init());
+    try std.testing.expectEqual(err.ok, hal.mstp.init());
     const cfg: defs.Ra8SpiCfg = .{
         .baud_hz = test_spi_app_baud_hz,
         .pclka_hz = test_spi_app_pclka_hz,
@@ -45,7 +45,7 @@ test "spi_loopback: SPCR2.SPLP programmed by init" {
         .lsb_first = false,
         .loopback = true,
     };
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_spi_init(test_spi_app_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.spi.init(test_spi_app_channel, &cfg));
     const reg = soc.spi.ra8_spi(test_spi_app_channel);
     try std.testing.expect(reg != null);
     try std.testing.expect((reg.?.SPCR2 & @as(u32, soc.spi.ra8_spcr2_mask_splp2)) != 0);
@@ -54,7 +54,7 @@ test "spi_loopback: SPCR2.SPLP programmed by init" {
 // MC/DC: Decision `cfg == nullptr` (NULL vector).
 test "spi_loopback: NULL cfg rejected" {
     resetWorld();
-    try std.testing.expect(hal.abi.ra8_spi_init(test_spi_app_channel, null) != err.ok);
+    try std.testing.expect(hal.spi.init(test_spi_app_channel, null) != err.ok);
 }
 
 // MC/DC: Decision `channel out-of-range` (out-of-range vector).
@@ -67,5 +67,5 @@ test "spi_loopback: bad channel rejected" {
         .lsb_first = false,
         .loopback = false,
     };
-    try std.testing.expect(hal.abi.ra8_spi_init(test_spi_app_bad_channel, &cfg) != err.ok);
+    try std.testing.expect(hal.spi.init(test_spi_app_bad_channel, &cfg) != err.ok);
 }

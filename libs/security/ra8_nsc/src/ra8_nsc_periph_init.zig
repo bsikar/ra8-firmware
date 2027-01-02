@@ -11,15 +11,15 @@ const s_tag = "NSCPRH";
 const ra8_clock_id_cpuclk0: u8 = 0;
 const ra8_nsc_uart_log_baud: u32 = 115200;
 
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const board_abi = @import("ra8_board_ek_ra8d2").abi;
 const core = @import("fw_core");
 
-const ra8_mstp_init = hal_abi.ra8_mstp_init;
-const ra8_pwr_init = hal_abi.ra8_pwr_init;
-const ra8_isr_init = hal_abi.ra8_isr_init;
-const ra8_dma_init = hal_abi.ra8_dma_init;
-const ra8_cgc_get_clock_hz = hal_abi.ra8_cgc_get_clock_hz;
+const ra8_mstp_init = hal_abi.mstp.init;
+const ra8_pwr_init = hal_abi.system.pwr.init;
+const ra8_isr_init = hal_abi.isr.init;
+const ra8_dma_init = hal_abi.dmac.dmaInit;
+const ra8_cgc_get_clock_hz = hal_abi.cgc.getClockHz;
 const ra8_time_init = core.time.init;
 const ra8_board_uart_console_init = board_abi.ra8_board_uart_console_init;
 const ra8_board_uart_console_write = board_abi.ra8_board_uart_console_write;

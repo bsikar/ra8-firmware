@@ -76,8 +76,8 @@ inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32)
 }
 const ra8_board_pmod2_spi_bus_init = board.pins.pmod2SpiInit;
 const ra8_board_pmod2_spi_cs_set = board.pins.pmod2SpiCsSet;
-const ra8_sci_spi_set_clock = hal.abi.ra8_sci_spi_set_clock;
-const ra8_sci_spi_xfer = hal.abi.ra8_sci_spi_xfer;
+const ra8_sci_spi_set_clock = hal.sci_spi.setClock;
+const ra8_sci_spi_xfer = hal.sci_spi.xfer;
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
 const ra8_sdmmc_spi_bind_fs_backend = sdmmc.abi.ra8_sdmmc_spi_bind_fs_backend;
 const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
@@ -171,7 +171,7 @@ pub fn main() void {
         .mode = ra8_spi_mode_0,
         .lsb_first = false,
     };
-    if (hal.abi.ra8_sci_spi_init(sd_demo_spi_channel, @ptrCast(@alignCast(&spi_cfg))) != ok) panicHalt();
+    if (hal.sci_spi.initRaw(sd_demo_spi_channel, @ptrCast(@alignCast(&spi_cfg))) != ok) panicHalt();
     ra8_isr_globals_enable();
 
     print(msg_boot);

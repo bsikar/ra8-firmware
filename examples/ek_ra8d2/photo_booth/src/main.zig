@@ -173,7 +173,7 @@ fn puts(msg: []const u8) void {
 }
 
 fn initPanel() bool {
-    if (hal.abi.ra8_sdramc_init() != ra8_ok) return false;
+    if (hal.sdramc.init() != ra8_ok) return false;
     const cfg: DisplayCfg = .{
         .iface = &display_backend_lcd_ra8_glcdc_val,
         .framebuffer = &fb_pixels,
@@ -259,7 +259,7 @@ fn probeCamera() bool {
         .poll_interval_ms = cam_poll_ms,
         .poll_attempts = cam_poll_tries,
     };
-    const ok = routed and (hal.abi.fw_camera_source_ceu_init(&cam_src, &cam_state, &ceu_cfg) == ra8_ok);
+    const ok = routed and (hal.camera.sourceCeuInit(&cam_src, &cam_state, &ceu_cfg) == ra8_ok);
     releasePins(&glcdc_rgb565_out_pins);
     _ = board.abi.ra8_board_glcdc_init(2);
     return ok;

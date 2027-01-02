@@ -101,10 +101,10 @@ fn park() noreturn {
 }
 
 pub fn main() void {
-    if (hal.abi.ra8_cgc_init() != core.err.ok) park();
+    if (hal.cgc.init() != core.err.ok) park();
     _ = board.console.init(baud);
     var cpu_hz: u32 = 1_000_000_000;
-    if (hal.abi.ra8_cgc_get_clock_hz(0, &cpu_hz) != core.err.ok or cpu_hz == 0) cpu_hz = 1_000_000_000;
+    if (hal.cgc.getClockHz(0, &cpu_hz) != core.err.ok or cpu_hz == 0) cpu_hz = 1_000_000_000;
     loaded = admit();
     module.init() catch park();
     _ = module.kernel.createThread(.{

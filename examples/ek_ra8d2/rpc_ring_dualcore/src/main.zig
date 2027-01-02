@@ -198,7 +198,7 @@ fn run(ctrl: *volatile shared.Control) bool {
     ctrl.epoch = 1;
     ipc.memoryBarrier();
 
-    if (hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) return false;
+    if (hal.dual_core.release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top)) != ok) return false;
     if (!waitWord(&ctrl.m33_ready, 1)) return false;
 
     if (!roundExchange(&node, 7, 5, 26, 1, 'A')) return false;
@@ -210,7 +210,7 @@ fn run(ctrl: *volatile shared.Control) bool {
 }
 
 pub fn main() void {
-    if (hal.abi.ra8_cgc_init() != ok) park();
+    if (hal.cgc.init() != ok) park();
     const console = board.console.init(baud) == ok;
     const passed = run(shared.control());
     if (passed) {

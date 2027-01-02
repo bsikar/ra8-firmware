@@ -54,11 +54,11 @@ fn setupOrHalt() void {
         .duty_b = 0,
         .auto_start = true,
     };
-    if (hal.abi.ra8_gpt_init(gpt_capture_channel, &cfg) != ok) panicHalt();
+    if (hal.gpt.init(gpt_capture_channel, &cfg) != ok) panicHalt();
 }
 
 fn readCounter(out_val: *u32) u16 {
-    return hal.abi.ra8_gpt_read(gpt_capture_channel, out_val);
+    return hal.gpt.read(gpt_capture_channel, out_val);
 }
 
 fn detectEdge(prev: *u8, out_fell: *bool) u16 {

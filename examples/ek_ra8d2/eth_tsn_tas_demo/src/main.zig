@@ -400,12 +400,12 @@ fn tsnSetupOrHalt() void {
     };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != ra8_ok) tsnPanicHalt();
-    if (hal.abi.ra8_cgc_eswclk_init() != ra8_ok) tsnPanicHalt();
+    if (hal.cgc.eswclkInit() != ra8_ok) tsnPanicHalt();
 }
 
 fn tsnArmTimeBase() u16 {
     var eswclk_hz: u32 = 0;
-    const hz_err = hal.abi.ra8_cgc_eswclk_hz(&eswclk_hz);
+    const hz_err = hal.cgc.eswclkHz(&eswclk_hz);
     if (hz_err != ra8_ok) return hz_err;
     const cfg = EthGptpCfg{ .clk_hz = eswclk_hz };
     const init_err = hal.eth.gptp.ra8_eth_gptp_init(&cfg);
@@ -414,9 +414,9 @@ fn tsnArmTimeBase() u16 {
 }
 
 fn tsnArm() u16 {
-    const mstp_err = hal.abi.ra8_mstp_enable(ra8_mstp_eswm);
+    const mstp_err = hal.mstp.enable(ra8_mstp_eswm);
     if (mstp_err != ra8_ok) return mstp_err;
-    const coma_err = hal.abi.ra8_eth_coma_bringup();
+    const coma_err = hal.eth.coma.ra8_eth_coma_bringup();
     if (coma_err != ra8_ok) return coma_err;
     const gptp_err = tsnArmTimeBase();
     if (gptp_err != ra8_ok) return gptp_err;

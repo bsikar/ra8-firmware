@@ -60,27 +60,27 @@ pub const standby_max: u8 = 4;
 
 /// Mirror of ra8_vreg_cfg_t.
 pub const Cfg = extern struct {
-    mode: u8,
-    vccsel: u8,
-    ocp: u8,
-    fast_startup: bool,
-    ldo_boost: bool,
-    lv_profile: u8,
+    mode: u8 = 0,
+    vccsel: u8 = 0,
+    ocp: u8 = 0,
+    fast_startup: bool = false,
+    ldo_boost: bool = false,
+    lv_profile: u8 = 0,
 };
 
 /// Mirror of ra8_vreg_status_t.
 pub const Status = extern struct {
-    dcdcctl: u8,
-    vccsel: u8,
-    lvocr: u8,
-    mode: u8,
-    vccsel_dec: u8,
-    lv_profile: u8,
-    ocp: u8,
-    dcdc_ready: bool,
-    fast_startup: bool,
-    ldo_boost: bool,
-    io_buf_on: bool,
+    dcdcctl: u8 = 0,
+    vccsel: u8 = 0,
+    lvocr: u8 = 0,
+    mode: u8 = 0,
+    vccsel_dec: u8 = 0,
+    lv_profile: u8 = 0,
+    ocp: u8 = 0,
+    dcdc_ready: bool = false,
+    fast_startup: bool = false,
+    ldo_boost: bool = false,
+    io_buf_on: bool = false,
 };
 
 comptime {

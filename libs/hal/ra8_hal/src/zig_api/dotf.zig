@@ -3,7 +3,6 @@
 //!
 //! Zig API bindings for `ra8_hal` Decryption-On-The-Fly (DOTF).
 
-const hal_common = @import("../hal_common.zig");
 const ctrl_mod = @import("../internal/dotf_ctrl.zig");
 const handler_mod = @import("../internal/dotf_handler.zig");
 const key_mod = @import("../internal/dotf_key.zig");
@@ -30,14 +29,8 @@ pub const OpenCfg = extern struct {
 pub const Iv = key_mod.Iv;
 pub const EventFn = handler_mod.EventFn;
 
-pub inline fn ra8_dotf_init() u16 {
-    const target = @import("../dotf_life.zig").ra8_dotf_init;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_dotf_deinit() u16 {
-    const target = @import("../dotf_life.zig").ra8_dotf_deinit;
-    return hal_common.coerceRet(u16, target());
-}
+pub const ra8_dotf_init = @import("../dotf_life.zig").ra8_dotf_init;
+pub const ra8_dotf_deinit = @import("../dotf_life.zig").ra8_dotf_deinit;
 const dotf_ctrl_unit = @import("../dotf_ctrl.zig");
 const dotf_key_unit = @import("../dotf_key.zig");
 const dotf_power_unit = @import("../dotf_power.zig");
@@ -64,27 +57,11 @@ pub const ra8_dotf_enable = dotf_ctrl_unit.ra8_dotf_enable;
 pub const ra8_dotf_disable = dotf_ctrl_unit.ra8_dotf_disable;
 pub const ra8_dotf_set_sca_level = dotf_ctrl_unit.ra8_dotf_set_sca_level;
 pub const ra8_dotf_set_key_size = dotf_ctrl_unit.ra8_dotf_set_key_size;
-pub inline fn ra8_dotf_run_self_test(channel: u8, out_status: ?*u32) u16 {
-    return @import("../direct.zig").ra8_dotf_run_self_test(channel, out_status);
-}
-pub inline fn ra8_dotf_get_status(channel: u8, out_mask: ?*u32) u16 {
-    return @import("../direct.zig").ra8_dotf_get_status(channel, out_mask);
-}
-pub inline fn ra8_dotf_clear_status(_p0: u8) u16 {
-    const target = @import("../dotf_state.zig").ra8_dotf_clear_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dotf_attach_handler(_p0: ?EventFn, _p1: ?*anyopaque) u16 {
-    const target = @import("../dotf_handler.zig").ra8_dotf_attach_handler;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_dotf_dispatch(_p0: u8) void {
-    const target = @import("../dotf_handler.zig").ra8_dotf_dispatch;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    target(hal_common.coerceArg(P[0].?, _p0));
-}
+pub const ra8_dotf_run_self_test = @import("../direct/dotf_status.zig").ra8_dotf_run_self_test;
+pub const ra8_dotf_get_status = @import("../direct/dotf_status.zig").ra8_dotf_get_status;
+pub const ra8_dotf_clear_status = @import("../dotf_state.zig").ra8_dotf_clear_status;
+pub const ra8_dotf_attach_handler = @import("../dotf_handler.zig").ra8_dotf_attach_handler;
+pub const ra8_dotf_dispatch = @import("../dotf_handler.zig").ra8_dotf_dispatch;
 pub fn ra8_dotf_open(cfg: ?*const OpenCfg) u16 {
     return dotf_power_unit.ra8_dotf_open(@ptrCast(cfg));
 }

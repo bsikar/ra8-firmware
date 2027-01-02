@@ -64,10 +64,10 @@ test "stub-gate: RSIP key-wrap round-trips (non-cryptographic)" {
 
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_rsip_key_inject_aes(&wrapped, &raw, @as(u16, 128)),
+        hal.rsip.keyInjectAes(&wrapped, &raw, @as(u16, 128)),
     );
     try std.testing.expectEqual(
         fw_err.ok,
-        hal.abi.ra8_rsip_key_validate(&wrapped, @as(u32, 0xD1D2D3D4)),
+        hal.rsip.keyValidate(&wrapped, @as(u32, 0xD1D2D3D4)),
     );
 }

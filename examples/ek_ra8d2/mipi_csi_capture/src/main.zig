@@ -111,37 +111,37 @@ fn onVinFrame(_: ?*anyopaque, _: ?*anyopaque, _: u32) void {}
 
 fn runPipeline() u16 {
     // 1. Configure MIPI D-PHY for 2-lane CSI-2 device mode.
-    var rc = hal.direct.ra8_mipi_phy_switch_mode(phy_mode_csi_device);
+    var rc = hal.mipi_phy.switchMode(phy_mode_csi_device);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_phy_set_lane_count(2);
+    rc = hal.mipi_phy.setLaneCount(2);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_phy_set_eotp(1);
+    rc = hal.mipi_phy.setEotp(1);
     if (rc != ok) return rc;
 
     // 2. Initialize MIPI CSI-2 receiver + VC0 + data-type filters + short-packet FIFO.
     const csi_cfg: CsiConfig = .{};
-    rc = hal.direct.ra8_mipi_csi_init(&csi_cfg);
+    rc = hal.mipi_csi.init(&csi_cfg);
     if (rc != ok) return rc;
-    defer _ = hal.direct.ra8_mipi_csi_deinit();
+    defer _ = hal.mipi_csi.deinit();
 
     rc = hal.mipi.csi.setVirtualChannels(0x0001);
     if (rc != ok) return rc;
     rc = hal.mipi.csi.setDataTypeFilter(1 << dt_yuv422_8bit, 1 << (dt_rgb565 - 32));
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_short_packet_configure(1, true);
+    rc = hal.mipi_csi.shortPacketConfigure(1, true);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_attach_handler(&onCsiEvent, null);
+    rc = hal.mipi_csi.attachHandler(&onCsiEvent, null);
     if (rc != ok) return rc;
-    defer hal.direct.ra8_mipi_csi_detach_all_handlers();
+    defer hal.mipi_csi.detachAllHandlers();
 
     var mod_info: hal.mipi.CsiModuleInfo = .{ .version = 0, .lanes_max = 0, .fifo_stages = 0, .raw = 0 };
     rc = hal.mipi.csi.getModuleInfo(&mod_info);
     if (rc != ok) return rc;
     @as(*volatile u32, &g_csi_mod_raw).* = mod_info.raw;
 
-    rc = hal.direct.ra8_mipi_csi_start_receive();
+    rc = hal.mipi_csi.startReceive();
     if (rc != ok) return rc;
-    defer _ = hal.direct.ra8_mipi_csi_stop_receive();
+    defer _ = hal.mipi_csi.stopReceive();
 
     // 3. Initialize VIN with triple-buffered DMA framebuffers, preclip, UDS, and CSI-2 input.
     const vin_cfg: VinCfg = .{
@@ -157,9 +157,9 @@ fn runPipeline() u16 {
         .interrupt_enable = 0,
         .scanline_compare = 32,
     };
-    rc = hal.abi.ra8_vin_init(&vin_cfg);
+    rc = hal.vin.init(&vin_cfg);
     if (rc != ok) return rc;
-    defer _ = hal.abi.ra8_vin_deinit();
+    defer _ = hal.vin.deinit();
 
     const preclip: VinPreclip = .{
         .line_start = 0,
@@ -188,23 +188,23 @@ fn runPipeline() u16 {
         .h_fraction = 0,
     };
 
-    rc = hal.abi.ra8_vin_set_preclip(&preclip);
+    rc = hal.vin.setPreclip(&preclip);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_set_csi_input(&csi_in);
+    rc = hal.vin.setCsiInput(&csi_in);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_set_data_mode(&data_mode);
+    rc = hal.vin.setDataMode(&data_mode);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_set_uds_scale(&uds_1to1);
+    rc = hal.vin.setUdsScale(&uds_1to1);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_enable_scaling(false);
+    rc = hal.vin.enableScaling(false);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_attach_frame_handler(&onVinFrame, null);
+    rc = hal.vin.attachFrameHandler(&onVinFrame, null);
     if (rc != ok) return rc;
 
     // 4. Arm and start VIN capture, then inspect live CSI-2 + VIN status registers.
-    rc = hal.abi.ra8_vin_capture_start(&vin_fb0, 128, 120, 0);
+    rc = hal.vin.captureStart(&vin_fb0, 128, 120, 0);
     if (rc != ok) return rc;
-    defer _ = hal.abi.ra8_vin_capture_disarm();
+    defer _ = hal.vin.captureDisarm();
 
     var rx_sts: u32 = 0;
     var dl0_sts: u32 = 0;
@@ -217,20 +217,20 @@ fn runPipeline() u16 {
 
     rc = hal.mipi.csi.getStatus(&rx_sts);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_dl_get_status(0, &dl0_sts);
+    rc = hal.mipi_csi.dlGetStatus(0, &dl0_sts);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_dl_get_status(1, &dl1_sts);
+    rc = hal.mipi_csi.dlGetStatus(1, &dl1_sts);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_vc_get_status(0, &vc0_sts);
+    rc = hal.mipi_csi.vcGetStatus(0, &vc0_sts);
     if (rc != ok) return rc;
-    rc = hal.direct.ra8_mipi_csi_pm_get_status(&pm_sts);
+    rc = hal.mipi_csi.pmGetStatus(&pm_sts);
     if (rc != ok) return rc;
 
-    rc = hal.abi.ra8_vin_get_module_status(&vin_mod);
+    rc = hal.vin.getModuleStatus(&vin_mod);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_get_line_count(&line_cnt);
+    rc = hal.vin.getLineCount(&line_cnt);
     if (rc != ok) return rc;
-    rc = hal.abi.ra8_vin_get_active_buffer(&active_buf);
+    rc = hal.vin.getActiveBuffer(&active_buf);
     if (rc != ok) return rc;
 
     @as(*volatile u32, &g_csi_rx_sts).* = rx_sts;

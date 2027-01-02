@@ -45,17 +45,12 @@ const SciCfg = extern struct {
     pclk_hz: u32 = 0,
 };
 
-const SciLinCfg = extern struct {
-    uart: SciCfg = .{},
-    role: u8 = 0,
-    timer_clk: u8 = 0,
-    break_field_len: u16 = 0,
-};
+const SciLinCfg = hal.sci.lin.Cfg;
 
-const ra8_sci_lin_init = hal.direct.ra8_sci_lin_init;
-const ra8_sci_lin_send_header = hal.direct.ra8_sci_lin_send_header;
-const ra8_sci_lin_pid = hal.direct.ra8_sci_lin_pid;
-const ra8_sci_lin_send_response = hal.direct.ra8_sci_lin_send_response;
+const ra8_sci_lin_init = hal.sci.lin.init;
+const ra8_sci_lin_send_header = hal.sci.lin.sendHeader;
+const ra8_sci_lin_pid = hal.sci.lin.pid;
+const ra8_sci_lin_send_response = hal.sci.lin.sendResponse;
 fn linHilPanicHalt() noreturn {
     while (true) {
         asm volatile ("wfi");
@@ -69,8 +64,8 @@ fn linHilSetupOrHalt() void {
     };
     var bringup_out = BringupOut{};
     if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) linHilPanicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_uart_txd, ra8_psel_sci_async, "lin.txd2") != core.err.ok) linHilPanicHalt();
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_pmod1_uart_rxd, ra8_psel_sci_async, "lin.rxd2") != core.err.ok) linHilPanicHalt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_pmod1_uart_txd, ra8_psel_sci_async, "lin.txd2") != core.err.ok) linHilPanicHalt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_pmod1_uart_rxd, ra8_psel_sci_async, "lin.rxd2") != core.err.ok) linHilPanicHalt();
 
     const lin_cfg = SciLinCfg{
         .uart = .{

@@ -13,11 +13,7 @@ const cgc = @import("../internal/cgc.zig");
 const tag = "CGC";
 const is_freestanding_arm = builtin.os.tag == .freestanding and builtin.cpu.arch.isArm();
 
-inline fn ra8_sram_set_wait_state_for_clock(_p0: u32, _p1: u32) u16 {
-    const target = @import("../sram.zig").ra8_sram_set_wait_state_for_clock;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_sram_set_wait_state_for_clock = @import("../sram.zig").ra8_sram_set_wait_state_for_clock;
 
 var state: cgc.State = .{};
 

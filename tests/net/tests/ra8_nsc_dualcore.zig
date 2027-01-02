@@ -86,13 +86,13 @@ test "ra8_nsc_dualcore: park_m85 timeout and IPC wake" {
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_dualcore_park_m85(3, &woken));
     try std.testing.expectEqual(@as(u32, 0), woken);
     var hoco_stopped: bool = true;
-    try std.testing.expectEqual(fw_err.ok, hal.direct.ra8_lpm_get_clock_stop(@as(u8, 1), &hoco_stopped));
+    try std.testing.expectEqual(fw_err.ok, hal.lpm.getClockStopRaw(@as(u8, 1), &hoco_stopped));
     try std.testing.expect(!hoco_stopped);
     try std.testing.expectEqual(@as(u16, 0), @as(*const volatile u16, @ptrFromInt(t_pmsar0_addr)).* & 0x0300);
 
     // Latch IPC0 channel 0 IRQ0 and dispatch so s_ipc0_wake_flag triggers immediate exit.
     @as(*volatile u32, @ptrFromInt(t_ipc0_sta0_addr)).* = 0x00000001;
-    hal.direct.ra8_ipc_dispatch(0);
+    hal.ipc.dispatch(0);
     try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_dualcore_park_m85(4, &woken));
     try std.testing.expectEqual(@as(u32, 1), woken);
     try std.testing.expectEqual(@as(u16, 0), @as(*const volatile u16, @ptrFromInt(t_pmsar0_addr)).* & 0x0300);

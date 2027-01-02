@@ -9,21 +9,9 @@ const hmsc = @import("internal/usb_hmsc.zig");
 
 const tag = "USBHMSC";
 
-inline fn ra8_usb_host_init(_p0: u8) u16 {
-    const target = @import("usb_irq.zig").ra8_usb_host_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_usb_host_deinit(_p0: u8) u16 {
-    const target = @import("usb_irq.zig").ra8_usb_host_deinit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
-inline fn ra8_usb_host_set_uact(_p0: u8, _p1: bool) u16 {
-    const target = @import("usb_irq.zig").ra8_usb_host_set_uact;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
+const ra8_usb_host_init = @import("usb_irq.zig").ra8_usb_host_init;
+const ra8_usb_host_deinit = @import("usb_irq.zig").ra8_usb_host_deinit;
+const ra8_usb_host_set_uact = @import("usb_irq.zig").ra8_usb_host_set_uact;
 
 pub var usb_hmsc_state: hmsc.HmscState = .{};
 

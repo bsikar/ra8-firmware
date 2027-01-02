@@ -51,7 +51,7 @@ pub const board = if (builtin.os.tag == .freestanding) struct {
     }
 
     pub fn enableGlobalIrqs() void {
-        ra8_hal.abi.ra8_isr_globals_enable();
+        ra8_hal.isr.enableGlobals();
     }
 
     pub fn uartWrite(bytes: []const u8) u16 {

@@ -21,7 +21,7 @@ const ring_cfg_buf_hi: u16 = 17000;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn bringUpPort0() !void {

@@ -147,7 +147,7 @@ const display_backend_eink_it8951 = display_pal.backend_eink_it8951;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_now_ms = core.time.ms;
-const ra8_pin_interface_default = hal.abi.ra8_pin_interface_default;
+const ra8_pin_interface_default = hal.gpio.pinInterfaceDefault;
 inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) i32 {
     return @intCast(display_pal.abi.display_init(@ptrCast(cfg), @ptrCast(out_handle)));
 }
@@ -252,7 +252,7 @@ fn epBringupPanelBus(pclka_hz: u32) void {
         .lsb_first = false,
         .loopback = false,
     };
-    if (hal.abi.ra8_spi_init(ep_spi_channel, @ptrCast(&spi_cfg)) != ok) {
+    if (hal.spi.init(ep_spi_channel, @ptrCast(&spi_cfg)) != ok) {
         epPanicHalt();
     }
     if (io.abi.ra8_io_spi_bus_bind_spi_b(&spi_bus, ep_spi_channel) != ok) {

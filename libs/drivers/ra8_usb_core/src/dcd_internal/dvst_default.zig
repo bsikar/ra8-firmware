@@ -80,7 +80,7 @@ pub fn dvstDefaultState(speed: u8) void {
         dispatchIfNew(reg, usbreq_live, usbval_live, usbindx_live, usbleng_live);
         state.volWrite(u16, &prev_dcpctr_sqmon, now_sqmon);
     }
-    _ = ra8_hal.abi.ra8_usb_device_busreset_rearm(speed);
+    _ = ra8_hal.usb.deviceBusresetRearm(speed);
     state.volInc(u32, &state.busreset_rearm_count);
     if (reg_opt) |reg| {
         state.volWrite(u16, &state.dcpctr_after_rearm, reg.DCPCTR);

@@ -18,8 +18,8 @@ const Ra8DacBCfg = extern struct {
     enable_channel1: bool = false,
 };
 
-const ra8_dac_b_init_configured = hal.direct.ra8_dac_b_init_configured;
-const ra8_dac_b_set_output_enable = hal.direct.ra8_dac_b_set_output_enable;
+const ra8_dac_b_init_configured = hal.dac_b.initConfigured;
+const ra8_dac_b_set_output_enable = hal.dac_b.setOutputEnable;
 pub export var g_dac_b_demo_tick: u32 = 0;
 pub export var g_dac_b_demo_err: u32 = 0;
 pub export var g_dac_b_demo_last_code: u32 = 0;
@@ -60,7 +60,7 @@ pub fn main() void {
     const last_code: *volatile u32 = &g_dac_b_demo_last_code;
     while (true) {
         if (code > dac_b_demo_full_scale) break;
-        if (hal.abi.ra8_dac_b_write(dac_b_demo_channel, code) != core.err.ok) break;
+        if (hal.dac_b.write(dac_b_demo_channel, code) != core.err.ok) break;
         last_code.* = code;
         tick.* += 1;
         if (up) {

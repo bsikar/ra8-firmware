@@ -18,7 +18,7 @@ pub export var g_reset_cause_loop: u32 = 0;
 pub export var g_reset_cause_initial: u32 = 0;
 pub export var g_reset_cause_err: u32 = 0;
 
-const ra8_reset_software_reset = hal.direct.ra8_reset_software_reset;
+const ra8_reset_software_reset = hal.reset.softwareReset;
 fn recordErr() void {
     const err_ptr: *volatile u32 = &g_reset_cause_err;
     err_ptr.* +%= 1;
@@ -34,10 +34,10 @@ fn requireOk(err: u32, label: []const u8) void {
 pub fn main() void {
     requireOk(core.time.init(reset_cause_cpu_hz_at_reset), "time_init");
     hal.isr.enableGlobals();
-    requireOk(hal.abi.ra8_reset_init(), "reset_init");
+    requireOk(hal.reset.init(), "reset_init");
 
     var cause: u8 = ra8_reset_cause_unknown;
-    requireOk(hal.abi.ra8_reset_get_cause(&cause), "reset_get_cause");
+    requireOk(hal.reset.getCause(&cause), "reset_get_cause");
     const init_post: *volatile u32 = &g_reset_cause_initial;
     init_post.* = cause;
     core.log.emitInfoVal("reset_cause_demo", "boot cause", cause);

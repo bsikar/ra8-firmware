@@ -27,18 +27,18 @@ fn inWindow(counter: u16) bool {
 // Golden bring-up: init + counter read + refresh + status clear.
 test "iwdt_demo: init + counter + refresh + clear" {
     resetWorld();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_iwdt_init());
+    try std.testing.expectEqual(err.ok, hal.iwdt.init());
     var counter: u16 = 0;
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_iwdt_get_counter(&counter));
-    hal.direct.ra8_iwdt_refresh_deferred();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_iwdt_clear_status());
+    try std.testing.expectEqual(err.ok, hal.iwdt.getCounter(&counter));
+    hal.iwdt.refreshDeferred();
+    try std.testing.expectEqual(err.ok, hal.iwdt.clearStatus());
 }
 
 // NULL counter pointer rejected by `ra8_iwdt_get_counter`.
 test "iwdt_demo: NULL counter pointer rejected" {
     resetWorld();
-    _ = hal.direct.ra8_iwdt_init();
-    try std.testing.expect(hal.direct.ra8_iwdt_get_counter(null) != err.ok);
+    _ = hal.iwdt.init();
+    try std.testing.expect(hal.iwdt.getCounter(null) != err.ok);
 }
 
 // Window-membership predicate -- MC/DC for `counter >= window_low && counter <= window_high`.

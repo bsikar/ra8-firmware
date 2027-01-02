@@ -53,14 +53,14 @@ const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) u32 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-const ra8_sci_write_polling = hal.abi.ra8_sci_write_polling;
-const ra8_sci_attach_rx_handler = hal.direct.ra8_sci_attach_rx_handler;
-const ra8_sci_write = hal.direct.ra8_sci_write;
-const ra8_sci_read = hal.direct.ra8_sci_read;
-const ra8_sci_dispatch_txi = hal.direct.ra8_sci_dispatch_txi;
-const ra8_sci_dispatch_rxi = hal.direct.ra8_sci_dispatch_rxi;
-const ra8_sci_dispatch_eri = hal.direct.ra8_sci_dispatch_eri;
+const ra8_pfs_route_peripheral = hal.gpio.pfsRoutePeripheral;
+const ra8_sci_write_polling = hal.sci.writePolling;
+const ra8_sci_attach_rx_handler = hal.sci.attachRxHandler;
+const ra8_sci_write = hal.sci.write;
+const ra8_sci_read = hal.sci.read;
+const ra8_sci_dispatch_txi = hal.sci.dispatchTxi;
+const ra8_sci_dispatch_rxi = hal.sci.dispatchRxi;
+const ra8_sci_dispatch_eri = hal.sci.dispatchEri;
 const ra8_board_led_init = board.leds.init;
 const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_init = hal.isr.init;
@@ -117,12 +117,12 @@ pub fn main() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (hal.abi.ra8_sci_init(uart_irq_sci_chan, @ptrCast(@alignCast(&sci_cfg))) != ok) panicHalt();
+    if (hal.sci.init(uart_irq_sci_chan, @ptrCast(@alignCast(&sci_cfg))) != ok) panicHalt();
     if (ra8_board_led_init(ra8_board_led1) != ok) panicHalt();
     if (ra8_isr_init() != ok) panicHalt();
-    if (hal.abi.ra8_isr_register(uart_irq_event_rxi, @ptrCast(&rxiIsr), null, uart_irq_isr_prio, null) != ok) panicHalt();
-    if (hal.abi.ra8_isr_register(uart_irq_event_txi, @ptrCast(&txiIsr), null, uart_irq_isr_prio, null) != ok) panicHalt();
-    if (hal.abi.ra8_isr_register(uart_irq_event_tei, @ptrCast(&teiIsr), null, uart_irq_isr_prio, null) != ok) panicHalt();
+    if (hal.isr.register(uart_irq_event_rxi, @ptrCast(&rxiIsr), null, uart_irq_isr_prio, null) != ok) panicHalt();
+    if (hal.isr.register(uart_irq_event_txi, @ptrCast(&txiIsr), null, uart_irq_isr_prio, null) != ok) panicHalt();
+    if (hal.isr.register(uart_irq_event_tei, @ptrCast(&teiIsr), null, uart_irq_isr_prio, null) != ok) panicHalt();
 
     _ = ra8_sci_write_polling(uart_irq_sci_chan, uart_irq_banner.ptr, uart_irq_banner.len);
     if (ra8_sci_attach_rx_handler(uart_irq_sci_chan, rxCb, null) != ok) panicHalt();

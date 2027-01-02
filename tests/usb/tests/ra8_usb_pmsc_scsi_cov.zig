@@ -116,10 +116,10 @@ const ok_storage = hal.usb.PmscStorage{
 
 fn setupWith(storage: *const hal.usb.PmscStorage) !void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
-    _ = hal.abi.ra8_usb_pmsc_close();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_init(hal.usb.speed_fs));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_usb_pmsc_attach_storage(storage));
+    _ = hal.mstp.init();
+    _ = hal.usb.pmscClose();
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscInit(hal.usb.speed_fs));
+    try std.testing.expectEqual(fw_err.ok, hal.usb.pmscAttachStorage(storage));
 }
 
 fn seedRwCdb(lba: u32, block_count: u16) void {

@@ -54,14 +54,14 @@ fn pinsToggleAll() u16 {
 fn verifyAll() bool {
     for (expected) |item| {
         var hz: u32 = 0;
-        if (hal.abi.ra8_cgc_get_clock_hz(item.id, &hz) != core.err.ok) return false;
+        if (hal.cgc.getClockHz(item.id, &hz) != core.err.ok) return false;
         if (hz != item.expected_hz) return false;
     }
     return true;
 }
 
 pub fn main() void {
-    if (hal.abi.ra8_cgc_init() != core.err.ok) panicHalt();
+    if (hal.cgc.init() != core.err.ok) panicHalt();
     var cpuclk0_hz: u32 = 0;
     const clk_core: if_api.clock.Module = .{ .kind = fw_clock_module_core, .index = 0 };
     if (if_api.clock.rateFor(@ptrCast(board.clock.handle()), clk_core, &cpuclk0_hz) != core.err.ok) panicHalt();

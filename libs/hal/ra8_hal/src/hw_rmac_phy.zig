@@ -8,16 +8,8 @@ const phy = @import("internal/rmac_phy.zig");
 
 const tag = "RMAC_PHY";
 
-inline fn ra8_rmac_mdio_c22_read(_p0: u8, _p1: u8, _p2: u8, _p3: *u16) u16 {
-    const target = @import("rmac.zig").ra8_rmac_mdio_c22_read;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
-}
-inline fn ra8_rmac_mdio_c22_write(_p0: u8, _p1: u8, _p2: u8, _p3: u16) u16 {
-    const target = @import("rmac.zig").ra8_rmac_mdio_c22_write;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3)));
-}
+const ra8_rmac_mdio_c22_read = @import("rmac.zig").ra8_rmac_mdio_c22_read;
+const ra8_rmac_mdio_c22_write = @import("rmac.zig").ra8_rmac_mdio_c22_write;
 
 const C = struct {
     pub fn read(_: C, port: u8, addr: u8, reg: u8, out: *u16) u16 {

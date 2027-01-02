@@ -7,6 +7,7 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
+const ext_ic = @import("ra8_ext_ic");
 const fs = @import("fw_fs");
 
 const ok: u16 = 0;
@@ -84,17 +85,17 @@ fn crc32Ieee(data: []const u8) u32 {
 
 fn sdhiReadBlocks(_: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) u16 {
     if (lba > std.math.maxInt(u32)) return 520;
-    return hal.abi.ra8_sdcard_read_blocks(@intCast(lba), buf, count);
+    return ext_ic.abi.ra8_sdcard_read_blocks(@intCast(lba), buf, count);
 }
 
 fn sdhiWriteBlocks(_: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) u16 {
     if (lba > std.math.maxInt(u32)) return 520;
-    return hal.abi.ra8_sdcard_write_blocks(@intCast(lba), buf, count);
+    return ext_ic.abi.ra8_sdcard_write_blocks(@intCast(lba), buf, count);
 }
 
 fn sdhiGetCapacity(_: ?*anyopaque, out_count: *u64, out_size: *u32) u16 {
     var blocks: u32 = 0;
-    const rc = hal.abi.ra8_sdcard_get_capacity(&blocks);
+    const rc = ext_ic.abi.ra8_sdcard_get_capacity(&blocks);
     if (rc != ok) return rc;
     out_count.* = blocks;
     out_size.* = sector_bytes;
@@ -187,7 +188,7 @@ pub fn main() void {
         .instance = sdhi_instance,
         .bus_width = sdhi_bus_width_4bit,
     };
-    const init_rc = hal.abi.ra8_sdcard_init(&sd_cfg);
+    const init_rc = ext_ic.abi.ra8_sdcard_init(&sd_cfg);
     if (init_rc != ok) {
         _ = board.leds.on(board.leds.led2);
         writeStr("sdhi_fat32_demo: FAIL sdcard_init rc=");
@@ -197,11 +198,11 @@ pub fn main() void {
     }
 
     var sectors: u32 = 0;
-    _ = hal.abi.ra8_sdcard_get_capacity(&sectors);
+    _ = ext_ic.abi.ra8_sdcard_get_capacity(&sectors);
     @as(*volatile u32, &g_sdhi_fat32_sectors).* = sectors;
 
     var sdhi_sts: u32 = 0;
-    if (hal.direct.ra8_sdhi_get_status(sdhi_instance, &sdhi_sts) == ok) {
+    if (hal.sdhi.getStatus(sdhi_instance, &sdhi_sts) == ok) {
         @as(*volatile u32, &g_sdhi_fat32_status).* = sdhi_sts;
     }
 

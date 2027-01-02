@@ -67,9 +67,9 @@ const if_api = @import("fw_if_api");
 inline fn fw_clock_rate_for(tree: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u16 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(tree)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-const ra8_sci_putc_polling = hal.abi.ra8_sci_putc_polling;
-const ra8_sci_getc_polling = hal.abi.ra8_sci_getc_polling;
+const ra8_pfs_route_peripheral = hal.gpio.pfsRoutePeripheral;
+const ra8_sci_putc_polling = hal.sci.putcPolling;
+const ra8_sci_getc_polling = hal.sci.getcPolling;
 
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_now_ms = core.time.ms;
@@ -232,7 +232,7 @@ fn modemSetupOrHalt() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (hal.abi.ra8_sci_init(modem_uart_channel, @ptrCast(&cfg)) != ra8_ok) modemPanicHalt();
+    if (hal.sci.init(modem_uart_channel, @ptrCast(&cfg)) != ra8_ok) modemPanicHalt();
     if (board.leds.init(ra8_board_led1) != ra8_ok) modemPanicHalt();
     if (board.leds.init(ra8_board_led2) != ra8_ok) modemPanicHalt();
 }

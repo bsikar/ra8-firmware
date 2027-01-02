@@ -59,32 +59,32 @@ pub const cr = struct {
 pub const err_all: u16 = 0x00FF;
 
 pub const BankCfg = extern struct {
-    ecc_mode: u8,
-    on_error: u8,
-    enable_1bit_latch: bool,
-    eccrgn: u8,
-    zero_init: bool,
+    ecc_mode: u8 = 0,
+    on_error: u8 = 0,
+    enable_1bit_latch: bool = false,
+    eccrgn: u8 = 0,
+    zero_init: bool = false,
 };
 
-const SecurityCfg = extern struct {
-    bank_ns: [bank_count]bool,
-    wtsc_ns: bool,
-    ecc_region_ns: bool,
-    boundary_offset: [bank_count]u32,
+pub const SecurityCfg = extern struct {
+    bank_ns: [bank_count]bool = @splat(false),
+    wtsc_ns: bool = false,
+    ecc_region_ns: bool = false,
+    boundary_offset: [bank_count]u32 = @splat(0),
 };
 
 pub const Config = extern struct {
-    banks: [bank_count]BankCfg,
-    security: SecurityCfg,
-    apply_security: bool,
+    banks: [bank_count]BankCfg = @splat(.{}),
+    security: SecurityCfg = .{},
+    apply_security: bool = false,
 };
 
 pub const BankInfo = extern struct {
-    bank: u8,
-    data_base: usize,
-    data_size: u32,
-    ecc_base: usize,
-    ecc_size: u32,
+    bank: u8 = 0,
+    data_base: usize = 0,
+    data_size: u32 = 0,
+    ecc_base: usize = 0,
+    ecc_size: u32 = 0,
 };
 
 comptime {

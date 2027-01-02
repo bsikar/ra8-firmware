@@ -23,8 +23,8 @@ const test_filter_dlc: u8 = 8;
 
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_canfd_init(test_filter_channel);
-    _ = hal.direct.ra8_canfd_set_bitrate(test_filter_channel, test_filter_bitrate, test_filter_bitrate);
+    _ = hal.canfd.init(test_filter_channel);
+    _ = hal.canfd.setBitrate(test_filter_channel, test_filter_bitrate, test_filter_bitrate);
 }
 
 // MC/DC: `slot_a != ok || slot_b != ok` (both ok vector).
@@ -32,7 +32,7 @@ test "canfd_filter_demo: program two slots ok" {
     resetWorld();
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_canfd_filter_set(
+        hal.canfd.filterSet(
             test_filter_slot_a,
             test_filter_id_exact,
             test_filter_mask_full,
@@ -41,7 +41,7 @@ test "canfd_filter_demo: program two slots ok" {
     );
     try std.testing.expectEqual(
         err.ok,
-        hal.abi.ra8_canfd_filter_set(
+        hal.canfd.filterSet(
             test_filter_slot_b,
             test_filter_id_mask,
             test_filter_mask_low4,
@@ -54,7 +54,7 @@ test "canfd_filter_demo: program two slots ok" {
 test "canfd_filter_demo: filter_set rejects out-of-range slot" {
     resetWorld();
     try std.testing.expect(
-        hal.abi.ra8_canfd_filter_set(
+        hal.canfd.filterSet(
             0xFFFF,
             test_filter_id_exact,
             test_filter_mask_full,
@@ -67,7 +67,7 @@ test "canfd_filter_demo: filter_set rejects out-of-range slot" {
 test "canfd_filter_demo: filter_set rejects bad dlc" {
     resetWorld();
     try std.testing.expect(
-        hal.abi.ra8_canfd_filter_set(
+        hal.canfd.filterSet(
             test_filter_slot_a,
             test_filter_id_exact,
             test_filter_mask_full,

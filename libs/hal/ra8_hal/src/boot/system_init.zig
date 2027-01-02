@@ -73,10 +73,10 @@ const mpu_mair1: usize = 0xE000EDC4;
 /// script; VTOR stores its absolute address.
 extern const g_ra8_vector_table_start: u32;
 
-const ra8_cache_dcache_invalidate_all = ra8_hal.abi.ra8_cache_dcache_invalidate_all;
-const ra8_cache_icache_enable = ra8_hal.abi.ra8_cache_icache_enable;
-const ra8_cache_dcache_enable = ra8_hal.abi.ra8_cache_dcache_enable;
-const ra8_cgc_init = ra8_hal.abi.ra8_cgc_init;
+const ra8_cache_dcache_invalidate_all = ra8_hal.cache.dcacheInvalidateAll;
+const ra8_cache_icache_enable = ra8_hal.cache.icacheEnable;
+const ra8_cache_dcache_enable = ra8_hal.cache.dcacheEnable;
+const ra8_cgc_init = ra8_hal.cgc.init;
 
 // Volatile MMIO and barrier helpers for target boot units.
 fn read32(addr: usize) u32 {

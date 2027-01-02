@@ -39,7 +39,7 @@ fn deriveSt(writable: u32) u32 {
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn makeGptCfg() defs.Ra8GptCfg {
@@ -86,19 +86,19 @@ test "poeg_safe_shutoff: driver assert + clear" {
     prep();
 
     const cfg = makePoegCfg();
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_poeg_init(t_poeg_group, &cfg));
+    try std.testing.expectEqual(err.ok, hal.poeg.init(t_poeg_group, &cfg));
 
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_poeg_trigger_stop(t_poeg_group));
+    try std.testing.expectEqual(err.ok, hal.poeg.triggerStop(t_poeg_group));
     var asserted: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_poeg_get_status(t_poeg_group, &asserted));
+    try std.testing.expectEqual(err.ok, hal.poeg.getStatus(t_poeg_group, &asserted));
     try std.testing.expect((asserted & @as(u32, @intCast(defs.ra8_poeg_status_ssf))) != 0);
 
     try std.testing.expectEqual(
         err.ok,
-        hal.direct.ra8_poeg_clear_status(t_poeg_group, @intCast(defs.ra8_poeg_status_ssf)),
+        hal.poeg.clearStatus(t_poeg_group, @intCast(defs.ra8_poeg_status_ssf)),
     );
     var cleared: u32 = 0;
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_poeg_get_status(t_poeg_group, &cleared));
+    try std.testing.expectEqual(err.ok, hal.poeg.getStatus(t_poeg_group, &cleared));
     try std.testing.expect((cleared & @as(u32, @intCast(defs.ra8_poeg_status_ssf))) == 0);
 }
 
@@ -107,8 +107,8 @@ test "poeg_safe_shutoff: bad group rejected" {
     prep();
 
     const cfg = makePoegCfg();
-    try std.testing.expect(hal.direct.ra8_poeg_init(t_poeg_group_bad, &cfg) != err.ok);
-    try std.testing.expect(hal.direct.ra8_poeg_trigger_stop(t_poeg_group_bad) != err.ok);
+    try std.testing.expect(hal.poeg.init(t_poeg_group_bad, &cfg) != err.ok);
+    try std.testing.expect(hal.poeg.triggerStop(t_poeg_group_bad) != err.ok);
 }
 
 // The GPT descriptor the demo arms is accepted; NULL cfg is rejected.
@@ -116,8 +116,8 @@ test "poeg_safe_shutoff: GPT arm + reject" {
     prep();
 
     const cfg = makeGptCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_gpt_init(t_poeg_gpt_channel, &cfg));
+    try std.testing.expectEqual(err.ok, hal.gpt.init(t_poeg_gpt_channel, &cfg));
     var count: u32 = poeg_poison_out;
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_gpt_read(t_poeg_gpt_channel, &count));
-    try std.testing.expect(hal.abi.ra8_gpt_init(t_poeg_gpt_channel, null) != err.ok);
+    try std.testing.expectEqual(err.ok, hal.gpt.read(t_poeg_gpt_channel, &count));
+    try std.testing.expect(hal.gpt.init(t_poeg_gpt_channel, null) != err.ok);
 }

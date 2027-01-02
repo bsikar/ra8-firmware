@@ -11,7 +11,7 @@ const compat = @import("../internal/i3c_i2c_mode.zig");
 const tag = "I3C";
 const Chan = compat.Chan;
 /// `ra8_i3c_peripheral_cfg_t` and `ra8_i3c_i2c_peripheral_cfg_t` share this shape.
-pub const PeripheralCfg = extern struct { peripheral_addr_7b: u8, general_call: u8 };
+pub const PeripheralCfg = @import("../internal/i3c_i2c_peripheral.zig").Cfg;
 
 comptime {
     if (@sizeOf(PeripheralCfg) != 2) @compileError("peripheral cfg is 2 bytes");
@@ -20,11 +20,7 @@ comptime {
 inline fn ra8_i3c_chan_ptr() *[1]Chan {
     return @ptrCast(@alignCast(&@import("i3c_life.zig").ra8_i3c_chan));
 }
-inline fn ra8_i3c_i2c_set_clock(_p0: u8, _p1: u32, _p2: u32) u16 {
-    const target = @import("../i3c_i2c.zig").ra8_i3c_i2c_set_clock;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2)));
-}
+const ra8_i3c_i2c_set_clock = @import("../i3c_i2c.zig").ra8_i3c_i2c_set_clock;
 const ra8_i3c_i2c_scan = @import("i3c_i2c_control.zig").ra8_i3c_i2c_scan;
 const ra8_i3c_i2c_get_errors = @import("i3c_i2c_control.zig").ra8_i3c_i2c_get_errors;
 const ra8_i3c_i2c_clear_errors = @import("i3c_i2c_control.zig").ra8_i3c_i2c_clear_errors;

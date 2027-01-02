@@ -51,9 +51,9 @@ pub fn main() void {
     if (board.bringup.run(&bcfg, &rates) != ok) failHalt("crc_doc_fpb_ra8e1: FAIL bringup\r\n");
     hal.isr.enableGlobals();
 
-    if (hal.abi.ra8_crc_init(crc_poly_32_ieee802_3) != ok) failHalt("crc_doc_fpb_ra8e1: FAIL crc_init\r\n");
+    if (hal.crc.init(crc_poly_32_ieee802_3) != ok) failHalt("crc_doc_fpb_ra8e1: FAIL crc_init\r\n");
     var hw_crc: u32 = 0;
-    if (hal.abi.ra8_crc_compute(&payload, payload.len, &hw_crc) != ok) {
+    if (hal.crc.compute(&payload, payload.len, &hw_crc) != ok) {
         failHalt("crc_doc_fpb_ra8e1: FAIL crc_compute\r\n");
     }
     if (hw_crc != swCrc32(&payload)) failHalt("crc_doc_fpb_ra8e1: FAIL crc_mismatch\r\n");

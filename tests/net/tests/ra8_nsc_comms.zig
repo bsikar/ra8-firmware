@@ -43,12 +43,12 @@ const iic_cfg: I3cCfg = .{
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 test "ra8_nsc_sci_init forwards to ra8_sci_init" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_sci_init(0, &sci_cfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_sci_init(0, @ptrCast(&sci_cfg)));
 }
 
 test "ra8_nsc_sci_init: NULL cfg rejected" {
@@ -58,7 +58,7 @@ test "ra8_nsc_sci_init: NULL cfg rejected" {
 
 test "ra8_nsc_sci_{putc,getc} round trip" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_sci_init(0, &sci_cfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_sci_init(0, @ptrCast(&sci_cfg)));
     const reg: *volatile ra8_regs.sci.RSciRegs = @ptrCast(ra8_regs.sci.ra8_sci(0));
     reg.CSR = (@as(u32, 1) << @intCast(ra8_regs.sci.ra8_sci_csr_bit_tdre)) |
         (@as(u32, 1) << @intCast(ra8_regs.sci.ra8_sci_csr_bit_rdrf));
@@ -70,13 +70,13 @@ test "ra8_nsc_sci_{putc,getc} round trip" {
 
 test "ra8_nsc_iic_init forwards" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_iic_init(0, &iic_cfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_iic_init(0, @ptrCast(&iic_cfg)));
     try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_iic_init(0, null));
 }
 
 test "ra8_nsc_iic_{write,read}: NULL rejected" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_iic_init(0, &iic_cfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_iic_init(0, @ptrCast(&iic_cfg)));
     try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_iic_write(0, 0x50, null, 0));
     var buf: [1]u8 = @splat(0);
     try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_iic_read(0, 0x50, null, 1));
@@ -85,7 +85,7 @@ test "ra8_nsc_iic_{write,read}: NULL rejected" {
 
 test "ra8_nsc_iic_read: valid buffer forwards to ra8_i3c_read" {
     prep();
-    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_iic_init(0, &iic_cfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_iic_init(0, @ptrCast(&iic_cfg)));
     var buf: [1]u8 = @splat(0);
     try std.testing.expectEqual(fw_err.invalid_arg, ra8_nsc.ra8_nsc_iic_read(0, 0x50, &buf, 0));
 }
@@ -96,7 +96,7 @@ test "ra8_nsc_spi_init + xfer8" {
     cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_spi_init(0, &cfg));
+    try std.testing.expectEqual(fw_err.ok, ra8_nsc.ra8_nsc_spi_init(0, @ptrCast(&cfg)));
     try std.testing.expectEqual(fw_err.null_ptr, ra8_nsc.ra8_nsc_spi_init(0, null));
 
     const sreg: *volatile ra8_regs.spi.RSpiRegs = @ptrCast(ra8_regs.spi.ra8_spi(0));
@@ -113,7 +113,7 @@ test "ra8_nsc_spi bulk transfers" {
     cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    _ = ra8_nsc.ra8_nsc_spi_init(0, &cfg);
+    _ = ra8_nsc.ra8_nsc_spi_init(0, @ptrCast(&cfg));
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
@@ -153,7 +153,7 @@ test "ra8_nsc_spi 16/32-bit widths forward" {
     cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    _ = ra8_nsc.ra8_nsc_spi_init(0, &cfg);
+    _ = ra8_nsc.ra8_nsc_spi_init(0, @ptrCast(&cfg));
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
@@ -171,7 +171,7 @@ test "ra8_nsc_spi unsupported width rejected" {
     cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    _ = ra8_nsc.ra8_nsc_spi_init(0, &cfg);
+    _ = ra8_nsc.ra8_nsc_spi_init(0, @ptrCast(&cfg));
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);
@@ -190,7 +190,7 @@ test "ra8_nsc_spi rejects a frame count whose byte span overflows uint32" {
     cfg.mode = @as(u8, 0);
     cfg.baud_hz = t_baud_hz;
     cfg.pclka_hz = t_pclka_hz;
-    _ = ra8_nsc.ra8_nsc_spi_init(0, &cfg);
+    _ = ra8_nsc.ra8_nsc_spi_init(0, @ptrCast(&cfg));
 
     const tx: [4]u8 = .{ 1, 2, 3, 4 };
     var rx: [4]u8 = @splat(0);

@@ -18,13 +18,13 @@ const test_clear_cwsf: u32 = 0x80000000;
 
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
-    hal.direct.ra8_reset_test_only_reset_state();
+    hal.reset.testOnlyResetState();
 }
 
 test "reset get_cause unknown when all zero" {
     prep();
     var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_software;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_unknown, cause);
 }
 
@@ -32,7 +32,7 @@ test "reset get_cause power-on" {
     prep();
     soc.reset.ra8_reset_rstsr0().* = @as(u8, soc.reset.ra8_reset_rstsr0_porf_msk);
     var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_power_on, cause);
 }
 
@@ -40,7 +40,7 @@ test "reset get_cause software" {
     prep();
     soc.reset.ra8_reset_rstsr1().* = @as(u32, soc.reset.ra8_reset_rstsr1_swrf_msk);
     var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_software, cause);
 }
 
@@ -48,7 +48,7 @@ test "reset get_cause iwdt" {
     prep();
     soc.reset.ra8_reset_rstsr1().* = @as(u32, soc.reset.ra8_reset_rstsr1_iwdtrf_msk);
     var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_iwdt, cause);
 }
 
@@ -56,7 +56,7 @@ test "reset get_cause temperature" {
     prep();
     soc.reset.ra8_reset_rstsr3().* = @as(u8, soc.reset.ra8_reset_rstsr3_temprf_msk);
     var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_temperature, cause);
 }
 
@@ -64,7 +64,7 @@ test "reset get_cause warm start" {
     prep();
     soc.reset.ra8_reset_rstsr2().* = @as(u8, soc.reset.ra8_reset_rstsr2_cwsf_msk);
     var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_warm_start, cause);
 }
 
@@ -73,23 +73,23 @@ test "reset get_cause priority POR > IWDT" {
     soc.reset.ra8_reset_rstsr0().* = @as(u8, soc.reset.ra8_reset_rstsr0_porf_msk);
     soc.reset.ra8_reset_rstsr1().* = @as(u32, soc.reset.ra8_reset_rstsr1_iwdtrf_msk);
     var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_power_on, cause);
 }
 
 test "reset get_cause null out" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_reset_get_cause(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.reset.getCause(null));
 }
 
 test "reset init snapshot survives subsequent register clear" {
     prep();
     soc.reset.ra8_reset_rstsr1().* = @as(u32, soc.reset.ra8_reset_rstsr1_swrf_msk);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.init());
 
     soc.reset.ra8_reset_rstsr1().* = 0;
     var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_software, cause);
 }
 
@@ -101,7 +101,7 @@ test "reset get_raw returns register words" {
     soc.reset.ra8_reset_rstsr3().* = @as(u8, soc.reset.ra8_reset_rstsr3_cvmrf_msk);
 
     var raw: ht.Ra8ResetRaw = .{};
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_raw(&raw));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getRaw(&raw));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_rstsr0_lvd1rf_msk), raw.rstsr0);
     try std.testing.expectEqual(@as(u32, soc.reset.ra8_reset_rstsr1_wdt1rf_msk), raw.rstsr1);
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_rstsr2_cwsf_msk), raw.rstsr2);
@@ -110,20 +110,20 @@ test "reset get_raw returns register words" {
 
 test "reset get_raw null out" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_reset_get_raw(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.reset.getRaw(null));
 }
 
 test "reset clear_cause clears RSTSR0 bits" {
     prep();
     soc.reset.ra8_reset_rstsr0().* = @as(u8, soc.reset.ra8_reset_rstsr0_porf_msk) | @as(u8, soc.reset.ra8_reset_rstsr0_lvd1rf_msk);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_clear_cause(test_clear_all_r0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.clearCause(test_clear_all_r0));
     try std.testing.expectEqual(@as(u8, 0), soc.reset.ra8_reset_rstsr0().*);
 }
 
 test "reset clear_cause clears RSTSR1.SWRF only with W0C-safe write" {
     prep();
     soc.reset.ra8_reset_rstsr1().* = @as(u32, soc.reset.ra8_reset_rstsr1_swrf_msk) | @as(u32, soc.reset.ra8_reset_rstsr1_iwdtrf_msk);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_clear_cause(test_clear_swrf));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.clearCause(test_clear_swrf));
     try std.testing.expectEqual(
         @as(u32, 0x0072_4437) & ~@as(u32, soc.reset.ra8_reset_rstsr1_swrf_msk),
         soc.reset.ra8_reset_rstsr1().*,
@@ -133,7 +133,7 @@ test "reset clear_cause clears RSTSR1.SWRF only with W0C-safe write" {
 test "reset clear_cause zero mask is a no-op" {
     prep();
     soc.reset.ra8_reset_rstsr0().* = @as(u8, soc.reset.ra8_reset_rstsr0_porf_msk);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_clear_cause(0));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.clearCause(0));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_rstsr0_porf_msk), soc.reset.ra8_reset_rstsr0().*);
 }
 
@@ -141,19 +141,19 @@ test "reset get_attribution returns RSTSAR" {
     prep();
     soc.reset.ra8_reset_rstsar().* = test_attribution_v;
     var value: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_attribution(&value));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getAttribution(&value));
     try std.testing.expectEqual(test_attribution_v, value);
 }
 
 test "reset get_attribution null out" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_reset_get_attribution(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.reset.getAttribution(null));
 }
 
 test "reset software_reset writes AIRCR with VECTKEY+SYSRESETREQ" {
     prep();
     soc.reset.ra8_reset_aircr().* = test_aircr_zero;
-    hal.direct.ra8_reset_software_reset();
+    hal.reset.softwareReset();
 
     const expected: u32 = (@as(u32, soc.reset.ra8_reset_aircr_vectkey_value) << @intCast(soc.reset.ra8_reset_aircr_vectkey_pos)) |
         @as(u32, soc.reset.ra8_reset_aircr_sysresetreq_msk);
@@ -162,7 +162,7 @@ test "reset software_reset writes AIRCR with VECTKEY+SYSRESETREQ" {
 
 test "reset set_source_mask disable sets SYRSTMSK0 bit" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_set_source_mask(ht.ra8_reset_source_sw, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.setSourceMask(ht.ra8_reset_source_sw, true));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_syrstmsk0_sw_msk), soc.reset.ra8_reset_syrstmsk0().*);
     try std.testing.expectEqual(@as(u16, 0), soc.reset.ra8_reset_prcr().* & @as(u16, soc.reset.ra8_reset_prcr_prc5_msk));
 }
@@ -170,46 +170,46 @@ test "reset set_source_mask disable sets SYRSTMSK0 bit" {
 test "reset set_source_mask enable clears SYRSTMSK0 bit" {
     prep();
     soc.reset.ra8_reset_syrstmsk0().* = @as(u8, soc.reset.ra8_reset_syrstmsk0_sw_msk) | @as(u8, soc.reset.ra8_reset_syrstmsk0_bus_msk);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_set_source_mask(ht.ra8_reset_source_sw, false));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.setSourceMask(ht.ra8_reset_source_sw, false));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_syrstmsk0_bus_msk), soc.reset.ra8_reset_syrstmsk0().*);
 }
 
 test "reset set_source_mask routes WDT1->MSK1, PVD1->MSK2" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_set_source_mask(ht.ra8_reset_source_wdt1, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.setSourceMask(ht.ra8_reset_source_wdt1, true));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_syrstmsk1_wdt1_msk), soc.reset.ra8_reset_syrstmsk1().*);
     try std.testing.expectEqual(@as(u8, 0), soc.reset.ra8_reset_syrstmsk0().*);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_set_source_mask(ht.ra8_reset_source_pvd1, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.setSourceMask(ht.ra8_reset_source_pvd1, true));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_syrstmsk2_pvd1_msk), soc.reset.ra8_reset_syrstmsk2().*);
 }
 
 test "reset set_source_mask rejects out-of-range source" {
     prep();
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_reset_set_source_mask(ht.ra8_reset_source_count, true));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.reset.setSourceMask(ht.ra8_reset_source_count, true));
     try std.testing.expectEqual(@as(u8, 0), soc.reset.ra8_reset_syrstmsk0().*);
 }
 
 test "reset get_source_mask reads SYRSTMSKn bit" {
     prep();
     var disabled: bool = false;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_source_mask(ht.ra8_reset_source_iwdt, &disabled));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getSourceMask(ht.ra8_reset_source_iwdt, &disabled));
     try std.testing.expect(!disabled);
 
     soc.reset.ra8_reset_syrstmsk0().* = @as(u8, soc.reset.ra8_reset_syrstmsk0_iwdt_msk);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_source_mask(ht.ra8_reset_source_iwdt, &disabled));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getSourceMask(ht.ra8_reset_source_iwdt, &disabled));
     try std.testing.expect(disabled);
 }
 
 test "reset get_source_mask rejects null out" {
     prep();
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_reset_get_source_mask(ht.ra8_reset_source_iwdt, null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.reset.getSourceMask(ht.ra8_reset_source_iwdt, null));
 }
 
 test "reset get_source_mask rejects out-of-range source" {
     prep();
     var disabled: bool = true;
-    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.direct.ra8_reset_get_source_mask(ht.ra8_reset_source_count, &disabled));
+    try std.testing.expectEqual(fw_core.err.invalid_arg, hal.reset.getSourceMask(ht.ra8_reset_source_count, &disabled));
 }
 
 test "reset get_cause RSTSR0 remaining flags" {
@@ -225,7 +225,7 @@ test "reset get_cause RSTSR0 remaining flags" {
         prep();
         soc.reset.ra8_reset_rstsr0().* = tc.mask;
         var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-        try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+        try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
         try std.testing.expectEqual(tc.expected, cause);
     }
 }
@@ -246,7 +246,7 @@ test "reset get_cause RSTSR1 remaining flags" {
         prep();
         soc.reset.ra8_reset_rstsr1().* = tc.mask;
         var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-        try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+        try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
         try std.testing.expectEqual(tc.expected, cause);
     }
 }
@@ -260,7 +260,7 @@ test "reset get_cause RSTSR3 remaining flags" {
         prep();
         soc.reset.ra8_reset_rstsr3().* = tc.mask;
         var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-        try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+        try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
         try std.testing.expectEqual(tc.expected, cause);
     }
 }
@@ -269,40 +269,40 @@ test "reset get_raw returns cached snapshot" {
     prep();
     soc.reset.ra8_reset_rstsr0().* = @as(u8, soc.reset.ra8_reset_rstsr0_lvd2rf_msk);
     soc.reset.ra8_reset_rstsr1().* = @as(u32, soc.reset.ra8_reset_rstsr1_swrf_msk);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.init());
 
     soc.reset.ra8_reset_rstsr0().* = 0;
     soc.reset.ra8_reset_rstsr1().* = 0;
 
     var raw: ht.Ra8ResetRaw = .{};
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_raw(&raw));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getRaw(&raw));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_rstsr0_lvd2rf_msk), raw.rstsr0);
     try std.testing.expectEqual(@as(u32, soc.reset.ra8_reset_rstsr1_swrf_msk), raw.rstsr1);
 }
 
 test "reset clear_cause RSTSR2 CWSF write path" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_clear_cause(test_clear_cwsf));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.clearCause(test_clear_cwsf));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_rstsr2_cwsf_msk), soc.reset.ra8_reset_rstsr2().*);
 }
 
 test "reset clear_cause refreshes cached snapshot when initialized" {
     prep();
     soc.reset.ra8_reset_rstsr1().* = @as(u32, soc.reset.ra8_reset_rstsr1_swrf_msk);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_init());
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.init());
 
     var cause: ht.Ra8ResetCause = ht.ra8_reset_cause_unknown;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_software, cause);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_clear_cause(0x7FFF_FF00));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_get_cause(&cause));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.clearCause(0x7FFF_FF00));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.getCause(&cause));
     try std.testing.expectEqual(ht.ra8_reset_cause_unknown, cause);
 }
 
 test "reset set_source_mask WDT0 routes to SYRSTMSK0" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_set_source_mask(ht.ra8_reset_source_wdt0, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.setSourceMask(ht.ra8_reset_source_wdt0, true));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_syrstmsk0_wdt0_msk), soc.reset.ra8_reset_syrstmsk0().*);
 }
 
@@ -315,21 +315,21 @@ test "reset set_source_mask SYRSTMSK0 remaining sources" {
     };
     for (cases) |tc| {
         prep();
-        try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_set_source_mask(tc.src, true));
+        try std.testing.expectEqual(fw_core.err.ok, hal.reset.setSourceMask(tc.src, true));
         try std.testing.expectEqual(tc.mask, soc.reset.ra8_reset_syrstmsk0().*);
     }
 }
 
 test "reset set_source_mask SYRSTMSK1 clu1/lm1 and SYRSTMSK2 pvd2" {
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_set_source_mask(ht.ra8_reset_source_clu1, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.setSourceMask(ht.ra8_reset_source_clu1, true));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_syrstmsk1_clu1_msk), soc.reset.ra8_reset_syrstmsk1().*);
 
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_set_source_mask(ht.ra8_reset_source_lm1, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.setSourceMask(ht.ra8_reset_source_lm1, true));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_syrstmsk1_lm1_msk), soc.reset.ra8_reset_syrstmsk1().*);
 
     prep();
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_reset_set_source_mask(ht.ra8_reset_source_pvd2, true));
+    try std.testing.expectEqual(fw_core.err.ok, hal.reset.setSourceMask(ht.ra8_reset_source_pvd2, true));
     try std.testing.expectEqual(@as(u8, soc.reset.ra8_reset_syrstmsk2_pvd2_msk), soc.reset.ra8_reset_syrstmsk2().*);
 }

@@ -19,7 +19,7 @@ const Ra8DacBCfg = extern struct {
     enable_channel1: bool = false,
 };
 
-const ra8_dac_b_init_configured = hal.direct.ra8_dac_b_init_configured;
+const ra8_dac_b_init_configured = hal.dac_b.initConfigured;
 pub export var g_dac_waveform_tick: u32 = 0;
 pub export var g_dac_waveform_err: u32 = 0;
 pub export var g_dac_waveform_last_peak: u32 = 0;
@@ -53,7 +53,7 @@ fn oneTrianglePeriod() u16 {
     while (i < dac_demo_steps) : (i += 1) {
         const code: u16 = i * step;
         if (code > dac_demo_max_code) return hw_error;
-        if (hal.abi.ra8_dac_b_write(dac_demo_channel, code) != core.err.ok) return hw_error;
+        if (hal.dac_b.write(dac_demo_channel, code) != core.err.ok) return hw_error;
         peak = code;
         core.time.delayMs(dac_demo_step_ms);
     }
@@ -63,7 +63,7 @@ fn oneTrianglePeriod() u16 {
     i = dac_demo_steps;
     while (i > 0) : (i -= 1) {
         const code: u16 = (i - 1) * step;
-        if (hal.abi.ra8_dac_b_write(dac_demo_channel, code) != core.err.ok) return hw_error;
+        if (hal.dac_b.write(dac_demo_channel, code) != core.err.ok) return hw_error;
         core.time.delayMs(dac_demo_step_ms);
     }
     return core.err.ok;

@@ -122,7 +122,7 @@ fn sdcardHookDisarm() void {
 fn prep() void {
     mocks.ra8_fake_mmap_reset();
     mocks.ra8_fake_mmio_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     decline_4bit = false;
     // Force the driver back to clean state in case a prior test left it
     // initialized.

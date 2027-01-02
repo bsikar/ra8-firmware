@@ -31,7 +31,7 @@ comptime {
 }
 
 fn ra8_isr_set_dtc(slot: u16, enable: bool) u16 {
-    return hal.abi.ra8_isr_set_dtc(slot, enable);
+    return hal.isr.setDtc(slot, enable);
 }
 
 var src_state: [buf_words]u32 = @splat(0);

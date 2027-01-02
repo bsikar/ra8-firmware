@@ -32,7 +32,7 @@ comptime {
 
 fn initStormGuard(speed: u8) void {
     var slot: u16 = 0;
-    if (ra8_hal.abi.ra8_isr_lookup_slot(isr.pickEvent(speed), &slot) == fw_core.err.ok) {
+    if (ra8_hal.isr.lookupSlot(isr.pickEvent(speed), &slot) == fw_core.err.ok) {
         state.usb_irq_slot = slot;
     }
 }
@@ -54,9 +54,9 @@ fn initBindOwner(speed: u8) u16 {
     }
 
     if (comptime !state.options.polled_only) {
-        var rc = ra8_hal.abi.ra8_isr_init();
+        var rc = ra8_hal.isr.init();
         if (rc != fw_core.err.ok) return rc;
-        rc = ra8_hal.abi.ra8_isr_register(
+        rc = ra8_hal.isr.register(
             isr.pickEvent(speed),
             isr.pickIsr(speed),
             null,
@@ -141,10 +141,10 @@ pub fn ra8UsbDcdInit(speed: u8) u16 {
     if (speed > ra8_hal.usb.speed_hs) {
         return fw_core.err.invalid_arg;
     }
-    var rc = ra8_hal.abi.ra8_usb_device_init(speed);
+    var rc = ra8_hal.usb.device.init(speed);
     if (rc != fw_core.err.ok) return rc;
 
-    ra8_hal.abi.ra8_usb_attach_handler(speed, &isr.eventCb, null);
+    ra8_hal.usb.attachHandler(speed, &isr.eventCb, null);
     fw_core.time.setUsbHook(&ra8UsbDcdIrqReenable);
 
     rc = initBindOwner(speed);
@@ -176,8 +176,8 @@ pub fn ra8UsbDcdDeinit() u16 {
     if (state.dcd.state == state.dcd_state_uninit) {
         return fw_core.err.invalid_state;
     }
-    ra8_hal.abi.ra8_usb_attach_handler(state.dcd.speed, null, null);
-    _ = ra8_hal.abi.ra8_usb_device_deinit(state.dcd.speed);
+    ra8_hal.usb.attachHandler(state.dcd.speed, null, null);
+    _ = ra8_hal.usb.device.deinit(state.dcd.speed);
     if (state.dcd.owner) |owner| {
         owner.status = usb_types.dcd_status_halted;
         owner.function = null;

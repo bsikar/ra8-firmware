@@ -53,34 +53,34 @@ pub fn main() void {
         .duty_b = 0,
         .auto_start = true,
     };
-    if (hal.abi.ra8_gpt_init(gpt_channel, &cfg) != ok) failHalt("gpt_pwm_irq_fpb_ra8e1: FAIL gpt_init\r\n");
+    if (hal.gpt.init(gpt_channel, &cfg) != ok) failHalt("gpt_pwm_irq_fpb_ra8e1: FAIL gpt_init\r\n");
 
     var first: u32 = 0;
-    if (hal.abi.ra8_gpt_read(gpt_channel, &first) != ok) failHalt("gpt_pwm_irq_fpb_ra8e1: FAIL read0\r\n");
+    if (hal.gpt.read(gpt_channel, &first) != ok) failHalt("gpt_pwm_irq_fpb_ra8e1: FAIL read0\r\n");
 
     const duties = [_]u32{ gpt_period / 4, gpt_period / 2, (gpt_period * 3) / 4 };
     var saw_advance = false;
     var saw_event = false;
 
     for (duties) |duty| {
-        if (hal.abi.ra8_gpt_set_duty(gpt_channel, hal.gpt.Ccr.a, duty) != ok) {
+        if (hal.gpt.setDuty(gpt_channel, hal.gpt.Ccr.a, duty) != ok) {
             failHalt("gpt_pwm_irq_fpb_ra8e1: FAIL set_duty\r\n");
         }
         var iter: u32 = 0;
         while (iter < poll_limit) : (iter += 1) {
             var now: u32 = 0;
-            if (hal.abi.ra8_gpt_read(gpt_channel, &now) != ok) {
+            if (hal.gpt.read(gpt_channel, &now) != ok) {
                 failHalt("gpt_pwm_irq_fpb_ra8e1: FAIL read\r\n");
             }
             if (now != first) saw_advance = true;
             var st: u32 = 0;
-            if (hal.abi.ra8_gpt_get_status(gpt_channel, &st) != ok) {
+            if (hal.gpt.getStatus(gpt_channel, &st) != ok) {
                 failHalt("gpt_pwm_irq_fpb_ra8e1: FAIL status\r\n");
             }
             const irq_cnt: u32 = @as(*const volatile u32, &g_gpt_irq_count).*;
             if (irq_cnt > 0 or (st & (hal.gpt.Status.overflow | hal.gpt.Status.ccra)) != 0) {
                 saw_event = true;
-                _ = hal.abi.ra8_gpt_clear_status(gpt_channel, st);
+                _ = hal.gpt.clearStatus(gpt_channel, st);
                 break;
             }
         }

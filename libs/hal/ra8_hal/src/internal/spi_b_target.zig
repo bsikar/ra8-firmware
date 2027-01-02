@@ -39,13 +39,7 @@ pub fn mstpId(channel: u8) u16 {
 }
 
 /// `ra8_spi_cfg_t`.
-pub const Cfg = extern struct {
-    baud_hz: u32,
-    pclka_hz: u32,
-    mode: u8,
-    lsb_first: bool,
-    loopback: bool,
-};
+pub const Cfg = @import("spi_b_setup.zig").Cfg;
 
 /// SPCMD0: CPHA/CPOL from the SPI mode, LSBF, 8-bit frames.
 pub fn spcmd(cfg: *const Cfg) u32 {

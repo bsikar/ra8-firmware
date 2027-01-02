@@ -23,7 +23,7 @@ const bad_select: ht.Ra8GptCcrSel = 9;
 
 fn prepCapture() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 test "gpt capture_configure A -> GTICASR" {
@@ -31,7 +31,7 @@ test "gpt capture_configure A -> GTICASR" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_ioca_rising),
+        hal.gpt.captureConfigure(ch_valid, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_ioca_rising),
     );
     const reg = soc.gpt.ra8_gpt(ch_valid);
     try std.testing.expect(reg != null);
@@ -46,7 +46,7 @@ test "gpt capture_configure B -> GTICBSR" {
     const mask: u32 = @as(u32, ht.ra8_gpt_cap_src_iocb_falling) | @as(u32, ht.ra8_gpt_cap_src_elc_a);
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpt_capture_configure(ch_last, ht.ra8_gpt_ccr_b, mask),
+        hal.gpt.captureConfigure(ch_last, ht.ra8_gpt_ccr_b, mask),
     );
     const reg = soc.gpt.ra8_gpt(ch_last);
     try std.testing.expectEqual(mask, reg.?.*.GTICBSR);
@@ -58,11 +58,11 @@ test "gpt capture_configure none clears GTICASR" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_ioca_rising),
+        hal.gpt.captureConfigure(ch_valid, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_ioca_rising),
     );
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_none),
+        hal.gpt.captureConfigure(ch_valid, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_none),
     );
     const reg = soc.gpt.ra8_gpt(ch_valid);
     try std.testing.expectEqual(@as(u32, 0), reg.?.*.GTICASR);
@@ -73,7 +73,7 @@ test "gpt capture_configure bad channel" {
 
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_gpt_capture_configure(ch_bad, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_ioca_rising),
+        hal.gpt.captureConfigure(ch_bad, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_ioca_rising),
     );
 }
 
@@ -86,8 +86,8 @@ test "gpt capture_read A/B returns latched GTCNT" {
 
     var value_a: u32 = 0;
     var value_b: u32 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpt_capture_read(ch_valid, ht.ra8_gpt_ccr_a, &value_a));
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_gpt_capture_read(ch_valid, ht.ra8_gpt_ccr_b, &value_b));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpt.captureRead(ch_valid, ht.ra8_gpt_ccr_a, &value_a));
+    try std.testing.expectEqual(fw_core.err.ok, hal.gpt.captureRead(ch_valid, ht.ra8_gpt_ccr_b, &value_b));
     try std.testing.expectEqual(latched_a, value_a);
     try std.testing.expectEqual(latched_b, value_b);
 }
@@ -98,15 +98,15 @@ test "gpt capture_read arg guards" {
     var value: u32 = 0;
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_gpt_capture_read(ch_valid, ht.ra8_gpt_ccr_a, null),
+        hal.gpt.captureRead(ch_valid, ht.ra8_gpt_ccr_a, null),
     );
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_gpt_capture_read(ch_huge, ht.ra8_gpt_ccr_a, &value),
+        hal.gpt.captureRead(ch_huge, ht.ra8_gpt_ccr_a, &value),
     );
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_gpt_capture_read(ch_valid, bad_select, &value),
+        hal.gpt.captureRead(ch_valid, bad_select, &value),
     );
 }
 
@@ -115,7 +115,7 @@ test "gpt event_count_configure -> GTUPSR/GTDNSR" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpt_event_count_configure(
+        hal.gpt.eventCountConfigure(
             ch_valid,
             ht.ra8_gpt_cnt_src_ioca_rising,
             ht.ra8_gpt_cnt_src_ioca_falling,
@@ -132,7 +132,7 @@ test "gpt event_count_configure none clears GTUPSR/GTDNSR" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpt_event_count_configure(
+        hal.gpt.eventCountConfigure(
             ch_valid,
             ht.ra8_gpt_cnt_src_gtetrga_rising,
             ht.ra8_gpt_cnt_src_gtetrgb_falling,
@@ -140,7 +140,7 @@ test "gpt event_count_configure none clears GTUPSR/GTDNSR" {
     );
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpt_event_count_configure(
+        hal.gpt.eventCountConfigure(
             ch_valid,
             ht.ra8_gpt_cnt_src_none,
             ht.ra8_gpt_cnt_src_none,
@@ -156,7 +156,7 @@ test "gpt event_count_configure bad channel" {
 
     try std.testing.expectEqual(
         fw_core.err.null_ptr,
-        hal.direct.ra8_gpt_event_count_configure(
+        hal.gpt.eventCountConfigure(
             ch_bad,
             ht.ra8_gpt_cnt_src_gtetrga_rising,
             ht.ra8_gpt_cnt_src_none,
@@ -169,15 +169,15 @@ test "gpt capture_configure MC/DC: which>B || mask&~valid" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_ioca_rising),
+        hal.gpt.captureConfigure(ch_valid, ht.ra8_gpt_ccr_a, ht.ra8_gpt_cap_src_ioca_rising),
     );
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, bad_select, ht.ra8_gpt_cap_src_ioca_rising),
+        hal.gpt.captureConfigure(ch_valid, bad_select, ht.ra8_gpt_cap_src_ioca_rising),
     );
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_gpt_capture_configure(ch_valid, ht.ra8_gpt_ccr_a, reserved),
+        hal.gpt.captureConfigure(ch_valid, ht.ra8_gpt_ccr_a, reserved),
     );
 }
 
@@ -186,7 +186,7 @@ test "gpt event_count_configure MC/DC: up&~valid || down&~valid" {
 
     try std.testing.expectEqual(
         fw_core.err.ok,
-        hal.direct.ra8_gpt_event_count_configure(
+        hal.gpt.eventCountConfigure(
             ch_valid,
             ht.ra8_gpt_cnt_src_ioca_rising,
             ht.ra8_gpt_cnt_src_ioca_falling,
@@ -194,7 +194,7 @@ test "gpt event_count_configure MC/DC: up&~valid || down&~valid" {
     );
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_gpt_event_count_configure(
+        hal.gpt.eventCountConfigure(
             ch_valid,
             reserved,
             ht.ra8_gpt_cnt_src_ioca_falling,
@@ -202,7 +202,7 @@ test "gpt event_count_configure MC/DC: up&~valid || down&~valid" {
     );
     try std.testing.expectEqual(
         fw_core.err.invalid_arg,
-        hal.direct.ra8_gpt_event_count_configure(
+        hal.gpt.eventCountConfigure(
             ch_valid,
             ht.ra8_gpt_cnt_src_ioca_rising,
             reserved,

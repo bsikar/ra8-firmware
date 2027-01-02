@@ -16,21 +16,21 @@ pub const readfmt_rgb565: u8 = 1;
 pub const rle_1byte: u8 = 0;
 
 pub const BandBlit = extern struct {
-    src_pixels: ?[*]const u8,
-    src_w: u16,
-    src_h: u16,
-    src_bpp: u8,
-    dst_x: i32,
-    dst_y: i32,
-    view_w: u16,
-    view_h: u16,
-    stage_565: ?[*]u16,
-    stage_cap_px: u32,
-    stage_tex_addr: u32,
-    src_tex_addr: u32,
-    fb_ptr: ?[*]u16,
-    fb_pitch_px: u16,
-    poll_budget: u32,
+    src_pixels: ?[*]const u8 = null,
+    src_w: u16 = 0,
+    src_h: u16 = 0,
+    src_bpp: u8 = 0,
+    dst_x: i32 = 0,
+    dst_y: i32 = 0,
+    view_w: u16 = 0,
+    view_h: u16 = 0,
+    stage_565: ?[*]u16 = null,
+    stage_cap_px: u32 = 0,
+    stage_tex_addr: u32 = 0,
+    src_tex_addr: u32 = 0,
+    fb_ptr: ?[*]u16 = null,
+    fb_pitch_px: u16 = 0,
+    poll_budget: u32 = 0,
 };
 
 fn checkedBytes16(w: u16, h: u16) ?u32 {

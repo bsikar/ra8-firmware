@@ -13,34 +13,22 @@ const gp = @import("../internal/gpio_pins.zig");
 const tag = "GPIO";
 const ok = common.ok;
 
-const IcuCfg = extern struct { sense: u8, filter_div: u8, filter_en: bool };
+const IcuCfg = @import("../internal/icu.zig").Cfg;
 
 /// Mirror of ra8_gpio_irq_cfg_t.
-pub const IrqCfg = extern struct { pull: u8, sense: u8, filter_div: u8, filter_en: bool, priority: u8 };
+pub const IrqCfg = extern struct { pull: u8 = 0, sense: u8 = 0, filter_div: u8 = 0, filter_en: bool = false, priority: u8 = 0 };
 
 pub const Handler = *const fn (?*anyopaque) void;
 
 const ra8_pin_validator_claim = common.pinClaim;
 const ra8_pin_validator_release = common.pinRelease;
-inline fn ra8_icu_configure_irq_pin(_p0: u8, _p1: *const IcuCfg) u16 {
-    const target = @import("icu.zig").ra8_icu_configure_irq_pin;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1)));
-}
-inline fn ra8_isr_register(_p0: u16, _p1: Handler, _p2: ?*anyopaque, _p3: u8, _p4: ?*u16) u16 {
-    const target = @import("../isr.zig").ra8_isr_register;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0), common.coerceArg(P[1].?, _p1), common.coerceArg(P[2].?, _p2), common.coerceArg(P[3].?, _p3), common.coerceArg(P[4].?, _p4)));
-}
-inline fn ra8_isr_unregister(_p0: u16) u16 {
-    const target = @import("../isr.zig").ra8_isr_unregister;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
+const ra8_icu_configure_irq_pin = @import("icu.zig").ra8_icu_configure_irq_pin;
+const ra8_isr_register = @import("../isr.zig").ra8_isr_register;
+const ra8_isr_unregister = @import("../isr.zig").ra8_isr_unregister;
 const ra8_gpio_write = @import("gpio_pins.zig").ra8_gpio_write;
 const ra8_gpio_read = @import("gpio_pins.zig").ra8_gpio_read;
 const ra8_gpio_toggle = @import("gpio_pins.zig").ra8_gpio_toggle;
-const ra8_gpio_release = @import("forwarders.zig").ra8_gpio_release;
+const ra8_gpio_release = common.pinRelease;
 
 const icu_off = IcuCfg{ .sense = 0, .filter_div = 0, .filter_en = false };
 

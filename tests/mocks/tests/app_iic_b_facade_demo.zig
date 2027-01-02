@@ -49,7 +49,7 @@ fn periphActed(mask: u8) bool {
 
 fn resetWorld() void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
 }
 
 fn bringUpCtrl() !void {
@@ -57,7 +57,7 @@ fn bringUpCtrl() !void {
     cfg.mode = defs.ra8_i3c_mode_i2c;
     cfg.bus_hz = t_bus_hz;
     cfg.pclka_hz = t_pclka_hz;
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_i3c_init(t_channel, &cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.i3c.init(t_channel, &cfg));
     const reg = soc.i3c_i2c.i3c_i2c_regs(t_channel);
     reg.?.NTST = @as(u32, @intCast(soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_tdbef0)) | @as(u32, @intCast(soc.i3c_i2c.ra8_i3c_i2c_msk_ntst_rdbff0));
     reg.?.BCST = @as(u32, @intCast(soc.i3c_i2c.ra8_i3c_i2c_msk_bcst_bfref));
@@ -99,7 +99,7 @@ test "iic_b_facade_demo: facade controller PRODUCT_ID transfer forwards" {
     try std.testing.expectEqual(fw_err.ok, err);
     try std.testing.expectEqual(t_ctrl_ok, classifyCtrl(err));
 
-    try std.testing.expectEqual(fw_err.ok, hal.direct.ra8_i3c_deinit(t_channel));
+    try std.testing.expectEqual(fw_err.ok, hal.i3c.deinit(t_channel));
 }
 
 test "iic_b_facade_demo: peripheral open / status guards" {
@@ -109,11 +109,11 @@ test "iic_b_facade_demo: peripheral open / status guards" {
     cfg.peripheral_addr_7b = t_periph_addr_7b;
     cfg.general_call = 0;
 
-    try std.testing.expectEqual(fw_err.null_ptr, hal.direct.ra8_i3c_peripheral_open(t_channel, null));
-    try std.testing.expect(hal.direct.ra8_i3c_peripheral_open(t_channel_oor, &cfg) != fw_err.ok);
+    try std.testing.expectEqual(fw_err.null_ptr, hal.i3c.peripheralOpen(t_channel, null));
+    try std.testing.expect(hal.i3c.peripheralOpen(t_channel_oor, &cfg) != fw_err.ok);
 
-    try std.testing.expectEqual(fw_err.ok, hal.direct.ra8_i3c_peripheral_open(t_channel, &cfg));
-    try std.testing.expectEqual(fw_err.null_ptr, hal.direct.ra8_i3c_peripheral_status(t_channel, null));
+    try std.testing.expectEqual(fw_err.ok, hal.i3c.peripheralOpen(t_channel, &cfg));
+    try std.testing.expectEqual(fw_err.null_ptr, hal.i3c.peripheralStatus(t_channel, null));
     var mask: u8 = i2c_mask_all;
-    try std.testing.expectEqual(fw_err.ok, hal.direct.ra8_i3c_peripheral_status(t_channel, &mask));
+    try std.testing.expectEqual(fw_err.ok, hal.i3c.peripheralStatus(t_channel, &mask));
 }

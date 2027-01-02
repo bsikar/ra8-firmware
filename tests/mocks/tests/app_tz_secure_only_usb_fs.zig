@@ -33,18 +33,18 @@ fn resetWorld() void {
 // MC/DC: Vector 1 (all four PFS routes succeed).
 test "tz_secure_only_usb_fs: PFS routes VBUS/VBUSEN/D+/D-" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_tzso_pin_vbus, defs.ra8_psel_usb_fs, "test.vbus"));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_tzso_pin_vbusen, defs.ra8_psel_usb_fs, "test.vbusen"));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_tzso_pin_dp, defs.ra8_psel_usb_fs, "test.dp"));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_tzso_pin_dm, defs.ra8_psel_usb_fs, "test.dm"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_tzso_pin_vbus, defs.ra8_psel_usb_fs, "test.vbus"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_tzso_pin_vbusen, defs.ra8_psel_usb_fs, "test.vbusen"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_tzso_pin_dp, defs.ra8_psel_usb_fs, "test.dp"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_tzso_pin_dm, defs.ra8_psel_usb_fs, "test.dm"));
 }
 
 // MC/DC: All-ok control vector for main() bring-up chain.
 test "tz_secure_only_usb_fs: full bring-up chain" {
     resetWorld();
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_tzso_pin_vbus, defs.ra8_psel_usb_fs, "test.vbus"));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_tzso_pin_dp, defs.ra8_psel_usb_fs, "test.dp"));
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_pfs_route_peripheral(test_tzso_pin_dm, defs.ra8_psel_usb_fs, "test.dm"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_tzso_pin_vbus, defs.ra8_psel_usb_fs, "test.vbus"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_tzso_pin_dp, defs.ra8_psel_usb_fs, "test.dp"));
+    try std.testing.expectEqual(fw_err.ok, hal.gpio.pfsRoutePeripheral(test_tzso_pin_dm, defs.ra8_psel_usb_fs, "test.dm"));
     try std.testing.expectEqual(fw_err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led1));
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs));
     try std.testing.expectEqual(fw_err.ok, usb_pal.abi.ra8_usb_pal_attach(@intFromBool(true)));
@@ -115,7 +115,7 @@ test "tz_secure_only_usb_fs: echo one bulk-IN packet" {
 test "tz_secure_only_usb_fs: PFS rejects out-of-range port" {
     resetWorld();
     const bad_pin: defs.Ra8PortPin = (@as(u16, 0x0F) << 8) | @as(u16, defs.ra8_pin_0);
-    try std.testing.expect(hal.abi.ra8_pfs_route_peripheral(bad_pin, defs.ra8_psel_usb_fs, "test.bad") != fw_err.ok);
+    try std.testing.expect(hal.gpio.pfsRoutePeripheral(bad_pin, defs.ra8_psel_usb_fs, "test.bad") != fw_err.ok);
 }
 
 // MC/DC: (attached, false) -> detached state-machine vector.

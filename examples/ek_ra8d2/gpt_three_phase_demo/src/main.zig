@@ -27,18 +27,10 @@ const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-const ThreePhaseCfg = extern struct {
-    channels: [3]u8 = .{ 0, 0, 0 },
-    mode: u8 = 0,
-    prescaler: u8 = 0,
-    period_counts: u32 = 0,
-    initial_duty_u: u32 = 0,
-    initial_duty_v: u32 = 0,
-    initial_duty_w: u32 = 0,
-};
+const ThreePhaseCfg = hal.gpt.ThreePhaseCfg;
 
-const ra8_gpt_three_phase_open = hal.direct.ra8_gpt_three_phase_open;
-const ra8_gpt_three_phase_set_duty = hal.direct.ra8_gpt_three_phase_set_duty;
+const ra8_gpt_three_phase_open = hal.gpt.threePhaseOpen;
+const ra8_gpt_three_phase_set_duty = hal.gpt.threePhaseSetDuty;
 export var g_gpt_three_phase_match: u32 = 0;
 export var g_gpt_three_phase_mismatch: u32 = 0;
 

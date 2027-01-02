@@ -21,7 +21,7 @@ var initialized: bool = false;
 var recv_buf: [recv_cap]u8 = undefined;
 
 fn fuzzPalSetup() bool {
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     _ = usb_pal.abi.ra8_usb_pal_deinit();
     if (usb_pal.abi.ra8_usb_pal_init(usb_pal.speed_fs) != fw_core.err.ok) return false;
     if (usb_pal.abi.ra8_usb_pal_attach(1) != fw_core.err.ok) return false;

@@ -96,7 +96,7 @@ fn dtc_coh_program_ti() void {
 }
 
 fn dtc_coh_arm_slot() Ra8Err {
-    return hal.abi.ra8_isr_set_dtc(dtc_slot, true);
+    return hal.isr.setDtc(dtc_slot, true);
 }
 
 fn dtc_coh_verify() bool {

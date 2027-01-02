@@ -37,10 +37,10 @@ const mddr_default: u32 = 0xFF;
 
 /// Mirror of ra8_sci_spi_cfg_t.
 pub const Cfg = extern struct {
-    baud_hz: u32,
-    pclk_hz: u32,
-    mode: u8,
-    lsb_first: bool,
+    baud_hz: u32 = 0,
+    pclk_hz: u32 = 0,
+    mode: u8 = 0,
+    lsb_first: bool = false,
 };
 
 pub const Rate = struct { cks: u32, brr: u32 };

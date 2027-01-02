@@ -31,21 +31,21 @@ test "ra8_wdt_init returns ok" {
         .on_expiry = ht.ra8_wdt_on_expiry_reset,
         .stop_in_sleep = ht.ra8_wdt_sleep_keep_count,
     };
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_wdt_init(&cfg));
+    try std.testing.expectEqual(fw_core.err.ok, hal.wdt.init(&cfg));
 }
 
 test "ra8_wdt_refresh_deferred writes 0xFF to WDTRR" {
     mocks.ra8_fake_mmap_reset();
     const reg = soc.wdt.ra8_wdt();
     reg.*.WDTRR = t_wdtrr_sentinel;
-    hal.direct.ra8_wdt_refresh_deferred();
+    hal.wdt.refreshDeferred();
     try std.testing.expectEqual(@as(u8, soc.wdt.ra8_wdt_refresh_b), reg.*.WDTRR);
 }
 
 test "ra8_wdt_refresh_deferred is safe to loop" {
     mocks.ra8_fake_mmap_reset();
     for (0..8) |_| {
-        hal.direct.ra8_wdt_refresh_deferred();
+        hal.wdt.refreshDeferred();
     }
     try std.testing.expectEqual(@as(u8, soc.wdt.ra8_wdt_refresh_b), soc.wdt.ra8_wdt().*.WDTRR);
 }
@@ -55,15 +55,15 @@ test "wdt get_status" {
     soc.wdt.ra8_wdt().*.WDTSR = @as(u16, ht.ra8_wdt_status_underflow) | @as(u16, ht.ra8_wdt_status_refresh);
 
     var mask: u16 = 0;
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_wdt_get_status(&mask));
+    try std.testing.expectEqual(fw_core.err.ok, hal.wdt.getStatus(&mask));
     try std.testing.expectEqual(@as(u16, ht.ra8_wdt_status_underflow) | @as(u16, ht.ra8_wdt_status_refresh), mask);
-    try std.testing.expectEqual(fw_core.err.null_ptr, hal.direct.ra8_wdt_get_status(null));
+    try std.testing.expectEqual(fw_core.err.null_ptr, hal.wdt.getStatus(null));
 }
 
 test "wdt clear_status" {
     mocks.ra8_fake_mmap_reset();
     soc.wdt.ra8_wdt().*.WDTSR = @as(u16, ht.ra8_wdt_status_underflow);
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_wdt_clear_status());
+    try std.testing.expectEqual(fw_core.err.ok, hal.wdt.clearStatus());
     try std.testing.expectEqual(@as(u16, 0), soc.wdt.ra8_wdt().*.WDTSR);
 }
 
@@ -72,14 +72,14 @@ test "wdt attach + dispatch" {
     wdt_cb_count = 0;
     wdt_cb_last_mask = 0;
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_wdt_attach_handler(stubWdtCb, @ptrFromInt(0x99)));
+    try std.testing.expectEqual(fw_core.err.ok, hal.wdt.attachHandler(stubWdtCb, @ptrFromInt(0x99)));
     soc.wdt.ra8_wdt().*.WDTSR = @as(u16, ht.ra8_wdt_status_underflow);
-    hal.direct.ra8_wdt_dispatch();
+    hal.wdt.dispatch();
     try std.testing.expectEqual(@as(u32, 1), wdt_cb_count);
     try std.testing.expectEqual(@as(u16, ht.ra8_wdt_status_underflow), wdt_cb_last_mask);
 
-    try std.testing.expectEqual(fw_core.err.ok, hal.direct.ra8_wdt_attach_handler(null, null));
+    try std.testing.expectEqual(fw_core.err.ok, hal.wdt.attachHandler(null, null));
     soc.wdt.ra8_wdt().*.WDTSR = @as(u16, ht.ra8_wdt_status_refresh);
-    hal.direct.ra8_wdt_dispatch();
+    hal.wdt.dispatch();
     try std.testing.expectEqual(@as(u32, 1), wdt_cb_count);
 }

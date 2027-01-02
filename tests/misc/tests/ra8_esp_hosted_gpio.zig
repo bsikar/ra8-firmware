@@ -144,9 +144,9 @@ fn boundVtable() !ep.types.HostedOsiFuncs {
 fn resetState() void {
     mocks.ra8_fake_mmap_reset();
     fw_core.pin_validator.reset();
-    _ = hal.direct.ra8_icu_init();
-    _ = hal.abi.ra8_isr_init();
-    hal.direct.ra8_reset_test_only_reset_state();
+    _ = hal.icu.init();
+    _ = hal.isr.init();
+    hal.reset.testOnlyResetState();
     levels = @splat(.{});
     read_fails = false;
     handler_calls = 0;
@@ -308,7 +308,7 @@ test "esp_hosted gpio: hold refuses honestly, wakeup reason is real" {
 
     // HUM Ch 6.2.2 "RSTSR0" p 257-258
     soc.reset.ra8_reset_rstsr0().* = soc.reset.ra8_reset_rstsr0_dpsrstf_msk;
-    hal.direct.ra8_reset_test_only_reset_state();
+    hal.reset.testOnlyResetState();
     try std.testing.expectEqual(ep.types.HOSTED_WAKEUP_DEEP_SLEEP, f._h_get_host_wakeup_or_reboot_reason.?());
 }
 

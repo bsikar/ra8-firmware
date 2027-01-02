@@ -43,8 +43,8 @@ pub const Status = struct {
 
 /// `ra8_i3c_i2c_peripheral_cfg_t`.
 pub const Cfg = extern struct {
-    peripheral_addr_7b: u8,
-    general_call: u8,
+    peripheral_addr_7b: u8 = 0,
+    general_call: u8 = 0,
 };
 
 comptime {

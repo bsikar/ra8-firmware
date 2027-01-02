@@ -3,7 +3,6 @@
 //!
 //! Zig API bindings for `ra8_hal` Data Transfer Controller (DTC0 & CPU1 DTC1).
 
-const hal_common = @import("../hal_common.zig");
 const dtc_mod = @import("../internal/dtc.zig");
 
 pub const unit_count: u8 = dtc_mod.unit_count;
@@ -41,182 +40,46 @@ pub const EventFn = dtc_mod.EventFn;
 
 // ---- CPU0 DTC0 -------------------------------------------------------------
 
-pub inline fn ra8_dtc_init(_p0: ?*anyopaque) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc_deinit() u16 {
-    const target = @import("../dtc.zig").ra8_dtc_deinit;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_dtc_enable() u16 {
-    const target = @import("../dtc.zig").ra8_dtc_enable;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_dtc_disable() u16 {
-    const target = @import("../dtc.zig").ra8_dtc_disable;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_dtc_reconfigure(_p0: ?*anyopaque) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_reconfigure;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc_get_status(_p0: ?*u16) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_get_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc_clear_status(_p0: u16) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_clear_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc_attach_handler(_p0: ?EventFn, _p1: ?*anyopaque) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_attach_handler;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_dtc_dispatch() void {
-    const target = @import("../dtc.zig").ra8_dtc_dispatch;
-    target();
-}
-pub inline fn ra8_dtc_describe(_p0: ?*const Cfg, _p1: ?*TiSlot) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_describe;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_dtc_bind_activation(_p0: u16, _p1: ?*const Cfg, _p2: ?*TiSlot) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_bind_activation;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_dtc_enter_stop() u16 {
-    const target = @import("../dtc.zig").ra8_dtc_enter_stop;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_dtc_exit_stop() u16 {
-    const target = @import("../dtc.zig").ra8_dtc_exit_stop;
-    return hal_common.coerceRet(u16, target());
-}
+pub const ra8_dtc_init = @import("../dtc.zig").ra8_dtc_init;
+pub const ra8_dtc_deinit = @import("../dtc.zig").ra8_dtc_deinit;
+pub const ra8_dtc_enable = @import("../dtc.zig").ra8_dtc_enable;
+pub const ra8_dtc_disable = @import("../dtc.zig").ra8_dtc_disable;
+pub const ra8_dtc_reconfigure = @import("../dtc.zig").ra8_dtc_reconfigure;
+pub const ra8_dtc_get_status = @import("../dtc.zig").ra8_dtc_get_status;
+pub const ra8_dtc_clear_status = @import("../dtc.zig").ra8_dtc_clear_status;
+pub const ra8_dtc_attach_handler = @import("../dtc.zig").ra8_dtc_attach_handler;
+pub const ra8_dtc_dispatch = @import("../dtc.zig").ra8_dtc_dispatch;
+pub const ra8_dtc_describe = @import("../dtc.zig").ra8_dtc_describe;
+pub const ra8_dtc_bind_activation = @import("../dtc.zig").ra8_dtc_bind_activation;
+pub const ra8_dtc_enter_stop = @import("../dtc.zig").ra8_dtc_enter_stop;
+pub const ra8_dtc_exit_stop = @import("../dtc.zig").ra8_dtc_exit_stop;
 
 // ---- CPU1 DTC1 -------------------------------------------------------------
 
-pub inline fn ra8_dtc1_init(_p0: ?*anyopaque) u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc1_deinit() u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_deinit;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_dtc1_enable() u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_enable;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_dtc1_disable() u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_disable;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_dtc1_reconfigure(_p0: ?*anyopaque) u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_reconfigure;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc1_get_status(_p0: ?*u16) u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_get_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc1_clear_status(_p0: u16) u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_clear_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc1_attach_handler(_p0: ?EventFn, _p1: ?*anyopaque) u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_attach_handler;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_dtc1_dispatch() void {
-    const target = @import("../dtc.zig").ra8_dtc1_dispatch;
-    target();
-}
-pub inline fn ra8_dtc1_bind_activation(_p0: u16, _p1: ?*const Cfg, _p2: ?*TiSlot) u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_bind_activation;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_dtc1_enter_stop() u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_enter_stop;
-    return hal_common.coerceRet(u16, target());
-}
-pub inline fn ra8_dtc1_exit_stop() u16 {
-    const target = @import("../dtc.zig").ra8_dtc1_exit_stop;
-    return hal_common.coerceRet(u16, target());
-}
+pub const ra8_dtc1_init = @import("../dtc.zig").ra8_dtc1_init;
+pub const ra8_dtc1_deinit = @import("../dtc.zig").ra8_dtc1_deinit;
+pub const ra8_dtc1_enable = @import("../dtc.zig").ra8_dtc1_enable;
+pub const ra8_dtc1_disable = @import("../dtc.zig").ra8_dtc1_disable;
+pub const ra8_dtc1_reconfigure = @import("../dtc.zig").ra8_dtc1_reconfigure;
+pub const ra8_dtc1_get_status = @import("../dtc.zig").ra8_dtc1_get_status;
+pub const ra8_dtc1_clear_status = @import("../dtc.zig").ra8_dtc1_clear_status;
+pub const ra8_dtc1_attach_handler = @import("../dtc.zig").ra8_dtc1_attach_handler;
+pub const ra8_dtc1_dispatch = @import("../dtc.zig").ra8_dtc1_dispatch;
+pub const ra8_dtc1_bind_activation = @import("../dtc.zig").ra8_dtc1_bind_activation;
+pub const ra8_dtc1_enter_stop = @import("../dtc.zig").ra8_dtc1_enter_stop;
+pub const ra8_dtc1_exit_stop = @import("../dtc.zig").ra8_dtc1_exit_stop;
 
 // ---- Unit-indexed DTC0/DTC1 ------------------------------------------------
 
-pub inline fn ra8_dtc_unit_init(_p0: u8, _p1: ?*anyopaque) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_init;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_dtc_unit_deinit(_p0: u8) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_deinit;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc_unit_enable(_p0: u8) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_enable;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc_unit_disable(_p0: u8) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_disable;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc_unit_reconfigure(_p0: u8, _p1: ?*anyopaque) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_reconfigure;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_dtc_unit_get_status(_p0: u8, _p1: ?*u16) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_get_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_dtc_unit_clear_status(_p0: u8, _p1: u16) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_clear_status;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1)));
-}
-pub inline fn ra8_dtc_unit_attach_handler(_p0: u8, _p1: ?EventFn, _p2: ?*anyopaque) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_attach_handler;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2)));
-}
-pub inline fn ra8_dtc_unit_dispatch(_p0: u8) void {
-    const target = @import("../dtc.zig").ra8_dtc_unit_dispatch;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    target(hal_common.coerceArg(P[0].?, _p0));
-}
-pub inline fn ra8_dtc_unit_bind_activation(_p0: u8, _p1: u16, _p2: ?*const Cfg, _p3: ?*TiSlot) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_bind_activation;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0), hal_common.coerceArg(P[1].?, _p1), hal_common.coerceArg(P[2].?, _p2), hal_common.coerceArg(P[3].?, _p3)));
-}
-pub inline fn ra8_dtc_unit_enter_stop(_p0: u8) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_enter_stop;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
-pub inline fn ra8_dtc_unit_exit_stop(_p0: u8) u16 {
-    const target = @import("../dtc.zig").ra8_dtc_unit_exit_stop;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return hal_common.coerceRet(u16, target(hal_common.coerceArg(P[0].?, _p0)));
-}
+pub const ra8_dtc_unit_init = @import("../dtc.zig").ra8_dtc_unit_init;
+pub const ra8_dtc_unit_deinit = @import("../dtc.zig").ra8_dtc_unit_deinit;
+pub const ra8_dtc_unit_enable = @import("../dtc.zig").ra8_dtc_unit_enable;
+pub const ra8_dtc_unit_disable = @import("../dtc.zig").ra8_dtc_unit_disable;
+pub const ra8_dtc_unit_reconfigure = @import("../dtc.zig").ra8_dtc_unit_reconfigure;
+pub const ra8_dtc_unit_get_status = @import("../dtc.zig").ra8_dtc_unit_get_status;
+pub const ra8_dtc_unit_clear_status = @import("../dtc.zig").ra8_dtc_unit_clear_status;
+pub const ra8_dtc_unit_attach_handler = @import("../dtc.zig").ra8_dtc_unit_attach_handler;
+pub const ra8_dtc_unit_dispatch = @import("../dtc.zig").ra8_dtc_unit_dispatch;
+pub const ra8_dtc_unit_bind_activation = @import("../dtc.zig").ra8_dtc_unit_bind_activation;
+pub const ra8_dtc_unit_enter_stop = @import("../dtc.zig").ra8_dtc_unit_enter_stop;
+pub const ra8_dtc_unit_exit_stop = @import("../dtc.zig").ra8_dtc_unit_exit_stop;

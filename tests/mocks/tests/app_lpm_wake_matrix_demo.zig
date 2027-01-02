@@ -33,19 +33,19 @@ test "lpm_wake_matrix_demo: init ok" {
     _ = wake_matrix_test_wupen1_shift;
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_init(&cfg));
+    try std.testing.expectEqual(err.ok, hal.lpm.initRaw(&cfg));
 }
 
 test "lpm_wake_matrix_demo: walk WUPEN0" {
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_init(&cfg));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen0_bits(@intCast(soc.lpm.ra8_lpm_wupen0_iwdt)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen0_bits(@intCast(soc.lpm.ra8_lpm_wupen0_pvd1)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen0_bits(@intCast(soc.lpm.ra8_lpm_wupen0_pvd2)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen0_bits(@intCast(soc.lpm.ra8_lpm_wupen0_vbatt)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen0_bits(@intCast(soc.lpm.ra8_lpm_wupen0_rtcalm)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen0_bits(@intCast(soc.lpm.ra8_lpm_wupen0_rtcprd)));
+    try std.testing.expectEqual(err.ok, hal.lpm.initRaw(&cfg));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen0Bits(@intCast(soc.lpm.ra8_lpm_wupen0_iwdt)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen0Bits(@intCast(soc.lpm.ra8_lpm_wupen0_pvd1)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen0Bits(@intCast(soc.lpm.ra8_lpm_wupen0_pvd2)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen0Bits(@intCast(soc.lpm.ra8_lpm_wupen0_vbatt)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen0Bits(@intCast(soc.lpm.ra8_lpm_wupen0_rtcalm)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen0Bits(@intCast(soc.lpm.ra8_lpm_wupen0_rtcprd)));
     const expected: u32 = @as(u32, @intCast(soc.lpm.ra8_lpm_wupen0_iwdt)) |
         @as(u32, @intCast(soc.lpm.ra8_lpm_wupen0_pvd1)) |
         @as(u32, @intCast(soc.lpm.ra8_lpm_wupen0_pvd2)) |
@@ -58,13 +58,13 @@ test "lpm_wake_matrix_demo: walk WUPEN0" {
 test "lpm_wake_matrix_demo: walk WUPEN1" {
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_init(&cfg));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen1_bits(@intCast(soc.lpm.ra8_lpm_wupen1_comphs0)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen1_bits(@intCast(soc.lpm.ra8_lpm_wupen1_sosc)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen1_bits(@intCast(soc.lpm.ra8_lpm_wupen1_ulpt0u)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen1_bits(@intCast(soc.lpm.ra8_lpm_wupen1_ulpt0a)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen1_bits(@intCast(soc.lpm.ra8_lpm_wupen1_ulpt0b)));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen1_bits(@intCast(soc.lpm.ra8_lpm_wupen1_i3c0)));
+    try std.testing.expectEqual(err.ok, hal.lpm.initRaw(&cfg));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen1Bits(@intCast(soc.lpm.ra8_lpm_wupen1_comphs0)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen1Bits(@intCast(soc.lpm.ra8_lpm_wupen1_sosc)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen1Bits(@intCast(soc.lpm.ra8_lpm_wupen1_ulpt0u)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen1Bits(@intCast(soc.lpm.ra8_lpm_wupen1_ulpt0a)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen1Bits(@intCast(soc.lpm.ra8_lpm_wupen1_ulpt0b)));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen1Bits(@intCast(soc.lpm.ra8_lpm_wupen1_i3c0)));
     const expected: u32 = @as(u32, @intCast(soc.lpm.ra8_lpm_wupen1_comphs0)) |
         @as(u32, @intCast(soc.lpm.ra8_lpm_wupen1_sosc)) |
         @as(u32, @intCast(soc.lpm.ra8_lpm_wupen1_ulpt0u)) |
@@ -77,14 +77,14 @@ test "lpm_wake_matrix_demo: walk WUPEN1" {
 test "lpm_wake_matrix_demo: disarm all" {
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, hal.abi.ra8_lpm_init(&cfg));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen0_bits(0xFFFF_FFFF));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_arm_wupen1_bits(0xFFFF_FFFF));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_clear_wupen0_bits(0xFFFF_FFFF));
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_clear_wupen1_bits(0xFFFF_FFFF));
+    try std.testing.expectEqual(err.ok, hal.lpm.initRaw(&cfg));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen0Bits(0xFFFF_FFFF));
+    try std.testing.expectEqual(err.ok, hal.lpm.armWupen1Bits(0xFFFF_FFFF));
+    try std.testing.expectEqual(err.ok, hal.lpm.clearWupen0Bits(0xFFFF_FFFF));
+    try std.testing.expectEqual(err.ok, hal.lpm.clearWupen1Bits(0xFFFF_FFFF));
     try std.testing.expectEqual(@as(u32, 0), soc.lpm.ra8_lpm_icu_reg32(soc.lpm.ra8_lpm_wupen0_off).*);
     try std.testing.expectEqual(@as(u32, 0), soc.lpm.ra8_lpm_icu_reg32(soc.lpm.ra8_lpm_wupen1_off).*);
     var cause: u64 = lpm_poison_cause;
-    try std.testing.expectEqual(err.ok, hal.direct.ra8_lpm_get_exit_cause(&cause));
+    try std.testing.expectEqual(err.ok, hal.lpm.getExitCause(&cause));
     try std.testing.expectEqual(@as(u64, 0), cause);
 }

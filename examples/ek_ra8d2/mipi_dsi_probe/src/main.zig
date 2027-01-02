@@ -94,12 +94,12 @@ pub fn main() void {
 
     var phy_status: u32 = 0;
     if (hal.mipi.phy.getStatus(&phy_status) != ok) all_ok = false;
-    if (hal.direct.ra8_mipi_phy_set_lane_count(2) != ok) all_ok = false;
-    if (hal.direct.ra8_mipi_phy_get_lane_count() != 2) all_ok = false;
-    if (hal.direct.ra8_mipi_phy_set_clock_mode(1) != ok) all_ok = false;
-    if (hal.direct.ra8_mipi_phy_get_clock_mode() != 1) all_ok = false;
-    if (hal.direct.ra8_mipi_phy_set_eotp(1) != ok) all_ok = false;
-    if (hal.direct.ra8_mipi_phy_get_eotp() != 1) all_ok = false;
+    if (hal.mipi_phy.setLaneCount(2) != ok) all_ok = false;
+    if (hal.mipi_phy.getLaneCount() != 2) all_ok = false;
+    if (hal.mipi_phy.setClockMode(1) != ok) all_ok = false;
+    if (hal.mipi_phy.getClockMode() != 1) all_ok = false;
+    if (hal.mipi_phy.setEotp(1) != ok) all_ok = false;
+    if (hal.mipi_phy.getEotp() != 1) all_ok = false;
 
     const dsi_cfg: hal.mipi.DsiConfig = .{
         .lane_count = 2,
@@ -147,7 +147,7 @@ pub fn main() void {
         .horizontal_front_porch = 24,
         .video_mode_delay = 16,
     };
-    if (hal.direct.ra8_mipi_dsi_video_configure(&vcfg) != ok) all_ok = false;
+    if (hal.mipi_dsi.videoConfigure(&vcfg) != ok) all_ok = false;
 
     const timing: VideoTiming = .{
         .horizontal_sync = 8,
@@ -159,7 +159,7 @@ pub fn main() void {
         .vertical_active = 800,
         .vertical_front_porch = 16,
     };
-    if (hal.direct.ra8_mipi_dsi_set_video_timing(&timing) != ok) all_ok = false;
+    if (hal.mipi_dsi.setVideoTiming(&timing) != ok) all_ok = false;
 
     if (hal.mipi.dsi.sendShortPacket(0x05, 0, 0x01, 0x00) != ok) all_ok = false;
     if (hal.mipi.dsi.sendShortPacket(0x15, 0, 0x3A, 0x55) != ok) all_ok = false;
@@ -170,16 +170,16 @@ pub fn main() void {
     var dsi_status: u32 = 0;
     if (hal.mipi.dsi.getStatus(&dsi_status) != ok) all_ok = false;
     var link_status: u32 = 0;
-    if (hal.direct.ra8_mipi_dsi_get_link_status(&link_status) != ok) all_ok = false;
+    if (hal.mipi_dsi.getLinkStatus(&link_status) != ok) all_ok = false;
 
     const csi_cfg: CsiConfig = .{};
-    if (hal.direct.ra8_mipi_csi_init(&csi_cfg) != ok) all_ok = false;
+    if (hal.mipi_csi.init(&csi_cfg) != ok) all_ok = false;
     if (hal.mipi.csi.setVirtualChannels(0x0001) != ok) all_ok = false;
     var csi_info: hal.mipi.CsiModuleInfo = .{ .version = 0, .lanes_max = 0, .fifo_stages = 0, .raw = 0 };
     if (hal.mipi.csi.getModuleInfo(&csi_info) != ok) all_ok = false;
     var csi_status: u32 = 0;
     if (hal.mipi.csi.getStatus(&csi_status) != ok) all_ok = false;
-    if (hal.direct.ra8_mipi_csi_deinit() != ok) all_ok = false;
+    if (hal.mipi_csi.deinit() != ok) all_ok = false;
 
     if (hal.mipi.dsi.deinit() != ok) all_ok = false;
 

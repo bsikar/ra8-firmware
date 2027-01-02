@@ -68,7 +68,7 @@ const FwFsStat = extern struct { size_bytes: u64 = 0, created: FwFsTimestamp = .
 const FwFsDirentValue = extern struct { name: [512]u8 = @splat(0), size_bytes: u64 = 0, name_bytes: u16 = 0, type: u8 = 0 };
 
 const ra8_log_init = core.log.init;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_sci_flush = hal.sci.flush;
 const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
 const ra8_io_vfs_init = io.abi.ra8_io_vfs_init;
 const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;

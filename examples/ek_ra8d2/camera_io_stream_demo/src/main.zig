@@ -184,6 +184,6 @@ pub fn main() void {
         print("\r\n");
     }
 
-    _ = hal.abi.ra8_sci_flush(uart_chan);
+    _ = hal.sci.flush(uart_chan);
     while (true) {}
 }

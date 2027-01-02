@@ -8,10 +8,10 @@ const cmse = @import("internal/cmse.zig");
 
 const s_tag = "NSCCGC";
 
-const hal_abi = @import("ra8_hal").abi;
-const ra8_cgc_pll2_enable = hal_abi.ra8_cgc_pll2_enable;
-const ra8_cgc_usbfs_clock_enable = hal_abi.ra8_cgc_usbfs_clock_enable;
-const ra8_cgc_get_clock_hz = hal_abi.ra8_cgc_get_clock_hz;
+const hal_abi = @import("ra8_hal");
+const ra8_cgc_pll2_enable = hal_abi.cgc.pll2Enable;
+const ra8_cgc_usbfs_clock_enable = hal_abi.cgc.usbfsClockEnable;
+const ra8_cgc_get_clock_hz = hal_abi.cgc.getClockHz;
 
 // Permanent TrustZone CMSE NSC entry veneer(s) (AAPCS across SG gateway).
 pub fn pll2Enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) callconv(.c) abi.Err {

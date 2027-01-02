@@ -25,10 +25,10 @@ const I3cPeripheralCfg = extern struct {
     general_call: u8 = 0,
 };
 
-const ra8_i3c_peripheral_open = hal.direct.ra8_i3c_peripheral_open;
-const ra8_i3c_peripheral_status = hal.direct.ra8_i3c_peripheral_status;
-const ra8_i3c_peripheral_receive = hal.direct.ra8_i3c_peripheral_receive;
-const ra8_i3c_peripheral_send = hal.direct.ra8_i3c_peripheral_send;
+const ra8_i3c_peripheral_open = hal.i3c.peripheralOpen;
+const ra8_i3c_peripheral_status = hal.i3c.peripheralStatus;
+const ra8_i3c_peripheral_receive = hal.i3c.peripheralReceive;
+const ra8_i3c_peripheral_send = hal.i3c.peripheralSend;
 pub export var g_i3c_peripheral_poll: u32 = 0;
 pub export var g_i3c_peripheral_err: u32 = 0;
 

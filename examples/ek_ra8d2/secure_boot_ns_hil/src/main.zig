@@ -50,7 +50,7 @@ fn sbnsPark() noreturn {
 }
 
 fn sbnsConsoleBringup() void {
-    if (hal.abi.ra8_mstp_init() != core.err.ok) return;
+    if (hal.mstp.init() != core.err.ok) return;
     if (board.console.init(sbns_uart_baud) != core.err.ok) return;
     sbns_console_up = true;
 }

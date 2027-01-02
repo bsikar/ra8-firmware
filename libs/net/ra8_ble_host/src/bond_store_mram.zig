@@ -168,7 +168,7 @@ pub const Ra8CodeMramConfig = struct {
     }
 };
 
-/// Low-level RA8 Code-MRAM flash HAL hooks (defaults to `ra8_hal.abi` on silicon,
+/// Low-level RA8 Code-MRAM flash HAL hooks (defaults to `ra8_hal.flash` on silicon,
 /// or injectable for host verification of page-chunking and window fencing).
 pub const Ra8FlashHooks = struct {
     ctx: ?*anyopaque = null,
@@ -189,27 +189,27 @@ pub const Ra8CodeMramBackend = struct {
         return .{ .cfg = cfg, .hooks = hooks };
     }
 
-    /// Construct a hardware-backed Code-MRAM backend bound directly to `ra8_hal.abi`.
+    /// Construct a hardware-backed Code-MRAM backend bound directly to `ra8_hal.flash`.
     /// Call from workspace / freestanding targets where `ra8_hal` is linked.
     pub fn initHardware(cfg: Ra8CodeMramConfig) MramError!Ra8CodeMramBackend {
         try cfg.validate();
         return .{ .cfg = cfg, .hooks = defaultRa8HalHooks() };
     }
 
-    /// Bind directly to `ra8_hal.abi` flash primitives and memory-mapped Code-MRAM reads.
+    /// Bind directly to `ra8_hal.flash` flash primitives and memory-mapped Code-MRAM reads.
     pub fn defaultRa8HalHooks() Ra8FlashHooks {
         const HalBridge = struct {
             fn openFn(_: ?*anyopaque, cfg: *const Ra8FlashCfg) u16 {
-                return @import("ra8_hal").abi.ra8_flash_open(@ptrCast(@alignCast(cfg)));
+                return @import("ra8_hal").flash.open(@ptrCast(@alignCast(cfg)));
             }
             fn setWindowFn(_: ?*anyopaque, low: usize, high: usize) u16 {
-                return @import("ra8_hal").abi.ra8_flash_set_window(low, high);
+                return @import("ra8_hal").flash.setWindow(low, high);
             }
             fn writeBlockFn(_: ?*anyopaque, addr: u32, src: [*]const u8, len: u32, world: u8) u16 {
-                return @import("ra8_hal").abi.ra8_flash_write_block(addr, src, len, world);
+                return @import("ra8_hal").flash.writeBlock(addr, src, len, world);
             }
             fn eraseBlockFn(_: ?*anyopaque, addr: u32, world: u8) u16 {
-                return @import("ra8_hal").abi.ra8_flash_erase_block(addr, world);
+                return @import("ra8_hal").flash.eraseBlock(addr, world);
             }
             fn readMemFn(_: ?*anyopaque, addr: u32, dst: []u8) void {
                 if (comptime builtin.os.tag == .freestanding) {

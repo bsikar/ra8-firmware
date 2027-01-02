@@ -32,12 +32,12 @@ pub const loco_hz_default: u32 = 32768;
 
 /// Mirrors ra8_lvd_channel_map_t.
 pub const Map = extern struct {
-    cmpcr: usize,
-    cr0: usize,
-    cr1: usize,
-    sr: usize,
-    fcr: usize,
-    has_irq: bool,
+    cmpcr: usize = 0,
+    cr0: usize = 0,
+    cr1: usize = 0,
+    sr: usize = 0,
+    fcr: usize = 0,
+    has_irq: bool = false,
 };
 
 /// Mirrors ra8_lvd_event_fn_t.

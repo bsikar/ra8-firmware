@@ -27,7 +27,7 @@ fn testCacheableRw() bool {
         const idx: u32 = @intCast(i);
         cache_hal_buf[i] = @truncate((idx * pat_mul) + pat_add);
     }
-    if (hal.abi.ra8_cache_dcache_clean_invalidate_by_addr(&cache_hal_buf, buf_bytes) != core.err.ok) {
+    if (hal.system.cache.dcacheCleanInvalidateByAddr(&cache_hal_buf, buf_bytes) != core.err.ok) {
         return false;
     }
     for (0..buf_bytes) |i| {

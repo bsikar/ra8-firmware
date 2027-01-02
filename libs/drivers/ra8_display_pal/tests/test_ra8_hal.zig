@@ -38,108 +38,112 @@ pub const gpt = struct {
     pub const Disable = struct {
         pub const none: u8 = 0;
     };
+
+    pub const InitFn = *const fn (u8, ?*const Cfg) u16;
+    pub const DeinitFn = *const fn (u8) u16;
+    pub const StartFn = *const fn (u8) u16;
+    pub const StopFn = *const fn (u8) u16;
+    pub const PeriodSetFn = *const fn (u8, u32) u16;
+    pub const SetDutyFn = *const fn (u8, u8, u32) u16;
+    pub const DutyCycleSetFn = *const fn (u8, u8, u32) u16;
+    pub const PwmPinConfigureFn = *const fn (u8, u8, *const PinCfg) u16;
+
+    pub var on_init: ?InitFn = null;
+    pub var on_deinit: ?DeinitFn = null;
+    pub var on_start: ?StartFn = null;
+    pub var on_stop: ?StopFn = null;
+    pub var on_period_set: ?PeriodSetFn = null;
+    pub var on_set_duty: ?SetDutyFn = null;
+    pub var on_duty_cycle_set: ?DutyCycleSetFn = null;
+    pub var on_pwm_pin_configure: ?PwmPinConfigureFn = null;
+
+    pub fn init(channel: u8, cfg: ?*const Cfg) u16 {
+        if (on_init) |cb| return cb(channel, cfg);
+        return 0;
+    }
+
+    pub fn deinit(channel: u8) u16 {
+        if (on_deinit) |cb| return cb(channel);
+        return 0;
+    }
+
+    pub fn start(channel: u8) u16 {
+        if (on_start) |cb| return cb(channel);
+        return 0;
+    }
+
+    pub fn stop(channel: u8) u16 {
+        if (on_stop) |cb| return cb(channel);
+        return 0;
+    }
+
+    pub fn periodSet(channel: u8, period_counts: u32) u16 {
+        if (on_period_set) |cb| return cb(channel, period_counts);
+        return 0;
+    }
+
+    pub fn setDuty(channel: u8, which: u8, value: u32) u16 {
+        if (on_set_duty) |cb| return cb(channel, which, value);
+        return 0;
+    }
+
+    pub fn dutyCycleSet(channel: u8, pin: u8, compare_counts: u32) u16 {
+        if (on_duty_cycle_set) |cb| return cb(channel, pin, compare_counts);
+        return 0;
+    }
+
+    pub fn pwmPinConfigure(channel: u8, pin: u8, cfg: *const PinCfg) u16 {
+        if (on_pwm_pin_configure) |cb| return cb(channel, pin, cfg);
+        return 0;
+    }
 };
 
-pub const abi = struct {
-    pub const GlcdcInitFn = *const fn (*const anyopaque) u16;
-    pub const GlcdcBgFn = *const fn (u32) u16;
-    pub const GlcdcStartFn = *const fn (bool) u16;
-    pub const GlcdcShowFn = *const fn (u32) u16;
-    pub const GlcdcDeinitFn = *const fn () u16;
-    pub const CacheCleanFn = *const fn (?*const anyopaque, u32) u16;
+pub const glcdc = struct {
+    pub const InitFn = *const fn (*const anyopaque) u16;
+    pub const BgFn = *const fn (u32) u16;
+    pub const StartFn = *const fn (bool) u16;
+    pub const ShowFn = *const fn (u32) u16;
+    pub const DeinitFn = *const fn () u16;
 
-    pub const GptInitFn = *const fn (u8, ?*const gpt.Cfg) u16;
-    pub const GptDeinitFn = *const fn (u8) u16;
-    pub const GptStartFn = *const fn (u8) u16;
-    pub const GptStopFn = *const fn (u8) u16;
-    pub const GptPeriodSetFn = *const fn (u8, u32) u16;
-    pub const GptSetDutyFn = *const fn (u8, u8, u32) u16;
-    pub const GptDutyCycleSetFn = *const fn (u8, u8, u32) u16;
-    pub const GptPwmPinConfigureFn = *const fn (u8, u8, *const gpt.PinCfg) u16;
+    pub var on_init: ?InitFn = null;
+    pub var on_set_background_color: ?BgFn = null;
+    pub var on_start: ?StartFn = null;
+    pub var on_layer1_show: ?ShowFn = null;
+    pub var on_deinit: ?DeinitFn = null;
 
-    pub var on_glcdc_init: ?GlcdcInitFn = null;
-    pub var on_glcdc_set_background_color: ?GlcdcBgFn = null;
-    pub var on_glcdc_start: ?GlcdcStartFn = null;
-    pub var on_glcdc_layer1_show: ?GlcdcShowFn = null;
-    pub var on_glcdc_deinit: ?GlcdcDeinitFn = null;
-    pub var on_cache_dcache_clean_by_addr: ?CacheCleanFn = null;
-
-    pub var on_gpt_init: ?GptInitFn = null;
-    pub var on_gpt_deinit: ?GptDeinitFn = null;
-    pub var on_gpt_start: ?GptStartFn = null;
-    pub var on_gpt_stop: ?GptStopFn = null;
-    pub var on_gpt_period_set: ?GptPeriodSetFn = null;
-    pub var on_gpt_set_duty: ?GptSetDutyFn = null;
-    pub var on_gpt_duty_cycle_set: ?GptDutyCycleSetFn = null;
-    pub var on_gpt_pwm_pin_configure: ?GptPwmPinConfigureFn = null;
-
-    pub fn ra8_glcdc_init(cfg: *const anyopaque) u16 {
-        if (on_glcdc_init) |cb| return cb(cfg);
+    pub fn init(cfg: *const anyopaque) u16 {
+        if (on_init) |cb| return cb(cfg);
         return 0;
     }
 
-    pub fn ra8_glcdc_set_background_color(argb: u32) u16 {
-        if (on_glcdc_set_background_color) |cb| return cb(argb);
+    pub fn setBackgroundColor(argb: u32) u16 {
+        if (on_set_background_color) |cb| return cb(argb);
         return 0;
     }
 
-    pub fn ra8_glcdc_start(enable: bool) u16 {
-        if (on_glcdc_start) |cb| return cb(enable);
+    pub fn start(enable: bool) u16 {
+        if (on_start) |cb| return cb(enable);
         return 0;
     }
 
-    pub fn ra8_glcdc_layer1_show(fb_addr: usize) u16 {
-        if (on_glcdc_layer1_show) |cb| return cb(@truncate(fb_addr));
+    pub fn layer1Show(fb_addr: usize) u16 {
+        if (on_layer1_show) |cb| return cb(@truncate(fb_addr));
         return 0;
     }
 
-    pub fn ra8_glcdc_deinit() u16 {
-        if (on_glcdc_deinit) |cb| return cb();
+    pub fn deinit() u16 {
+        if (on_deinit) |cb| return cb();
         return 0;
     }
+};
 
-    pub fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16 {
-        if (on_cache_dcache_clean_by_addr) |cb| return cb(addr, size);
-        return 0;
-    }
+pub const cache = struct {
+    pub const CleanFn = *const fn (?*const anyopaque, u32) u16;
 
-    pub fn ra8_gpt_init(channel: u8, cfg: ?*const gpt.Cfg) u16 {
-        if (on_gpt_init) |cb| return cb(channel, cfg);
-        return 0;
-    }
+    pub var on_dcache_clean_by_addr: ?CleanFn = null;
 
-    pub fn ra8_gpt_deinit(channel: u8) u16 {
-        if (on_gpt_deinit) |cb| return cb(channel);
-        return 0;
-    }
-
-    pub fn ra8_gpt_start(channel: u8) u16 {
-        if (on_gpt_start) |cb| return cb(channel);
-        return 0;
-    }
-
-    pub fn ra8_gpt_stop(channel: u8) u16 {
-        if (on_gpt_stop) |cb| return cb(channel);
-        return 0;
-    }
-
-    pub fn ra8_gpt_period_set(channel: u8, period_counts: u32) u16 {
-        if (on_gpt_period_set) |cb| return cb(channel, period_counts);
-        return 0;
-    }
-
-    pub fn ra8_gpt_set_duty(channel: u8, which: u8, value: u32) u16 {
-        if (on_gpt_set_duty) |cb| return cb(channel, which, value);
-        return 0;
-    }
-
-    pub fn ra8_gpt_duty_cycle_set(channel: u8, pin: u8, compare_counts: u32) u16 {
-        if (on_gpt_duty_cycle_set) |cb| return cb(channel, pin, compare_counts);
-        return 0;
-    }
-
-    pub fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const gpt.PinCfg) u16 {
-        if (on_gpt_pwm_pin_configure) |cb| return cb(channel, pin, cfg);
+    pub fn dcacheCleanByAddr(addr: ?*const anyopaque, size: u32) u16 {
+        if (on_dcache_clean_by_addr) |cb| return cb(addr, size);
         return 0;
     }
 };

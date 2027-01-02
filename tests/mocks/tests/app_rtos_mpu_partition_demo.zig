@@ -77,14 +77,14 @@ fn makeDemoCfg() ra8_mpu.Config {
 test "mpu_demo: configure(3-region table) ok" {
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, ra8_mpu.abi.ra8_mpu_configure(&cfg));
+    try std.testing.expectEqual(err.ok, ra8_mpu.configure(&cfg));
     try std.testing.expect((soc.mpu.ra8_mpu_regs().*.CTRL & 1) != 0);
 }
 
 test "mpu_demo: LED1 init after MPU configure" {
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, ra8_mpu.abi.ra8_mpu_configure(&cfg));
+    try std.testing.expectEqual(err.ok, ra8_mpu.configure(&cfg));
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led1));
 }
 
@@ -92,7 +92,7 @@ test "mpu_demo: LED1 init after MPU configure" {
 test "mpu_demo: thread_entry blink loop N iterations" {
     resetWorld();
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.ok, ra8_mpu.abi.ra8_mpu_configure(&cfg));
+    try std.testing.expectEqual(err.ok, ra8_mpu.configure(&cfg));
     try std.testing.expectEqual(err.ok, board.abi.ra8_board_led_init(defs.ra8_board_led1));
     var i: u8 = 0;
     while (i < test_mpu_blink_iters) : (i += 1) {
@@ -103,7 +103,7 @@ test "mpu_demo: thread_entry blink loop N iterations" {
 // MC/DC: Decision `cfg == NULL` (failure vector).
 test "mpu_demo: configure(NULL) rejected" {
     resetWorld();
-    try std.testing.expectEqual(err.null_ptr, ra8_mpu.abi.ra8_mpu_configure(null));
+    try std.testing.expectEqual(err.null_ptr, ra8_mpu.configure(null));
 }
 
 // MC/DC: Decision `size is power-of-two` (failure vector).
@@ -126,7 +126,7 @@ test "mpu_demo: configure rejects non-power-of-two region size" {
         .privdefena = true,
         .hfnmiena = false,
     };
-    try std.testing.expectEqual(err.invalid_arg, ra8_mpu.abi.ra8_mpu_configure(&cfg));
+    try std.testing.expectEqual(err.invalid_arg, ra8_mpu.configure(&cfg));
 }
 
 // MC/DC: Decision `region_count > DREGION` (failure vector).
@@ -134,5 +134,5 @@ test "mpu_demo: configure rejects region_count > DREGION" {
     resetWorld();
     soc.mpu.ra8_mpu_regs().*.TYPE = @as(u32, 2) << 8;
     const cfg = makeDemoCfg();
-    try std.testing.expectEqual(err.invalid_arg, ra8_mpu.abi.ra8_mpu_configure(&cfg));
+    try std.testing.expectEqual(err.invalid_arg, ra8_mpu.configure(&cfg));
 }

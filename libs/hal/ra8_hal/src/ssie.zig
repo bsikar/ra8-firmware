@@ -25,11 +25,7 @@ pub var ra8_ssie_runtime: [ssie.channel_count]ssie.Runtime = .{ .{}, .{} };
 
 var ssie_slot: ssie.EventSlot = .{};
 
-inline fn ra8_ssie_detach_dma(_p0: u8) u16 {
-    const target = @import("ssie_stream.zig").ra8_ssie_detach_dma;
-    const P = @typeInfo(@TypeOf(target)).@"fn".param_types;
-    return common.coerceRet(u16, target(common.coerceArg(P[0].?, _p0)));
-}
+const ra8_ssie_detach_dma = @import("ssie_stream.zig").ra8_ssie_detach_dma;
 
 const Hw = struct {
     pub const read32 = common.AbsMmio.read32;

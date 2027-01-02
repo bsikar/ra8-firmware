@@ -22,10 +22,10 @@ pub const mcg_gsnm_shift: u5 = 16;
 
 /// Mirrors ra8_mipi_csi_module_info_t.
 pub const ModuleInfo = extern struct {
-    version: u8,
-    lanes_max: u8,
-    fifo_stages: u8,
-    raw: u32,
+    version: u8 = 0,
+    lanes_max: u8 = 0,
+    fifo_stages: u8 = 0,
+    raw: u32 = 0,
 };
 
 pub fn readReg(csi: anytype, off: u16, out: ?*u32) u16 {

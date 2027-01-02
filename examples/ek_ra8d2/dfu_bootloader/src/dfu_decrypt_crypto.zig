@@ -159,7 +159,7 @@ fn blc_tfpsa_aes128_ctr(
 fn blc_rsip_sha256_oneshot(data: ?[*]const u8, len: u32, out32: ?[*]u8) Ra8Err {
     const out = out32 orelse return core.err.null_ptr;
     const empty_byte = [1]u8{0};
-    return hal.abi.ra8_rsip_sha256(data orelse &empty_byte, len, out);
+    return hal.rsip.sha256Raw(data orelse &empty_byte, len, out);
 }
 
 fn blc_read_dev_enc_key(out_record: *Ra8DfuEncKeyRecord) Ra8Err {

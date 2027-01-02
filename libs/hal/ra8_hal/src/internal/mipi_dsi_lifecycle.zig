@@ -60,36 +60,36 @@ const clock_continuous: u8 = 1;
 
 /// Mirrors `ra8_mipi_dsi_timing_t`.
 pub const Timing = extern struct {
-    clock_stop_time: u16,
-    clock_beforehand_time: u8,
-    clock_keep_time: u8,
-    go_lp_and_back: u16,
+    clock_stop_time: u16 = 0,
+    clock_beforehand_time: u8 = 0,
+    clock_keep_time: u8 = 0,
+    go_lp_and_back: u16 = 0,
 };
 
 /// Mirrors `ra8_mipi_dsi_timeouts_t`.
-const Timeouts = extern struct {
-    hs_tx_timeout: u32,
-    lp_rx_host_timeout: u32,
-    turnaround_timeout: u32,
-    bta_timeout: u32,
-    lp_rw_timeout: u32,
-    hs_rw_timeout: u32,
+pub const Timeouts = extern struct {
+    hs_tx_timeout: u32 = 0,
+    lp_rx_host_timeout: u32 = 0,
+    turnaround_timeout: u32 = 0,
+    bta_timeout: u32 = 0,
+    lp_rw_timeout: u32 = 0,
+    hs_rw_timeout: u32 = 0,
 };
 
 /// Mirrors `ra8_mipi_dsi_config_t`; enums and bools are carried as their
 /// u8 storage so out-of-range values reach validation unchanged.
 pub const Config = extern struct {
-    lane_count: u8,
-    clock_mode: u8,
-    max_return_packet_size: u16,
-    ulps_wakeup_period: u8,
-    ecc_check_enable: u8,
-    eotp_enable: u8,
-    scramble_enable: u8,
-    tearing_detect_enable: u8,
-    crc_check_vc_mask: u8,
-    timing: Timing,
-    timeouts: Timeouts,
+    lane_count: u8 = 0,
+    clock_mode: u8 = 0,
+    max_return_packet_size: u16 = 0,
+    ulps_wakeup_period: u8 = 0,
+    ecc_check_enable: u8 = 0,
+    eotp_enable: u8 = 0,
+    scramble_enable: u8 = 0,
+    tearing_detect_enable: u8 = 0,
+    crc_check_vc_mask: u8 = 0,
+    timing: Timing = .{},
+    timeouts: Timeouts = .{},
 };
 
 comptime {

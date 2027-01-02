@@ -87,7 +87,7 @@ const err_out_of_range: abi.RawErr = 0x208;
 const err_null_ptr: abi.RawErr = 0x504;
 
 const fw_core = @import("fw_core");
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 
 /// Host-test RAM shadow of the devcfg region, blank-filled on first access so
 /// an unwritten read is indistinguishable from virgin silicon.
@@ -158,13 +158,13 @@ fn write(offset: u32, src: ?[*]const u8, len: u32) abi.RawErr {
         return err_ok;
     }
 
-    const open_err = hal_abi.ra8_flash_open(&default_flash_cfg);
+    const open_err = hal_abi.flash.open(@ptrCast(&default_flash_cfg));
     if (open_err != err_ok) {
         fw_core.logError(tag, "xm write: flash open failed");
         fw_core.logErrorVal(tag, "Error", open_err);
         return open_err;
     }
-    const win_err = hal_abi.ra8_flash_set_window(store_base, store_base + region_size);
+    const win_err = hal_abi.flash.setWindow(store_base, store_base + region_size);
     if (win_err != err_ok) {
         fw_core.logError(tag, "xm write: set window failed");
         fw_core.logErrorVal(tag, "Error", win_err);
@@ -174,7 +174,7 @@ fn write(offset: u32, src: ?[*]const u8, len: u32) abi.RawErr {
     var done: u32 = 0;
     while (done < len) {
         const chunk = chunkBytes(len, done);
-        const err = hal_abi.ra8_flash_write_block(store_base + offset + done, in + done, chunk, world_secure);
+        const err = hal_abi.flash.writeBlock(store_base + offset + done, in + done, chunk, world_secure);
         if (err != err_ok) {
             fw_core.logError(tag, "xm write: page program failed");
             fw_core.logErrorVal(tag, "Error", err);

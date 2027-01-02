@@ -126,13 +126,13 @@ fn trampTransfer(
 
 fn prep() !void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     const iic_cfg: I3cCfg = .{
         .mode = i3c_mode_i2c,
         .bus_hz = test_bus_hz,
         .pclka_hz = test_pclka_hz,
     };
-    try std.testing.expectEqual(fw_err.ok, hal.abi.ra8_i3c_init(0, &iic_cfg));
+    try std.testing.expectEqual(fw_err.ok, hal.i3c.init(0, &iic_cfg));
     try std.testing.expectEqual(fw_err.ok, ra8_io.i2c_bus_i3c.ra8_io_i2c_bus_bind_i3c(@ptrCast(&state_bus), 0));
     try std.testing.expectEqual(fw_err.ok, ra8_io.i2c_bus.ra8_io_i2c_bus_as_ops(&state_bus, &bus_ops));
 

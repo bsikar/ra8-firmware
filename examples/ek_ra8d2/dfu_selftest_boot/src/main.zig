@@ -389,7 +389,7 @@ fn dfu_route_usb_or_halt() void {
     if (board.usb.portInit(ra8_board_usb_port_fs, ra8_board_usb_role_device) != core.err.ok) dfu_panic_halt();
     if (board.io_expander.setUsbhsHostMode() != core.err.ok) dfu_panic_halt();
     if (board.usb.hsPowerSet(true) != core.err.ok) dfu_panic_halt();
-    if (hal.abi.ra8_pfs_route_peripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "dfu.hs_vbus") != core.err.ok) dfu_panic_halt();
+    if (hal.gpio.pfsRoutePeripheral(ra8_board_usbhs_pin_vbus, ra8_psel_usb_hs, "dfu.hs_vbus") != core.err.ok) dfu_panic_halt();
 }
 
 fn dfu_setup_or_halt() void {
@@ -399,8 +399,8 @@ fn dfu_setup_or_halt() void {
     };
     var out = board.bringup.Rates{};
     if (board.bringup.run(&cfg, &out) != core.err.ok) dfu_panic_halt();
-    if (hal.abi.ra8_cgc_usbfs_clock_enable() != core.err.ok) dfu_panic_halt();
-    if (hal.abi.ra8_cgc_usbhs_pll_enable() != core.err.ok) dfu_panic_halt();
+    if (hal.cgc.usbfsClockEnable() != core.err.ok) dfu_panic_halt();
+    if (hal.cgc.usbhsPllEnable() != core.err.ok) dfu_panic_halt();
     dfu_route_usb_or_halt();
 }
 

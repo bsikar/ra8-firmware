@@ -36,3 +36,6 @@ pub const peripheralClose = d_periph.ra8_i3c_i2c_peripheral_close;
 pub const peripheralSend = d_periph.ra8_i3c_i2c_peripheral_send;
 pub const peripheralReceive = d_periph.ra8_i3c_i2c_peripheral_receive;
 pub const peripheralStatus = d_periph.ra8_i3c_i2c_peripheral_status;
+
+pub const lenBufInvalid = @import("../internal/i3c_i2c.zig").lenBufInvalid;
+pub const shouldDispatch = @import("../internal/i3c_i2c.zig").shouldDispatch;

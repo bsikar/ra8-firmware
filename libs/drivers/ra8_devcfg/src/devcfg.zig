@@ -20,7 +20,7 @@ const builtin = @import("builtin");
 const std = @import("std");
 const build_config = @import("build_config");
 const implementation = @import("internal/root.zig");
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 
 /// Decoded per-unit payload.
 pub const constants = implementation;
@@ -124,7 +124,7 @@ fn fillChallengeEntropy(out: *[implementation.token_nonce_len]u8) bool {
         return false;
     }
     if (comptime builtin.target.os.tag == .freestanding) {
-        if (hal_abi.ra8_rsip_trng_read(out, implementation.token_nonce_len) == raw(.ok)) {
+        if (hal_abi.rsip.trngReadRaw(out, implementation.token_nonce_len) == raw(.ok)) {
             return true;
         }
         std.crypto.secureZero(u8, out);

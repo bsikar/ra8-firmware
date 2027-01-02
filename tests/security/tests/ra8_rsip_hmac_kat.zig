@@ -28,18 +28,18 @@ fn expectHmac(key: []const u8, data: []const u8, expect_hex: []const u8) !void {
     _ = try std.fmt.hexToBytes(&expect, expect_hex);
 
     var ctx: hal.rsip.HmacSha256Ctx = std.mem.zeroInit(hal.rsip.HmacSha256Ctx, .{});
-    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_hmac_sha256_init(&ctx, key.ptr, @intCast(key.len)));
-    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_hmac_sha256_update(&ctx, data.ptr, @intCast(data.len)));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.rsip.hmacSha256InitRaw(&ctx, key.ptr, @intCast(key.len)));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.rsip.hmacSha256UpdateRaw(&ctx, data.ptr, @intCast(data.len)));
     var mac: [rsip_fld.ra8_rsip_sha256_digest_bytes]u8 = @splat(0);
-    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.abi.ra8_rsip_hmac_sha256_final(&ctx, &mac));
+    try testing.expectEqual(@as(fw_err.Err, fw_err.ok), hal.rsip.hmacSha256FinalRaw(&ctx, &mac));
     try testing.expectEqualSlices(u8, &expect, &mac);
 }
 
 fn hmacKatInit() !void {
     mocks.ra8_fake_mmap_reset();
-    _ = hal.abi.ra8_mstp_init();
+    _ = hal.mstp.init();
     const cfg = hal.rsip.Config{ .run_bist = false };
-    const init_err = hal.abi.ra8_rsip_init(&cfg);
+    const init_err = hal.rsip.initRaw(&cfg);
     if (init_err != fw_err.ok) {
         try testing.expectEqual(@as(fw_err.Err, fw_err.exists), init_err);
     }

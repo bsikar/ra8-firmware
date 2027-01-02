@@ -115,8 +115,8 @@ const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u32 {
     return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
-const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_pfs_route_peripheral = hal.gpio.pfsRoutePeripheral;
+const ra8_sci_flush = hal.sci.flush;
 const ra8_io_fsfmt_init = io.abi.ra8_io_fsfmt_init;
 const ra8_io_fsfmt_register = io.abi.ra8_io_fsfmt_register;
 
@@ -294,7 +294,7 @@ fn setupOrHalt() void {
         .stop_bits = ra8_sci_stop_1,
         .pclk_hz = pclka_hz,
     };
-    if (hal.abi.ra8_sci_init(demo_uart_chan, @ptrCast(@alignCast(&scfg))) != ok) {
+    if (hal.sci.init(demo_uart_chan, @ptrCast(@alignCast(&scfg))) != ok) {
         while (true) {}
     }
 }

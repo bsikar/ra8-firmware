@@ -95,7 +95,7 @@ test "tz_secure_boot: sau_init installs the partition and clears the tail" {
     try std.testing.expectEqual(@as(u32, 0), sau.*.RBAR);
     try std.testing.expectEqual(@as(u32, 0), sau.*.RLAR);
 
-    try std.testing.expect(hal.direct.ra8_sau_is_enabled());
+    try std.testing.expect(hal.sau.isEnabled());
     try std.testing.expectEqual(ra8_regs.sau.ra8_sau_ctrl_enable, sau.*.CTRL);
 }
 
@@ -106,7 +106,7 @@ test "tz_secure_boot: sau_init refuses silicon below five regions" {
     ra8_regs.sau.ra8_sau_regs().*.TYPE = tz.sau.Region.count - 1;
     try std.testing.expectEqual(fw_err.not_supported, tz.ra8_tz_secure_boot_sau_init());
     try std.testing.expectEqual(@as(u8, @backingInt(tz.boot.Step.idle)), tz.ra8_tz_secure_boot_get_step());
-    try std.testing.expect(!hal.direct.ra8_sau_is_enabled());
+    try std.testing.expect(!hal.sau.isEnabled());
 }
 
 test "tz_secure_boot: security_init IPCSAR unlock sequence" {

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Bare-metal hal.abi.ra8_eth_open() bring-up probe (EK-RA8D2).
+//! Bare-metal hal.ether.open() bring-up probe (EK-RA8D2).
 
 const core = @import("fw_core");
 const board = @import("ra8_board");
@@ -26,7 +26,7 @@ const msg_clock = "eth-open-probe: cpuclk0=";
 const msg_pad = " bss_pad=";
 const msg_padlen = " pad_bytes=";
 const msg_board = "eth-open-probe: board_eth rc=";
-const msg_opening = "eth-open-probe: calling hal.abi.ra8_eth_open ch=1\r\n";
+const msg_opening = "eth-open-probe: calling hal.ether.open ch=1\r\n";
 const msg_open_rc = "eth-open-probe: eth_open rc=";
 const msg_pass = "eth-open-probe: PASS\r\n";
 const msg_fail = "eth-open-probe: FAIL\r\n";
@@ -57,7 +57,7 @@ const EtherPhyLink = extern struct {
 };
 
 fn ra8_rmac_get_status(port: u8, out: ?*RmacStatus) u16 {
-    return hal.abi.ra8_rmac_get_status(port, out);
+    return hal.rmac.getStatus(port, out);
 }
 const ra8_ether_phy_link_status_get = ext_ic.abi.ra8_ether_phy_link_status_get;
 pub export var g_eop_rmac_err: u32 = 0;
@@ -139,7 +139,7 @@ fn runOnce() u16 {
     };
 
     printStr(msg_opening);
-    const open_rc = hal.abi.ra8_eth_open(&cfg);
+    const open_rc = hal.ether.open(&cfg);
     if (open_rc == ok) {
         var rmac_st: RmacStatus = .{};
         if (ra8_rmac_get_status(eop_channel, &rmac_st) == ok) {

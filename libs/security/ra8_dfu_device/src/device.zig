@@ -23,7 +23,7 @@ const reg_interface: usize = 1;
 const reg_config: usize = 0;
 
 const dfu_abi = @import("ra8_dfu").abi;
-const hal_abi = @import("ra8_hal").abi;
+const hal_abi = @import("ra8_hal");
 const ra8_dfu_program_prepare = dfu_abi.ra8_dfu_program_prepare;
 const ra8_dfu_program_image = dfu_abi.ra8_dfu_program_image;
 const ra8_dfu_program_commit = dfu_abi.ra8_dfu_program_commit;
@@ -34,7 +34,7 @@ fn usbDcdInit(speed: u8) u16 {
     if (@import("builtin").is_test) return 0;
     return @import("ra8_usb_dcd").ra8UsbDcdInit(speed);
 }
-const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
+const ra8_usb_device_attach = hal_abi.usb.device.attach;
 
 /// The single device instance, shared by the DFU USB callbacks and the worker.
 var state: device.State = .{};

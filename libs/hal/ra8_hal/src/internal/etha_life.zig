@@ -19,7 +19,7 @@ pub const opc_config: u32 = 2;
 pub const opc_operation: u32 = 3;
 
 /// `ra8_etha_config_t`.
-pub const Config = extern struct { initial_mode: u8, eaeie0_mask: u32, eaeie1_mask: u32, eaeie2_mask: u32 };
+pub const Config = extern struct { initial_mode: u8 = 0, eaeie0_mask: u32 = 0, eaeie1_mask: u32 = 0, eaeie2_mask: u32 = 0 };
 
 /// Initial mode, then every error source disabled, then the cfg enables
 /// (HUM 32.3.1.1 p 1630, 32.3.7.1.2-9 p 1661-1668).
