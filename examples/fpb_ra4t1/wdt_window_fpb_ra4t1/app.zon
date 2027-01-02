@@ -1,0 +1,5 @@
+.{
+    .name = "wdt_window_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 WDT window configuration, countdown observation, and refresh verification",
+}

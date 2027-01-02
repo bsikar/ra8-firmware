@@ -13,10 +13,6 @@ const invalid_state: u32 = 0x104;
 
 const ns_vector_table_addr: usize = 0x12080000;
 
-const prcr_s_addr: usize = 0x4001E3FA;
-const prcr_unlock_lpm_sar: u16 = 0xA512;
-const prcr_lock_all: u16 = 0xA500;
-
 const Ra8TzIpcTargetAttr = extern struct {
     world: u8 = 0,
     access: u8 = 0,
@@ -37,33 +33,14 @@ pub export var g_cpu1_pingpong_ipc_ipcsar_post: u32 = 0;
 pub export var g_cpu1_pingpong_ipc_tz_step: u8 = 0;
 pub export var g_cpu1_pingpong_ipc_cpu1_release_err: u32 = 0xFFFFFFFF;
 
-fn write32(addr: usize, val: u32) void {
-    @as(*volatile u32, @ptrFromInt(addr)).* = val;
-}
-
-fn read32(addr: usize) u32 {
-    return @as(*volatile u32, @ptrFromInt(addr)).*;
-}
-
-fn write16(addr: usize, val: u16) void {
-    @as(*volatile u16, @ptrFromInt(addr)).* = val;
-}
-
 fn releaseCpu1() void {
     const rel_post: *volatile u32 = &g_cpu1_pingpong_ipc_cpu1_release_err;
     rel_post.* = 0xDEADBEEF;
 
     var rel_err: u32 = invalid_state;
-    write16(prcr_s_addr, prcr_unlock_lpm_sar);
-    write32(0x40008100, 0x00000001); // BUSSARA
-    write32(0x40008104, 0x00000001); // BUSSARB
-    write32(0x40008110, 0x00000001); // BUSSARC
-    write32(0x40008170, 0x00000000); // CPUSAR
-    write32(0x40008130, 0xFFFFFFFF); // MMPUSARA
-    write32(0x40008134, 0xFFFFFFFF); // MMPUSARB
-
+    tz.abi.ra8_tz_cpscu_unlock_cpu1_bus();
     rel_err = hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top));
-    write16(prcr_s_addr, prcr_lock_all);
+    tz.abi.ra8_tz_prcr_lock();
 
     rel_post.* = rel_err;
 }
@@ -100,7 +77,7 @@ pub fn trustzoneInit() void {
         return;
     }
 
-    ipcsar_post.* = read32(0x40008610);
+    ipcsar_post.* = tz.abi.ra8_tz_read_ipcsar();
     step_post.* = tz.abi.ra8_tz_secure_boot_get_step();
 
     releaseCpu1();

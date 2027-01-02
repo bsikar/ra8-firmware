@@ -11,6 +11,7 @@
 //!   uninstall             Remove build artifacts from the prefix path
 //!   test                  Build and run the whole migrated-library slice
 //!   test-zig              Run the Zig-native suites of the migrated libraries
+//!   freestanding-libs     Compile-check all workspace libs/* for thumb-freestanding Cortex-M85
 //!   test-codecs           Run Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)
 //!   tcpip-host            Run the ra8_ipif host harness over posix_runtime and ra8_tcpip
 //!   arm                   Cross-build every app in build/app_table.zig
@@ -45,6 +46,7 @@ pub const app_shapes = @import("build/app_shapes.zig");
 pub const codec_suites = @import("build/codec_suites.zig");
 pub const tcpip_host = @import("build/tcpip_host.zig");
 pub const zig_lib_tests = @import("build/zig_lib_tests.zig");
+pub const freestanding_lib_checks = @import("build/freestanding_lib_checks.zig");
 pub const workspace = @import("build/workspace/all.zig");
 pub const tools = @import("build/tools.zig");
 pub const host_tools = tools.host_tools;
@@ -304,6 +306,9 @@ pub fn build(b: *std.Build) void {
     });
     zig_test_step.dependOn(arch_dep.step("test"));
     zig_lib_tests.wire(b, zig_test_step, target, optimize, production_build);
+    const freestanding_libs_step = b.step("freestanding-libs", freestanding_lib_checks.step_description);
+    freestanding_lib_checks.wire(b, freestanding_libs_step);
+    zig_test_step.dependOn(freestanding_libs_step);
     const fw_update_dep = workspace.dependency(b, "fw_update", .{
         .target = target,
         .optimize = optimize,

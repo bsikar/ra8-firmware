@@ -19,6 +19,43 @@ pub const scopedOpts = ws.scopedOpts;
 pub const usesHalOpts = ws.usesHalOpts;
 pub const usesOffTarget = ws.usesOffTarget;
 
+pub const PackageMeta = struct {
+    name: []const u8,
+    root: []const u8,
+};
+
+const simple_non_lib_roots = [_]PackageMeta{
+    .{ .name = "fw_rpc", .root = "" },
+    .{ .name = "ra8_target_model", .root = "" },
+    .{ .name = "ra8_net_provision", .root = "examples/ek_ra8d2/common/network_provision" },
+    .{ .name = "ra8_example_helpers", .root = "examples/ek_ra8d2/common/example_helpers" },
+};
+
+pub const package_meta: []const PackageMeta = blk: {
+    const n = simple_pkgs.package_names.len + custom_pkgs.specs.len + codec_pkgs.specs.len + ra8_pkgs.specs.len;
+    var out: [n]PackageMeta = undefined;
+    var idx: usize = 0;
+    for (simple_pkgs.package_names) |name| {
+        var root: []const u8 = "libs/";
+        for (simple_non_lib_roots) |nl| {
+            if (std.mem.eql(u8, name, nl.name)) {
+                root = nl.root;
+                break;
+            }
+        }
+        out[idx] = .{ .name = name, .root = root };
+        idx += 1;
+    }
+    for ([_][]const ws.Spec{ custom_pkgs.specs, codec_pkgs.specs, ra8_pkgs.specs }) |group| {
+        for (group) |spec| {
+            out[idx] = .{ .name = spec.name, .root = spec.root };
+            idx += 1;
+        }
+    }
+    const final = out;
+    break :blk &final;
+};
+
 pub const package_names: []const []const u8 = blk: {
     const n = simple_pkgs.package_names.len + custom_pkgs.specs.len + codec_pkgs.specs.len + ra8_pkgs.specs.len;
     var out: [n][]const u8 = undefined;

@@ -354,7 +354,7 @@ test "end-to-end convert, check-parity, diff-legacy, manifest export-json, and a
     try rv.fs_util.writeFile(
         io,
         try rv.fs_util.joinRel(arena, root, "examples/fpb_ra8e1/blink_fpb_ra8e1/hil.conf"),
-        "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=\"g_blink_tick\"\nHIL_PROBE_MIN_ADVANCE=5\nHIL_PROBE_SECONDS=3\nHIL_EMU_ARGS=\"--part fpb-ra8e1\"\n",
+        "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=\"g_blink_tick\"\nHIL_PROBE_FAILURE_SYMBOL=\"g_blink_err\"\nHIL_PROBE_MIN_ADVANCE=5\nHIL_PROBE_SECONDS=3\nHIL_EMU_ARGS=\"--part fpb-ra8e1\"\n",
     );
 
     // Convert into an isolated overlay directory (zero mutation to repo)
@@ -977,4 +977,151 @@ test "inline-NS TrustZone sets has_ns without ns_elf_rel while separate-NS emits
         }
     }
     try std.testing.expect(saw_inline and saw_sep);
+}
+
+test "check-parity enforces expect_negative, failure_symbol/heartbeat_only, and disallows active HIL .alive" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+    try rv.fs_util.writeFile(io, try rv.fs_util.joinRel(arena, root, "ci/hil-lanes.json"), sample_hil_lanes_json);
+
+    // 1. uart_scrape without expect_negative -> missing_expect_negative
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/uart_no_neg/app.zon"),
+        ".{ .name = \"uart_no_neg\" }\n",
+    );
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/uart_no_neg/verify.zon"),
+        ".{ .schema_version = 1, .shared = .{ .lanes = .{ \"ek-ra8d2\" }, .mode = .uart_scrape, .expect = \"uart_no_neg: PASS\", .fixtures = .{ .sw4_profile = \"default\" } } }\n",
+    );
+
+    // 2. rtt_scrape without expect_negative -> missing_expect_negative
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/rtt_no_neg/app.zon"),
+        ".{ .name = \"rtt_no_neg\" }\n",
+    );
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/rtt_no_neg/verify.zon"),
+        ".{ .schema_version = 1, .shared = .{ .lanes = .{ \"ek-ra8d2\" }, .mode = .rtt_scrape, .expect = \"rtt_no_neg: PASS\", .rtt = .{ .buf_symbol = \"s_rtt_up_buf\", .buf_bytes = 128 }, .fixtures = .{ .sw4_profile = \"default\" } } }\n",
+    );
+
+    // 3. jlink_memprobe without failure_symbol and without heartbeat_only -> missing_failure_symbol
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/probe_no_fail/app.zon"),
+        ".{ .name = \"probe_no_fail\" }\n",
+    );
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/probe_no_fail/verify.zon"),
+        ".{ .schema_version = 1, .shared = .{ .lanes = .{ \"ek-ra8d2\" }, .mode = .jlink_memprobe, .memprobe = .{ .symbol = \"g_tick\", .min_advance = 3 }, .fixtures = .{ .sw4_profile = \"default\" } } }\n",
+    );
+
+    // 4. jlink_memprobe with empty failure_symbol -> empty_failure_symbol
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/probe_empty_fail/app.zon"),
+        ".{ .name = \"probe_empty_fail\" }\n",
+    );
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/probe_empty_fail/verify.zon"),
+        ".{ .schema_version = 1, .shared = .{ .lanes = .{ \"ek-ra8d2\" }, .mode = .jlink_memprobe, .memprobe = .{ .symbol = \"g_tick\", .min_advance = 3, .failure_symbol = \"\" }, .fixtures = .{ .sw4_profile = \"default\" } } }\n",
+    );
+
+    // 5. jlink_memprobe with explicit heartbeat_only = true -> PASS
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/probe_hb_ok/app.zon"),
+        ".{ .name = \"probe_hb_ok\" }\n",
+    );
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/probe_hb_ok/verify.zon"),
+        ".{ .schema_version = 1, .shared = .{ .lanes = .{ \"ek-ra8d2\" }, .mode = .jlink_memprobe, .memprobe = .{ .symbol = \"g_tick\", .min_advance = 3, .heartbeat_only = true }, .fixtures = .{ .sw4_profile = \"default\" } } }\n",
+    );
+
+    // 6. .mode = .alive in active HIL lane -> disallowed_alive_mode
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/alive_active/app.zon"),
+        ".{ .name = \"alive_active\" }\n",
+    );
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/alive_active/verify.zon"),
+        ".{ .schema_version = 1, .shared = .{ .lanes = .{ \"ek-ra8d2\" }, .mode = .alive, .fixtures = .{ .sw4_profile = \"default\" } } }\n",
+    );
+
+    // 7. .mode = .alive with valid .exclude -> PASS
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/alive_excl/app.zon"),
+        ".{ .name = \"alive_excl\" }\n",
+    );
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/alive_excl/verify.zon"),
+        ".{ .schema_version = 1, .exclude = .{ .reason = \"Requires external USB host\", .ticket = \"RA8FW-2047\" }, .shared = .{ .lanes = .{ \"ek-ra8d2\" }, .mode = .alive, .fixtures = .{ .sw4_profile = \"default\" } } }\n",
+    );
+
+    // 8. uart_scrape with blank entry in expect_negative -> empty_expect_negative
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/uart_blank_neg/app.zon"),
+        ".{ .name = \"uart_blank_neg\" }\n",
+    );
+    try rv.fs_util.writeFile(
+        io,
+        try rv.fs_util.joinRel(arena, root, "examples/ek_ra8d2/hw_validated/hil/uart_blank_neg/verify.zon"),
+        ".{ .schema_version = 1, .shared = .{ .lanes = .{ \"ek-ra8d2\" }, .mode = .uart_scrape, .expect = \"uart_blank_neg: PASS\", .expect_negative = .{ \"FAIL\", \"   \" }, .fixtures = .{ .sw4_profile = \"default\" } } }\n",
+    );
+
+    const rep = try rv.parity.checkParity(gpa, arena, io, root, null);
+    try std.testing.expect(!rep.ok());
+
+    var saw_uart_neg = false;
+    var saw_rtt_neg = false;
+    var saw_blank_neg = false;
+    var saw_missing_fail_sym = false;
+    var saw_empty_fail_sym = false;
+    var saw_alive = false;
+    var saw_hb_finding = false;
+    var saw_excl_finding = false;
+
+    for (rep.findings) |f| {
+        if (std.mem.endsWith(u8, f.rel_dir, "/uart_no_neg") and std.mem.eql(u8, f.code, "missing_expect_negative")) saw_uart_neg = true;
+        if (std.mem.endsWith(u8, f.rel_dir, "/rtt_no_neg") and std.mem.eql(u8, f.code, "missing_expect_negative")) saw_rtt_neg = true;
+        if (std.mem.endsWith(u8, f.rel_dir, "/uart_blank_neg") and std.mem.eql(u8, f.code, "empty_expect_negative")) saw_blank_neg = true;
+        if (std.mem.endsWith(u8, f.rel_dir, "/probe_no_fail") and std.mem.eql(u8, f.code, "missing_failure_symbol")) saw_missing_fail_sym = true;
+        if (std.mem.endsWith(u8, f.rel_dir, "/probe_empty_fail") and std.mem.eql(u8, f.code, "empty_failure_symbol")) saw_empty_fail_sym = true;
+        if (std.mem.endsWith(u8, f.rel_dir, "/alive_active") and std.mem.eql(u8, f.code, "disallowed_alive_mode")) saw_alive = true;
+        if (std.mem.endsWith(u8, f.rel_dir, "/probe_hb_ok")) saw_hb_finding = true;
+        if (std.mem.endsWith(u8, f.rel_dir, "/alive_excl")) saw_excl_finding = true;
+    }
+
+    try std.testing.expect(saw_uart_neg);
+    try std.testing.expect(saw_rtt_neg);
+    try std.testing.expect(saw_blank_neg);
+    try std.testing.expect(saw_missing_fail_sym);
+    try std.testing.expect(saw_empty_fail_sym);
+    try std.testing.expect(saw_alive);
+    try std.testing.expect(!saw_hb_finding);
+    try std.testing.expect(!saw_excl_finding);
+
+    // Also verify heartbeat_only round-trips through manifest export-json
+    var aw: std.Io.Writer.Allocating = .init(arena);
+    _ = try rv.manifest.exportManifestJson(gpa, arena, io, root, .{}, &aw.writer);
+    const exported = try aw.toOwnedSlice();
+    try std.testing.expect(std.mem.indexOf(u8, exported, "\"heartbeat_only\":true") != null);
 }

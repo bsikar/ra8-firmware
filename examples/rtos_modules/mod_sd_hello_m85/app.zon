@@ -1,0 +1,12 @@
+.{
+    .name = "mod_sd_hello_m85",
+    .stack_bytes = 8192,
+    .description = "CPU0 (Cortex-M85) SD-loaded signed .fwapp Module Manager demo",
+    .libs = .{"fw_fs"},
+    .zig_main_imports = .{
+        .{ .name = "appimg_verify", .dep = "fw_app", .module = "appimg_verify" },
+        .{ .name = "ed25519_backend", .dep = "fw_app", .module = "ed25519_backend" },
+        .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
+    },
+    .fwapp_modules = .{ "mod_hello_m33", "mod_fault_m33" },
+}

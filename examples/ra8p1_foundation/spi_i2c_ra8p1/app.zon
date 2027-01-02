@@ -1,0 +1,5 @@
+.{
+    .name = "spi_i2c_ra8p1",
+    .board = "ra8p1",
+    .description = "RA8P1 SPI_B internal loopback and IIC1 bus bring-up example",
+}

@@ -17,8 +17,15 @@ const gpt_irq_demo_ovf_event: u16 = 0x0C1;
 
 const ra8_gpt_start_free_run = hal.direct.ra8_gpt_start_free_run;
 pub export var g_gpt_irq_count: u32 = 0;
+pub export var g_gpt_irq_err: u32 = 0;
+
+fn recordErr() void {
+    const err_ptr: *volatile u32 = &g_gpt_irq_err;
+    err_ptr.* +%= 1;
+}
 
 fn panicHalt() noreturn {
+    recordErr();
     while (true) {
         asm volatile ("wfi");
     }
@@ -27,7 +34,9 @@ fn panicHalt() noreturn {
 fn gptIrqIsr(_: ?*anyopaque) void {
     const p: *volatile u32 = @ptrCast(&g_gpt_irq_count);
     p.* += 1;
-    _ = board.leds.toggle(board.leds.led1);
+    if (board.leds.toggle(board.leds.led1) != core.err.ok) {
+        recordErr();
+    }
 }
 
 fn setupOrHalt() void {

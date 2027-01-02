@@ -33,7 +33,16 @@ const lcd_bgc_cycle = [bgc_cycle_count]u32{
     bgc_white,
 };
 
+pub export var g_lcd_color_cycle_frame: u32 = 0;
+pub export var g_lcd_color_cycle_err: u32 = 0;
+
+fn recordErr() void {
+    const err_ptr: *volatile u32 = &g_lcd_color_cycle_err;
+    err_ptr.* +%= 1;
+}
+
 fn panicHalt() noreturn {
+    recordErr();
     _ = board.leds.on(ra8_board_led_red);
     while (true) {
         asm volatile ("wfi");
@@ -62,11 +71,20 @@ fn bringupPanel() void {
 pub fn main() void {
     bringupClocks();
     bringupPanel();
+    const frame_ptr: *volatile u32 = &g_lcd_color_cycle_frame;
     var i: usize = 0;
     while (true) {
-        _ = board.backdrop.set(lcd_bgc_cycle[i % bgc_cycle_count]);
-        _ = board.leds.toggle(ra8_board_led_blue);
+        if (board.backdrop.set(lcd_bgc_cycle[i % bgc_cycle_count]) != ok) {
+            recordErr();
+            break;
+        }
+        if (board.leds.toggle(ra8_board_led_blue) != ok) {
+            recordErr();
+            break;
+        }
+        frame_ptr.* +%= 1;
         core.time.delayMs(lcd_cycle_ms);
         i +%= 1;
     }
+    panicHalt();
 }

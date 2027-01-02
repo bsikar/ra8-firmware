@@ -1,0 +1,20 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "sram_security: cpscu=ok dispatch=ok rmpu=ok PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "hw_init_failed",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 10,
+        .fixtures = .{ .sw4_profile = "default" },
+    },
+    .eil = .{
+        .enabled = true,
+        .budgets = .{ .max_virtual_ms = 5000 },
+    },
+}

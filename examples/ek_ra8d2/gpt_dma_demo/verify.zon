@@ -11,5 +11,23 @@
         },
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },
+    .eil = .{
+        .budgets = .{ .max_virtual_ms = 8000 },
+        .hardware_truth = .{
+            .mpu_violations = .{ .exact = 0 },
+            .bus_faults = .{ .exact = 0 },
+            .ecc_double_bit = .{ .exact = 0 },
+            .wdt_underflows = .{ .exact = 0 },
+        },
+        .fault_scenarios = .{
+            .{
+                .name = "gpt_dma_resilient_under_spi_garbage",
+                .checkpoint = .{ .at_virtual_ms = 50 },
+                .actions = .{
+                    .{ .at_offset_ms = 0, .kind = .{ .spi_garbage = .{ .bus = 0, .byte = 0xFF } } },
+                },
+                .expect = .{ .no_crash = true, .max_virtual_ms = 200 },
+            },
+        },
+    },
 }

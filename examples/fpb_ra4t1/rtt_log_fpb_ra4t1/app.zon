@@ -1,0 +1,5 @@
+.{
+    .name = "rtt_log_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 SEGGER RTT SRAM ring-buffer logging with CPUID and Factory Flash part verification",
+}

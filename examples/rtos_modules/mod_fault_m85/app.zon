@@ -1,0 +1,5 @@
+.{
+    .name = "mod_fault_m85",
+    .description = "CPU0 (Cortex-M85) fw_rtos Module Manager MemManage fault isolation demo",
+    .txm_module = "mod_fault_m33",
+}

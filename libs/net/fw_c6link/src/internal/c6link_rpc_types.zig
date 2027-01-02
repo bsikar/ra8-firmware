@@ -252,7 +252,7 @@ pub const WifiConfigPayload = extern union {
 pub const WifiConfig = extern struct {
     base: ProtobufCMessage = .{},
     u_case: u32 = 0,
-    unnamed_0: WifiConfigPayload = .{},
+    unnamed_0: WifiConfigPayload = .{ .ap = null },
 };
 
 pub const RpcReqGetCoprocessorFwVersion = extern struct {
@@ -431,7 +431,7 @@ pub const Rpc = extern struct {
     msg_id: u32 = 0,
     uid: u32 = 0,
     payload_case: u32 = 0,
-    unnamed_0: RpcPayload = .{},
+    unnamed_0: RpcPayload = .{ .req_get_mac_address = null },
 };
 
 pub const EventKind = c6.EventKind;

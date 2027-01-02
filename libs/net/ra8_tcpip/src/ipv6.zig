@@ -224,7 +224,7 @@ pub const IpAddr = union(enum) {
         if (std.mem.indexOfScalar(u8, text, ':') != null) {
             return .{ .v6 = try Ipv6Addr.parse(text) };
         }
-        return .{ .v4 = try types.Ipv4Addr.parse(text) };
+        return .{ .v4 = types.Ipv4Addr.parse(text) orelse return error.InvalidAddress };
     }
 };
 

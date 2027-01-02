@@ -21,6 +21,7 @@ default:
     @echo "  just zig::build             Build and install the default Zig library archives"
     @echo "  just zig::test              Run every suite in the slice"
     @echo "  just zig::test_zig          Run the Zig-native suites only"
+    @echo "  just zig::freestanding-libs Compile-check all workspace libs/* for thumb-freestanding Cortex-M85"
     @echo "  just zig::test_codecs       Run the Zig codec suites"
     @echo "  just zig::arm               Cross-build every app in app_table.zig"
     @echo "  just zig::eil               Build ARM ELFs and run ra8_eil verification"
@@ -67,6 +68,10 @@ test: _zig
 # Run the Zig-native unit suites of the migrated libraries
 test_zig: _zig
     "${RA8_ZIG}" build test-zig
+
+# Non-lazy thumb-freestanding Cortex-M85 compile checks across all workspace libs/*
+freestanding-libs: _zig
+    "${RA8_ZIG}" build freestanding-libs
 
 # Run the Zig codec suites
 test_codecs: _zig

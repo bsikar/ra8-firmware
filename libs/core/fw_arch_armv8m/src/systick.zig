@@ -85,6 +85,10 @@ pub fn setReload(reload: u32) i32 {
     return StatusCode.ok.toAbiCode();
 }
 
+pub fn reloadValue() u32 {
+    return regs.read(regs.addr.syst_rvr);
+}
+
 pub fn currentValue() u32 {
     return regs.read(regs.addr.syst_cvr);
 }

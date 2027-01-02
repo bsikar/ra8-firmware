@@ -1,12 +1,16 @@
-.{ .schema_version = 1, .shared = .{
-    .lanes = .{"ek-ra8d2"},
-    .mode = .uart_scrape,
-    .expect = "etha: loopback ok",
-    .expect_negative = .{
-        "HardFault",
-        "hw_init_failed",
-        "etha.*failed",
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ek-ra8d2"},
+        .mode = .uart_scrape,
+        .expect = "etha: loopback ok",
+        .expect_negative = .{
+            "HardFault",
+            "hw_init_failed",
+            "etha.*failed",
+        },
+        .hil_timeout_s = 10,
+        .fixtures = .{ .sw4_profile = "default" },
     },
-    .hil_timeout_s = 10,
-    .fixtures = .{ .sw4_profile = "default" },
-} }
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (RMAC MLBC.LBME internal DMA loopback not modeled in EIL)" },
+}

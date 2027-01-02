@@ -10,12 +10,10 @@ const hal = @import("ra8_hal");
 const magic_ping: u32 = 0x1234;
 const magic_pong: u32 = 0x4321;
 
-const ipc_ch0_addr: usize = 0x500200C0;
-const ipc_ch2_addr: usize = 0x50020100;
-const ipc_off_sta: usize = 0x00;
-const ipc_off_txd: usize = 0x08;
-const ipc_off_rxd: usize = 0x0C;
-const ipc_sta_rdy: u32 = 0x00010000;
+const ipc_ch_tx: u8 = 0;
+const ipc_ch_rx: u8 = 2;
+const ipc_sta_rdy: u32 = hal.regs.ipc.ra8_ipc_sta_mask_rdy;
+const ipc_ns_mmio = hal.mmio.FixedMmio(hal.regs.ipc.ra8_ipc_base_addr + 0x1000_0000){};
 
 const sau_periph_ns_base: usize = 0x50000000;
 const sau_periph_ns_size: u32 = 0x10000000;
@@ -38,7 +36,6 @@ const probe_preread_addr: usize = 0x32100230;
 const probe_sta_addr: usize = 0x32100234;
 const probe_sem_addr: usize = 0x32100238;
 const probe_reset_s_addr: usize = 0x22190200;
-const ipcsem0_ns_addr: usize = 0x50020000;
 
 const probe_reset_val: u32 = 0xC0DEDEAD;
 const probe_data_val: u32 = 0xB055A55A;
@@ -59,14 +56,6 @@ extern var g_ra8_ls_cpu1_bss_end: u32;
 
 inline fn write32(addr: usize, val: u32) void {
     @as(*volatile u32, @ptrFromInt(addr)).* = val;
-}
-
-inline fn read32(addr: usize) u32 {
-    return @as(*volatile u32, @ptrFromInt(addr)).*;
-}
-
-inline fn ipcReg(ch: usize, off: usize) *volatile u32 {
-    return @ptrFromInt(ch + off);
 }
 
 const sau_regions = [4]Ra8SauRegion{
@@ -98,20 +87,24 @@ fn cpu1Main() noreturn {
         iter_ptr.* += 1;
         write32(probe_preread_addr, probe_pre_val);
 
-        const sem = read32(ipcsem0_ns_addr);
+        const sem = ipc_ns_mmio.read32(hal.regs.ipc.ra8_ipc_offset_ipcsem0);
         write32(probe_sem_addr, sem);
 
-        const sta = ipcReg(ipc_ch2_addr, ipc_off_sta).*;
+        var sta: u32 = 0;
+        _ = hal.ipc.getStatus(ipc_ch_rx, &sta);
         write32(probe_sta_addr, sta);
         if ((sta & ipc_sta_rdy) == 0) {
             continue;
         }
-        const got = ipcReg(ipc_ch2_addr, ipc_off_rxd).*;
+        var got: u32 = 0;
+        if (hal.ipc.recvMessage(ipc_ch_rx, &got) != core.err.ok) {
+            continue;
+        }
         write32(probe_rxd_addr, got);
         if (got != magic_ping) {
             continue;
         }
-        ipcReg(ipc_ch0_addr, ipc_off_txd).* = magic_pong;
+        _ = hal.ipc.sendMessage(ipc_ch_tx, magic_pong);
         const pong_ptr: *volatile u32 = @ptrFromInt(probe_pong_addr);
         pong_ptr.* += 1;
     }

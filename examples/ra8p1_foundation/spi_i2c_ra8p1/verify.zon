@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ra8p1"},
+        .mode = .uart_scrape,
+        .expect = "spi_i2c_ra8p1: spi_loop=PASS i2c_init=PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "hw_init_failed",
+            "panic",
+        },
+        .hil_timeout_s = 15,
+    },
+    .eil = .{ .device_override = .ra8p1 },
+}

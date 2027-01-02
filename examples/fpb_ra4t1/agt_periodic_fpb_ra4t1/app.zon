@@ -1,0 +1,5 @@
+.{
+    .name = "agt_periodic_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 AGT0 periodic underflow and compare-match A IRQ verification",
+}

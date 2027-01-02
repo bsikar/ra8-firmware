@@ -3,10 +3,10 @@
 
 //! Non-Secure main entry point: launches `fw_rtos` and demo worker threads.
 
+const arch = @import("fw_arch_armv8m");
 const rtos = @import("fw_rtos");
 
 const ok: u16 = 0;
-const ns_scb_vtor_addr: usize = 0xE000ED08;
 const ns_cpuclk_hz: u32 = 1_000_000_000;
 
 const ns_ui_thread_stack_size: usize = 2048;
@@ -83,8 +83,7 @@ pub export fn ns_reset_handler() linksection(".ns_text") callconv(.c) noreturn {
         dst[0] = 0;
         dst += 1;
     }
-    const vtor: *volatile u32 = @ptrFromInt(ns_scb_vtor_addr);
-    vtor.* = @intFromPtr(&g_ra8_ls_ns_run_start);
+    arch.scb.setVtor(@intFromPtr(&g_ra8_ls_ns_run_start));
 
     if (ra8_nsc_periph_init() != ok) ns_nmi_halt();
     _ = ra8_nsc_log_emit("BOOT", "tz_rtos_demo: Non-Secure world online!");

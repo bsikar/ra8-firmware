@@ -570,7 +570,7 @@ pub fn init() void {
 /// Unified timing helpers across all `ra8_board` packages (`RA8FW-2482`).
 pub const time = struct {
     pub fn delayMs(milliseconds: u32) void {
-        hal.delayMs(milliseconds);
+        hal.ra8_delay_ms(milliseconds);
     }
 
     pub fn delayUs(microseconds: u32) void {

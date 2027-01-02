@@ -1,0 +1,5 @@
+.{
+    .name = "gpio_icu_extint_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 GPIO output/input readback and ICU external IRQ13 configuration verification",
+}

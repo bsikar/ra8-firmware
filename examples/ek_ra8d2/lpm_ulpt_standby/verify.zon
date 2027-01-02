@@ -12,7 +12,8 @@
             "ulpt.*failed",
         },
         .hil_timeout_s = 15,
+        .post_power_cycle_halt = true,
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+    .eil = .{ .enabled = true },
 }

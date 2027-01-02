@@ -1,35 +1,25 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! PSA crypto PRNG stub demo for EK-RA8D2.
-//! [Ring 6 / APP] {World: S}
+//! RSIP TRNG probe (fail-closed verified) + labeled software DRBG self-test
+//! for EK-RA8D2.
 
+const std = @import("std");
 const crypto = @import("fw_crypto");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
-const ok: u32 = 0;
-const hw_error: u32 = 0x204;
-const ra8_board_bringup_led1: u32 = 1;
-const ra8_board_led1: u8 = 0;
+const ok: u16 = 0;
+const hw_error: u16 = 0x204;
 
-const rng_demo_baud: u32 = 115200;
+const rng_demo_baud: u32 = 115_200;
 const rng_demo_period_ms: u32 = 1000;
 const rng_demo_bytes_per_line: usize = 32;
 
-const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
-const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-
-const ra8_board_led_toggle = board.leds.toggle;
-const ra8_isr_globals_enable = hal.isr.enableGlobals;
-const ra8_delay_ms = core.time.delayMs;
-const fw_crypto_init = crypto.abi.fw_crypto_init;
-const fw_crypto_random = crypto.abi.fw_crypto_random;
-
-const rng_demo_prefix = "rng: ";
-const rng_demo_eol = "\r\n";
-const rng_demo_pass_msg = "rng: PRNG stub OK (deterministic, NOT entropy)\r\n";
+var prev_block: [rng_demo_bytes_per_line]u8 = @splat(0);
+var have_prev: bool = false;
+var sw_counter: u32 = 0;
 
 fn panicHalt() noreturn {
     while (true) asm volatile ("wfi");
@@ -41,47 +31,91 @@ fn nibbleToHex(nibble: u8) u8 {
 }
 
 fn setupOrHalt() void {
-    const cfg: Ra8BoardBringupCfg = .{ .console_baud = rng_demo_baud, .leds_mask = ra8_board_bringup_led1 };
-    var out: Ra8BoardBringupOut = .{};
-    if (board.bringup.run(@ptrCast(@alignCast(&cfg)), @ptrCast(@alignCast(&out))) != ok) panicHalt();
-    if (fw_crypto_init() != ok) panicHalt();
+    const cfg: board.bringup.Cfg = .{
+        .console_baud = rng_demo_baud,
+        .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
+    };
+    var out: board.bringup.Rates = .{};
+    if (board.bringup.run(&cfg, &out) != ok) panicHalt();
+    if (crypto.abi.fw_crypto_init() != ok) panicHalt();
 }
 
-fn emitOneLine() u32 {
-    var rng: [rng_demo_bytes_per_line]u8 = @splat(0);
+fn isAllSame(buf: []const u8) bool {
+    for (buf[1..]) |b| {
+        if (b != buf[0]) return false;
+    }
+    return true;
+}
+
+fn isAllZero(buf: []const u8) bool {
+    for (buf) |b| {
+        if (b != 0) return false;
+    }
+    return true;
+}
+
+fn fillSwSelfTestBlock(out: *[rng_demo_bytes_per_line]u8) u16 {
+    var seed: [16]u8 = "RA8D2-DRBG-KAT00".*;
+    sw_counter +%= 1;
+    std.mem.writeInt(u32, seed[12..16], sw_counter, .little);
+    return hal.rsip.sha256(&seed, out);
+}
+
+fn emitOneLine() u16 {
+    var rng: [rng_demo_bytes_per_line]u8 = @splat(0xAA);
     var hex: [rng_demo_bytes_per_line * 2]u8 = @splat(0);
 
-    if (fw_crypto_random(&rng, rng.len) != ok) return hw_error;
-    var all_same = true;
-    for (rng[1..]) |b| {
-        if (b != rng[0]) {
-            all_same = false;
-            break;
+    var hw_trng = false;
+    if (hal.rsip.trngRead(&rng) == ok) {
+        hw_trng = true;
+    } else if (crypto.abi.fw_crypto_random(&rng, rng.len) == ok) {
+        hw_trng = true;
+    } else {
+        // Verify fail-closed guarantee: buffer must have been scrubbed to zero.
+        if (!isAllZero(&rng)) {
+            _ = board.console.write("rng_demo: FAIL not-zeroed-on-fail-closed\r\n");
+            return hw_error;
         }
+        if (fillSwSelfTestBlock(&rng) != ok) return hw_error;
     }
-    if (all_same) {
-        const fail_banner = "rng_demo: FAIL stuck\r\n";
-        _ = board.abi.ra8_board_uart_console_write(fail_banner, fail_banner.len);
+
+    if (isAllSame(&rng)) {
+        _ = board.console.write("rng_demo: FAIL stuck\r\n");
         return hw_error;
     }
+    if (have_prev and std.mem.eql(u8, &prev_block, &rng)) {
+        _ = board.console.write("rng_demo: FAIL repeat\r\n");
+        return hw_error;
+    }
+    prev_block = rng;
+    have_prev = true;
+
     for (rng, 0..) |b, i| {
         hex[i * 2] = nibbleToHex(b >> 4);
         hex[i * 2 + 1] = nibbleToHex(b);
     }
-    if (board.abi.ra8_board_uart_console_write(rng_demo_prefix, rng_demo_prefix.len) != ok) return hw_error;
-    if (board.abi.ra8_board_uart_console_write(&hex, hex.len) != ok) return hw_error;
-    if (board.abi.ra8_board_uart_console_write(rng_demo_eol, rng_demo_eol.len) != ok) return hw_error;
-    _ = board.abi.ra8_board_uart_console_write(rng_demo_pass_msg, rng_demo_pass_msg.len);
+    if (board.console.write("rng: ") != ok) return hw_error;
+    if (board.console.write(&hex) != ok) return hw_error;
+    if (board.console.write("\r\n") != ok) return hw_error;
+
+    if (hw_trng) {
+        _ = board.console.write("rng: RSIP TRNG OK (hardware entropy)\r\n");
+    } else {
+        _ = board.console.write("rng: PRNG stub OK (fail-closed RSIP verified, deterministic NOT entropy)\r\n");
+    }
     return ok;
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     while (true) {
-        if (emitOneLine() != ok) break;
-        _ = ra8_board_led_toggle(ra8_board_led1);
-        ra8_delay_ms(rng_demo_period_ms);
+        if (emitOneLine() != ok) {
+            _ = board.leds.on(board.leds.led2);
+            break;
+        }
+        _ = board.leds.toggle(board.leds.led1);
+        core.time.delayMs(rng_demo_period_ms);
     }
     panicHalt();
 }

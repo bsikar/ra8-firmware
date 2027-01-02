@@ -112,7 +112,7 @@ pub fn validateManifest(
         }
     }
 
-    // Mode-specific completeness checks.
+    // Mode-specific completeness and assertion-strength checks.
     switch (sh.mode) {
         .uart_scrape => {
             const exp = sh.expect orelse "";
@@ -121,8 +121,37 @@ pub fn validateManifest(
             } else if (exp.len < 10 and !sh.expect_short_ok) {
                 try addFinding(arena, findings, rel_dir, "short_expect", "shared.expect shorter than 10 chars requires shared.expect_short_ok = true");
             }
+            if (sh.expect_negative.len == 0) {
+                try addFinding(arena, findings, rel_dir, "missing_expect_negative", "uart_scrape mode requires non-empty shared.expect_negative");
+            } else {
+                for (sh.expect_negative) |pat| {
+                    if (fs_util.trimWhitespace(pat).len == 0) {
+                        try addFinding(arena, findings, rel_dir, "empty_expect_negative", "shared.expect_negative entries must be non-empty");
+                        break;
+                    }
+                }
+            }
         },
-        .alive => {},
+        .alive => {
+            var in_active_hil_lane = required_lane != null;
+            if (!in_active_hil_lane) {
+                for (sh.lanes) |lid| {
+                    if (lanes_cfg.findLaneByCanonical(lid) != null) {
+                        in_active_hil_lane = true;
+                        break;
+                    }
+                }
+            }
+            if (in_active_hil_lane) {
+                try addFinding(
+                    arena,
+                    findings,
+                    rel_dir,
+                    "disallowed_alive_mode",
+                    "mode .alive is not permitted in active HIL lanes (silently dropped by HIL); use uart_scrape, rtt_scrape, jlink_memprobe, or explicit .exclude",
+                );
+            }
+        },
         .jlink_memprobe => {
             if (sh.memprobe) |mp| {
                 if (mp.symbol.len == 0) {
@@ -130,6 +159,19 @@ pub fn validateManifest(
                 }
                 if (mp.min_advance == 0) {
                     try addFinding(arena, findings, rel_dir, "invalid_min_advance", "jlink_memprobe requires shared.memprobe.min_advance > 0");
+                }
+                if (mp.failure_symbol) |fsym| {
+                    if (fs_util.trimWhitespace(fsym).len == 0) {
+                        try addFinding(arena, findings, rel_dir, "empty_failure_symbol", "jlink_memprobe shared.memprobe.failure_symbol must be non-empty when set");
+                    }
+                } else if (!mp.heartbeat_only) {
+                    try addFinding(
+                        arena,
+                        findings,
+                        rel_dir,
+                        "missing_failure_symbol",
+                        "jlink_memprobe requires shared.memprobe.failure_symbol unless shared.memprobe.heartbeat_only = true",
+                    );
                 }
             } else {
                 try addFinding(arena, findings, rel_dir, "missing_memprobe", "jlink_memprobe mode requires shared.memprobe");
@@ -146,6 +188,16 @@ pub fn validateManifest(
             const rtt_exp: []const u8 = sh.expect orelse "";
             if (rtt_exp.len == 0) {
                 try addFinding(arena, findings, rel_dir, "missing_expect", "rtt_scrape mode requires non-empty shared.expect");
+            }
+            if (sh.expect_negative.len == 0) {
+                try addFinding(arena, findings, rel_dir, "missing_expect_negative", "rtt_scrape mode requires non-empty shared.expect_negative");
+            } else {
+                for (sh.expect_negative) |pat| {
+                    if (fs_util.trimWhitespace(pat).len == 0) {
+                        try addFinding(arena, findings, rel_dir, "empty_expect_negative", "shared.expect_negative entries must be non-empty");
+                        break;
+                    }
+                }
             }
         },
         .eth_tcp => {

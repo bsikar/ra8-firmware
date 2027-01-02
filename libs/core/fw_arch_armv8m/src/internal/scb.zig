@@ -17,6 +17,16 @@
 pub const addr = struct {
     /// VTOR, vector table offset.
     pub const vtor: usize = 0xE000_ED08;
+    /// AIRCR, application interrupt and reset control.
+    pub const aircr: usize = 0xE000_ED0C;
+    /// CCR, configuration and control.
+    pub const ccr: usize = 0xE000_ED14;
+    /// NVIC_ISER0, interrupt set-enable register bank base.
+    pub const nvic_iser0: usize = 0xE000_E100;
+    /// NVIC_ICER0, interrupt clear-enable register bank base.
+    pub const nvic_icer0: usize = 0xE000_E180;
+    /// FPCCR, floating-point context control.
+    pub const fpccr: usize = 0xE000_EF34;
     /// CFSR, configurable fault status (MMFSR | BFSR | UFSR).
     pub const cfsr: usize = 0xE000_ED28;
     /// HFSR, HardFault status.
@@ -39,8 +49,18 @@ pub const addr = struct {
 
 /// Single bits these registers define.
 pub const bits = struct {
+    /// AIRCR.VECTKEY write key.
+    pub const aircr_vectkey: u32 = 0x05FA_0000;
+    /// AIRCR.SYSRESETREQ, bit 2: system reset request.
+    pub const aircr_sysresetreq: u32 = 1 << 2;
+    /// CCR.DIV_0_TRP, bit 4: trap integer divide by zero.
+    pub const ccr_div_0_trp: u32 = 1 << 4;
     /// DEMCR.TRCENA, bit 24: trace subsystem power.
     pub const demcr_trcena: u32 = 1 << 24;
+    /// FPCCR.LSPEN, bit 30: enable lazy floating-point state preservation.
+    pub const fpccr_lspen: u32 = 1 << 30;
+    /// FPCCR.ASPEN, bit 31: enable automatic floating-point state preservation.
+    pub const fpccr_aspen: u32 = 1 << 31;
 };
 
 /// The eight fault-status registers, in SCB PPB register order.
@@ -105,14 +125,59 @@ pub fn traceEnable() void {
     write(addr.demcr, read(addr.demcr) | bits.demcr_trcena);
 }
 
+pub fn readCcr() u32 {
+    return read(addr.ccr);
+}
+
+pub fn divZeroTrapEnabled() bool {
+    return (readCcr() & bits.ccr_div_0_trp) != 0;
+}
+
+pub fn readFpccr() u32 {
+    return read(addr.fpccr);
+}
+
+/// Enable automatic and lazy floating-point context preservation (ASPEN | LSPEN).
+pub fn enableFpLazyState() void {
+    write(addr.fpccr, read(addr.fpccr) | bits.fpccr_aspen | bits.fpccr_lspen);
+}
+
+/// Request an architectural local system reset via SCB.AIRCR.SYSRESETREQ.
+pub fn systemReset() noreturn {
+    asm volatile ("dsb 0xF" ::: .{ .memory = true });
+    write(addr.aircr, bits.aircr_vectkey | bits.aircr_sysresetreq);
+    asm volatile ("dsb 0xF" ::: .{ .memory = true });
+    while (true) asm volatile ("wfi");
+}
+
+pub inline fn nvicEnableIrq(irq: u16) void {
+    const word: usize = @as(usize, irq >> 5) * @sizeOf(u32);
+    const bit: u32 = @as(u32, 1) << @as(u5, @truncate(irq));
+    write(addr.nvic_iser0 + word, bit);
+}
+
+pub inline fn nvicDisableIrq(irq: u16) void {
+    const word: usize = @as(usize, irq >> 5) * @sizeOf(u32);
+    const bit: u32 = @as(u32, 1) << @as(u5, @truncate(irq));
+    write(addr.nvic_icer0 + word, bit);
+}
+
 test "SCB PPB register addresses, DEMCR.TRCENA, and FaultStatus layout match Armv8-M" {
     const std = @import("std");
     try std.testing.expectEqual(@as(usize, 0xE000_ED08), addr.vtor);
     try std.testing.expectEqual(@as(usize, 0xE000_ED28), addr.cfsr);
     try std.testing.expectEqual(@as(usize, 0xE000_ED34), addr.mmfar);
     try std.testing.expectEqual(@as(usize, 0xE000_ED38), addr.bfar);
+    try std.testing.expectEqual(@as(usize, 0xE000_ED0C), addr.aircr);
+    try std.testing.expectEqual(@as(usize, 0xE000_ED14), addr.ccr);
+    try std.testing.expectEqual(@as(usize, 0xE000_E100), addr.nvic_iser0);
+    try std.testing.expectEqual(@as(usize, 0xE000_E180), addr.nvic_icer0);
+    try std.testing.expectEqual(@as(usize, 0xE000_EF34), addr.fpccr);
     try std.testing.expectEqual(@as(usize, 0xE000_EDFC), addr.demcr);
+    try std.testing.expectEqual(@as(u32, 0x05FA_0004), bits.aircr_vectkey | bits.aircr_sysresetreq);
+    try std.testing.expectEqual(@as(u32, 1 << 4), bits.ccr_div_0_trp);
     try std.testing.expectEqual(@as(u32, 1 << 24), bits.demcr_trcena);
+    try std.testing.expectEqual(@as(u32, (1 << 31) | (1 << 30)), bits.fpccr_aspen | bits.fpccr_lspen);
     try std.testing.expectEqual(@as(usize, 32), @sizeOf(FaultStatus));
     try std.testing.expect(@offsetOf(FaultStatus, "mmfar") < @offsetOf(FaultStatus, "bfar"));
 }

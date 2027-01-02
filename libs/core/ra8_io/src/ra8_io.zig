@@ -445,16 +445,16 @@ pub const vfs = struct {
     pub const ra8_io_vfs_get_caps = vfs_mod.ra8_io_vfs_get_caps;
     pub const ra8_io_vfs_unmount = vfs_mod.ra8_io_vfs_unmount;
     pub const ra8_io_vfs_open = vfs_mod.ra8_io_vfs_open;
-    pub const ra8_io_vfs_stat = vfs_mod.ra8_io_vfs_stat;
-    pub const ra8_io_vfs_rename = vfs_mod.ra8_io_vfs_rename;
-    pub const ra8_io_vfs_mkdir = vfs_mod.ra8_io_vfs_mkdir;
-    pub const ra8_io_vfs_unlink = vfs_mod.ra8_io_vfs_unlink;
-    pub const ra8_io_vfs_rmdir = vfs_mod.ra8_io_vfs_rmdir;
-    pub const ra8_io_vfs_listdir = vfs_mod.ra8_io_vfs_listdir;
+    pub const ra8_io_vfs_stat = vfs_namespace_mod.ra8_io_vfs_stat;
+    pub const ra8_io_vfs_rename = vfs_namespace_mod.ra8_io_vfs_rename;
+    pub const ra8_io_vfs_mkdir = vfs_namespace_mod.ra8_io_vfs_mkdir;
+    pub const ra8_io_vfs_unlink = vfs_namespace_mod.ra8_io_vfs_unlink;
+    pub const ra8_io_vfs_rmdir = vfs_namespace_mod.ra8_io_vfs_rmdir;
+    pub const ra8_io_vfs_listdir = vfs_namespace_mod.ra8_io_vfs_listdir;
     pub const ra8_io_vfs_free_space = vfs_mod.ra8_io_vfs_free_space;
-    pub const ra8_io_vfs_dir_open = vfs_mod.ra8_io_vfs_dir_open;
-    pub const ra8_io_vfs_dir_next = vfs_mod.ra8_io_vfs_dir_next;
-    pub const ra8_io_vfs_dir_close = vfs_mod.ra8_io_vfs_dir_close;
+    pub const ra8_io_vfs_dir_open = vfs_namespace_mod.ra8_io_vfs_dir_open;
+    pub const ra8_io_vfs_dir_next = vfs_namespace_mod.ra8_io_vfs_dir_next;
+    pub const ra8_io_vfs_dir_close = vfs_namespace_mod.ra8_io_vfs_dir_close;
     pub fn init() Err {
         return abi.ra8_io_vfs_init();
     }

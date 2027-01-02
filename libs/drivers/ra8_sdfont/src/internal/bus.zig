@@ -29,32 +29,26 @@ const SciSpiCfg = extern struct {
     mode: u8,
 };
 
-const FsBackend = extern struct {
-    read_block: ?*const anyopaque = null,
-    write_block: ?*const anyopaque = null,
-    get_capacity: ?*const anyopaque = null,
-    erase_blocks: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
-
 const BusCtx = struct {
     channel: u8 = 0,
     cs_pin: u16 = 0,
+    pclka_hz: u32 = 0,
 };
-
-var active_bus: BusCtx = .{};
-var active_backend: FsBackend = .{};
 
 const hal_abi = @import("ra8_hal").abi;
 const sdmmc = @import("ra8_sdmmc_spi");
 const sdmmc_abi = sdmmc.abi;
-const fs_abi = @import("fw_fs").abi;
+const fw_fs = @import("fw_fs");
+const fs_abi = fw_fs.abi;
 const Transport = sdmmc.Transport;
+
+var active_bus: BusCtx = .{};
+var active_backend: fw_fs.Backend = .{};
 
 fn setClock(ctx: ?*anyopaque, hz: u32) u16 {
     if (builtin.is_test) return err.not_found else {
         const bus: *BusCtx = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
-        return hal_abi.ra8_sci_spi_set_clock(bus.channel, hz);
+        return hal_abi.ra8_sci_spi_set_clock(bus.channel, hz, bus.pclka_hz);
     }
 }
 
@@ -93,7 +87,7 @@ pub fn bringUpSpi(channel: u8, pclka_hz: u32, pins: Pins) u16 {
         const init_err = hal_abi.ra8_sci_spi_init(channel, &spi_cfg);
         if (init_err != err.ok) return init_err;
 
-        active_bus = .{ .channel = channel, .cs_pin = pins.cs };
+        active_bus = .{ .channel = channel, .cs_pin = pins.cs, .pclka_hz = pclka_hz };
         const transport: Transport = .{
             .set_clock = setClock,
             .cs = chipSelect,
@@ -109,7 +103,7 @@ pub fn mount(out_handle: *?*anyopaque) u16 {
         active_backend = .{};
         const bind_err = sdmmc_abi.ra8_sdmmc_spi_bind_fs_backend(&active_backend);
         if (bind_err != err.ok) return bind_err;
-        return fs_abi.ra8_fs_mount(&active_backend, out_handle);
+        return fs_abi.ra8_fs_mount(&active_backend, @ptrCast(out_handle));
     }
 }
 

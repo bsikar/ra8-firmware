@@ -1,0 +1,5 @@
+.{
+    .name = "crc_doc_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 hardware CRC-32 IEEE802.3 KAT and DOC arithmetic/window verification",
+}

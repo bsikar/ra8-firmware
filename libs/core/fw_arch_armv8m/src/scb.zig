@@ -6,12 +6,20 @@
 const scb = @import("fault_scb");
 const arch_options = @import("arch_options");
 
+pub const bits = scb.bits;
 pub const FaultStatus = scb.FaultStatus;
 pub const readFaultStatus = scb.readFaultStatus;
 pub const setVtor = scb.setVtor;
 pub const getVtor = scb.getVtor;
 pub const traceEnabled = scb.traceEnabled;
 pub const traceEnable = scb.traceEnable;
+pub const readCcr = scb.readCcr;
+pub const divZeroTrapEnabled = scb.divZeroTrapEnabled;
+pub const readFpccr = scb.readFpccr;
+pub const enableFpLazyState = scb.enableFpLazyState;
+pub const systemReset = scb.systemReset;
+pub const nvicEnableIrq = scb.nvicEnableIrq;
+pub const nvicDisableIrq = scb.nvicDisableIrq;
 
 pub const ErrorLogFn = *const fn (tag: [*:0]const u8, message: [*:0]const u8) void;
 var log_error_hook: ?ErrorLogFn = null;

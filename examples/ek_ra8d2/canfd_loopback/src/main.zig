@@ -5,7 +5,6 @@ const hal = @import("ra8_hal");
 const hw_error: u16 = 0x204;
 const no_data: u16 = 0x10A;
 const ra8_ctms_self_test_1: u8 = 3;
-const ra8_canfd0_base_addr: usize = 0x40380000;
 
 const canfd_demo_period_ms: u32 = 1000;
 const canfd_demo_bitrate: u32 = 500000;
@@ -54,9 +53,9 @@ fn setupOrHalt() void {
     if (ra8_canfd_set_bitrate(canfd_demo_channel, canfd_demo_bitrate, canfd_demo_bitrate) != core.err.ok) panicHalt();
     step_p.* = 2;
 
-    const ncfg_reg: *const volatile u32 = @ptrFromInt(ra8_canfd0_base_addr);
+    const canfd_regs = hal.regs.canfd.ra8_canfd(canfd_demo_channel) orelse panicHalt();
     const ncfg_p: *volatile u32 = &g_canfd_ncfg_after_setbitrate;
-    ncfg_p.* = ncfg_reg.*;
+    ncfg_p.* = canfd_regs.CFDC[0].NCFG;
 
     if (ra8_canfd_set_test_mode(canfd_demo_channel, ra8_ctms_self_test_1) != core.err.ok) panicHalt();
     step_p.* = 3;

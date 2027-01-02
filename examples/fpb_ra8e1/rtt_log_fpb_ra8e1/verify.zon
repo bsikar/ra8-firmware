@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"fpb-ra8e1"},
+        .mode = .rtt_scrape,
+        .expect = "rtt_log_fpb_ra8e1: 3",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "panic",
+        },
+        .hil_timeout_s = 10,
+        .rtt = .{ .buf_symbol = "s_rtt_up_buf" },
+    },
+    .eil = .{ .device_override = .fpb_ra8e1, .budgets = .{ .max_virtual_ms = 5000 } },
+}

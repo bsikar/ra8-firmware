@@ -8,9 +8,5 @@
         .hil_timeout_s = 20,
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{
-        .enabled = false,
-        .skip_reason = "HIL-only (not in EIL gate)",
-        .budgets = .{ .max_instructions = 80000000 },
-    },
+    .eil = .{ .budgets = .{ .max_instructions = 80000000 } },
 }

@@ -73,7 +73,8 @@ fn memprobeEq(a: ?schema.MemprobeSpec, b: ?schema.MemprobeSpec) bool {
         x.probe_seconds == y.probe_seconds and
         x.boot_s == y.boot_s and
         optStrEq(x.failure_symbol, y.failure_symbol) and
-        x.max_failure == y.max_failure;
+        x.max_failure == y.max_failure and
+        x.heartbeat_only == y.heartbeat_only;
 }
 
 fn rttEq(a: ?schema.RttSpec, b: ?schema.RttSpec) bool {

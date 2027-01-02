@@ -3,7 +3,11 @@
     .shared = .{
         .lanes = .{"fpb-ra4t1"},
         .mode = .jlink_memprobe,
-        .memprobe = .{ .symbol = "g_clock_pwr_fpb_ra4t1_tick", .min_advance = 5 },
+        .memprobe = .{
+            .symbol = "g_clock_pwr_fpb_ra4t1_tick",
+            .min_advance = 5,
+            .heartbeat_only = true,
+        },
     },
     .eil = .{ .device_override = .fpb_ra4t1, .budgets = .{ .max_virtual_ms = 8000 } },
 }

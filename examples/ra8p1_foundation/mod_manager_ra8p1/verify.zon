@@ -1,0 +1,15 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ra8p1"},
+        .mode = .uart_scrape,
+        .expect = "mod_manager_ra8p1: translate shell PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "TIMEOUT",
+        },
+        .hil_timeout_s = 15,
+    },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+}

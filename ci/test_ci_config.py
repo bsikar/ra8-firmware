@@ -223,17 +223,26 @@ class RealRepoConfigTests(unittest.TestCase):
                 f"examples/ek_ra8d2/{included_name}" in ek_ids,
                 f"missing expected silicon-verified app {included_name}",
             )
-        _expect_eq(len(ek_cases), 161)
+        _expect_eq(len(ek_cases), 193)
 
         blink = next(c for c in ek_cases if c["id"].endswith("/blink"))
         _expect_eq(blink["mode"], "jlink_memprobe")
         _expect_eq(
             [c["id"] for c in hil["fpb-ra8e1"]["cases"]],
-            ["examples/fpb_ra8e1/blink_fpb_ra8e1"],
+            [
+                "examples/fpb_ra8e1/blink_fpb_ra8e1",
+                "examples/fpb_ra8e1/clock_pwr_fpb_ra8e1",
+            ],
         )
-        _expect_eq(
-            [c["id"] for c in hil["fpb-ra4t1"]["cases"]],
-            ["examples/fpb_ra4t1/blink_fpb_ra4t1"],
+        fpb_ra4t1_ids = [c["id"] for c in hil["fpb-ra4t1"]["cases"]]
+        _expect_eq(len(fpb_ra4t1_ids), 17)
+        _expect(
+            "examples/fpb_ra4t1/blink_fpb_ra4t1" in fpb_ra4t1_ids,
+            "missing blink_fpb_ra4t1 in fpb-ra4t1 HIL cases",
+        )
+        _expect(
+            "examples/fpb_ra4t1/clock_pwr_fpb_ra4t1" in fpb_ra4t1_ids,
+            "missing clock_pwr_fpb_ra4t1 in fpb-ra4t1 HIL cases",
         )
 
 class SyntheticValidationTests(unittest.TestCase):

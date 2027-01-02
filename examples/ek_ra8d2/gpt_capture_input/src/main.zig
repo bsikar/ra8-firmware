@@ -28,8 +28,16 @@ const GptCfg = hal.gpt.Cfg;
 
 /// HIL liveness counter -- incremented when GTCNT advances between samples.
 export var g_gpt_capture_tick: u32 = 0;
+export var g_gpt_capture_err: u32 = 0;
+export var g_gpt_capture_last_delta: u32 = 0;
+
+fn recordErr() void {
+    const err_ptr: *volatile u32 = &g_gpt_capture_err;
+    err_ptr.* +%= 1;
+}
 
 fn panicHalt() noreturn {
+    recordErr();
     while (true) asm volatile ("wfi");
 }
 
@@ -49,20 +57,17 @@ fn setupOrHalt() void {
     if (hal.abi.ra8_gpt_init(gpt_capture_channel, &cfg) != ok) panicHalt();
 }
 
-fn readCounter() u32 {
-    var val: u32 = 0;
-    if (hal.abi.ra8_gpt_read(gpt_capture_channel, &val) != ok) {
-        return 0xFFFF_FFFF;
-    }
-    return val;
+fn readCounter(out_val: *u32) u16 {
+    return hal.abi.ra8_gpt_read(gpt_capture_channel, out_val);
 }
 
-fn detectEdge(prev: *u8) bool {
+fn detectEdge(prev: *u8, out_fell: *bool) u16 {
     var now: u8 = ra8_board_sw_released;
-    if (board.switches.read(ra8_board_sw1, &now) != ok) return false;
-    const fell = (prev.* == ra8_board_sw_released) and (now == ra8_board_sw_pressed);
+    const err = board.switches.read(ra8_board_sw1, &now);
+    if (err != ok) return err;
+    out_fell.* = (prev.* == ra8_board_sw_released) and (now == ra8_board_sw_pressed);
     prev.* = now;
-    return fell;
+    return ok;
 }
 
 pub fn main() void {
@@ -75,17 +80,33 @@ pub fn main() void {
     var have_prev = false;
 
     while (true) {
-        if (detectEdge(&last_state)) {
-            const now = readCounter();
-            _ = now -% last_tick;
-            last_tick = now;
-            _ = board.leds.toggle(ra8_board_led1);
+        var fell = false;
+        if (detectEdge(&last_state, &fell) != ok) {
+            recordErr();
+        } else if (fell) {
+            var now: u32 = 0;
+            if (readCounter(&now) != ok) {
+                recordErr();
+            } else {
+                const delta_ptr: *volatile u32 = &g_gpt_capture_last_delta;
+                delta_ptr.* = now -% last_tick;
+                last_tick = now;
+                if (board.leds.toggle(ra8_board_led1) != ok) recordErr();
+            }
         }
-        const now_count = readCounter();
-        if (now_count != 0xFFFF_FFFF) {
-            if (have_prev and (now_count != prev_count)) {
-                const tick_ptr: *volatile u32 = &g_gpt_capture_tick;
-                tick_ptr.* += 1;
+        var now_count: u32 = 0;
+        if (readCounter(&now_count) != ok) {
+            recordErr();
+        } else {
+            if (have_prev) {
+                if (now_count != prev_count) {
+                    const delta_ptr: *volatile u32 = &g_gpt_capture_last_delta;
+                    delta_ptr.* = now_count -% prev_count;
+                    const tick_ptr: *volatile u32 = &g_gpt_capture_tick;
+                    tick_ptr.* += 1;
+                } else {
+                    recordErr();
+                }
             }
             prev_count = now_count;
             have_prev = true;

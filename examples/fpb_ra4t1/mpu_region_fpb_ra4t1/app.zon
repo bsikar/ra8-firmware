@@ -1,0 +1,5 @@
+.{
+    .name = "mpu_region_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 Cortex-M33 Armv8-M MPU MAIR0 and RW/RO region configuration verification",
+}

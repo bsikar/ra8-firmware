@@ -1,0 +1,5 @@
+.{
+    .name = "cnecc_demo",
+    .description = "CANFD MRAM ECC (CNECC) HAL self-test demo for EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

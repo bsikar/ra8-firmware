@@ -7,5 +7,5 @@
         .expect_negative = .{"crashlog: FAIL"},
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{ .enabled = false, .skip_reason = "HIL-only (not in EIL gate)" },
+    .eil = .{ .enabled = true },
 }

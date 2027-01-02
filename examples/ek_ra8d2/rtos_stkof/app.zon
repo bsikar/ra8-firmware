@@ -1,0 +1,4 @@
+.{
+    .name = "rtos_stkof",
+    .description = "Cortex-M85 fw_rtos stack-limit overflow (STKOF) fault verification",
+}

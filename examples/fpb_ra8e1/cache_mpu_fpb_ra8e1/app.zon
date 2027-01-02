@@ -1,0 +1,6 @@
+.{
+    .name = "cache_mpu_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 Cortex-M85 L1 I/D-cache, FCACHE, and MPU region enforcement verification",
+    .libs = .{"ra8_mpu"},
+}

@@ -4,9 +4,8 @@
 //! FPB-RA4T1 standalone clock/power verification example (RA8FW-2664).
 
 const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
-const sysc_prcr: usize = 0x4001_E3FE;
-const sysc_sckscr: usize = 0x4001_E026;
 const prcr_lock_expected: u16 = 0x0000;
 
 export var g_clock_pwr_fpb_ra4t1_tick: u32 = 0;
@@ -15,8 +14,8 @@ pub fn main() void {
     board.init();
 
     const id = board.cpuid();
-    const prcr_val = @as(*const volatile u16, @ptrFromInt(sysc_prcr)).* & 0x000F;
-    const sckscr_val = @as(*const volatile u8, @ptrFromInt(sysc_sckscr)).*;
+    const prcr_val = hal.regs.system.ra8_sys_prcr_for(.ra4t1).* & 0x000F;
+    const sckscr_val = hal.regs.system.ra8_sys_sckscr().*;
 
     board.uartWriteStr("clock_pwr_fpb_ra4t1: cpuid=0x");
     board.uartWriteHex32(id);

@@ -1,0 +1,5 @@
+.{
+    .name = "ospi_sdram_ra8p1",
+    .board = "ra8p1",
+    .description = "RA8P1 OSPI/xSPI0 and SDRAMC Rev 1.1 peripheral bring-up example",
+}

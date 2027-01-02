@@ -1,0 +1,5 @@
+.{
+    .name = "sram_security_demo",
+    .description = "SRAM security attribution (CPSCU) and RMPU HAL demo for EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

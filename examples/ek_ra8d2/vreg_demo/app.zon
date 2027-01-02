@@ -1,0 +1,5 @@
+.{
+    .name = "vreg_demo",
+    .description = "Internal voltage regulator (VREG/LVOCR) HAL demo for EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

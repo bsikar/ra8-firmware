@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const board = @import("ra8_board");
+const arch = @import("fw_arch_armv8m");
 const fw_audio = @import("fw_audio");
 
 pub const panic = std.debug.no_panic;
@@ -22,10 +23,6 @@ const frame_samples: u32 = 64;
 const frame_bytes_val: u32 = frame_samples * channels_val * 2;
 const pcm_words: usize = frame_bytes_val / 2;
 const iters: u32 = 1024;
-
-const demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
-const dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
-const dwt_cyccnt: *volatile u32 = @ptrFromInt(0xE000_1004);
 
 const BringupCfg = board.bringup.Cfg;
 
@@ -85,9 +82,8 @@ fn emitU32(val_in: u32) void {
 }
 
 fn dwtEnable() void {
-    demcr.* |= (1 << 24);
-    dwt_cyccnt.* = 0;
-    dwt_ctrl.* |= 1;
+    arch.systick.dwtCyccntEnable();
+    arch.systick.dwtCyccntReset();
     asm volatile ("dsb sy\nisb" ::: .{ .memory = true });
 }
 
@@ -120,7 +116,7 @@ fn runAudioBench(cpu_hz: u32) bool {
 
     const dst_buf: AudioBuffer = .{ .data = &dst_pcm, .capacity = frame_bytes_val };
     dwtEnable();
-    const t0 = dwt_cyccnt.*;
+    const t0 = arch.systick.dwtCyccntRead();
     var acc: i64 = 0;
     var iter: u32 = 0;
     while (iter < iters) : (iter += 1) {
@@ -130,7 +126,7 @@ fn runAudioBench(cpu_hz: u32) bool {
         if (frame.bytes != frame_bytes_val) return false;
         acc += dst_pcm[iter & (pcm_words - 1)];
     }
-    const cyc = dwt_cyccnt.* -% t0;
+    const cyc = arch.systick.dwtCyccntRead() -% t0;
     if (fw_audio_source_stop(&src) != ok) return false;
 
     emit("AUDIO_METRIC|cpu_hz=");

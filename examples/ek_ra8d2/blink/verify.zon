@@ -3,7 +3,11 @@
     .shared = .{
         .lanes = .{"ek-ra8d2"},
         .mode = .jlink_memprobe,
-        .memprobe = .{ .symbol = "g_blink_tick", .min_advance = 3 },
+        .memprobe = .{
+            .symbol = "g_blink_tick",
+            .min_advance = 3,
+            .failure_symbol = "g_blink_err",
+        },
         .fixtures = .{ .sw4_profile = "default" },
     },
     .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },

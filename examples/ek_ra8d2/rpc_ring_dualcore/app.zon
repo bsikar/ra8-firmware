@@ -1,0 +1,18 @@
+.{
+    .name = "rpc_ring_dualcore",
+    .description = "Bidirectional dual-core (M85 + M33) fw_rpc verification over shared-SRAM ring transport and IPC doorbells",
+    .libs = .{"ra8_hal"},
+    .zig_libraries = .{"ra8_hal"},
+    .cpu1_image = true,
+    .cache_mpu = true,
+    .zig_main_imports = .{
+        .{ .name = "fw_rpc", .dep = "fw_rpc", .module = "fw_rpc" },
+    },
+    .cpu1 = .{
+        .entry_source = "src/cpu1_main.zig",
+        .linker_script = "linker_script_cpu1.ld",
+        .zig_imports = .{
+            .{ .name = "fw_rpc", .dep = "fw_rpc", .module = "fw_rpc" },
+        },
+    },
+}

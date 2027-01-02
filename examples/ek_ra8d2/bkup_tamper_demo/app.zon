@@ -1,0 +1,5 @@
+.{
+    .name = "bkup_tamper_demo",
+    .description = "VBATT backup tamper detection HAL demo for EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

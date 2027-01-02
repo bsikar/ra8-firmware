@@ -1,0 +1,5 @@
+.{
+    .name = "adc_scan_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 12-bit SAR ADC (ADC120) single-scan and internal reference verification",
+}

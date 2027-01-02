@@ -13,9 +13,5 @@
         .rtt = .{ .buf_symbol = "s_rtt_up_buf" },
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{
-        .enabled = false,
-        .skip_reason = "HIL-only (not in EIL gate)",
-        .budgets = .{ .max_virtual_ms = 3500 },
-    },
+    .eil = .{ .budgets = .{ .max_virtual_ms = 3500 } },
 }

@@ -1,0 +1,6 @@
+.{
+    .name = "glcdc_drw_compositor",
+    .stack_bytes = 4096,
+    .description = "Combined GLCDC + DRW (Dave2D) RGB565 hardware compositor demo for EK-RA8D2",
+    .libs = .{ "ra8_display_pal", "ra8_board_ek_ra8d2" },
+}

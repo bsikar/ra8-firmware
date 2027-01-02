@@ -1,0 +1,5 @@
+.{
+    .name = "flash_data_faci_fpb_ra4t1",
+    .board = "fpb_ra4t1",
+    .description = "FPB-RA4T1 FACI Data Flash erase, blank-check, halfword program, and readback verification",
+}

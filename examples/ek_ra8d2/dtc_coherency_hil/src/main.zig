@@ -31,11 +31,6 @@ const dtc_coh_crb_one_block: u16 = 0x0001;
 const dtc_coh_vt_entries: usize = 96;
 const dtc_coh_vt_align: usize = 1024;
 
-const ra8_icu_base_addr: usize = 0x40006000;
-const ra8_icu_off_ielsr0: usize = 0x6300;
-const ra8_icu_num_ielsr: u16 = 96;
-const ra8_ielsr_dtce_mask: u32 = 0x01000000;
-
 const dtc_coh_pass_banner = "dtc_coherency_hil: dtc coherent PASS\r\n";
 const dtc_coh_fail_banner = "dtc_coherency_hil: dtc coherent FAIL\r\n";
 
@@ -59,11 +54,6 @@ fn dtc_coh_complete_cb(ctx: ?*anyopaque, status: u16) void {
 fn dtc_coh_swevt_isr(ctx: ?*anyopaque) void {
     _ = ctx;
     hal.dtc.ra8_dtc_dispatch();
-}
-
-fn ra8_icu_ielsr(index: u16) ?*volatile u32 {
-    if (index >= ra8_icu_num_ielsr) return null;
-    return @ptrFromInt(ra8_icu_base_addr + ra8_icu_off_ielsr0 + (@as(usize, index) * @sizeOf(u32)));
 }
 
 fn dtc_coh_setup_or_halt() void {
@@ -106,9 +96,7 @@ fn dtc_coh_program_ti() void {
 }
 
 fn dtc_coh_arm_slot() Ra8Err {
-    const slot_reg = ra8_icu_ielsr(dtc_slot) orelse return hw_error;
-    slot_reg.* |= ra8_ielsr_dtce_mask;
-    return core.err.ok;
+    return hal.abi.ra8_isr_set_dtc(dtc_slot, true);
 }
 
 fn dtc_coh_verify() bool {

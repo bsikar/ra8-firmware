@@ -5,6 +5,7 @@
 
 const core = @import("fw_core");
 const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const mpu = @import("ra8_mpu");
 
 const mpu_boot_baud: u32 = 115200;
@@ -16,7 +17,6 @@ const mpu_boot_idx_shram: usize = 4;
 const ra8_mpu_boot_region_count: u8 = 5;
 const ra8_mpu_attr_idx_1: u8 = 1;
 const ok: u16 = 0;
-const ra8_sys_sckdivcr_addr: usize = 0x4001E020;
 
 const MpuBootResult = enum(u8) {
     pass = 0,
@@ -59,8 +59,7 @@ fn mpuBootTestMap() bool {
 }
 
 fn mpuBootTestDeviceMmio() bool {
-    const sckdivcr_reg: *const volatile u32 = @ptrFromInt(ra8_sys_sckdivcr_addr);
-    const sckdivcr = sckdivcr_reg.*;
+    const sckdivcr = hal.regs.system.ra8_sys_sckdivcr().*;
     if (sckdivcr == 0) return false;
     if (sckdivcr != mpu_boot_sckdivcr_exp) return false;
     return true;

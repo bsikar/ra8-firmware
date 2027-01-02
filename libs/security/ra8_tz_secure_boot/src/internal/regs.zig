@@ -16,6 +16,16 @@ pub const Addr = struct {
     pub const vtor_ns: usize = 0xE002ED08;
     /// HUM Ch 13.2.1 "PRCR_S" p 521: secure register write protection.
     pub const prcr_s: usize = 0x4001E3FA;
+    /// CPSCU bus/CPU/bus-master security attribution registers for CPU1 release.
+    pub const bussara: usize = 0x40008100;
+    pub const bussarb: usize = 0x40008104;
+    pub const bussarc: usize = 0x40008110;
+    pub const mmpusara: usize = 0x40008130;
+    pub const mmpusarb: usize = 0x40008134;
+    pub const cpusar: usize = 0x40008170;
+    /// PSCU peripheral security and privilege attribution registers (group B).
+    pub const psarb: usize = 0x40204004;
+    pub const pparb: usize = 0x4020401C;
 };
 
 /// PRCR_S key and gate words. The upper byte is the write key; without it
@@ -23,10 +33,14 @@ pub const Addr = struct {
 pub const Prcr = struct {
     /// Key with every protect bit clear.
     pub const key: u16 = 0xA500;
+    /// PRC1 guards LPM / CPU1 release registers.
+    pub const prc1: u16 = 1 << 1;
     /// PRC4 guards the CPSCU block.
     pub const prc4: u16 = 1 << 4;
     /// Key + PRC4 set: CPSCU writable.
     pub const open: u16 = key | prc4;
+    /// Key + PRC1 + PRC4 set: LPM and CPSCU writable.
+    pub const open_lpm_sar: u16 = key | prc1 | prc4;
     /// Key alone: write protection restored.
     pub const close: u16 = key;
 };

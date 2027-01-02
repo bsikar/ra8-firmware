@@ -1,0 +1,5 @@
+.{
+    .name = "dmac_dtc_memcopy_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 DMAC0 and DTC SRAM-to-SRAM transfer verification",
+}

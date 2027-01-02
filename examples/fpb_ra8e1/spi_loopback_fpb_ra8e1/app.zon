@@ -1,0 +1,5 @@
+.{
+    .name = "spi_loopback_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 SPI_B0 internal loopback byte-for-byte verification",
+}

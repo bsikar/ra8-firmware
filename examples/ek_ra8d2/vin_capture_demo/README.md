@@ -1,5 +1,8 @@
 # vin_capture_demo
 
-Standalone `ra8_vin` example exercising VIN initialization, preclip windowing,
-UDS scaling configuration, data mode / CSI-2 input selection, and clean deinit
-on EK-RA8D2 (closes `RA8FW-2478` standalone `ra8_vin` coverage gap).
+Standalone `ra8_vin` + `ra8_mipi_csi` capture lifecycle demo for EK-RA8D2.
+Initializes MIPI CSI-2 (2 lanes, VC0, YUV422 data type), starts CSI-2 receive,
+initializes VIN with triple-buffered 128-byte-aligned framebuffers, programs
+preclip, data mode, and UDS scaling, arms and starts VIN capture, inspects
+live module status, active buffer ID, line counter, and interrupt status
+registers, then cleanly disarms VIN and stops/deinits both peripherals.

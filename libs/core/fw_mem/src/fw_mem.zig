@@ -229,7 +229,7 @@ pub const abi = struct {
 
     pub fn ra8_vsource_loader(ctx: ?*anyopaque, key: ?*const anyopaque, frame_dst: ?[*]u8, frame_bytes: u32) u16 {
         const k: *const vmem.Key = @ptrCast(@alignCast(key orelse return Err.null_ptr.code()));
-        return vsourceLoader(ctx, k.object_id, k.page_offset, frame_dst, frame_bytes);
+        return vsourceLoader(ctx, k.object_id, k.offset, frame_dst, frame_bytes);
     }
 };
 

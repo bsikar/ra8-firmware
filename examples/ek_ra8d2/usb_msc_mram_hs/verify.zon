@@ -1,7 +1,7 @@
 .{
     .schema_version = 1,
     .exclude = .{
-        .reason = "Non-HIL example under flattened examples/ek_ra8d2 root",
+        .reason = "Hardware-dependent: requires external USB-HS host peer to mount MRAM-backed MSC device",
         .ticket = "RA8FW-2047",
     },
     .shared = .{
@@ -13,6 +13,6 @@
     },
     .eil = .{
         .enabled = false,
-        .skip_reason = "Excluded non-HIL example",
+        .skip_reason = "Hardware-dependent: requires external USB-HS host peer to mount MRAM-backed MSC device",
     },
 }
