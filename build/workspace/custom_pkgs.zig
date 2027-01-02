@@ -20,6 +20,7 @@ pub const specs: []const ws.Spec = &.{
     .{ .name = "fw_app", .root = "libs/os/fw_app", .build_fn = buildFwApp },
     .{ .name = "fw_modem_at", .root = "libs/net/fw_modem_at", .build_fn = buildFwModemAt },
     .{ .name = "fw_ota", .root = "libs/os/fw_ota", .build_fn = buildFwOta },
+    .{ .name = "fw_os_audio", .root = "libs/os/fw_os_audio", .build_fn = buildFwOsAudio },
     .{ .name = "fw_tls", .root = "libs/security/fw_tls", .build_fn = buildFwTls },
     .{ .name = "fw_update", .root = "libs/os/fw_update", .build_fn = buildFwUpdate },
     .{ .name = "fw_c6link", .root = "libs/net/fw_c6link", .build_fn = buildFwC6link },
@@ -580,4 +581,26 @@ fn buildRa8Posix(pb: *ws.PkgBuilder) void {
         .imports = &imps,
     });
     api_mod.addImport("build_options", opts_mod);
+}
+
+fn buildFwOsAudio(pb: *ws.PkgBuilder) void {
+    const fw_rpc_mod = pb.depMod("fw_rpc", "fw_rpc");
+    const fw_audio_dsp_mod = pb.b.createModule(.{
+        .root_source_file = pb.b.path("libs/drivers/fw_audio/src/dsp/root.zig"),
+    });
+    const fw_audio_lossless_mod = pb.b.createModule(.{
+        .root_source_file = pb.b.path("libs/drivers/fw_audio/src/lossless/root.zig"),
+    });
+    const fw_audio_lossy_mod = pb.b.createModule(.{
+        .root_source_file = pb.b.path("libs/drivers/fw_audio/src/lossy/root.zig"),
+    });
+    _ = pb.addModule("fw_os_audio", .{
+        .root_source_file = pb.path("src/root.zig"),
+        .imports = &.{
+            .{ .name = "fw_rpc", .module = fw_rpc_mod },
+            .{ .name = "fw_audio_dsp", .module = fw_audio_dsp_mod },
+            .{ .name = "fw_audio_lossless", .module = fw_audio_lossless_mod },
+            .{ .name = "fw_audio_lossy", .module = fw_audio_lossy_mod },
+        },
+    });
 }

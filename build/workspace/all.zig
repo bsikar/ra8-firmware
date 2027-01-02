@@ -14,6 +14,34 @@ const ra8_pkgs = @import("ra8_pkgs.zig");
 pub const Workspace = ws.Workspace;
 pub const Package = ws.Package;
 pub const Options = ws.Options;
+pub const Spec = ws.Spec;
+pub const scopedOpts = ws.scopedOpts;
+pub const usesHalOpts = ws.usesHalOpts;
+pub const usesOffTarget = ws.usesOffTarget;
+
+pub const package_names: []const []const u8 = blk: {
+    const n = simple_pkgs.package_names.len + custom_pkgs.specs.len + codec_pkgs.specs.len + ra8_pkgs.specs.len;
+    var out: [n][]const u8 = undefined;
+    var idx: usize = 0;
+    for (simple_pkgs.package_names) |name| {
+        out[idx] = name;
+        idx += 1;
+    }
+    for (custom_pkgs.specs) |spec| {
+        out[idx] = spec.name;
+        idx += 1;
+    }
+    for (codec_pkgs.specs) |spec| {
+        out[idx] = spec.name;
+        idx += 1;
+    }
+    for (ra8_pkgs.specs) |spec| {
+        out[idx] = spec.name;
+        idx += 1;
+    }
+    const final = out;
+    break :blk &final;
+};
 
 var cached_build: ?*std.Build = null;
 var cached_ws: ?*ws.Workspace = null;

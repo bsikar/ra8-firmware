@@ -45,7 +45,7 @@ pub const app_shapes = @import("build/app_shapes.zig");
 pub const codec_suites = @import("build/codec_suites.zig");
 pub const tcpip_host = @import("build/tcpip_host.zig");
 pub const zig_lib_tests = @import("build/zig_lib_tests.zig");
-const workspace = @import("build/workspace/all.zig");
+pub const workspace = @import("build/workspace/all.zig");
 pub const tools = @import("build/tools.zig");
 pub const host_tools = tools.host_tools;
 pub const host_tests = tools.host_tests;
@@ -56,25 +56,127 @@ pub const size_gates = @import("build/size_gates.zig");
 /// so `check_zig.py --test` (bsikar/ra8-ci) covers this build root too.
 const build_graph_test_source = "tests/zig_build_graph/build_graph.zig";
 
-pub fn build(b: *std.Build) void {
-    // The modules this package exports (fw_rpc here, the widget and fw_gfx
-    // ones in addWidgetModules). A consumer in another repository pins a
-    // tarball of this one and calls `dependency.module("fw_rpc")`. No target
-    // and no optimize mode: each takes both from whatever imports it.
-    exportModule(b, "fw_rpc", workspace.dependency(b, "fw_rpc", .{}).module("fw_rpc"));
-    const ra8_hal_dep = workspace.dependency(b, "ra8_hal", .{});
-    exportModule(b, "ra8_regs", ra8_hal_dep.module("ra8_regs"));
-    const target_model_dep = workspace.dependency(b, "ra8_target_model", .{});
-    exportModule(b, "ra8_target_model", target_model_dep.module("ra8_target_model"));
-    _ = b.addModule("fw_deflate", .{
-        .root_source_file = b.path("libs/codecs/fw_deflate/src/root.zig"),
-    });
-    addWidgetModules(b);
-    // As a dependency, those modules are all this package offers: stop before any lazy dependency.
-    if (b.dep_prefix.len != 0) return;
+pub const ExportSpec = struct {
+    name: []const u8,
+    pkg: []const u8,
+    mod: ?[]const u8 = null,
+};
 
+pub const exported_modules = [_]ExportSpec{
+    // Core / HAL / target model / RPC
+    .{ .name = "ra8_hal", .pkg = "ra8_hal" },
+    .{ .name = "ra8_hal_options", .pkg = "ra8_hal" },
+    .{ .name = "ra8_regs", .pkg = "ra8_hal" },
+    .{ .name = "ra8_target_model", .pkg = "ra8_target_model" },
+    .{ .name = "ra8_mpu", .pkg = "ra8_mpu" },
+    .{ .name = "fw_rpc", .pkg = "fw_rpc" },
+    .{ .name = "fw_core", .pkg = "fw_core" },
+    .{ .name = "fw_arch_armv8m", .pkg = "fw_arch_armv8m" },
+    .{ .name = "fw_wdt_supervisor", .pkg = "fw_wdt_supervisor" },
+    .{ .name = "fw_rtos", .pkg = "fw_rtos" },
+    // Boards
+    .{ .name = "ra8_board_ek_ra8d2", .pkg = "ra8_board_ek_ra8d2" },
+    .{ .name = "ra8_board_ra8p1", .pkg = "ra8_board_ra8p1" },
+    // Net / wireless / BLE / TCP-IP
+    .{ .name = "fw_c6link", .pkg = "fw_c6link" },
+    .{ .name = "ra8_c6proto", .pkg = "ra8_c6proto" },
+    .{ .name = "ra8_ble_host", .pkg = "ra8_ble_host" },
+    .{ .name = "ra8_tcpip", .pkg = "ra8_tcpip" },
+    .{ .name = "fw_wifi", .pkg = "fw_wifi" },
+    // Security / OTA / DFU / RoT
+    .{ .name = "fw_tls", .pkg = "fw_tls" },
+    .{ .name = "fw_crypto", .pkg = "fw_crypto" },
+    .{ .name = "fw_ota", .pkg = "fw_ota" },
+    .{ .name = "fw_update", .pkg = "fw_update" },
+    .{ .name = "ra8_dfu", .pkg = "ra8_dfu" },
+    .{ .name = "ra8_rot", .pkg = "ra8_rot" },
+    // Platform I/O, display PAL, USB, storage, audio
+    .{ .name = "ra8_display_pal", .pkg = "ra8_display_pal" },
+    .{ .name = "ra8_io", .pkg = "ra8_io" },
+    .{ .name = "ra8_usb_core", .pkg = "ra8_usb_core" },
+    .{ .name = "ra8_wear_level", .pkg = "ra8_wear_level" },
+    .{ .name = "fw_fs", .pkg = "fw_fs" },
+    .{ .name = "fw_audio", .pkg = "fw_audio" },
+    // UI / graphics / fonts / apps
+    .{ .name = "fw_app", .pkg = "fw_app" },
+    .{ .name = "fw_ttf", .pkg = "fw_ttf" },
+    .{ .name = "fw_gfx", .pkg = "fw_gfx" },
+    .{ .name = "fw_ui", .pkg = "fw_ui" },
+    .{ .name = "fw_widget", .pkg = "fw_widget" },
+    .{ .name = "panel_paint", .pkg = "fw_widget" },
+    .{ .name = "fw_widget_host", .pkg = "fw_widget" },
+    .{ .name = "fw_fonts", .pkg = "fw_fonts" },
+    // Codecs & NPU
+    .{ .name = "fw_deflate", .pkg = "fw_deflate" },
+    .{ .name = "fw_jpeg", .pkg = "fw_jpeg" },
+    .{ .name = "fw_webp", .pkg = "fw_webp" },
+    .{ .name = "fw_imgdec", .pkg = "fw_imgdec" },
+    .{ .name = "fw_npu", .pkg = "fw_npu" },
+    // OS services
+    .{ .name = "fw_os", .pkg = "fw_os" },
+    .{ .name = "fw_os_audio", .pkg = "fw_os_audio" },
+    .{ .name = "fw_os_diagnostics", .pkg = "fw_os_diagnostics" },
+    .{ .name = "fw_os_security", .pkg = "fw_os_security" },
+    .{ .name = "fw_os_sync", .pkg = "fw_os_sync" },
+    // External IC drivers
+    .{ .name = "fw_drv_audio", .pkg = "fw_drv_audio" },
+    .{ .name = "fw_drv_camera", .pkg = "fw_drv_camera" },
+    .{ .name = "fw_drv_comms", .pkg = "fw_drv_comms" },
+    .{ .name = "fw_drv_display", .pkg = "fw_drv_display" },
+    .{ .name = "fw_drv_power", .pkg = "fw_drv_power" },
+    .{ .name = "fw_drv_rtc", .pkg = "fw_drv_rtc" },
+    .{ .name = "fw_drv_sensors", .pkg = "fw_drv_sensors" },
+    // Diagnostics & logging
+    .{ .name = "fw_diag", .pkg = "fw_diag" },
+    .{ .name = "fw_log", .pkg = "fw_log" },
+};
+
+pub fn defaultOffTarget(target: std.Build.ResolvedTarget) bool {
+    return target.result.os.tag != .freestanding;
+}
+
+pub fn build(b: *std.Build) void {
     const target = thumb_freestanding_target(b, b.standardTargetOptions(.{}));
     const optimize = b.standardOptimizeOption(.{});
+    const off_target = b.option(
+        bool,
+        "off_target",
+        "Use host stubs/shadows for guarded HAL paths (default: target.os.tag != .freestanding)",
+    ) orelse defaultOffTarget(target);
+    const periph_ns_alias = b.option(
+        bool,
+        "periph_ns_alias",
+        "Reach peripherals through the IDAU bit[28]=1 Non-secure alias",
+    ) orelse false;
+    const ofs1 = b.option(
+        []const u8,
+        "ofs1",
+        "OFS1 value for ra8_hal (hex or decimal; default 0xFFFFFFFF)",
+    );
+    const ofs1_sec = b.option(
+        []const u8,
+        "ofs1_sec",
+        "OFS1_SEC value for ra8_hal (hex or decimal; default 0xFFFFFFFF)",
+    );
+    const dlm_lockdown_opt_in_dep = b.option(
+        bool,
+        "dlm_lockdown_opt_in",
+        "Arm DLM debug-port lockdown APIs in ra8_hal",
+    ) orelse false;
+
+    const consumer_opts: workspace.Options = .{
+        .target = target,
+        .optimize = optimize,
+        .off_target = off_target,
+        .periph_ns_alias = periph_ns_alias,
+        .ofs1 = ofs1,
+        .ofs1_sec = ofs1_sec,
+        .dlm_lockdown_opt_in = dlm_lockdown_opt_in_dep,
+    };
+    exportConsumerModules(b, consumer_opts);
+
+    // As a dependency, those modules are all this package offers: stop before any lazy dependency.
+    if (b.dep_prefix.len != 0) return;
 
     // Build configuration name (Debug, Release, RelWithDebInfo). RelWithDebInfo
     // by default (aligned with `zig build eil` and `just apps::build`); an
@@ -95,7 +197,7 @@ pub fn build(b: *std.Build) void {
     const changed_filter = b.option([]const u8, "changed", "Comma-separated changed paths for affected host-tests selection");
     const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
     const full_nsc_surface = b.option(bool, "full-nsc-surface", "Export all RA8 platform NSC veneers instead of minimal per-app consumer veneers") orelse false;
-    const dlm_lockdown_opt_in = b.option(bool, "dlm-lockdown-opt-in", "Arm DLM debug-port lockdown APIs (required for production SKU releases; see docs/ROOT_OF_TRUST.md)") orelse false;
+    const dlm_lockdown_opt_in = dlm_lockdown_opt_in_dep or (b.option(bool, "dlm-lockdown-opt-in", "Arm DLM debug-port lockdown APIs (required for production SKU releases; see docs/ROOT_OF_TRUST.md)") orelse false);
     const allow_test_signing_key = b.option(bool, "allow-test-signing-key", "Permit libs/os/fw_app/tools/test_key.zig in mod_* verifiers (defaults to !production-build)") orelse !production_build;
     const appimg_pubkey_hex = b.option([]const u8, "appimg-pubkey", "Configured 64-hex Ed25519 .fwapp verification public key");
     const toolchain = b.option(
@@ -179,15 +281,17 @@ pub fn build(b: *std.Build) void {
     const fwapp_setup_tests = b.addTest(.{ .root_module = fwapp_setup_module });
     zig_test_step.dependOn(&b.addRunArtifact(fwapp_setup_tests).step);
 
-    zig_test_step.dependOn(ra8_hal_dep.step("test"));
-    zig_test_step.dependOn(ra8_hal_dep.step("freestanding-check"));
+    const ra8_hal_host_dep = workspace.dependency(b, "ra8_hal", .{});
+    const target_model_dep = workspace.dependency(b, "ra8_target_model", .{});
+    zig_test_step.dependOn(ra8_hal_host_dep.step("test"));
+    zig_test_step.dependOn(ra8_hal_host_dep.step("freestanding-check"));
     zig_test_step.dependOn(target_model_dep.step("test"));
     const tm_parity_module = b.createModule(.{
         .root_source_file = b.path("tests/zig_build_graph/target_model_parity.zig"),
         .target = b.graph.host,
     });
     tm_parity_module.addImport("ra8_target_model", target_model_dep.module("ra8_target_model"));
-    tm_parity_module.addImport("ra8_regs", ra8_hal_dep.module("ra8_regs"));
+    tm_parity_module.addImport("ra8_regs", ra8_hal_host_dep.module("ra8_regs"));
     tm_parity_module.addImport("build_graph", graph_test_module.import_table.get("build_graph").?);
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm_parity_module })).step);
 
@@ -372,18 +476,11 @@ fn exportModule(b: *std.Build, name: []const u8, module: *std.Build.Module) void
     }
 }
 
-/// The fw_widget exports (RA8FW-828): `fw_widget`, the widgets themselves,
-/// which paint through the `Paint` callbacks and touch no board; and
-/// `fw_widget_host`, the CPU canvas plus the Zig box, rect and widget core
-/// symbols the widgets link against. Like `fw_rpc`, both take target and
-/// optimize from whatever imports them.
-fn addWidgetModules(b: *std.Build) void {
-    const widget_dep = workspace.dependency(b, "fw_widget", .{});
-    const gfx_dep = workspace.dependency(b, "fw_gfx", .{});
-    exportModule(b, "fw_widget", widget_dep.module("fw_widget"));
-    exportModule(b, "fw_gfx", gfx_dep.module("fw_gfx"));
-    exportModule(b, "panel_paint", widget_dep.module("panel_paint"));
-    exportModule(b, "fw_widget_host", widget_dep.module("fw_widget_host"));
+fn exportConsumerModules(b: *std.Build, opts: workspace.Options) void {
+    for (exported_modules) |spec| {
+        const dep = workspace.dependency(b, spec.pkg, workspace.scopedOpts(spec.pkg, opts));
+        exportModule(b, spec.name, dep.module(spec.mod orelse spec.name));
+    }
 }
 
 fn installDefaultArchives(
