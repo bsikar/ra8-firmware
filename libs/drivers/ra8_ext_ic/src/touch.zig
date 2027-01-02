@@ -16,7 +16,7 @@ const EventFn = *const fn (?*anyopaque) void;
 const BusOps = @import("fw_if").i2c_bus_ops.BusOps;
 
 /// ra8_touch_cfg_t.
-pub const Cfg = extern struct { bus: BusOps = .{}, target_7b: u8 = 0, irq_pin: u8 = 0, max_points: u8 = 0 };
+pub const Cfg = struct { bus: BusOps = .{}, target_7b: u8 = 0, irq_pin: u8 = 0, max_points: u8 = 0 };
 
 /// ra8_icu_irq_cfg_t.
 const IcuCfg = @import("internal/icu.zig").Cfg;

@@ -2,6 +2,7 @@ const rt = @import("example_helpers").ra8_io_roundtrip;
 const if_api = @import("fw_if_api");
 const sdmmc = @import("ra8_sdmmc_spi");
 const io = @import("ra8_io");
+const fs = @import("fw_fs");
 const core = @import("fw_core");
 const hal = @import("ra8_hal");
 const board = @import("ra8_board");
@@ -23,8 +24,8 @@ const ra8_board_pmod2_spi_cs: u16 = (6 << 8) | 4;
 const FwClockModule = extern struct { kind: u8, index: u8 };
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const Ra8IoBlockdev = extern struct { bytes: [8]u8 = @splat(0), _align: [0]u32 = .{} };
-const Ra8FsBackend = extern struct { bytes: [20]u8 = @splat(0), _align: [0]u32 = .{} };
+const Ra8IoBlockdev = io.Blockdev;
+const Ra8FsBackend = fs.Backend;
 const Ra8SdmmcSpiSciPins = extern struct { sck: u16, cipo: u16, copi: u16, cs: u16 };
 const Ra8SdmmcSpiTransport = extern struct { bytes: [16]u8 = @splat(0), _align: [0]u32 = .{} };
 
@@ -36,7 +37,7 @@ inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: 
 }
 const ra8_board_uart_console_flush = board.console.flush;
 const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
-const ra8_io_vfs_init = io.abi.ra8_io_vfs_init;
+const ra8_io_vfs_init = io.vfs.init;
 
 const tag = "ra8_io_sd_demo";
 const params = rt.RoundtripParams{
@@ -95,9 +96,9 @@ fn initCardOrHalt(pclka_hz: u32) void {
 fn roundtrip() u32 {
     var e = rt.check(ra8_io_vfs_init(), tag, "vfs init");
     if (e != ok) return e;
-    e = rt.check(io.abi.ra8_io_blockdev_sdspi_init(@ptrCast(@alignCast(&bd_val))), tag, "sdspi bind");
+    e = rt.check(io.blockdev_sdspi.init(&bd_val), tag, "sdspi bind");
     if (e != ok) return e;
-    var mnt: ?*anyopaque = null;
+    var mnt: ?*fs.Mount = null;
     e = rt.check(rt.roundtripMount(&bd_val, &params, &be, &mnt), tag, "mount");
     if (e != ok) return e;
     return rt.roundtripSubdirFile(&params);

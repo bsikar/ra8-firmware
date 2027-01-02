@@ -70,7 +70,7 @@ const unit_tests = struct {
     var last_out: ?[*]u8 = null;
     var last_inout: ?*u16 = null;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
@@ -152,3 +152,5 @@ const unit_tests = struct {
         io.hooks.net_pal.recv_frame = ut_ra8_net_pal_recv_frame;
     }
 };
+
+pub const bind = ra8_io_netif_bind_net_pal;

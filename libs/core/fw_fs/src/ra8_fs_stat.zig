@@ -87,10 +87,10 @@ const attr_directory: u8 = @intCast(c.ra8_fs_attr_directory);
 /// has no directory entry of its own, so it cannot be looked up; it is
 /// answered from the mount geometry instead. Any run of leading slashes with
 /// nothing after it is the root, which covers both "" and "/".
-pub fn path_is_root(path: [*:0]const u8) bool {
+pub fn path_is_root(path: []const u8) bool {
     var i: usize = 0;
-    while (path[i] == '/') i += 1;
-    return path[i] == 0;
+    while (i < path.len and path[i] == '/') i += 1;
+    return i >= path.len or path[i] == 0;
 }
 
 /// Is a decoded FAT civil date/time within every legal calendar bound? There
@@ -226,9 +226,9 @@ pub fn entry_to_stat(entry: [*]const u8, out: *Stat) void {
 /// `exfat_find_set` hands back the whole Stream entry plus the File
 /// entry's attribute byte, so a directory is told from a file by the bit that
 /// says so and the lengths come out of the same 32 bytes.
-fn stat_exfat(m: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
+fn stat_exfat(m: *const Mount, path: []const u8, out: *Stat) u16 {
     var parent: c.ExfatDir = .{};
-    var leaf: ?[*:0]const u8 = null;
+    var leaf: ?[]const u8 = null;
     const pe = fs_exfat_dir.exfat_resolve_parent(m, path, &parent, &leaf);
     if (pe != ok) return pe;
     const leaf_ptr = leaf orelse return err_not_found;
@@ -263,9 +263,9 @@ fn stat_exfat(m: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
 /// is matched by packed 8.3 name and, failing that, by VFAT long name: the
 /// same two-step `open_locked` uses, so `stat` and `open` agree about
 /// what exists.
-fn stat_fat(handle: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
+fn stat_fat(handle: *const Mount, path: []const u8, out: *Stat) u16 {
     var parent: c.DirLoc = .{};
-    var leaf: [*:0]const u8 = undefined;
+    var leaf: []const u8 = undefined;
     const rerr = fs_resolve.resolve_parent(handle, path, &parent, &leaf);
     if (rerr != ok) return rerr;
     var name83: [name83_len]u8 = @splat(0);
@@ -293,7 +293,7 @@ fn stat_fat(handle: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
 /// FAT lookup. Nothing is opened on any path, so no file-table slot is
 /// consumed and a directory never has to be mistaken for a zero-byte file to
 /// be reported at all.
-pub fn stat_locked(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16 {
+pub fn stat_locked(handle: ?*const Mount, path: ?[]const u8, out: ?*Stat) u16 {
     const m = handle orelse return err_null_ptr;
     const p = path orelse return err_null_ptr;
     const dst = out orelse return err_null_ptr;
@@ -309,7 +309,7 @@ pub fn stat_locked(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16
     return stat_fat(m, p, dst);
 }
 
-pub fn ra8_fs_stat(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16 {
+pub fn ra8_fs_stat(handle: ?*const Mount, path: ?[]const u8, out: ?*Stat) u16 {
     fs_lock.lock_acquire();
     const err: u16 = stat_locked(handle, path, out);
     fs_lock.lock_release();

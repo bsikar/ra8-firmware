@@ -75,15 +75,9 @@ const Ra8SpiCfg = extern struct {
     loopback: bool = false,
 };
 
-const Ra8IoSpiBus = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const Ra8IoSpiBus = io.SpiBus;
 
-const Ra8SpiBusOps = extern struct {
-    xfer8: ?*const fn (?*anyopaque, u8, ?*u8) i32 = null,
-    ctx: ?*anyopaque = null,
-};
+const Ra8SpiBusOps = io.SpiBusOps;
 
 const Ra8EpaperWaveformCfg = extern struct {
     init: u8 = 0,
@@ -92,7 +86,7 @@ const Ra8EpaperWaveformCfg = extern struct {
     a2: u8 = 0,
 };
 
-const Ra8EpaperCfg = extern struct {
+const Ra8EpaperCfg = struct {
     bus: Ra8SpiBusOps = .{},
     waveform: Ra8EpaperWaveformCfg = .{},
     reset_pin: u16 = 0,
@@ -255,12 +249,12 @@ fn epBringupPanelBus(pclka_hz: u32) void {
     if (hal.spi.init(ep_spi_channel, @ptrCast(&spi_cfg)) != ok) {
         epPanicHalt();
     }
-    if (io.abi.ra8_io_spi_bus_bind_spi_b(&spi_bus, ep_spi_channel) != ok) {
+    if (io.spi_bus_spi_b.bind(&spi_bus, ep_spi_channel) != ok) {
         epPanicHalt();
     }
 
     var ops = Ra8SpiBusOps{};
-    if (io.abi.ra8_io_spi_bus_as_ops(&spi_bus, &ops) != ok) {
+    if (io.spi_bus.asOps(&spi_bus, &ops) != ok) {
         epPanicHalt();
     }
     epaper_cfg.bus = ops;

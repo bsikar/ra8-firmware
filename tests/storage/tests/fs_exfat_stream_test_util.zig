@@ -62,7 +62,7 @@ pub fn forC(comptime C: type) type {
             }
         }
 
-        pub fn streamExpectContents(h: ?*C.Ra8FsMount, name: [*:0]const u8, total: u32, seed: u8) void {
+        pub fn streamExpectContents(h: ?*C.Ra8FsMount, name: []const u8, total: u32, seed: u8) void {
             var f: ?*C.Ra8FsFile = null;
             if (C.ra8_fs_open(h, name, C.ra8_fs_mode_read, &f) != C.ok) @panic("open read failed");
             var size: u64 = 0;

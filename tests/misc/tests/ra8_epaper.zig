@@ -68,7 +68,7 @@ fn prep() !void {
     };
     try std.testing.expectEqual(err.ok, hal.spi.init(0, &spi_cfg));
     try std.testing.expectEqual(err.ok, ra8_io.spi_bus_spi_b.ra8_io_spi_bus_bind_spi_b(@ptrCast(&state_bus), 0));
-    try std.testing.expectEqual(err.ok, ra8_io.abi.ra8_io_spi_bus_as_ops(&state_bus, &bus_ops));
+    try std.testing.expectEqual(err.ok, ra8_io.spi_bus.asOps(&state_bus, &bus_ops));
 }
 
 fn stageSpsrReady() void {

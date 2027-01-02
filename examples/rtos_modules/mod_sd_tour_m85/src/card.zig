@@ -41,40 +41,32 @@ const err_invalid_arg: u16 = 0x103;
 const err_out_of_range: u16 = 0x208;
 
 /// `fw_fs` backend vtable layout (`libs/core/fw_fs`), field order exact.
-const FsBackend = extern struct {
-    read_block: *const fn (?*anyopaque, u64, u32, ?[*]u8) callconv(.c) u16,
-    write_block: *const fn (?*anyopaque, u64, u32, ?[*]const u8) callconv(.c) u16,
-    get_capacity: *const fn (?*anyopaque, ?*u64, ?*u32) callconv(.c) u16,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) u16 = null,
-    ctx: ?*anyopaque = null,
-};
+const FsBackend = fs.Backend;
 
 /// `ra8_sdcard_cfg_t`.
 const SdCfg = extern struct { instance: u8, bus_width: u8 };
 
 pub const Fail = error{ pins, card, mount, open, size, read, header };
 
-fn readBlocks(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) u16 {
+fn readBlocks(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) u16 {
     _ = ctx;
     const first = std.math.cast(u32, lba) orelse return err_out_of_range;
     return ext_ic.abi.ra8_sdcard_read_blocks(first, buf, count);
 }
 
-fn writeBlocks(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
+fn writeBlocks(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) u16 {
     _ = ctx;
     const first = std.math.cast(u32, lba) orelse return err_out_of_range;
     return ext_ic.abi.ra8_sdcard_write_blocks(first, buf, count);
 }
 
-fn capacity(ctx: ?*anyopaque, out_blocks: ?*u64, out_size: ?*u32) callconv(.c) u16 {
+fn capacity(ctx: ?*anyopaque, out_blocks: *u64, out_size: *u32) u16 {
     _ = ctx;
-    const blocks_out = out_blocks orelse return err_invalid_arg;
-    const size_out = out_size orelse return err_invalid_arg;
     var blocks: u32 = 0;
     const err = ext_ic.abi.ra8_sdcard_get_capacity(&blocks);
     if (err != ok) return err;
-    blocks_out.* = blocks;
-    size_out.* = block_bytes;
+    out_blocks.* = blocks;
+    out_size.* = block_bytes;
     return ok;
 }
 
@@ -97,21 +89,21 @@ pub fn headerOk(bytes: []const u8) bool {
     return @as(u64, header_bytes) + payload == bytes.len;
 }
 
-var mounted: ?*anyopaque = null;
+var mounted: ?*fs.Mount = null;
 
-fn openCard() Fail!?*anyopaque {
+fn openCard() Fail!*fs.Mount {
     if (mounted) |mount| return mount;
     if (board.pins.sdhiInit() != ok) return error.pins;
     const cfg = SdCfg{ .instance = sdhi_instance, .bus_width = bus_width_4bit };
     if (ext_ic.abi.ra8_sdcard_init(&cfg) != ok) return error.card;
-    var mount: ?*anyopaque = null;
-    if (fs.abi.ra8_fs_mount(@ptrCast(&backend), @ptrCast(&mount)) != ok) return error.mount;
+    var mount: ?*fs.Mount = null;
+    if (fs.mount(&backend, &mount) != ok) return error.mount;
     mounted = mount;
-    return mount;
+    return mount orelse error.mount;
 }
 
 /// The mounted FAT volume, for the module's own file calls (backend.zig).
-pub fn volume() Fail!?*anyopaque {
+pub fn volume() Fail!*fs.Mount {
     return openCard();
 }
 
@@ -119,14 +111,14 @@ pub fn volume() Fail!?*anyopaque {
 /// file length. The card is brought up and mounted on the first call only.
 pub fn readApp(name: [*:0]const u8, buf: []u8) Fail!usize {
     const mount = try openCard();
-    var file: ?*anyopaque = null;
-    if (fs.abi.ra8_fs_open(mount, name, @intCast(mode_read), @ptrCast(&file)) != ok) return error.open;
-    defer _ = fs.abi.ra8_fs_close(@ptrCast(file));
+    var file: ?*fs.File = null;
+    if (fs.open(mount, std.mem.span(name), .read, &file) != ok) return error.open;
+    defer _ = fs.close(file.?);
     var size: u64 = 0;
-    if (fs.abi.ra8_fs_size(@ptrCast(file), &size) != ok or size > buf.len) return error.size;
+    if (fs.size(file.?, &size) != ok or size > buf.len) return error.size;
     const read_len = std.math.cast(u32, size) orelse return error.size;
     var got: u32 = 0;
-    if (fs.abi.ra8_fs_read(@ptrCast(file), buf.ptr, read_len, &got) != ok or got != read_len) return error.read;
+    if (fs.read(file.?, buf[0..read_len], &got) != ok or got != read_len) return error.read;
     if (!headerOk(buf[0..got])) return error.header;
     return got;
 }

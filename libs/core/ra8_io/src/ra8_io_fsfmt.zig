@@ -7,6 +7,7 @@
 //! ra8_io_fsfmt, which is deleted. fw_fs is reached as externs with
 //! opaque handles, so ra8_io still does not import it.
 
+const fw_fs = @import("fw_fs");
 const io_hooks = @import("io_hooks.zig");
 const io_log = @import("log.zig");
 const std = @import("std");
@@ -36,27 +37,11 @@ pub const fs_type_fat16: i32 = 16;
 pub const fs_type_fat32: i32 = 32;
 pub const fs_type_exfat: i32 = 64;
 
-/// Mirror of ra8_fs_dir_t: 640 bytes of u64-aligned cursor state plus a guard.
-pub const FsDir = extern struct {
-    state: [640]u8 align(8) = @splat(0),
-    is_open: bool = false,
-};
-
-/// Mirror of ra8_fs_dirent_t.
-pub const FsDirent = extern struct {
-    name: [742]u8 = @splat(0),
-    size_bytes: u64 = 0,
-    attr: u8 = 0,
-};
-
-comptime {
-    if (@sizeOf(FsDir) != 648 or @alignOf(FsDir) != 8) @compileError("FsDir layout");
-    if (@sizeOf(FsDirent) != ns.dirent_bytes) @compileError("FsDirent size");
-    if (@offsetOf(FsDirent, "size_bytes") != 744 or @offsetOf(FsDirent, "attr") != 752) @compileError("FsDirent layout");
-}
+pub const FsDir = fw_fs.Dir;
+pub const FsDirent = fw_fs.Dirent;
 
 const H = ?*anyopaque;
-const Path = [*:0]const u8;
+const Path = []const u8;
 
 fn ra8_fs_probe(backend: *const anyopaque, out_type: *i32) u16 {
     return io_hooks.fs.probe(backend, out_type);
@@ -117,7 +102,7 @@ fn ra8_fs_free_space(mount: H, out: *anyopaque) u16 {
 }
 
 /// RA8_RETURN_ON_ERROR's log: the message, then the code.
-fn logged(rc: u16, message: [*:0]const u8) u16 {
+fn logged(rc: u16, message: []const u8) u16 {
     io_log.emitError(tag, message);
     io_log.emitErrorVal(tag, "Error", @as(u32, rc));
     return rc;
@@ -173,7 +158,7 @@ fn nativeListdir(mount: H, path: Path, cb: ns.ListdirCb, cb_ctx: ?*anyopaque) u1
         var present = false;
         err = ra8_fs_dir_next(&dir, &entry, &present);
         if (err != ok or !present) break;
-        cb(@ptrCast(&entry.name), entry.attr, entry.size_bytes, cb_ctx);
+        cb(std.mem.sliceTo(&entry.name, 0), entry.attr, entry.size_bytes, cb_ctx);
     }
     if (dir.is_open) {
         const closed = ra8_fs_dir_close(&dir);
@@ -229,9 +214,9 @@ fn fatProbe(backend: *const anyopaque) bool {
     return t == fs_type_fat12 or t == fs_type_fat16 or t == fs_type_fat32;
 }
 
-fn nativeOps(comptime probe: *const fn (*const anyopaque) bool) Ops {
+fn nativeOps(comptime probe_fn: *const fn (*const anyopaque) bool) Ops {
     return .{
-        .probe = @ptrCast(probe),
+        .probe = @ptrCast(probe_fn),
         .mount = @ptrCast(&nativeMount),
         .unmount = @ptrCast(&nativeUnmount),
         .open = @ptrCast(&nativeOpen),
@@ -310,7 +295,7 @@ fn validateCaps(f: *const Format) u16 {
     return ok;
 }
 
-fn requireOp(raw: ?*const anyopaque, comptime message: [*:0]const u8) u16 {
+fn requireOp(raw: ?*const anyopaque, comptime message: []const u8) u16 {
     return if (raw == null) io_log.nullPtr(tag, message) else ok;
 }
 
@@ -378,8 +363,8 @@ pub fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const Format) u16
     o.* = null;
     for (reg[0..count]) |f| {
         const probe_raw = f.ops.probe orelse continue;
-        const probe: ProbeFn = @ptrCast(probe_raw);
-        if (probe(b)) {
+        const probe_fn: ProbeFn = @ptrCast(probe_raw);
+        if (probe_fn(b)) {
             o.* = f;
             return ok;
         }
@@ -410,13 +395,13 @@ const unit_tests = struct {
     fn noop_op() u16 {
         return 0;
     }
-    fn path_op(_: ?*anyopaque, _: [*:0]const u8) u16 {
+    fn path_op(_: ?*anyopaque, _: []const u8) u16 {
         return 0;
     }
-    fn stat_op(_: ?*anyopaque, _: [*:0]const u8, _: *ut_ns.FsStat) u16 {
+    fn stat_op(_: ?*anyopaque, _: []const u8, _: *ut_ns.FsStat) u16 {
         return 0;
     }
-    fn listdir_op(_: ?*anyopaque, _: [*:0]const u8, _: ut_ns.ListdirCb, _: ?*anyopaque) u16 {
+    fn listdir_op(_: ?*anyopaque, _: []const u8, _: ut_ns.ListdirCb, _: ?*anyopaque) u16 {
         return 0;
     }
     const base_ops = ut_ns.Ops{
@@ -436,18 +421,18 @@ const unit_tests = struct {
 
     var seen: u32 = 0;
     var seen_size: u64 = 0;
-    fn count_cb(name: ?[*:0]const u8, attr: u8, size: u64, _: ?*anyopaque) void {
-        std.debug.assert(name.?[0] == 'a' and attr == 0x20);
+    fn count_cb(name: []const u8, attr: u8, size: u64, _: ?*anyopaque) void {
+        std.debug.assert(name.len > 0 and name[0] == 'a' and attr == 0x20);
         seen += 1;
         seen_size += size;
     }
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
     // The other units in the same archive need these to link; unused here.
     fn ra8_log_set_byte_sink(_: ?io.log.ByteSink, _: ?*anyopaque) void {}
-    fn ut_ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) void {}
+    fn ut_ra8_log_emit_error_val(_: []const u8, _: []const u8, _: u32) void {}
     fn reset() !void {
         fs.reset(&io.hooks.fs);
         try std.testing.expectEqual(ut_ns.ok, fsfmt.ra8_io_fsfmt_init());
@@ -467,7 +452,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(fat, try builtin(fsfmt.fs_type_fat32));
         const exfat = try builtin(fsfmt.fs_type_exfat);
         try std.testing.expect(fat != exfat);
-        try std.testing.expectEqualStrings("fat", std.mem.span(fat.name.?));
+        try std.testing.expectEqualStrings("fat", fat.name.?);
         try std.testing.expectEqual(fsfmt.fat_max_name_utf8, fat.caps.max_name_len);
         try std.testing.expectEqual(fsfmt.exfat_max_name_utf8, exfat.caps.max_name_len);
         try std.testing.expectEqual(@as(u32, 648), exfat.caps.directory_workspace_bytes);
@@ -578,3 +563,8 @@ const unit_tests = struct {
         io.hooks.log.emit_error_val = ut_ra8_log_emit_error_val;
     }
 };
+
+pub const init = ra8_io_fsfmt_init;
+pub const register = ra8_io_fsfmt_register;
+pub const getBuiltin = ra8_io_fsfmt_get_builtin;
+pub const probe = ra8_io_fsfmt_probe;

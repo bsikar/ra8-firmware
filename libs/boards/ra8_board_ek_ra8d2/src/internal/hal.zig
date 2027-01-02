@@ -10,7 +10,7 @@ const clock = @import("clock_types.zig");
 const fw_core = @import("fw_core");
 const hal_abi = @import("ra8_hal");
 const ext_abi = @import("ra8_ext_ic").abi;
-const fw_if_abi = @import("fw_if_api").abi;
+const fw_if_api = @import("fw_if_api");
 const if_cgc_abi = @import("if_ra8_cgc");
 
 pub const ErrCode = hooks.ErrCode;
@@ -160,7 +160,7 @@ pub fn resolveUartStreamInit() ?*const UartStreamInit {
 
 pub fn fw_clock_bind(clk: *clock.FwClock, iface: *const clock.FwClockIface, ctx: ?*anyopaque) ErrCode {
     if (hooks.get().fw_clock_bind) |cb| return cb(clk, iface, ctx);
-    return fw_if_abi.fw_clock_bind(clk, iface, ctx);
+    return fw_if_api.clock.bind(clk, iface, ctx);
 }
 pub fn fw_clock_ra8_iface() *const clock.FwClockIface {
     if (hooks.get().fw_clock_ra8_iface) |cb| return cb();

@@ -112,7 +112,7 @@ pub fn fw_fs_transaction_commit(txn: ?*FwFsTransaction, out_published: ?*bool) R
 }
 pub const fw_fs_transaction_abort = fw_if_api.fs.fw_fs_transaction_abort;
 pub fn fw_fs_ra8_vfs_init(out: ?*FwFs, state: ?*FwFsRa8VfsState, cfg: ?*const FwFsRa8VfsCfg) Ra8Err {
-    return if_ra8_vfs.fw_fs_ra8_vfs_init(@ptrCast(out), state, cfg);
+    return if_ra8_vfs.fw_fs_ra8_vfs_init(out, state, cfg);
 }
 
 // ---- fw_fs & ra8_io --------------------------------------------------------
@@ -123,25 +123,25 @@ pub const Ra8FsFile = fw_fs.File;
 pub const Ra8FsStat = fw_fs.Stat;
 pub const ra8_fs_type_fat12 = fw_fs.fs_type_fat12;
 pub const ra8_fs_mode_read = fw_fs.mode_read;
-pub const ra8_fs_format = fw_fs.abi.ra8_fs_format;
-pub const ra8_fs_mount = fw_fs.abi.ra8_fs_mount;
-pub const ra8_fs_unmount = fw_fs.abi.ra8_fs_unmount;
-pub const ra8_fs_open = fw_fs.abi.ra8_fs_open;
-pub const ra8_fs_close = fw_fs.abi.ra8_fs_close;
-pub const ra8_fs_read = fw_fs.abi.ra8_fs_read;
-pub const ra8_fs_write_file = fw_fs.abi.ra8_fs_write_file;
-pub const ra8_fs_stat = fw_fs.abi.ra8_fs_stat;
-pub const ra8_fs_unlink = fw_fs.abi.ra8_fs_unlink;
-pub const ra8_fs_listdir = fw_fs.abi.ra8_fs_listdir;
+pub const ra8_fs_format = fw_fs.format;
+pub const ra8_fs_mount = fw_fs.mount;
+pub const ra8_fs_unmount = fw_fs.unmount;
+pub const ra8_fs_open = fw_fs.open;
+pub const ra8_fs_close = fw_fs.close;
+pub const ra8_fs_read = fw_fs.read;
+pub const ra8_fs_write_file = fw_fs.writeFile;
+pub const ra8_fs_stat = fw_fs.stat;
+pub const ra8_fs_unlink = fw_fs.unlink;
+pub const ra8_fs_listdir = fw_fs.listdir;
 
 pub const ra8_io_block_size_bytes: usize = ra8_io.block_bytes;
 pub const Ra8IoBlockdev = ra8_io.Blockdev;
 pub const Ra8IoBlockdevRamState = ra8_io.BlockdevRamState;
-pub const ra8_io_blockdev_ram_init = ra8_io.abi.ra8_io_blockdev_ram_init;
-pub const ra8_io_blockdev_as_fs_backend = ra8_io.abi.ra8_io_blockdev_as_fs_backend;
-pub const ra8_io_vfs_init = ra8_io.abi.ra8_io_vfs_init;
-pub const ra8_io_vfs_mount = ra8_io.abi.ra8_io_vfs_mount;
-pub const ra8_io_vfs_unmount = ra8_io.abi.ra8_io_vfs_unmount;
+pub const ra8_io_blockdev_ram_init = ra8_io.blockdev_ram.init;
+pub const ra8_io_blockdev_as_fs_backend = ra8_io.blockdev.asFsBackend;
+pub const ra8_io_vfs_init = ra8_io.vfs.init;
+pub const ra8_io_vfs_mount = ra8_io.vfs.mount;
+pub const ra8_io_vfs_unmount = ra8_io.vfs.unmount;
 
 // ---- ra8_wear_level & wear_fs_backend & nor_fake_ram -----------------------
 pub const NorPartition = wl_nor.NorPartition;

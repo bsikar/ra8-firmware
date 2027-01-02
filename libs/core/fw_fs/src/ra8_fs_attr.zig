@@ -38,9 +38,9 @@ pub const set_max: usize = @intCast(c.exfat_set_max_entries);
 pub const off_attr: usize = @intCast(c.exfat_off_file_attr);
 pub const off_csum: usize = @intCast(c.exfat_off_file_csum);
 
-fn setAttrFat(m: *const Mount, path: [*:0]const u8, set_mask: u8, clear_mask: u8) u16 {
+fn setAttrFat(m: *const Mount, path: []const u8, set_mask: u8, clear_mask: u8) u16 {
     var parent: c.DirLoc = .{};
-    var leaf: [*:0]const u8 = undefined;
+    var leaf: []const u8 = undefined;
     const rerr = fs_resolve.resolve_parent(m, path, &parent, &leaf);
     if (rerr != ok) return rerr;
     var name83: [name83_len]u8 = @splat(0);
@@ -59,7 +59,7 @@ fn setAttrFat(m: *const Mount, path: [*:0]const u8, set_mask: u8, clear_mask: u8
     return fs_prim.write_sector(m, lba, sec);
 }
 
-fn setAttrExfat(m: *const Mount, path: [*:0]const u8, set_mask: u8, clear_mask: u8) u16 {
+fn setAttrExfat(m: *const Mount, path: []const u8, set_mask: u8, clear_mask: u8) u16 {
     var root: c.ExfatDir = .{};
     fs_exfat_read.exfat_dir_root(m, &root);
     var pos: [set_max]c.ExfatSetPos = @splat(.{});
@@ -86,7 +86,7 @@ fn setAttrExfat(m: *const Mount, path: [*:0]const u8, set_mask: u8, clear_mask: 
     return fs_exfat_write.exfat_write_dir_set(m, pos[0].cluster, pos[0].index, &eset, entry_len);
 }
 
-fn setAttrLocked(handle: ?*const Mount, path: ?[*:0]const u8, set_mask: u8, clear_mask: u8) u16 {
+fn setAttrLocked(handle: ?*const Mount, path: ?[]const u8, set_mask: u8, clear_mask: u8) u16 {
     const m = handle orelse return err_null_ptr;
     const p = path orelse return err_null_ptr;
     if (m.in_use == 0) return err_invalid_state;
@@ -95,13 +95,13 @@ fn setAttrLocked(handle: ?*const Mount, path: ?[*:0]const u8, set_mask: u8, clea
         return err_invalid_arg;
     }
     var i: usize = 0;
-    while (p[i] == '/') i += 1;
-    if (p[i] == 0) return err_invalid_arg; // the volume root has no entry to patch
+    while (i < p.len and p[i] == '/') i += 1;
+    if (i >= p.len) return err_invalid_arg; // the volume root has no entry to patch
     if (m.type == c.ra8_fs_type_exfat) return setAttrExfat(m, p, set_mask, clear_mask);
     return setAttrFat(m, p, set_mask, clear_mask);
 }
 
-pub fn ra8_fs_set_attr(handle: ?*const Mount, path: ?[*:0]const u8, set_mask: u8, clear_mask: u8) u16 {
+pub fn ra8_fs_set_attr(handle: ?*const Mount, path: ?[]const u8, set_mask: u8, clear_mask: u8) u16 {
     lock.lock_acquire();
     defer lock.lock_release();
     return setAttrLocked(handle, path, set_mask, clear_mask);
@@ -144,7 +144,7 @@ const unit_tests = struct {
     const hidden: u8 = fs.c.ra8_fs_attr_hidden;
     const archive: u8 = fs.c.ra8_fs_attr_archive;
 
-    fn setAttr(path: ?[*:0]const u8, set: u8, clear: u8) u16 {
+    fn setAttr(path: ?[]const u8, set: u8, clear: u8) u16 {
         return attr.ra8_fs_set_attr(fake.mount(), path, set, clear);
     }
 

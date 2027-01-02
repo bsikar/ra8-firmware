@@ -65,7 +65,7 @@ fn printFail(what: []const u8, err: u32) u32 {
     return print("\r\n");
 }
 
-fn fsTypeName(fs_type: u8) []const u8 {
+fn fsTypeName(fs_type: abi.FsType) []const u8 {
     return switch (fs_type) {
         abi.fs_type_fat12_val => "fat12",
         abi.fs_type_fat16_val => "fat16",
@@ -208,7 +208,7 @@ pub fn hostPass() u32 {
         _ = abi.ra8_usb_hmsc_close();
         return err;
     }
-    _ = abi.ra8_fs_unmount(mount);
+    if (mount) |m| _ = abi.ra8_fs_unmount(m);
 
     err = browseRoot();
     if (err != abi.ok) {

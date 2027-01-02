@@ -408,11 +408,27 @@ const port_compat = struct {
         return ok;
     }
     pub fn ioSpiBusBindSciSpi(bus: *Ra8IoSpiBus, channel: u8) Ra8Err {
-        if (comptime has_plat) return @import("ra8_io").abi.ra8_io_spi_bus_bind_sci_spi(@ptrCast(@alignCast(bus)), channel);
+        if (comptime has_plat) {
+            const ra8_io = @import("ra8_io");
+            var tmp: ra8_io.SpiBus = .{};
+            const rc = ra8_io.spi_bus_sci_spi.bind(&tmp, channel);
+            if (rc == ok) {
+                bus.iface = @ptrCast(tmp.iface);
+                bus.ctx = tmp.ctx;
+            }
+            return rc;
+        }
         return ok;
     }
     pub fn ioSpiBusWriteRead(bus: *const Ra8IoSpiBus, tx_buf: ?*const anyopaque, rx_buf: ?*anyopaque, len: u32, width: u8) Ra8Err {
-        if (comptime has_plat) return @import("ra8_io").abi.ra8_io_spi_bus_write_read(@ptrCast(@alignCast(bus)), tx_buf, rx_buf, len, width);
+        if (comptime has_plat) {
+            const ra8_io = @import("ra8_io");
+            const tmp: ra8_io.SpiBus = .{
+                .iface = @ptrCast(@alignCast(bus.iface)),
+                .ctx = bus.ctx,
+            };
+            return ra8_io.spi_bus.writeRead(&tmp, tx_buf, rx_buf, len, width);
+        }
         return ok;
     }
     pub fn resetGetCause(out_cause: *ResetCause) Ra8Err {

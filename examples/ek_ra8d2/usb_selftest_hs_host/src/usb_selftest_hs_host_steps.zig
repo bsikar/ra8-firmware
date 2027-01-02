@@ -68,7 +68,7 @@ fn printFail(what: []const u8, err: u32) void {
     _ = printStr("\r\n");
 }
 
-fn fsTypeName(t: u8) []const u8 {
+fn fsTypeName(t: abi.FsType) []const u8 {
     return switch (t) {
         abi.fs_type_fat12_val => "fat12",
         abi.fs_type_fat16_val => "fat16",
@@ -202,7 +202,7 @@ pub fn selftestHostPass() u32 {
         _ = abi.ra8_usb_hmsc_close();
         return err;
     }
-    _ = abi.ra8_fs_unmount(mount);
+    if (mount) |m| _ = abi.ra8_fs_unmount(m);
     @as(*volatile u32, &dbg_phase).* = phase_verify;
     err = verifyMramRaw();
     if (err == abi.ok) err = printVerifyVerdict();

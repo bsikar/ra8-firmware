@@ -38,19 +38,11 @@ const I3cCfg = extern struct {
     pclka_hz: u32,
 };
 
-const I2cBus = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const I2cBus = io.I2cBus;
 
-const I2cBusOps = extern struct {
-    write: ?*const anyopaque = null,
-    read: ?*const anyopaque = null,
-    transfer: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const I2cBusOps = io.I2cBusOps;
 
-const FuelgaugeCfg = extern struct {
+const FuelgaugeCfg = struct {
     bus: I2cBusOps,
     target_7b: u8,
 };
@@ -62,7 +54,7 @@ const FuelgaugeState = extern struct {
     charging: bool = false,
 };
 
-const Fuelgauge = extern struct {
+const Fuelgauge = struct {
     bus: I2cBusOps = .{},
     target_7b: u8 = 0,
     opened: bool = false,
@@ -190,10 +182,10 @@ pub fn main() void {
     if (hal.i3c.init(iic_chan, &iic_cfg) != core.err.ok) {
         panicHalt("battery: FAIL open\r\n");
     }
-    if (io.abi.ra8_io_i2c_bus_bind_i3c(&bus_state, iic_chan) != core.err.ok) {
+    if (io.i2c_bus_i3c.bind(&bus_state, iic_chan) != core.err.ok) {
         panicHalt("battery: FAIL open\r\n");
     }
-    if (io.abi.ra8_io_i2c_bus_as_ops(&bus_state, &bus_ops) != core.err.ok) {
+    if (io.i2c_bus.asOps(&bus_state, &bus_ops) != core.err.ok) {
         panicHalt("battery: FAIL open\r\n");
     }
 

@@ -175,10 +175,10 @@ pub fn exfat_try_set(m: *const c.FsMount, cur: *c.ExfatCursor, at: c.ExfatSetPos
 /// it is judged. The set's positions land in `pos` (File entry first), the
 /// File and Stream entries land in the copies, and `out_count` carries
 /// 1 + SecondaryCount.
-pub fn exfat_find_set(m: *const c.FsMount, dir: *const c.ExfatDir, path: [*:0]const u8, pos: [*]c.ExfatSetPos, max_pos: u32, out_count: *u32, file_copy: ?[*]u8, strm_copy: ?[*]u8) u16 {
+pub fn exfat_find_set(m: *const c.FsMount, dir: *const c.ExfatDir, path: []const u8, pos: [*]c.ExfatSetPos, max_pos: u32, out_count: *u32, file_copy: ?[*]u8, strm_copy: ?[*]u8) u16 {
     var p = path;
     while (p[0] == '/') {
-        p += 1;
+        p = p[1..];
     }
     var need: [name_cap]u16 = @splat(0);
     var nlen: u32 = 0;
@@ -299,7 +299,7 @@ pub fn exfat_drop_set(m: *const c.FsMount, pos: [*]const c.ExfatSetPos, count: u
 /// chain holding every child could be handed to free_clusters -- silent,
 /// unrecoverable loss otherwise. The read-only attribute is honored the
 /// same way: a denied unlink is a no-op.
-pub fn exfat_unlink_at(m: *const c.FsMount, dir: *const c.ExfatDir, name: [*:0]const u8) u16 {
+pub fn exfat_unlink_at(m: *const c.FsMount, dir: *const c.ExfatDir, name: []const u8) u16 {
     var pos: [set_max_entries]c.ExfatSetPos = @splat(.{});
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
@@ -323,9 +323,9 @@ pub fn exfat_unlink_at(m: *const c.FsMount, dir: *const c.ExfatDir, name: [*:0]c
 
 /// Unlink a file by path: resolve the parent directory, then refuse the
 /// root itself ("/" resolves to an empty leaf, and the root is not a file).
-pub fn exfat_unlink(m: *const c.FsMount, path: [*:0]const u8) u16 {
+pub fn exfat_unlink(m: *const c.FsMount, path: []const u8) u16 {
     var parent: c.ExfatDir = .{};
-    var leaf: ?[*:0]const u8 = null;
+    var leaf: ?[]const u8 = null;
     const e = fs_exfat_dir.exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
         return e;
@@ -390,21 +390,21 @@ pub fn exfat_build_rename_set(set: [*]u8, file_e: [*]const u8, strm_e: [*]const 
 /// is neither renameable nor a legal destination.
 pub fn exfat_rename_prepare(
     m: *const c.FsMount,
-    old_path: [*:0]const u8,
-    new_path: [*:0]const u8,
+    old_path: []const u8,
+    new_path: []const u8,
     out_old_parent: *c.ExfatDir,
     out_new_parent: *c.ExfatDir,
-    out_old: *?[*:0]const u8,
-    out_new: *?[*:0]const u8,
+    out_old: *?[]const u8,
+    out_new: *?[]const u8,
 ) u16 {
     var op: c.ExfatDir = .{};
-    var ol: ?[*:0]const u8 = null;
+    var ol: ?[]const u8 = null;
     const e1 = fs_exfat_dir.exfat_resolve_parent(m, old_path, &op, &ol);
     if (e1 != ok) {
         return e1;
     }
     var np: c.ExfatDir = .{};
-    var nl: ?[*:0]const u8 = null;
+    var nl: ?[]const u8 = null;
     const e2 = fs_exfat_dir.exfat_resolve_parent(m, new_path, &np, &nl);
     if (e2 != ok) {
         return e2;
@@ -602,11 +602,11 @@ pub fn exfat_place_rename(
 /// File entry `exfat_find_set` read back, an existing entry under the new name
 /// refuses the rename outright, and moving a directory into itself or any of
 /// its descendants is rejected with `invalid_arg`.
-pub fn exfat_rename(m: *const c.FsMount, old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
+pub fn exfat_rename(m: *const c.FsMount, old_path: []const u8, new_path: []const u8) u16 {
     var old_parent: c.ExfatDir = .{};
     var new_parent: c.ExfatDir = .{};
-    var old_name: ?[*:0]const u8 = null;
-    var new_name: ?[*:0]const u8 = null;
+    var old_name: ?[]const u8 = null;
+    var new_name: ?[]const u8 = null;
     const pe = exfat_rename_prepare(m, old_path, new_path, &old_parent, &new_parent, &old_name, &new_name);
     if (pe != ok) {
         return pe;
@@ -788,7 +788,7 @@ pub fn exfat_listdir(m: *const c.FsMount, dir: *const c.ExfatDir, cb: c.FsListDi
         if (err != ok or !present) {
             return err;
         }
-        callback(@ptrCast(&entry.name), entry.attr, entry.size_bytes, ctx);
+        callback(std.mem.sliceTo(&entry.name, 0), entry.attr, entry.size_bytes, ctx);
     }
 }
 
@@ -1402,12 +1402,12 @@ const unit_tests = struct {
         return .{ .cluster = dir_cluster, .entry_in_cluster = at, .scanned = 0, .contig_end = 0 };
     }
 
-    fn listCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+    fn listCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
         _ = attr;
         _ = size;
         _ = ctx;
         var i: usize = 0;
-        while (name[i] != 0) : (i += 1) {}
+        while (i < name.len and name[i] != 0) : (i += 1) {}
         @memcpy(cb_names[cb_n][0..i], name[0..i]);
         cb_names[cb_n][i] = 0; // the callback buffer is the test's own: terminate it
         cb_n += 1;
@@ -1469,21 +1469,21 @@ const unit_tests = struct {
         root_tree = true;
         var old_p: c.ExfatDir = .{};
         var new_p: c.ExfatDir = .{};
-        var ol: ?[*:0]const u8 = null;
-        var nl: ?[*:0]const u8 = null;
+        var ol: ?[]const u8 = null;
+        var nl: ?[]const u8 = null;
         const e = mu.exfat_rename_prepare(&m0, "/d/AB", "/d/XY", &old_p, &new_p, &ol, &nl);
         try std.testing.expectEqual(ut_ok, e);
         try std.testing.expectEqual(@as(u32, 8), old_p.cluster);
         try std.testing.expectEqual(@as(u32, 8), new_p.cluster);
-        try std.testing.expectEqualStrings("AB", std.mem.sliceTo(ol.?, 0));
-        try std.testing.expectEqualStrings("XY", std.mem.sliceTo(nl.?, 0));
+        try std.testing.expectEqualStrings("AB", ol.?);
+        try std.testing.expectEqualStrings("XY", nl.?);
 
         const e_cross = mu.exfat_rename_prepare(&m0, "/d/AB", "/dir/XY", &old_p, &new_p, &ol, &nl);
         try std.testing.expectEqual(ut_ok, e_cross);
         try std.testing.expectEqual(@as(u32, 8), old_p.cluster);
         try std.testing.expectEqual(@as(u32, dir_cluster), new_p.cluster);
-        try std.testing.expectEqualStrings("AB", std.mem.sliceTo(ol.?, 0));
-        try std.testing.expectEqualStrings("XY", std.mem.sliceTo(nl.?, 0));
+        try std.testing.expectEqualStrings("AB", ol.?);
+        try std.testing.expectEqualStrings("XY", nl.?);
 
         const e2 = mu.exfat_rename_prepare(&m0, "/d/AB", "/d/", &old_p, &new_p, &ol, &nl);
         try std.testing.expectEqual(ut_invalid_arg, e2);

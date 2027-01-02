@@ -24,7 +24,7 @@ pub const Limits = struct {
 };
 
 /// `fw_arena`, field for field.
-pub const Arena = extern struct {
+pub const Arena = struct {
     base: ?[*]u8 = null,
     size: u32 = 0,
     used: u32 = 0,
@@ -41,22 +41,62 @@ pub const Arena = extern struct {
     fn noteHighWater(self: *Arena) void {
         if (self.used > self.high_water) self.high_water = self.used;
     }
+
+    pub fn init(self: *Arena, base: [*]u8, size: u32) Err {
+        return @import("arena.zig").init(self, base, size);
+    }
+
+    pub fn carve(self: *Arena, bytes: u32, alignment: u32, out_ptr: *?*anyopaque) Err {
+        return @import("arena.zig").carve(self, bytes, alignment, out_ptr);
+    }
+
+    pub fn remaining(self: *const Arena) u32 {
+        return @import("arena.zig").remaining(self);
+    }
+
+    pub fn highWater(self: *const Arena) u32 {
+        return @import("arena.zig").highWater(self);
+    }
+
+    pub fn reset(self: *Arena) void {
+        @import("arena.zig").reset(self);
+    }
+
+    pub fn allocator(self: *Arena) std.mem.Allocator {
+        return .{
+            .ptr = self,
+            .vtable = &allocator_vtable,
+        };
+    }
+
+    const allocator_vtable: std.mem.Allocator.VTable = .{
+        .alloc = stdAlloc,
+        .resize = std.mem.Allocator.noResize,
+        .remap = std.mem.Allocator.noRemap,
+        .free = std.mem.Allocator.noFree,
+    };
+
+    fn stdAlloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, _: usize) ?[*]u8 {
+        const self: *Arena = @ptrCast(@alignCast(ctx));
+        const bytes = std.math.cast(u32, len) orelse return null;
+        const align_bytes = std.math.cast(u32, alignment.toByteUnits()) orelse return null;
+        var out: ?*anyopaque = null;
+        if (@import("arena.zig").carve(self, bytes, align_bytes, &out) != .ok) return null;
+        return @ptrCast(out orelse return null);
+    }
 };
 
 /// One named sub-block of a multi-slot workspace carve: `fw_arena_slot`.
 ///
 /// `alignment` is the field C spells `align`, which is a keyword here. The
 /// layout is positional and asserted below, so the rename cannot drift.
-pub const Slot = extern struct {
+pub const Slot = struct {
     bytes: u32 = 0,
     alignment: u32 = 0,
     out_ptr: ?*?*anyopaque = null,
 };
 
 comptime {
-    std.debug.assert(@offsetOf(Slot, "bytes") == 0);
-    std.debug.assert(@offsetOf(Slot, "alignment") == 4);
-    std.debug.assert(@offsetOf(Arena, "size") == @sizeOf(usize));
     std.debug.assert(Limits.slot_cap == 16);
 }
 
@@ -440,10 +480,6 @@ const unit_tests = struct {
         // the offsets rather than @sizeOf is what makes this hold on both the
         // 64-bit host (where the tail pads to the pointer's alignment) and the
         // 32-bit target (where it does not).
-        try testing.expectEqual(0, @offsetOf(Arena, "base"));
-        try testing.expectEqual(@sizeOf(usize), @offsetOf(Arena, "size"));
-        try testing.expectEqual(@sizeOf(usize) + 4, @offsetOf(Arena, "used"));
-        try testing.expectEqual(@sizeOf(usize) + 8, @offsetOf(Arena, "high_water"));
         try testing.expectEqual(@as(u32, 16), arena.Limits.slot_cap);
     }
 

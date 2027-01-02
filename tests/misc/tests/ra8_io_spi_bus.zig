@@ -65,7 +65,7 @@ test "ra8_io_spi_bus: NULL handle + never-bound handle rejected" {
         err.null_ptr,
         ra8_io.spi_bus_mod.ra8_io_spi_bus_set_clock(null, test_baud_hz, test_pclk_hz),
     );
-    try std.testing.expectEqual(err.null_ptr, ra8_io.abi.ra8_io_spi_bus_as_ops(null, &ops));
+    try std.testing.expectEqual(err.null_ptr, ra8_io.spi_bus.asOps(null, &ops));
 
     const unbound: p.Ra8IoSpiBus = .{};
     try std.testing.expectEqual(err.not_initialized, ra8_io.spi_bus_mod.ra8_io_spi_bus_xfer8(&unbound, test_tx_byte, &rx));
@@ -77,22 +77,22 @@ test "ra8_io_spi_bus: NULL handle + never-bound handle rejected" {
         err.not_initialized,
         ra8_io.spi_bus_mod.ra8_io_spi_bus_set_clock(&unbound, test_baud_hz, test_pclk_hz),
     );
-    try std.testing.expectEqual(err.not_initialized, ra8_io.abi.ra8_io_spi_bus_as_ops(&unbound, &ops));
+    try std.testing.expectEqual(err.not_initialized, ra8_io.spi_bus.asOps(&unbound, &ops));
 }
 
 test "ra8_io_spi_bus: binder NULL / channel-range rejection" {
     prep();
 
     var bus: p.Ra8IoSpiBus = .{};
-    try std.testing.expectEqual(err.null_ptr, ra8_io.abi.ra8_io_spi_bus_bind_spi_b(null, test_spi_b_ch));
+    try std.testing.expectEqual(err.null_ptr, ra8_io.spi_bus_spi_b.bind(null, test_spi_b_ch));
     try std.testing.expectEqual(err.null_ptr, ra8_io.spi_bus_sci_spi_mod.ra8_io_spi_bus_bind_sci_spi(null, test_sci_ch));
-    try std.testing.expectEqual(err.invalid_arg, ra8_io.abi.ra8_io_spi_bus_bind_spi_b(&bus, test_spi_b_ch_oor));
+    try std.testing.expectEqual(err.invalid_arg, ra8_io.spi_bus_spi_b.bind(&bus, test_spi_b_ch_oor));
     try std.testing.expectEqual(err.invalid_arg, ra8_io.spi_bus_sci_spi_mod.ra8_io_spi_bus_bind_sci_spi(&bus, test_sci_ch_oor));
 
     var rx: u8 = 0;
     try std.testing.expectEqual(err.not_initialized, ra8_io.spi_bus_mod.ra8_io_spi_bus_xfer8(&bus, test_tx_byte, &rx));
 
-    try std.testing.expectEqual(err.ok, ra8_io.abi.ra8_io_spi_bus_bind_spi_b(&bus, test_spi_b_ch));
+    try std.testing.expectEqual(err.ok, ra8_io.spi_bus_spi_b.bind(&bus, test_spi_b_ch));
     try std.testing.expectEqual(err.ok, ra8_io.spi_bus_sci_spi_mod.ra8_io_spi_bus_bind_sci_spi(&bus, test_sci_ch));
 }
 
@@ -101,7 +101,7 @@ test "ra8_io_spi_bus: SPI_B xfer8 / write_read / set_clock forward" {
     try bringUpSpiB();
 
     var bus: p.Ra8IoSpiBus = .{};
-    try std.testing.expectEqual(err.ok, ra8_io.abi.ra8_io_spi_bus_bind_spi_b(&bus, test_spi_b_ch));
+    try std.testing.expectEqual(err.ok, ra8_io.spi_bus_spi_b.bind(&bus, test_spi_b_ch));
 
     var rx: u8 = 0;
     try std.testing.expectEqual(err.ok, ra8_io.spi_bus_mod.ra8_io_spi_bus_xfer8(&bus, test_tx_byte, &rx));
@@ -192,11 +192,11 @@ test "ra8_io_spi_bus_as_ops: seam trampoline forwards + guards" {
     try bringUpSpiB();
 
     var bus: p.Ra8IoSpiBus = .{};
-    try std.testing.expectEqual(err.ok, ra8_io.abi.ra8_io_spi_bus_bind_spi_b(&bus, test_spi_b_ch));
+    try std.testing.expectEqual(err.ok, ra8_io.spi_bus_spi_b.bind(&bus, test_spi_b_ch));
 
     var ops: p.Ra8SpiBusOps = .{};
-    try std.testing.expectEqual(err.null_ptr, ra8_io.abi.ra8_io_spi_bus_as_ops(&bus, null));
-    try std.testing.expectEqual(err.ok, ra8_io.abi.ra8_io_spi_bus_as_ops(&bus, &ops));
+    try std.testing.expectEqual(err.null_ptr, ra8_io.spi_bus.asOps(&bus, null));
+    try std.testing.expectEqual(err.ok, ra8_io.spi_bus.asOps(&bus, &ops));
     try std.testing.expect(ops.xfer8 != null);
     try std.testing.expectEqual(@as(?*anyopaque, @ptrCast(&bus)), ops.ctx);
 

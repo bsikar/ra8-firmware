@@ -38,19 +38,19 @@ pub const Width = struct {
 };
 
 /// Direction and unit width.
-pub const Config = extern struct {
+pub const Config = struct {
     direction: u8 = 0,
     width: u8 = 0,
 };
 
 /// The narrow ops struct a chip-and-board binding fills.
-pub const Iface = extern struct {
+pub const Iface = struct {
     configure: ?*const fn (?*anyopaque, u8, Config) Err,
     transfer: ?*const fn (?*anyopaque, u8, ?*const anyopaque, ?*anyopaque, usize) Err,
 };
 
 /// The caller-owned binding handle.
-pub const Dma = extern struct {
+pub const Dma = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     bound: bool = false,

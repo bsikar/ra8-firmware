@@ -33,63 +33,54 @@ pub const rootAliasClassify = if (is_freestanding) void else fs_common.rootAlias
 pub const rootAliasOpen = if (is_freestanding) void else fs_common.rootAliasOpen;
 pub const setTestDirectoryReader = if (is_freestanding) void else fs_common.setTestDirectoryReader;
 
-pub const abi = struct {
-    pub fn fw_fs_posix_init(
-        out: ?*Fs,
-        state: ?*FsPosixState,
-        cfg: ?*const FsPosixCfg,
-    ) Ra8Err {
-        if (is_freestanding) return types.ra8_err_not_supported;
-        return fs_bind.init(out, state, cfg);
-    }
-    pub fn fw_fs_posix_deinit(state: ?*FsPosixState) Ra8Err {
-        if (is_freestanding) return types.ra8_err_not_supported;
-        return fs_bind.deinit(state);
-    }
-    pub fn ra8_io_stream_posix_init(
-        stream: ?*IoStream,
-        state: ?*IoStreamPosixState,
-        fd: c_int,
-    ) Ra8Err {
-        if (is_freestanding) return types.ra8_err_not_supported;
-        return stream_impl.init(stream, state, fd);
-    }
-    pub fn ra8_host_open(host: ?*Host, cfg: ?*const HostCfg) Ra8Err {
-        if (is_freestanding) return types.ra8_err_not_supported;
-        return host_impl.open(host, cfg);
-    }
-    pub fn ra8_host_close(host: ?*Host) Ra8Err {
-        if (is_freestanding) return types.ra8_err_not_supported;
-        return host_impl.close(host);
-    }
-};
+
+pub fn initFsRaw(out: ?*Fs, state: ?*FsPosixState, cfg: ?*const FsPosixCfg) Ra8Err {
+    if (is_freestanding) return types.ra8_err_not_supported;
+    return fs_bind.init(out, state, cfg);
+}
+pub fn deinitFsRaw(state: ?*FsPosixState) Ra8Err {
+    if (is_freestanding) return types.ra8_err_not_supported;
+    return fs_bind.deinit(state);
+}
+pub fn initStreamRaw(stream: ?*IoStream, state: ?*IoStreamPosixState, fd: i32) Ra8Err {
+    if (is_freestanding) return types.ra8_err_not_supported;
+    return stream_impl.init(stream, state, fd);
+}
+pub fn openHostRaw(host: ?*Host, cfg: ?*const HostCfg) Ra8Err {
+    if (is_freestanding) return types.ra8_err_not_supported;
+    return host_impl.open(host, cfg);
+}
+pub fn closeHostRaw(host: ?*Host) Ra8Err {
+    if (is_freestanding) return types.ra8_err_not_supported;
+    return host_impl.close(host);
+}
 
 const fw_if_api = @import("fw_if_api");
 pub const Error = fw_if_api.Error;
 
 /// Initialize a POSIX filesystem binding, returning a Zig error union.
 pub fn initFs(out: *Fs, state: *FsPosixState, cfg: *const FsPosixCfg) Error!void {
-    return fw_if_api.err_mod.fromCode(abi.fw_fs_posix_init(out, state, cfg));
+    return fw_if_api.err_mod.fromCode(initFsRaw(out, state, cfg));
 }
 
 /// Deinitialize a POSIX filesystem binding, returning a Zig error union.
 pub fn deinitFs(state: *FsPosixState) Error!void {
-    return fw_if_api.err_mod.fromCode(abi.fw_fs_posix_deinit(state));
+    return fw_if_api.err_mod.fromCode(deinitFsRaw(state));
 }
 
 /// Initialize a POSIX fd byte stream, returning a Zig error union.
-pub fn initStream(stream: *IoStream, state: *IoStreamPosixState, fd: c_int) Error!void {
-    return fw_if_api.err_mod.fromCode(abi.ra8_io_stream_posix_init(stream, state, fd));
+pub fn initStream(stream: *IoStream, state: *IoStreamPosixState, fd: i32) Error!void {
+    return fw_if_api.err_mod.fromCode(initStreamRaw(stream, state, fd));
 }
 
 /// Open a POSIX host runtime session, returning a Zig error union.
 pub fn openHost(host: *Host, cfg: *const HostCfg) Error!void {
-    return fw_if_api.err_mod.fromCode(abi.ra8_host_open(host, cfg));
+    return fw_if_api.err_mod.fromCode(openHostRaw(host, cfg));
 }
 
 /// Close a POSIX host runtime session, returning a Zig error union.
 pub fn closeHost(host: *Host) Error!void {
-    return fw_if_api.err_mod.fromCode(abi.ra8_host_close(host));
+    return fw_if_api.err_mod.fromCode(closeHostRaw(host));
 }
 
 test "io stream write loop retries EINTR and rejects impossible progress" {
@@ -133,19 +124,19 @@ test "io stream init rejects null arguments and negative fd" {
     var state: t.IoStreamPosixState = .{};
     try std.testing.expectEqual(
         t.ra8_err_null_ptr,
-        posix.abi.ra8_io_stream_posix_init(null, &state, 1),
+        posix.initStreamRaw(null, &state, 1),
     );
     try std.testing.expectEqual(
         t.ra8_err_null_ptr,
-        posix.abi.ra8_io_stream_posix_init(&stream, null, 1),
+        posix.initStreamRaw(&stream, null, 1),
     );
     try std.testing.expectEqual(
         t.ra8_err_invalid_arg,
-        posix.abi.ra8_io_stream_posix_init(&stream, &state, -1),
+        posix.initStreamRaw(&stream, &state, -1),
     );
     try std.testing.expectEqual(
         t.ra8_ok,
-        posix.abi.ra8_io_stream_posix_init(&stream, &state, 1),
+        posix.initStreamRaw(&stream, &state, 1),
     );
 }
 
@@ -177,10 +168,10 @@ test "fs posix init deinit and host open argument validation" {
     var path_buf: [64]u8 = @splat(0);
     const root_slice = try std.fmt.bufPrint(path_buf[0 .. path_buf.len - 1], "/tmp/ra8_posix_zig_test_{d}", .{std.c.getpid()});
     path_buf[root_slice.len] = 0;
-    const root_z: [*:0]const u8 = @ptrCast(path_buf[0..root_slice.len :0].ptr);
-    _ = std.posix.system.rmdir(root_z);
-    try std.testing.expectEqual(@as(c_int, 0), std.posix.system.mkdir(root_z, 0o700));
-    defer _ = std.posix.system.rmdir(root_z);
+    const root_z: []const u8 = path_buf[0..root_slice.len];
+    _ = std.posix.system.rmdir(path_buf[0..root_slice.len :0].ptr);
+    try std.testing.expectEqual(@as(i32, 0), std.posix.system.mkdir(path_buf[0..root_slice.len :0].ptr, 0o700));
+    defer _ = std.posix.system.rmdir(path_buf[0..root_slice.len :0].ptr);
 
     var fs: t.Fs = .{};
     var state: t.FsPosixState = .{};
@@ -188,12 +179,12 @@ test "fs posix init deinit and host open argument validation" {
         .root_path = root_z,
         .removable_media = false,
     };
-    try std.testing.expectEqual(t.ra8_ok, posix.abi.fw_fs_posix_init(&fs, &state, &cfg));
+    try std.testing.expectEqual(t.ra8_ok, posix.initFsRaw(&fs, &state, &cfg));
     try std.testing.expect(state.root_fd >= 0);
-    try std.testing.expectEqual(t.ra8_ok, posix.abi.fw_fs_posix_deinit(&state));
-    try std.testing.expectEqual(@as(c_int, -1), state.root_fd);
+    try std.testing.expectEqual(t.ra8_ok, posix.deinitFsRaw(&state));
+    try std.testing.expectEqual(@as(i32, -1), state.root_fd);
 
-    try std.testing.expectEqual(t.ra8_err_null_ptr, posix.abi.ra8_host_open(null, null));
+    try std.testing.expectEqual(t.ra8_err_null_ptr, posix.openHostRaw(null, null));
 }
 
 const std = @import("std");
@@ -207,10 +198,10 @@ const FakeWriter = struct {
 
 fn fakeWrite(
     ctx: ?*anyopaque,
-    fd: c_int,
+    fd: i32,
     bytes: ?[*]const u8,
     length: u32,
-    out_errno: ?*c_int,
+    out_errno: ?*i32,
 ) i64 {
     _ = fd;
     _ = bytes;

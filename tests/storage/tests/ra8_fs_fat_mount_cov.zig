@@ -40,7 +40,7 @@ test "ra8_fs_fat_mount cov: file table full returns no_mem" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fm_util.backend, &h));
 
-    for ([_][*:0]const u8{ "A.TXT", "B.TXT", "C.TXT", "D.TXT", "E.TXT" }) |nm| {
+    for ([_][]const u8{ "A.TXT", "B.TXT", "C.TXT", "D.TXT", "E.TXT" }) |nm| {
         var tmp: ?*c.Ra8FsFile = null;
         try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, nm, c.ra8_fs_mode_write, &tmp));
         try std.testing.expectEqual(c.ok, c.ra8_fs_close(tmp));

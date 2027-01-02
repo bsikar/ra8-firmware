@@ -4,7 +4,7 @@ const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
 const reuse_blocks: u64 = 131072;
 
-fn formatAndMount(fs_type: c.Ra8FsType, label: [*:0]const u8) !*c.Ra8FsMount {
+fn formatAndMount(fs_type: c.Ra8FsType, label: []const u8) !*c.Ra8FsMount {
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;
     opts.label = label;

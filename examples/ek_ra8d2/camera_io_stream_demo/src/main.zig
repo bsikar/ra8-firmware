@@ -32,11 +32,7 @@ const BringupOut = board.bringup.Rates;
 const IoStream = io.Stream;
 const IoStreamUartState = io.StreamUartState;
 
-const IoStreamRamState = extern struct {
-    buf: ?[*]u8 = null,
-    cap: u32 = 0,
-    len: u32 = 0,
-};
+const IoStreamRamState = io.StreamRamState;
 
 const CameraBuffer = camera.Buffer;
 const CameraFrame = camera.Frame;
@@ -52,7 +48,7 @@ var uart: IoStream = .{ .iface = null, .ctx = null };
 var uart_state: IoStreamUartState = .{};
 
 fn print(text: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&uart, text.ptr);
+    _ = io.stream.puts(&uart, text);
 }
 
 fn buildFrame() void {
@@ -110,7 +106,7 @@ fn captureLeg(out_frame: *CameraFrame) u16 {
 fn streamLeg(codec: *CameraCodec, frame: *const CameraFrame) u16 {
     var sink = IoStream{ .iface = null, .ctx = null };
     var sink_state = IoStreamRamState{};
-    const sink_err = io.abi.ra8_io_stream_ram_init(&sink, &sink_state, &sink_store, frame_bytes);
+    const sink_err = io.stream_ram.init(&sink, &sink_state, &sink_store, frame_bytes);
     if (sink_err != core.err.ok) return sink_err;
 
     const zero_copy = CameraBuffer{};
@@ -119,7 +115,7 @@ fn streamLeg(codec: *CameraCodec, frame: *const CameraFrame) u16 {
     if (bridge_err != core.err.ok) return bridge_err;
 
     var used: u32 = 0;
-    const used_err = io.abi.ra8_io_stream_ram_used(&sink_state, &used);
+    const used_err = io.stream_ram.used(&sink_state, &used);
     if (used_err != core.err.ok) return used_err;
     if (written != frame_bytes or used != frame_bytes or !std.mem.eql(u8, &sink_store, &frame_store)) {
         return core.err.invalid_state;
@@ -137,7 +133,7 @@ fn refusalLegs(codec: *CameraCodec, frame: *const CameraFrame) u16 {
     const short_cap = frame_bytes - marker_len;
     var sink = IoStream{ .iface = null, .ctx = null };
     var sink_state = IoStreamRamState{};
-    const sink_err = io.abi.ra8_io_stream_ram_init(&sink, &sink_state, &sink_store, short_cap);
+    const sink_err = io.stream_ram.init(&sink, &sink_state, &sink_store, short_cap);
     if (sink_err != core.err.ok) return sink_err;
 
     written = 0;
@@ -172,7 +168,7 @@ pub fn main() void {
     _ = board.bringup.run(&bringup_cfg, &bringup_out);
     core.log.init();
     _ = io.stream.uartInit(&uart, &uart_state, uart_chan);
-    _ = io.abi.ra8_io_log_attach(&uart);
+    _ = io.log.attach(&uart);
     print("camera_io_stream_demo: boot\r\n");
 
     const err = runDemo();
@@ -180,7 +176,7 @@ pub fn main() void {
         print("camera_io_stream_demo: bridge PASS\r\n");
     } else {
         print("camera_io_stream_demo: bridge FAIL err ");
-        _ = io.abi.ra8_io_stream_put_u32(&uart, err);
+        _ = io.stream.putU32(&uart, err);
         print("\r\n");
     }
 

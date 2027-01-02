@@ -31,7 +31,7 @@ fn mkdirNestedChain(h: *c.Ra8FsMount, path: []u8) !usize {
         seg[3] = '0' + @as(u8, @intCast(idx % dec_base));
         seg[4] = 0;
         base_len = try pathAppend(path, base_len, seg[0..4]);
-        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mkdir(h, @ptrCast(path.ptr)));
+        try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_mkdir(h, path));
     }
     return base_len;
 }
@@ -90,7 +90,7 @@ test "ra8_fs_fat_file cov: open existing file with full file table" {
     defer _ = c.ra8_fs_unmount(h);
 
     var tmp: ?*c.Ra8FsFile = null;
-    for ([_][*:0]const u8{ "A.TXT", "B.TXT", "C.TXT", "D.TXT", "E.TXT" }) |name| {
+    for ([_][]const u8{ "A.TXT", "B.TXT", "C.TXT", "D.TXT", "E.TXT" }) |name| {
         try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, name, c.ra8_fs_mode_write, &tmp));
         try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_close(tmp));
     }

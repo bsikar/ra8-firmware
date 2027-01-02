@@ -18,10 +18,10 @@ pub fn forC(comptime C: type) type {
             sizes: [exfat_listing_cap]u32 = @splat(0),
         };
 
-        pub fn nameCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+        pub fn nameCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
             const listing: *NameCtx = @ptrCast(@alignCast(ctx orelse return));
             if (listing.count < exfat_listing_cap) {
-                const src = std.mem.sliceTo(name orelse return, 0);
+                const src = name;
                 const copy_len = @min(src.len, exfat_listing_name_cap - 1);
                 @memcpy(listing.names[listing.count][0..copy_len], src[0..copy_len]);
                 listing.names[listing.count][copy_len] = 0;
@@ -33,7 +33,7 @@ pub fn forC(comptime C: type) type {
 
         pub fn listNames(h: ?*C.Ra8FsMount, path: [:0]const u8, out: *NameCtx) u32 {
             out.* = .{};
-            if (C.ra8_fs_listdir(h, path.ptr, @ptrCast(&nameCb), out) != C.ok) @panic("listdir failed");
+            if (C.ra8_fs_listdir(h, path, @ptrCast(&nameCb), out) != C.ok) @panic("listdir failed");
             return out.count;
         }
 

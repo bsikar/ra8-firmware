@@ -17,7 +17,9 @@ pub fn build(b: *std.Build) void {
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
     const ext_ic_mod = b.dependency("ra8_ext_ic", .{ .target = target, .optimize = optimize }).module("ra8_ext_ic");
-    const if_mod = b.dependency("if", .{ .target = target, .optimize = optimize }).module("fw_if_api");
+    const if_dep = b.dependency("if", .{ .target = target, .optimize = optimize });
+    const if_mod = if_dep.module("fw_if_api");
+    const fw_if_mod = if_dep.module("fw_if");
     const if_cgc_mod = b.dependency("if_ra8_cgc", .{ .target = target, .optimize = optimize }).module("if_ra8_cgc");
     const if_gpt_mod = b.dependency("if_ra8_gpt", .{ .target = target, .optimize = optimize }).module("if_ra8_gpt");
     const board_imports = &[_]std.Build.Module.Import{
@@ -25,6 +27,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "ra8_hal", .module = hal_mod },
         .{ .name = "ra8_ext_ic", .module = ext_ic_mod },
         .{ .name = "fw_if_api", .module = if_mod },
+        .{ .name = "fw_if", .module = fw_if_mod },
         .{ .name = "if_ra8_cgc", .module = if_cgc_mod },
         .{ .name = "if_ra8_gpt", .module = if_gpt_mod },
     };

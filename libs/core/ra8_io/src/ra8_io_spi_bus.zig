@@ -31,7 +31,7 @@ fn vtable(bus: ?*const Bus) union(enum) { bound: struct { bus: *const Bus, iface
 }
 
 /// RA8_CHECK_NULL_PTR: log the missing piece once, report a null pointer.
-fn missing(message: [*:0]const u8) u16 {
+fn missing(message: []const u8) u16 {
     io_log.emitError(tag, message);
     return err_null_ptr;
 }
@@ -110,7 +110,7 @@ const unit_tests = struct {
     var last_pclk: u32 = 0;
     var result: u16 = 0;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
@@ -254,3 +254,8 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const xfer8 = ra8_io_spi_bus_xfer8;
+pub const writeRead = ra8_io_spi_bus_write_read;
+pub const setClock = ra8_io_spi_bus_set_clock;
+pub const asOps = ra8_io_spi_bus_as_ops;

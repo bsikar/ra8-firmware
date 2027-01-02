@@ -30,16 +30,11 @@ pub const block_bytes: usize = sdhi.block_bytes;
 pub const min_blocks: u32 = 1;
 
 /// Mirror of ra8_io_blockdev_ram_state_t.
-pub const State = extern struct {
-    storage: ?[*]u8,
-    block_count: u32,
-    read_only: bool,
+pub const State = struct {
+    storage: ?[*]u8 = null,
+    block_count: u32 = 0,
+    read_only: bool = false,
 };
-
-comptime {
-    if (@offsetOf(State, "block_count") != @sizeOf(usize)) @compileError("ram state layout drifted");
-    if (@offsetOf(State, "read_only") != @sizeOf(usize) + 4) @compileError("ram state layout drifted");
-}
 
 fn bounds(st: *const State, lba: u32, count: u32) u16 {
     if (st.storage == null) return io_log.nullPtr(tag, "storage must not be nullptr");
@@ -147,7 +142,7 @@ const unit_tests = struct {
 
     var errors_logged: u32 = 0;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
     const ut_ra8_io_blockdev_ram_init = io.blockdev_ram.ra8_io_blockdev_ram_init;
@@ -266,3 +261,5 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const init = ra8_io_blockdev_ram_init;

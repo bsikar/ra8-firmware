@@ -81,7 +81,7 @@ pub fn count(kind: u8) u8 {
     return wiring[kind].count;
 }
 
-fn rateFor(ctx: ?*anyopaque, module: Module, out_hz: *u32) ErrCode {
+fn rateFor(ctx: ?*anyopaque, module: Module, out_hz: ?*u32) ErrCode {
     _ = ctx;
     var chip: Module = .{ .kind = Kind.none, .index = 0 };
     const err = toChip(module, &chip);
@@ -102,10 +102,11 @@ fn setGate(ctx: ?*anyopaque, module: Module, on: bool) ErrCode {
 /// Answered from the wiring table alone, so "present" means the board routes
 /// it, not that the chip binding happens to have a row. An unwired module is a
 /// false answer, not an error: the caller asked a question and got one.
-fn hasModule(ctx: ?*anyopaque, module: Module, out_present: *bool) ErrCode {
+fn hasModule(ctx: ?*anyopaque, module: Module, out_present: ?*bool) ErrCode {
     _ = ctx;
+    const dst = out_present orelse return errCode(Err.invalid_arg);
     var chip: Module = .{ .kind = Kind.none, .index = 0 };
-    out_present.* = toChip(module, &chip) == Err.ok;
+    dst.* = toChip(module, &chip) == Err.ok;
     return errCode(Err.ok);
 }
 
@@ -151,11 +152,11 @@ var chip_rate_calls: usize = 0;
 var chip_gate_calls: usize = 0;
 var last_chip: Module = .{ .kind = 0, .index = 0 };
 
-fn chipRate(ctx: ?*anyopaque, module: Module, out_hz: *u32) ErrCode {
+fn chipRate(ctx: ?*anyopaque, module: Module, out_hz: ?*u32) ErrCode {
     _ = ctx;
     last_chip = module;
     chip_rate_calls += 1;
-    out_hz.* = 125_000_000;
+    out_hz.?.* = 125_000_000;
     return 0;
 }
 
@@ -167,10 +168,10 @@ fn chipGate(ctx: ?*anyopaque, module: Module, on: bool) ErrCode {
     return 0;
 }
 
-fn chipHas(ctx: ?*anyopaque, module: Module, out_present: *bool) ErrCode {
+fn chipHas(ctx: ?*anyopaque, module: Module, out_present: ?*bool) ErrCode {
     _ = ctx;
     _ = module;
-    out_present.* = true;
+    out_present.?.* = true;
     return 0;
 }
 

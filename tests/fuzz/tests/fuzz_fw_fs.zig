@@ -50,15 +50,15 @@ fn fuzzOne(data: []const u8) void {
     const backend = bd.asBackend();
 
     var mount: ?*fs.Mount = null;
-    if (fs.abi.ra8_fs_mount(&backend, &mount) == 0 and mount != null) {
+    if (fs.mount(&backend, &mount) == 0 and mount != null) {
         var file: ?*fs.File = null;
-        if (fs.abi.ra8_fs_open(mount, "/INDEX.TXT", fs.mode_read, &file) == 0 and file != null) {
+        if (fs.open(mount.?, "/INDEX.TXT", .read, &file) == 0 and file != null) {
             var tmp: [256]u8 = undefined;
             var got: u32 = 0;
-            _ = fs.abi.ra8_fs_read(file, &tmp, tmp.len, &got);
-            _ = fs.abi.ra8_fs_close(file);
+            _ = fs.read(file.?, &tmp, &got);
+            _ = fs.close(file.?);
         }
-        _ = fs.abi.ra8_fs_unmount(mount);
+        _ = fs.unmount(mount.?);
     }
 }
 

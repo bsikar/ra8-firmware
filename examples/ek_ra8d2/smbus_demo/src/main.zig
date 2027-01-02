@@ -21,8 +21,8 @@ const Ra8Err = core.err.Err;
 const Ra8BoardBringupCfg = board.bringup.Cfg;
 const Ra8BoardBringupOut = board.bringup.Rates;
 const Ra8I3cCfg = hal.i3c.Cfg;
-const Ra8IoI2cBus = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-const Ra8I2cBusOps = extern struct { write: ?*const anyopaque = null, read: ?*const anyopaque = null, transfer: ?*const anyopaque = null, ctx: ?*anyopaque = null };
+const Ra8IoI2cBus = io.I2cBus;
+const Ra8I2cBusOps = io.I2cBusOps;
 const Ra8SmbusCfg = hal.smbus.Cfg;
 
 fn ra8_smbus_init(cfg: *const Ra8SmbusCfg) Ra8Err {
@@ -71,8 +71,8 @@ pub fn main() void {
     const iic_cfg = Ra8I3cCfg{ .mode = ra8_i3c_mode_i2c, .bus_hz = bus_hz_val, .pclka_hz = bout.pclka_hz };
     var bus_ops = Ra8I2cBusOps{};
     if (hal.i3c.init(iic_chan, &iic_cfg) != core.err.ok or
-        io.abi.ra8_io_i2c_bus_bind_i3c(&bus_state, iic_chan) != core.err.ok or
-        io.abi.ra8_io_i2c_bus_as_ops(&bus_state, &bus_ops) != core.err.ok)
+        io.i2c_bus_i3c.bind(&bus_state, iic_chan) != core.err.ok or
+        io.i2c_bus.asOps(&bus_state, &bus_ops) != core.err.ok)
     {
         panicHalt("smbus: FAIL init\r\n");
     }

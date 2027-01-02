@@ -58,7 +58,7 @@ fn fat16FindVolid(h: *const c.Ra8FsMount, out_entry: *[lb_entry_size]u8) bool {
     return false;
 }
 
-fn fmtMount(blocks: u32, fs_type: c.Ra8FsType, label: ?[*:0]const u8) !*c.Ra8FsMount {
+fn fmtMount(blocks: u32, fs_type: c.Ra8FsType, label: ?[]const u8) !*c.Ra8FsMount {
     fmt_fix.allocGarbageCard(blocks);
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;

@@ -126,7 +126,7 @@ fn runLadder(speed: u8) u16 {
     if (err == ok) {
         err = steps.suiteMutate(mounted);
     }
-    _ = fs.abi.ra8_fs_unmount(mount);
+    if (mount) |m| _ = fs.unmount(m);
     if (err != ok) {
         _ = usb_host.ra8_usb_hmsc_close();
         return err;

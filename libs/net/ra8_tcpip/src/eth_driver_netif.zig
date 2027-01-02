@@ -35,7 +35,7 @@ pub fn resetIoOps() void {
 fn callNetifSend(netif: ?*const ra8_io.Netif, frame: ?[*]const u8, len: u16) u16 {
     if (io_ops.send) |f| return f(netif, frame, len);
     if (comptime builtin.is_test) return fw_core.err.ok;
-    return ra8_io.abi.ra8_io_netif_send(netif, frame, len);
+    return ra8_io.netif.send(netif, frame, len);
 }
 
 fn callNetifPoll(netif: ?*const ra8_io.Netif, out_buf: ?[*]u8, inout_len: ?*u16) u16 {
@@ -44,7 +44,7 @@ fn callNetifPoll(netif: ?*const ra8_io.Netif, out_buf: ?[*]u8, inout_len: ?*u16)
         if (inout_len) |l| l.* = 0;
         return fw_core.err.no_data;
     }
-    return ra8_io.abi.ra8_io_netif_poll(netif, out_buf, inout_len);
+    return ra8_io.netif.poll(netif, out_buf, inout_len);
 }
 
 var s_netif: ?*const ra8_io.Netif = null;

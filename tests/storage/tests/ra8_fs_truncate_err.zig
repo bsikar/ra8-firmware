@@ -101,7 +101,7 @@ fn cbytesOf(h: ?*const c.Ra8FsMount) u32 {
 
 fn seedFile(h: ?*c.Ra8FsMount, name: [:0]const u8, len: u32) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, name, c.ra8_fs_mode_write, &f));
     var buf: [ter_block_size]u8 = @splat(ter_seed);
     var done: u32 = 0;
     while (done < len) {
@@ -114,7 +114,7 @@ fn seedFile(h: ?*c.Ra8FsMount, name: [:0]const u8, len: u32) !void {
 
 fn armAndTruncate(h: ?*c.Ra8FsMount, name: [:0]const u8, new_size: u32, read_at: u32, write_at: u32) void {
     var f: ?*c.Ra8FsFile = null;
-    if (c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_append, &f) != c.ok) {
+    if (c.ra8_fs_open(h, name, c.ra8_fs_mode_append, &f) != c.ok) {
         return;
     }
     disk.reads = 0;

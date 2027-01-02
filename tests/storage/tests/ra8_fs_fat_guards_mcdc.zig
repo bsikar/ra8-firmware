@@ -81,7 +81,7 @@ fn mountWithDataFile(out_h: *?*c.Ra8FsMount) !*c.Ra8FsFile {
     return rf.?;
 }
 
-fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn countCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;

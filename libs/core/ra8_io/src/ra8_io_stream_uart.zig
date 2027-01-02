@@ -22,8 +22,8 @@ pub const ok: u16 = io_err.ok;
 pub const err_null_ptr: u16 = io_err.null_ptr;
 
 /// ::ra8_io_stream_uart_state_t: the SCI channel index.
-pub const State = extern struct {
-    channel: u8,
+pub const State = struct {
+    channel: u8 = 0,
 };
 
 fn ra8_sci_write_polling(ch: u8, data: [*]const u8, len: u32) u16 {
@@ -84,7 +84,7 @@ const unit_tests = struct {
     var sci_len: u32 = 0;
     var flushed_channel: u8 = 0xFF;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
@@ -201,3 +201,5 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const init = ra8_io_stream_uart_init;

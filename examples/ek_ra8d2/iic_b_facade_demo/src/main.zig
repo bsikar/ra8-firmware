@@ -38,12 +38,11 @@ const SvcResult = enum(u8) { none = 0, rx = 1, tx = 2 };
 
 const BringupCfg = board.bringup.Cfg;
 const BringupOut = board.bringup.Rates;
-const I2cBus = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
+const I2cBus = io.I2cBus;
 const I3cCfg = hal.i3c.Cfg;
 const I3cPeripheralCfg = hal.i3c.PeripheralCfg;
 
 comptime {
-    if (@sizeOf(I2cBus) != 8) @compileError("I2cBus size mismatch");
     if (@sizeOf(I3cCfg) != 12) @compileError("I3cCfg size mismatch");
     if (@sizeOf(I3cPeripheralCfg) != 2) @compileError("I3cPeripheralCfg size mismatch");
 }
@@ -131,7 +130,7 @@ fn servicePeriph(last_byte: *u8, out_svc: *SvcResult) u16 {
 fn controllerPhase(out_id0: *u8) CtrlResult {
     const ptr = [iic_ptr_len]u8{ iic_prod_ptr_hi, iic_prod_ptr_lo };
     var id: [iic_prod_len]u8 = @splat(0);
-    const err = io.abi.ra8_io_i2c_bus_transfer(&iic_bus, iic_ctrl_addr_7b, &ptr, iic_ptr_len, &id, iic_prod_len);
+    const err = io.i2c_bus.transfer(&iic_bus, iic_ctrl_addr_7b, &ptr, iic_ptr_len, &id, iic_prod_len);
     const result = classifyCtrl(err);
     out_id0.* = if (result == .ok) id[0] else 0;
     return result;
@@ -184,7 +183,7 @@ pub fn main() void {
     iicPrint(msg_boot);
     const iic_cfg = I3cCfg{ .mode = ra8_i3c_mode_i2c, .bus_hz = iic_bus_hz, .pclka_hz = pclka_hz };
     if (hal.i3c.init(iic_channel, &iic_cfg) != ra8_ok) iicPanicHalt(msg_open);
-    if (io.abi.ra8_io_i2c_bus_bind_i3c(&iic_bus, iic_channel) != ra8_ok) iicPanicHalt(msg_open);
+    if (io.i2c_bus_i3c.bind(&iic_bus, iic_channel) != ra8_ok) iicPanicHalt(msg_open);
     var id0: u8 = 0;
     const ctrl = controllerPhase(&id0);
     const periph = peripheralPhase();

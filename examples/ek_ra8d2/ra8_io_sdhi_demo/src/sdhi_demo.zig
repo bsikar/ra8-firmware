@@ -15,7 +15,7 @@ const err_invalid_size: u16 = 0x105;
 const err_exists: u16 = 0x10C;
 const err_checksum_mismatch: u16 = 0x502;
 
-const fs_type_fat16: u8 = 16;
+const fs_type_fat16 = fs.fs_type_fat16;
 const fs_attr_volume_id: u8 = 0x08;
 const fs_mode_read: u8 = 0;
 const fs_mode_write: u8 = 1;
@@ -29,31 +29,13 @@ const prng_byte_shift: u5 = 16;
 const dir_path = "sd:/LOGS";
 const file_path = "sd:/LOGS/A.TXT";
 
-const Blockdev = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const Blockdev = io.Blockdev;
 
-const FsBackend = extern struct {
-    read_block: ?*const anyopaque = null,
-    write_block: ?*const anyopaque = null,
-    get_capacity: ?*const anyopaque = null,
-    erase_blocks: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const FsBackend = fs.Backend;
 
-const FormatOpts = extern struct {
-    type: u8,
-    label: ?[*:0]const u8 = null,
-    sectors_per_cluster: u8 = 0,
-};
+const FormatOpts = fs.FormatOpts;
 
-const ListdirCb = *const fn (
-    name: ?[*:0]const u8,
-    attr: u8,
-    size: u64,
-    ctx: ?*anyopaque,
-) void;
+const ListdirCb = io.ListdirCb;
 
 const ra8_board_uart_console_write = board.abi.ra8_board_uart_console_write;
 
@@ -96,7 +78,7 @@ fn fillPayload() void {
 }
 
 fn listdirEntryCb(
-    name: ?[*:0]const u8,
+    name: []const u8,
     attr: u8,
     size: u64,
     ctx: ?*anyopaque,
@@ -104,8 +86,7 @@ fn listdirEntryCb(
     _ = ctx;
     // Skip FAT volume-label metadata entries (ATTR_VOLUME_ID = 0x08).
     if ((attr & fs_attr_volume_id) != 0) return;
-    const entry_name = name orelse return;
-    const name_slice = std.mem.sliceTo(entry_name, 0);
+    const name_slice = name;
     var dec_buf: [20]u8 = undefined;
     const size_slice = formatU64(&dec_buf, size);
 
@@ -139,65 +120,65 @@ fn listdirEntryCb(
 /// Bind SDHI blockdev, mount any existing FAT volume (formatting FAT16 only
 /// when unformatted/blank), and publish it under `"sd"`.
 fn mountOrFormatViaIo() u16 {
-    var rc: i32 = @intCast(io.abi.ra8_io_vfs_init());
+    var rc: i32 = @intCast(io.vfs.init());
     if (rc != 0) return ioErr(rc);
 
-    rc = @intCast(io.abi.ra8_io_blockdev_sdhi_init(@ptrCast(&bd_state)));
+    rc = @intCast(io.blockdev_sdhi.init(&bd_state));
     if (rc != 0) return ioErr(rc);
 
-    rc = @intCast(io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(&bd_state), &be));
+    rc = @intCast(io.blockdev.asFsBackend(&bd_state, &be));
     if (rc != 0) return ioErr(rc);
 
-    var mnt: ?*anyopaque = null;
-    var fs_err = fs.abi.ra8_fs_mount(@ptrCast(&be), @ptrCast(&mnt));
+    var mnt: ?*fs.Mount = null;
+    var fs_err = fs.mount(&be, &mnt);
     if (fs_err != ok or mnt == null) {
         const opts = FormatOpts{
             .type = fs_type_fat16,
             .label = "RAIOSD",
             .sectors_per_cluster = 0,
         };
-        fs_err = fs.abi.ra8_fs_format(@ptrCast(&be), @ptrCast(&opts));
+        fs_err = fs.format(&be, &opts);
         if (fs_err != ok) return fs_err;
 
         mnt = null;
-        fs_err = fs.abi.ra8_fs_mount(@ptrCast(&be), @ptrCast(&mnt));
+        fs_err = fs.mount(&be, &mnt);
         if (fs_err != ok) return fs_err;
     }
 
-    rc = @intCast(io.abi.ra8_io_vfs_mount("sd".ptr, mnt));
+    rc = @intCast(io.vfs.mount("sd", mnt));
     return if (rc == 0) ok else ioErr(rc);
 }
 
 fn listRootDir() u16 {
-    const rc: i32 = @intCast(io.abi.ra8_io_vfs_listdir("sd:/".ptr, @ptrCast(&listdirEntryCb), null));
+    const rc: i32 = @intCast(io.vfs.listdir("sd:/", &listdirEntryCb, null));
     return if (rc == 0) ok else ioErr(rc);
 }
 
 fn ensureDir(path: [:0]const u8) u16 {
-    const rc: i32 = @intCast(io.abi.ra8_io_vfs_mkdir(path.ptr));
+    const rc: i32 = @intCast(io.vfs.mkdir(path));
     if (rc == 0 or rc == err_exists) return ok;
     return ioErr(rc);
 }
 
 fn writePayload(path: [:0]const u8) u16 {
     var wf: ?*anyopaque = null;
-    const open_rc: i32 = @intCast(io.abi.ra8_io_vfs_open(path.ptr, fs_mode_write, &wf));
+    const open_rc: i32 = @intCast(io.vfs.open(path, fs_mode_write, &wf));
     if (open_rc != 0) return ioErr(open_rc);
 
-    const w_err = fs.abi.ra8_fs_write(@ptrCast(@alignCast(wf)), &payload, payload_bytes);
-    const c_err = fs.abi.ra8_fs_close(@ptrCast(@alignCast(wf)));
+    const w_err = fs.write(@ptrCast(@alignCast(wf.?)), payload[0..payload_bytes]);
+    const c_err = fs.close(@ptrCast(@alignCast(wf.?)));
     return if (w_err != ok) w_err else c_err;
 }
 
 fn readAndVerify(path: [:0]const u8) u16 {
     var rf: ?*anyopaque = null;
-    const open_rc: i32 = @intCast(io.abi.ra8_io_vfs_open(path.ptr, fs_mode_read, &rf));
+    const open_rc: i32 = @intCast(io.vfs.open(path, fs_mode_read, &rf));
     if (open_rc != 0) return ioErr(open_rc);
 
     @memset(&readback, 0);
     var got: u32 = 0;
-    const r_err = fs.abi.ra8_fs_read(@ptrCast(@alignCast(rf)), &readback, payload_bytes, &got);
-    const c_err = fs.abi.ra8_fs_close(@ptrCast(@alignCast(rf)));
+    const r_err = fs.read(@ptrCast(@alignCast(rf.?)), readback[0..payload_bytes], &got);
+    const c_err = fs.close(@ptrCast(@alignCast(rf.?)));
     if (r_err != ok) return r_err;
     if (c_err != ok) return c_err;
     if (got != payload_bytes) return err_invalid_size;

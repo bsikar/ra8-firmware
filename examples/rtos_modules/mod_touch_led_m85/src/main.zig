@@ -89,8 +89,8 @@ fn admit() anyerror!App {
 
 fn run() anyerror!void {
     const app = try loaded;
-    std.mem.doNotOptimizeAway(&io.abi.ra8_io_i2c_bus_bind_i3c);
-    std.mem.doNotOptimizeAway(&io.abi.ra8_io_i2c_bus_as_ops);
+    std.mem.doNotOptimizeAway(&io.i2c_bus_i3c.bind);
+    std.mem.doNotOptimizeAway(&io.i2c_bus.asOps);
     const touch_cfg: BoardTouchCfg = .{};
     const touch_err = board.abi.ra8_board_touch_open(&touch_cfg);
     if (touch_err != 0) {

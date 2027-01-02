@@ -32,7 +32,7 @@ pub const Waveform = extern struct { init: u8 = 0, du: u8 = 0, gc16: u8 = 0, a2:
 pub const BusOps = @import("fw_if").spi_bus_ops.BusOps;
 
 /// `ra8_epaper_cfg_t`.
-pub const Cfg = extern struct {
+pub const Cfg = struct {
     bus: BusOps = .{},
     waveform: Waveform = .{},
     reset_pin: u16 = 0,
@@ -45,9 +45,6 @@ pub const Cfg = extern struct {
 pub const InfoHead = extern struct { panel_width: u16 = 0, panel_height: u16 = 0 };
 
 comptime {
-    const p = @sizeOf(usize);
-    if (@offsetOf(Cfg, "waveform") != 2 * p) @compileError("ra8_epaper_cfg_t.waveform moved");
-    if (@offsetOf(Cfg, "panel_width") != 2 * p + 8) @compileError("ra8_epaper_cfg_t.panel_width moved");
     if (@sizeOf(Area) != 8) @compileError("ra8_epaper_area_t size");
 }
 

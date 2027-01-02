@@ -42,18 +42,14 @@ pub const instance_count: u8 = 2;
 pub const erase_value_ones: u8 = sdhi.erase_value_ones;
 
 /// Mirror of ra8_io_blockdev_xspi_state_t.
-pub const State = extern struct {
-    instance: u8,
-    base_off: u32,
-    block_count: u32,
-    read_only: bool,
+pub const State = struct {
+    instance: u8 = 0,
+    base_off: u32 = 0,
+    block_count: u32 = 0,
+    read_only: bool = false,
 };
 
 comptime {
-    if (@offsetOf(State, "base_off") != 4) @compileError("xspi state layout drifted");
-    if (@offsetOf(State, "block_count") != 8) @compileError("xspi state layout drifted");
-    if (@offsetOf(State, "read_only") != 12) @compileError("xspi state layout drifted");
-    if (@sizeOf(State) != 16) @compileError("xspi state layout drifted");
     if (sector_bytes != blocks_per_sector * block_bytes) @compileError("xspi sector geometry drifted");
 }
 
@@ -270,7 +266,7 @@ const unit_tests = struct {
     var fail_prog: bool = false;
     var fail_erase: bool = false;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
     const flash_sectors: u32 = 4;
@@ -482,3 +478,5 @@ const unit_tests = struct {
         io.hooks.xspi.erase_sector = ut_ra8_xspi_flash_erase_sector;
     }
 };
+
+pub const init = ra8_io_blockdev_xspi_init;

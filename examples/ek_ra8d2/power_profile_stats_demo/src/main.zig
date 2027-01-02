@@ -43,7 +43,7 @@ var profiler: fw_power_profile.Profiler = .{};
 var uart: IoStream = .{ .iface = null, .ctx = null };
 
 fn print(text: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&uart, text.ptr);
+    _ = io.stream.puts(&uart, text);
 }
 
 fn doMarkEnter(region: u8) u16 {
@@ -144,8 +144,8 @@ pub fn main() void {
     const bringup_cfg = BringupCfg{ .console_baud = pp_console_baud };
     var bringup_out = BringupOut{};
     const bringup_err = board.bringup.run(&bringup_cfg, &bringup_out);
-    _ = board.console_stream.open(@ptrCast(&uart));
-    _ = io.abi.ra8_io_log_attach(&uart);
+    _ = board.console_stream.open(&uart);
+    _ = io.log.attach(&uart);
     print("power_profile_stats_demo: boot\r\n");
     if (bringup_err != ok) {
         print("power_profile_stats_demo: bringup FAIL\r\n");

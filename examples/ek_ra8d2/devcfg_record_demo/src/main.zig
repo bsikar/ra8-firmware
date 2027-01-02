@@ -40,7 +40,7 @@ fn uartStream() *io.Stream {
 }
 
 fn print(text: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(uartStream(), text.ptr);
+    _ = io.stream.puts(uartStream(), text);
 }
 
 fn mediumRead(offset: u32, dst: [*]u8, len: u32) u16 {
@@ -170,7 +170,7 @@ fn probeUnit() void {
     var unit_mv: u16 = 0;
     if (devcfg.abi.ra8_devcfg_get_vcom_mv(&unit_mv) == core.err.ok) {
         print("devcfg_record_demo: unit provisioned, vcom ");
-        _ = io.abi.ra8_io_stream_put_u32(uartStream(), unit_mv);
+        _ = io.stream.putU32(uartStream(), unit_mv);
         print(" mV\r\n");
         return;
     }
@@ -183,7 +183,7 @@ pub fn main() void {
     var bringup_out = board.bringup.Rates{};
     const bringup_err = board.bringup.run(&bringup_cfg, &bringup_out);
     _ = board.console_stream.open(&uart);
-    _ = io.abi.ra8_io_log_attach(uartStream());
+    _ = io.log.attach(uartStream());
     print("devcfg_record_demo: boot\r\n");
     if (bringup_err != core.err.ok) {
         print("devcfg_record_demo: bringup FAIL\r\n");

@@ -44,19 +44,19 @@ fn swapPrepareVolume(
     mnt: *?*fw_fs.Mount,
 ) fw_err.Err {
     var be: fw_fs.Backend = .{};
-    var err = ra8_io.abi.ra8_io_blockdev_as_fs_backend(bd, &be);
+    var err = ra8_io.blockdev.asFsBackend(bd, &be);
     if (err != fw_err.ok) return err;
 
     var opts: fw_fs.FormatOpts = .{};
     opts.type = fw_fs.fs_type_fat12;
-    opts.label = label.ptr;
-    err = fw_fs.abi.ra8_fs_format(&be, &opts);
+    opts.label = label;
+    err = fw_fs.format(&be, &opts);
     if (err != fw_err.ok) return err;
 
-    err = fw_fs.abi.ra8_fs_mount(&be, mnt);
+    err = fw_fs.mount(&be, mnt);
     if (err != fw_err.ok) return err;
 
-    err = ra8_io.abi.ra8_io_vfs_mount(name.ptr, mnt.*);
+    err = ra8_io.vfs.mount(name, mnt.*);
     if (err != fw_err.ok) return err;
 
     return fw_err.ok;
@@ -68,11 +68,11 @@ fn swapWritePayload(file: [:0]const u8, len: u32) fw_err.Err {
         pay[i] = swapPattern(i);
     }
     var wf: ?*fw_fs.File = null;
-    var err = ra8_io.abi.ra8_io_vfs_open(file.ptr, fw_fs.mode_write, @ptrCast(&wf));
+    var err = ra8_io.vfs.open(file, fw_fs.mode_write, @ptrCast(&wf));
     if (err != fw_err.ok) return err;
 
-    const we = fw_fs.abi.ra8_fs_write(wf, @ptrCast(&pay[0]), len);
-    err = fw_fs.abi.ra8_fs_close(wf);
+    const we = fw_fs.write(wf.?, pay[0..len]);
+    err = fw_fs.close(wf.?);
     if (err != fw_err.ok) return err;
     if (we != fw_err.ok) return we;
     return fw_err.ok;
@@ -81,11 +81,11 @@ fn swapWritePayload(file: [:0]const u8, len: u32) fw_err.Err {
 fn swapReadPayload(file: [:0]const u8, len: u32, got: *u32) fw_err.Err {
     @memset(&rb, 0);
     var rf: ?*fw_fs.File = null;
-    var err = ra8_io.abi.ra8_io_vfs_open(file.ptr, fw_fs.mode_read, @ptrCast(&rf));
+    var err = ra8_io.vfs.open(file, fw_fs.mode_read, @ptrCast(&rf));
     if (err != fw_err.ok) return err;
 
-    const re = fw_fs.abi.ra8_fs_read(rf, @ptrCast(&rb[0]), len, got);
-    err = fw_fs.abi.ra8_fs_close(rf);
+    const re = fw_fs.read(rf.?, rb[0..len], got);
+    err = fw_fs.close(rf.?);
     if (err != fw_err.ok) return err;
     if (re != fw_err.ok) return re;
     return fw_err.ok;
@@ -105,10 +105,10 @@ fn swapRoundtripFile(file: [:0]const u8, len: u32, match: *bool) fw_err.Err {
 }
 
 fn swapReleaseVolume(name: [:0]const u8, mnt: ?*fw_fs.Mount) fw_err.Err {
-    var err = ra8_io.abi.ra8_io_vfs_unmount(name.ptr);
+    var err = ra8_io.vfs.unmount(name);
     if (err != fw_err.ok) return err;
 
-    err = fw_fs.abi.ra8_fs_unmount(mnt);
+    err = fw_fs.unmount(mnt.?);
     if (err != fw_err.ok) return err;
 
     return fw_err.ok;
@@ -126,9 +126,9 @@ fn runBackend(
     var err = swapPrepareVolume(bd, name, label, &mnt);
     if (err != fw_err.ok) return err;
 
-    _ = ra8_io.abi.ra8_io_stream_puts(log, "swap[");
-    _ = ra8_io.abi.ra8_io_stream_puts(log, name.ptr);
-    _ = ra8_io.abi.ra8_io_stream_puts(log, "] ");
+    _ = ra8_io.stream.puts(log, "swap[");
+    _ = ra8_io.stream.puts(log, name);
+    _ = ra8_io.stream.puts(log, "] ");
 
     var match = false;
     err = swapRoundtripFile(file, len, &match);
@@ -140,7 +140,7 @@ fn runBackend(
     err = swapReleaseVolume(name, mnt);
     if (err != fw_err.ok) return err;
 
-    _ = ra8_io.abi.ra8_io_stream_puts(log, "ok\r\n");
+    _ = ra8_io.stream.puts(log, "ok\r\n");
     return fw_err.ok;
 }
 
@@ -179,7 +179,7 @@ test "swap capture-ok MC/DC" {
 }
 
 test "swap RAM+xSPI integration" {
-    try std.testing.expectEqual(fw_err.ok, ra8_io.abi.ra8_io_vfs_init());
+    try std.testing.expectEqual(fw_err.ok, ra8_io.vfs.init());
 
     mocks.ra8_fake_mmio_reset();
     mocks.ra8_fake_xspi_flash_install();
@@ -189,14 +189,14 @@ test "swap RAM+xSPI integration" {
     var ram_state: ra8_io.BlockdevRamState = .{};
     try std.testing.expectEqual(
         fw_err.ok,
-        ra8_io.abi.ra8_io_blockdev_ram_init(&ram_bd, &ram_state, @ptrCast(&ram_disk[0]), t_ram_blocks, false),
+        ra8_io.blockdev_ram.init(&ram_bd, &ram_state, @ptrCast(&ram_disk[0]), t_ram_blocks, false),
     );
 
     var xspi_bd: ra8_io.Blockdev = .{};
     var xspi_state: ra8_io.blockdev_xspi_mod.State = .{ .instance = 0, .base_off = 0, .block_count = 0, .read_only = false };
     try std.testing.expectEqual(
         fw_err.ok,
-        ra8_io.abi.ra8_io_blockdev_xspi_init(&xspi_bd, &xspi_state, 0, 0, t_xspi_blocks, false),
+        ra8_io.blockdev_xspi.init(&xspi_bd, &xspi_state, 0, 0, t_xspi_blocks, false),
     );
 
     var log: ra8_io.Stream = .{};
@@ -204,7 +204,7 @@ test "swap RAM+xSPI integration" {
     @memset(&log_buf, 0);
     try std.testing.expectEqual(
         fw_err.ok,
-        ra8_io.abi.ra8_io_stream_ram_init(&log, &log_state, @ptrCast(&log_buf), t_log_cap),
+        ra8_io.stream_ram.init(&log, &log_state, @ptrCast(&log_buf), t_log_cap),
     );
 
     try std.testing.expectEqual(
@@ -218,15 +218,15 @@ test "swap RAM+xSPI integration" {
 
     var ram_caps: ra8_io.BlockdevCaps = .{};
     var xspi_caps: ra8_io.BlockdevCaps = .{};
-    try std.testing.expectEqual(fw_err.ok, ra8_io.abi.ra8_io_blockdev_get_caps(&ram_bd, &ram_caps));
-    try std.testing.expectEqual(fw_err.ok, ra8_io.abi.ra8_io_blockdev_get_caps(&xspi_bd, &xspi_caps));
+    try std.testing.expectEqual(fw_err.ok, ra8_io.blockdev.getCaps(&ram_bd, &ram_caps));
+    try std.testing.expectEqual(fw_err.ok, ra8_io.blockdev.getCaps(&xspi_bd, &xspi_caps));
     try std.testing.expect(!ram_caps.must_erase_before_write);
     try std.testing.expect(xspi_caps.must_erase_before_write);
     try std.testing.expectEqual(@as(u8, 0x00), ram_caps.erase_value);
     try std.testing.expectEqual(@as(u8, 0xFF), xspi_caps.erase_value);
 
     var used: u32 = 0;
-    try std.testing.expectEqual(fw_err.ok, ra8_io.abi.ra8_io_stream_ram_used(&log_state, &used));
+    try std.testing.expectEqual(fw_err.ok, ra8_io.stream_ram.used(&log_state, &used));
     try std.testing.expect(used > 0);
     try std.testing.expect(used < t_log_cap);
     log_buf[used] = 0;

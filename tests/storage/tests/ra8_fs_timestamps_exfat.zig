@@ -117,7 +117,7 @@ fn recomputeSetChecksum(entry_byte: usize) u16 {
     return cs;
 }
 
-fn makeExfatFile(name: [*:0]const u8) !*c.Ra8FsMount {
+fn makeExfatFile(name: []const u8) !*c.Ra8FsMount {
     fat_dir.buildExfatVol();
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));

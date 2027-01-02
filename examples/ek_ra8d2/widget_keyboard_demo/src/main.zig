@@ -59,7 +59,7 @@ const DisplayHandle = opaque {};
 const FwGfxFont = gfx.font.Font;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const Ra8IoStream = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
+const Ra8IoStream = io.Stream;
 const FwUiRect = extern struct { x: i32 = 0, y: i32 = 0, w: i32 = 0, h: i32 = 0 };
 const Ra8KbdKey = kbd.Key;
 const Ra8KbdLayout = kbd.Layout;
@@ -223,8 +223,8 @@ comptime {
     }
 }
 
-fn printStr(text: [*:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(@ptrCast(&uart), text);
+fn printStr(text: []const u8) void {
+    _ = io.stream.puts(&uart, text);
 }
 
 fn wkdFill(_: ?*anyopaque, x: i32, y: i32, w: i32, h: i32, color: u32) void {
@@ -461,8 +461,8 @@ pub fn main() void {
     const bcfg = Ra8BoardBringupCfg{ .console_baud = uart_baud };
     var bout = Ra8BoardBringupOut{};
     const bringup_err = board.bringup.run(@ptrCast(&bcfg), @ptrCast(&bout));
-    _ = board.console_stream.open(@ptrCast(&uart));
-    _ = io.abi.ra8_io_log_attach(@ptrCast(&uart));
+    _ = board.console_stream.open(&uart);
+    _ = io.log.attach(&uart);
     printStr("widget_keyboard_demo: boot\r\n");
     if (bringup_err != ok) {
         printStr("widget_keyboard_demo: bringup FAIL\r\n");

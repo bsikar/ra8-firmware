@@ -31,13 +31,13 @@ pub const Key = extern struct {
 };
 
 /// The per-cell descriptor the render seam writes.
-pub const Dims = extern struct {
+pub const Dims = struct {
     w: u16 = 0,
     h: u16 = 0,
 };
 
 /// A pinned view of a cached bitmap.
-pub const Glyph = extern struct {
+pub const Glyph = struct {
     bitmap: ?[*]const u8 = null,
     width: u16 = 0,
     height: u16 = 0,
@@ -54,7 +54,7 @@ pub const RenderFn = *const fn (
 ) u16;
 
 /// Caller-owned storage plus the renderer.
-pub const Cfg = extern struct {
+pub const Cfg = struct {
     cell_mem: ?[*]u8 = null,
     cell_bytes: u32 = 0,
     cell_count: u32 = 0,
@@ -75,7 +75,7 @@ pub const Cfg = extern struct {
 /// moving one after init leaves the engine pointing at the original. The C
 /// facade behaves the same way and never said so.
 pub fn Atlas(comptime KC: type) type {
-    return extern struct {
+    return struct {
         const Self = @This();
 
         kc: keycache.State = .{},
@@ -167,7 +167,6 @@ comptime {
     // the same thing.
     std.debug.assert(@sizeOf(Key) == 12);
     std.debug.assert(@offsetOf(Key, "reserved") == 10);
-    std.debug.assert(@sizeOf(Dims) == 4);
 }
 
 test {
@@ -199,9 +198,9 @@ const unit_tests = struct {
 
         fn reset() void {
             @memset(std.mem.asBytes(&cells), 0);
-            @memset(std.mem.asBytes(&dims), 0);
+            dims = @splat(.{});
             @memset(std.mem.asBytes(&keys), 0);
-            @memset(std.mem.asBytes(&meta), 0);
+            meta = @splat(.{});
             @memset(std.mem.asBytes(&buckets), 0);
             render_calls = 0;
             render_result = 0;

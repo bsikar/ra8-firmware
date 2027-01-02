@@ -29,14 +29,14 @@ fn resetWearLevel() !void {
     try nor_partition.open(&c.nor_fake_ram.init);
 }
 
-fn roundtripListCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn roundtripListCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     _ = ctx;
     if (seen_count >= max_root_names) {
         return;
     }
-    const src = std.mem.sliceTo(name.?, 0);
+    const src = name;
     const copy_len = @min(src.len, name_cap - 1);
     @memcpy(seen_names[seen_count][0..copy_len], src[0..copy_len]);
     seen_names[seen_count][copy_len] = 0;
@@ -145,31 +145,31 @@ test "wear_fs_backend: full fw_fs FAT roundtrip over ra8_wear_level" {
 
     const payload = "fw_fs FAT on ra8_wear_level (host twin of the HIL demos)";
     const len: u32 = payload.len;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mnt, "/readme.txt", payload.ptr, len));
-    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mnt, "/scratch.txt", payload.ptr, len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mnt.?, "/readme.txt", payload[0..len]));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mnt.?, "/scratch.txt", payload[0..len]));
 
     seen_count = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mnt, "/", roundtripListCb, null));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(mnt.?, "/", roundtripListCb, null));
     try std.testing.expect(roundtripSaw("readme.txt"));
     try std.testing.expect(roundtripSaw("scratch.txt"));
 
     var file: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mnt, "/readme.txt", c.ra8_fs_mode_read, &file));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(mnt.?, "/readme.txt", .read, &file));
     var rd: [sector_bytes]u8 = @splat(0);
     var off: u32 = 0;
     while (true) {
         var got: u32 = 0;
-        try std.testing.expectEqual(c.ok, c.ra8_fs_read(file, @ptrCast(&rd[off]), read_chunk, &got));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_read(file.?, rd[off..][0..read_chunk], &got));
         off += got;
         if (got == 0) break;
     }
-    try std.testing.expectEqual(c.ok, c.ra8_fs_close(file));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_close(file.?));
     try std.testing.expectEqual(len, off);
     try std.testing.expectEqualSlices(u8, payload, rd[0..len]);
 
-    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(mnt, "/scratch.txt"));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(mnt.?, "/scratch.txt"));
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(mnt, "/scratch.txt", &st));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_stat(mnt.?, "/scratch.txt", &st));
 
-    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mnt));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(mnt.?));
 }

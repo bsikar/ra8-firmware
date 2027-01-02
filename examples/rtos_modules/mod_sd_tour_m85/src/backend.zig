@@ -179,7 +179,7 @@ fn backendBlit(ctx: *anyopaque, caller: *const kernel.Caller, rect: abi.Rect, pi
 /// The open files, one slot each; the handle is the slot plus one, so zero
 /// is never a handle.
 const handle_max = 4;
-var files: [handle_max]?*anyopaque = @splat(null);
+var files: [handle_max]?*fs.File = @splat(null);
 
 fn slotOf(handle: u32) ?usize {
     if (handle == 0 or handle > handle_max) return null;
@@ -191,13 +191,12 @@ fn slotOf(handle: u32) ?usize {
 /// calls are best effort: they exist already after the first run.
 fn ensureDirs(app_id: []const u8) void {
     const mount = card.volume() catch return;
-    if (mount == null) return;
-    _ = fs.abi.ra8_fs_mkdir(mount, "/apps");
+    _ = fs.mkdir(mount, "/apps");
     var dir: [48]u8 = undefined;
     const path = std.fmt.bufPrint(&dir, "/apps/{s}", .{app_id}) catch return;
     if (path.len >= dir.len) return;
     dir[path.len] = 0;
-    _ = fs.abi.ra8_fs_mkdir(mount, dir[0..path.len :0].ptr);
+    _ = fs.mkdir(mount, dir[0..path.len]);
 }
 
 fn backendOpen(ctx: *anyopaque, caller: *const kernel.Caller, path: []const u8, flags: u32, out: *u32) Status {
@@ -216,10 +215,9 @@ fn backendOpen(ctx: *anyopaque, caller: *const kernel.Caller, path: []const u8, 
         const pathz: [*:0]const u8 = @ptrCast(&joined);
         if (flags & abi.OpenFlag.create != 0) ensureDirs(caller.app_id);
         const mount = card.volume() catch return .io_error;
-        if (mount == null) return .io_error;
-        const mode: u32 = if (flags & abi.OpenFlag.write != 0) mode_write else mode_read;
-        var opened: ?*anyopaque = null;
-        if (fs.abi.ra8_fs_open(mount, pathz, @intCast(mode), @ptrCast(&opened)) != ok) return .io_error;
+        const mode: fs.FsMode = if (flags & abi.OpenFlag.write != 0) .write else .read;
+        var opened: ?*fs.File = null;
+        if (fs.open(mount, std.mem.span(pathz), mode, &opened) != ok) return .io_error;
         files[slot] = opened;
         out.* = @intCast(slot + 1);
         return .ok;
@@ -233,7 +231,7 @@ fn backendRead(ctx: *anyopaque, caller: *const kernel.Caller, handle: u32, buffe
     const slot = slotOf(handle) orelse return .bad_argument;
     const max_len = std.math.cast(u32, buffer.len) orelse return .bad_argument;
     var got: u32 = 0;
-    if (fs.abi.ra8_fs_read(@ptrCast(files[slot].?), buffer.ptr, max_len, &got) != ok) return .io_error;
+    if (fs.read(files[slot].?, buffer[0..max_len], &got) != ok) return .io_error;
     done.* = got;
     return .ok;
 }
@@ -243,7 +241,7 @@ fn backendWrite(ctx: *anyopaque, caller: *const kernel.Caller, handle: u32, byte
     _ = caller;
     const slot = slotOf(handle) orelse return .bad_argument;
     const write_len = std.math.cast(u32, bytes.len) orelse return .bad_argument;
-    if (fs.abi.ra8_fs_write(@ptrCast(files[slot].?), bytes.ptr, write_len) != ok) return .io_error;
+    if (fs.write(files[slot].?, bytes[0..write_len]) != ok) return .io_error;
     done.* = write_len;
     return .ok;
 }
@@ -254,7 +252,7 @@ fn backendClose(ctx: *anyopaque, caller: *const kernel.Caller, handle: u32) Stat
     const slot = slotOf(handle) orelse return .bad_argument;
     const file = files[slot].?;
     files[slot] = null;
-    if (fs.abi.ra8_fs_close(@ptrCast(file)) != ok) return .io_error;
+    if (fs.close(file) != ok) return .io_error;
     return .ok;
 }
 

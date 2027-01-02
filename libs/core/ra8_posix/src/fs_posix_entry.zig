@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Zig entry module for the confined POSIX filesystem member.
-//! Pulls in temporary C-ABI `compat_exports.zig` for archive linkers (W5C).
 
 const common = @import("fs_posix_common.zig");
 const bind = @import("fs_posix_bind.zig");

@@ -110,21 +110,15 @@ pub const WriteFn = *const fn (
 
 pub const FlushFn = *const fn (ctx: ?*anyopaque) u16;
 
-pub const Iface = extern struct {
+pub const Iface = struct {
     write: ?WriteFn = null,
     flush: ?FlushFn = null,
 };
 
-pub const Stream = extern struct {
+pub const Stream = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
 };
-
-comptime {
-    std.debug.assert(@offsetOf(Stream, "ctx") == @sizeOf(usize));
-    std.debug.assert(@sizeOf(Stream) == 2 * @sizeOf(usize));
-    std.debug.assert(@sizeOf(Iface) == 2 * @sizeOf(usize));
-}
 
 /// Dispatch one raw write through `stream`'s bound vtable without altering the
 /// backend's return code or accepted byte count.

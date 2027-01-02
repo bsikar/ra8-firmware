@@ -13,7 +13,7 @@ const if_api = @import("fw_if_api");
 
 const Ra8Err = core.err.Err;
 const checksum_mismatch: Ra8Err = 0x502;
-const ra8_fs_type_fat12: u8 = fs.fs_type_fat12;
+const ra8_fs_type_fat12 = fs.fs_type_fat12;
 const ra8_io_block_size_bytes: usize = io.block_bytes;
 const ra8_compress_scratch_bytes: u32 = 319296;
 const ra8_port_13: u16 = 13;
@@ -53,7 +53,7 @@ var restored: [demo_payload]u8 = @splat(0);
 var scratch: [ra8_compress_scratch_bytes]u8 = @splat(0);
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&uart, msg.ptr);
+    _ = io.stream.puts(&uart, msg);
 }
 
 fn setupOrHalt() void {
@@ -105,11 +105,11 @@ fn demoRoundtrip(prefix: []const u8, out_blob_len: *u32) Ra8Err {
     path[prefix.len + suffix.len] = 0;
 
     var blob_len: u32 = 0;
-    var err = io.compress.write(@ptrCast(&path), &payload, &scratch, &blob, &blob_len);
+    var err = io.compress.write(path[0 .. prefix.len + suffix.len], &payload, &scratch, &blob, &blob_len);
     if (err != core.err.ok) return err;
 
     var out_len: u32 = 0;
-    err = io.compress.read(@ptrCast(&path), &blob, &restored, &out_len);
+    err = io.compress.read(path[0 .. prefix.len + suffix.len], &blob, &restored, &out_len);
     if (err != core.err.ok) return err;
     if (out_len != demo_payload) return core.err.invalid_size;
     if (!std.mem.eql(u8, &restored, &payload)) return checksum_mismatch;
@@ -130,7 +130,7 @@ fn demoRun(out_blob_len: *u32) Ra8Err {
     err = demoRoundtrip("ram:/", &ram_blob_len);
     if (err != core.err.ok) return err;
 
-    err = io.abi.ra8_io_blockdev_sdram_init(&bd_dr, &bstate_dr, demo_disk_blocks);
+    err = io.blockdev_sdram.init(&bd_dr, &bstate_dr, demo_disk_blocks);
     if (err != core.err.ok) return err;
     err = demoMount(&bd_dr, &be_dr, "dr");
     if (err != core.err.ok) return err;
@@ -146,13 +146,13 @@ pub fn main() void {
     core.log.init();
     setupOrHalt();
     _ = io.stream.uartInit(&uart, &ust, demo_uart_chan);
-    _ = io.abi.ra8_io_log_attach(&uart);
+    _ = io.log.attach(&uart);
     demoPrint("compress_demo: boot\r\n");
 
     var blob_len: u32 = 0;
     if (demoRun(&blob_len) == core.err.ok) {
         demoPrint("compress_demo: ram+dr 4096 -> ");
-        _ = io.abi.ra8_io_stream_put_u32(&uart, blob_len);
+        _ = io.stream.putU32(&uart, blob_len);
         demoPrint(" bytes -> 4096 round-trip PASS\r\n");
     } else {
         demoPrint("compress_demo: FAIL\r\n");

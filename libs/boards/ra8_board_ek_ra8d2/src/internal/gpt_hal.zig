@@ -11,7 +11,7 @@ const hooks = @import("hooks.zig");
 
 const ErrCode = gpt.ErrCode;
 
-const fw_if_abi = @import("fw_if_api").abi;
+const fw_if_api = @import("fw_if_api");
 const if_ra8_gpt = @import("if_ra8_gpt");
 
 pub fn fw_timer_ra8_iface() *const gpt.TimerIface {
@@ -24,11 +24,11 @@ pub fn fw_pwm_ra8_iface() *const gpt.PwmIface {
 }
 pub fn fw_timer_bind(tmr: *gpt.FwTimer, iface: *const gpt.TimerIface, ctx: ?*anyopaque) ErrCode {
     if (hooks.get().fw_timer_bind) |cb| return cb(tmr, iface, ctx);
-    return fw_if_abi.fw_timer_bind(tmr, iface, ctx);
+    return fw_if_api.timer.bind(tmr, iface, ctx);
 }
 pub fn fw_pwm_bind(pwm: *gpt.FwPwm, iface: *const gpt.PwmIface, ctx: ?*anyopaque) ErrCode {
     if (hooks.get().fw_pwm_bind) |cb| return cb(pwm, iface, ctx);
-    return fw_if_abi.fw_pwm_bind(pwm, iface, ctx);
+    return fw_if_api.pwm.bind(pwm, iface, ctx);
 }
 pub fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) ErrCode {
     if (hooks.get().pfs_route_peripheral) |cb| return cb(pin, psel, owner);

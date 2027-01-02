@@ -12,18 +12,18 @@ pub const Err = core.Err;
 // The three private backend vtables (filesystem backend vtables).
 
 /// struct fw_fs_namespace_iface.
-pub const NamespaceIface = extern struct {
-    stat: ?*const fn (?*anyopaque, [*:0]const u8, *core.Stat) Err = null,
+pub const NamespaceIface = struct {
+    stat: ?*const fn (?*anyopaque, []const u8, *core.Stat) Err = null,
     listdir: ?*const fn (
         ?*anyopaque,
-        [*:0]const u8,
+        []const u8,
         u32,
         core.ListFn,
         ?*anyopaque,
         *u32,
         *bool,
     ) Err = null,
-    dir_open: ?*const fn (?*anyopaque, [*:0]const u8, ?*anyopaque, u32) Err = null,
+    dir_open: ?*const fn (?*anyopaque, []const u8, ?*anyopaque, u32) Err = null,
     dir_next: ?*const fn (
         ?*anyopaque,
         ?*anyopaque,
@@ -31,16 +31,16 @@ pub const NamespaceIface = extern struct {
         *bool,
     ) Err = null,
     dir_close: ?*const fn (?*anyopaque, ?*anyopaque) Err = null,
-    mkdir: ?*const fn (?*anyopaque, [*:0]const u8) Err = null,
-    unlink: ?*const fn (?*anyopaque, [*:0]const u8) Err = null,
-    rmdir: ?*const fn (?*anyopaque, [*:0]const u8) Err = null,
-    rename: ?*const fn (?*anyopaque, [*:0]const u8, [*:0]const u8, bool) Err = null,
+    mkdir: ?*const fn (?*anyopaque, []const u8) Err = null,
+    unlink: ?*const fn (?*anyopaque, []const u8) Err = null,
+    rmdir: ?*const fn (?*anyopaque, []const u8) Err = null,
+    rename: ?*const fn (?*anyopaque, []const u8, []const u8, bool) Err = null,
     space: ?*const fn (?*anyopaque, *core.Space) Err = null,
 };
 
 /// struct fw_fs_stream_iface.
-pub const StreamIface = extern struct {
-    open: ?*const fn (?*anyopaque, [*:0]const u8, u8, ?*anyopaque, u32) Err = null,
+pub const StreamIface = struct {
+    open: ?*const fn (?*anyopaque, []const u8, u8, ?*anyopaque, u32) Err = null,
     read: ?*const fn (?*anyopaque, ?*anyopaque, [*]u8, u32, *u32) Err = null,
     write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) Err = null,
     seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) Err = null,
@@ -54,12 +54,12 @@ pub const StreamIface = extern struct {
 pub const ValidateFn = ?*const fn (?*anyopaque, *File) Err;
 
 /// struct fw_fs_transaction_iface.
-pub const TransactionIface = extern struct {
+pub const TransactionIface = struct {
     begin: ?*const fn (
         ?*anyopaque,
         ?*anyopaque,
         u32,
-        [*:0]const u8,
+        []const u8,
         u8,
     ) Err = null,
     write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) Err = null,
@@ -72,28 +72,28 @@ pub const TransactionIface = extern struct {
 // Caller-owned facades and handles (filesystem handle types).
 
 /// ABI type `Namespace`.
-pub const Namespace = extern struct {
+pub const Namespace = struct {
     iface: ?*const NamespaceIface = null,
     ctx: ?*anyopaque = null,
     caps: core.Caps = .{},
 };
 
 /// ABI type `StreamPort`.
-pub const StreamPort = extern struct {
+pub const StreamPort = struct {
     iface: ?*const StreamIface = null,
     ctx: ?*anyopaque = null,
     caps: core.Caps = .{},
 };
 
 /// ABI type `TransactionPort`.
-pub const TransactionPort = extern struct {
+pub const TransactionPort = struct {
     iface: ?*const TransactionIface = null,
     ctx: ?*anyopaque = null,
     caps: core.Caps = .{},
 };
 
 /// ABI type `Fs`.
-pub const Fs = extern struct {
+pub const Fs = struct {
     names: Namespace = .{},
     streams: StreamPort = .{},
     transactions: TransactionPort = .{},
@@ -101,7 +101,7 @@ pub const Fs = extern struct {
 };
 
 /// ABI type `File`.
-pub const File = extern struct {
+pub const File = struct {
     iface: ?*const StreamIface = null,
     ctx: ?*anyopaque = null,
     state: ?*anyopaque = null,
@@ -110,7 +110,7 @@ pub const File = extern struct {
 };
 
 /// ABI type `Dir`.
-pub const Dir = extern struct {
+pub const Dir = struct {
     iface: ?*const NamespaceIface = null,
     ctx: ?*anyopaque = null,
     state: ?*anyopaque = null,
@@ -120,7 +120,7 @@ pub const Dir = extern struct {
 };
 
 /// ABI type `Transaction`.
-pub const Transaction = extern struct {
+pub const Transaction = struct {
     iface: ?*const TransactionIface = null,
     ctx: ?*anyopaque = null,
     state: ?*anyopaque = null,
@@ -128,38 +128,6 @@ pub const Transaction = extern struct {
     active: bool = false,
     validated: bool = false,
 };
-
-comptime {
-    const ptr = @sizeOf(usize);
-    std.debug.assert(@sizeOf(core.Caps) == 40);
-    std.debug.assert(@offsetOf(core.Caps, "path_max_bytes") == 24);
-    std.debug.assert(@offsetOf(core.Caps, "file_workspace_align") == 32);
-    std.debug.assert(@sizeOf(core.Datetime) == 16);
-    std.debug.assert(@sizeOf(core.Timestamp) == 20);
-    std.debug.assert(@offsetOf(core.Timestamp, "valid") == 16);
-    std.debug.assert(@sizeOf(core.Stat) == 72);
-    std.debug.assert(@offsetOf(core.Stat, "created") == 8);
-    std.debug.assert(@offsetOf(core.Stat, "node_type") == 68);
-    const dirent_size_offset = std.mem.alignForward(usize, ptr, 8);
-    std.debug.assert(@offsetOf(core.Dirent, "size_bytes") == dirent_size_offset);
-    std.debug.assert(@sizeOf(core.Dirent) == std.mem.alignForward(usize, dirent_size_offset + 11, 8));
-    std.debug.assert(@offsetOf(core.DirentValue, "size_bytes") == 512);
-    std.debug.assert(@sizeOf(core.DirentValue) == 528);
-    std.debug.assert(@sizeOf(core.Space) == 24);
-    std.debug.assert(@sizeOf(NamespaceIface) == ptr * 10);
-    std.debug.assert(@sizeOf(StreamIface) == ptr * 8);
-    std.debug.assert(@sizeOf(TransactionIface) == ptr * 6);
-    std.debug.assert(@sizeOf(ValidateFn) == ptr);
-    std.debug.assert(@sizeOf(Namespace) == ptr * 2 + 40);
-    std.debug.assert(@offsetOf(Namespace, "caps") == ptr * 2);
-    std.debug.assert(@sizeOf(Fs) == 3 * (ptr * 2 + 40) + 40);
-    std.debug.assert(@offsetOf(File, "state_bytes") == ptr * 3);
-    std.debug.assert(@sizeOf(File) == std.mem.alignForward(usize, ptr * 3 + 5, ptr));
-    const dir_caps_offset = std.mem.alignForward(usize, ptr * 3 + 4, 8);
-    std.debug.assert(@offsetOf(Dir, "caps") == dir_caps_offset);
-    std.debug.assert(@sizeOf(Dir) == std.mem.alignForward(usize, dir_caps_offset + 41, 8));
-    std.debug.assert(@sizeOf(Transaction) == std.mem.alignForward(usize, ptr * 3 + 6, ptr));
-}
 
 // Shared guards.
 
@@ -222,7 +190,7 @@ fn resolveTransaction(transaction: ?*Transaction, out: *BoundTransaction) Err {
     return core.ok;
 }
 
-fn resolvePath(caps: *const core.Caps, path: ?[*:0]const u8, out: *[*:0]const u8) Err {
+fn resolvePath(caps: *const core.Caps, path: ?[]const u8, out: *[]const u8) Err {
     const bytes = path orelse return core.err_null_ptr;
     const err = core.pathValidate(caps, bytes);
     if (err != core.ok) return err;
@@ -232,7 +200,7 @@ fn resolvePath(caps: *const core.Caps, path: ?[*:0]const u8, out: *[*:0]const u8
 
 // Binding and capabilities.
 
-pub fn fw_fs_path_validate(caps: ?*const core.Caps, path: ?[*:0]const u8) Err {
+pub fn fw_fs_path_validate(caps: ?*const core.Caps, path: ?[]const u8) Err {
     const limits = caps orelse return core.err_null_ptr;
     const bytes = path orelse return core.err_null_ptr;
     return core.pathValidate(limits, bytes);
@@ -334,14 +302,14 @@ pub fn fw_fs_get_caps(fs: ?*const Fs, out: ?*core.Caps) Err {
 
 pub fn fw_fs_stat(
     names: ?*const Namespace,
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     out: ?*core.Stat,
 ) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
     const target = out orelse return core.err_null_ptr;
-    var p: [*:0]const u8 = undefined;
+    var p: []const u8 = undefined;
     const path_err = resolvePath(&bn.bound.caps, path, &p);
     if (path_err != core.ok) return path_err;
     const call = bn.iface.stat orelse return core.err_not_supported;
@@ -359,7 +327,7 @@ pub fn fw_fs_stat(
 
 pub fn fw_fs_listdir(
     names: ?*const Namespace,
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     max_entries: u32,
     callback: core.ListFn,
     callback_ctx: ?*anyopaque,
@@ -373,7 +341,7 @@ pub fn fw_fs_listdir(
     const count = out_count orelse return core.err_null_ptr;
     const complete = out_complete orelse return core.err_null_ptr;
     if (max_entries == 0) return core.err_invalid_arg;
-    var p: [*:0]const u8 = undefined;
+    var p: []const u8 = undefined;
     const path_err = resolvePath(&bn.bound.caps, path, &p);
     if (path_err != core.ok) return path_err;
     const call = bn.iface.listdir orelse return core.err_not_supported;
@@ -391,33 +359,33 @@ pub fn fw_fs_listdir(
     return result;
 }
 
-const NameOp = ?*const fn (?*anyopaque, [*:0]const u8) Err;
+const NameOp = ?*const fn (?*anyopaque, []const u8) Err;
 
 /// internal_name_op.
-fn nameOp(bn: BoundNames, path: ?[*:0]const u8, operation: NameOp) Err {
+fn nameOp(bn: BoundNames, path: ?[]const u8, operation: NameOp) Err {
     const call = operation orelse return core.err_not_supported;
-    var p: [*:0]const u8 = undefined;
+    var p: []const u8 = undefined;
     const path_err = resolvePath(&bn.bound.caps, path, &p);
     if (path_err != core.ok) return path_err;
     if (core.isRoot(p)) return core.err_access_denied;
     return call(bn.bound.ctx, p);
 }
 
-pub fn fw_fs_mkdir(names: ?*const Namespace, path: ?[*:0]const u8) Err {
+pub fn fw_fs_mkdir(names: ?*const Namespace, path: ?[]const u8) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
     return nameOp(bn, path, bn.iface.mkdir);
 }
 
-pub fn fw_fs_unlink(names: ?*const Namespace, path: ?[*:0]const u8) Err {
+pub fn fw_fs_unlink(names: ?*const Namespace, path: ?[]const u8) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
     return nameOp(bn, path, bn.iface.unlink);
 }
 
-pub fn fw_fs_rmdir(names: ?*const Namespace, path: ?[*:0]const u8) Err {
+pub fn fw_fs_rmdir(names: ?*const Namespace, path: ?[]const u8) Err {
     var bn: BoundNames = undefined;
     const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
@@ -426,8 +394,8 @@ pub fn fw_fs_rmdir(names: ?*const Namespace, path: ?[*:0]const u8) Err {
 
 pub fn fw_fs_rename(
     names: ?*const Namespace,
-    old_path: ?[*:0]const u8,
-    new_path: ?[*:0]const u8,
+    old_path: ?[]const u8,
+    new_path: ?[]const u8,
     replace: u8,
 ) Err {
     var bn: BoundNames = undefined;
@@ -436,10 +404,10 @@ pub fn fw_fs_rename(
     const replace_existing = replace != 0;
     const capability = core.renameCapabilityStatus(bn.bound.caps.flags, replace_existing);
     if (capability != core.ok) return capability;
-    var old_p: [*:0]const u8 = undefined;
+    var old_p: []const u8 = undefined;
     const old_err = resolvePath(&bn.bound.caps, old_path, &old_p);
     if (old_err != core.ok) return old_err;
-    var new_p: [*:0]const u8 = undefined;
+    var new_p: []const u8 = undefined;
     const new_err = resolvePath(&bn.bound.caps, new_path, &new_p);
     if (new_err != core.ok) return new_err;
     if (core.isRoot(old_p) or core.isRoot(new_p)) return core.err_access_denied;
@@ -468,7 +436,7 @@ pub fn fw_fs_space(names: ?*const Namespace, out: ?*core.Space) Err {
 
 pub fn fw_fs_dir_open(
     names: ?*const Namespace,
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     directory: ?*Dir,
     workspace: ?*anyopaque,
     workspace_size: u32,
@@ -478,7 +446,7 @@ pub fn fw_fs_dir_open(
     if (valid != core.ok) return valid;
     const handle = directory orelse return core.err_null_ptr;
     if (handle.is_open) return core.err_busy;
-    var p: [*:0]const u8 = undefined;
+    var p: []const u8 = undefined;
     const path_err = resolvePath(&bn.bound.caps, path, &p);
     if (path_err != core.ok) return path_err;
     const work = core.workspace(
@@ -548,7 +516,7 @@ pub fn fw_fs_dir_close(directory: ?*Dir) Err {
 
 pub fn fw_fs_open(
     streams: ?*const StreamPort,
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     mode: u8,
     file: ?*File,
     workspace: ?*anyopaque,
@@ -560,7 +528,7 @@ pub fn fw_fs_open(
     if (handle.is_open) return core.err_busy;
     const mode_status = core.openModeStatus(mode, port.caps.flags);
     if (mode_status != core.ok) return mode_status;
-    var p: [*:0]const u8 = undefined;
+    var p: []const u8 = undefined;
     const path_err = resolvePath(&port.caps, path, &p);
     if (path_err != core.ok) return path_err;
     if (core.isRoot(p)) return core.err_invalid_arg;
@@ -681,7 +649,7 @@ pub fn fw_fs_close(file: ?*File) Err {
 
 pub fn fw_fs_transaction_begin(
     port: ?*const TransactionPort,
-    destination: ?[*:0]const u8,
+    destination: ?[]const u8,
     policy: u8,
     transaction: ?*Transaction,
     workspace: ?*anyopaque,
@@ -699,7 +667,7 @@ pub fn fw_fs_transaction_begin(
     if (preamble != core.ok) return preamble;
     const iface = bound.iface orelse return core.err_not_initialized;
 
-    var dest: [*:0]const u8 = undefined;
+    var dest: []const u8 = undefined;
     const path_err = resolvePath(&bound.caps, destination, &dest);
     if (path_err != core.ok) return path_err;
     if (core.isRoot(dest)) return core.err_invalid_arg;
@@ -812,45 +780,3 @@ pub fn fw_fs_transaction_abort(transaction: ?*Transaction) Err {
     }
     return result;
 }
-
-/// Direct Zig bindings preserving the `fw_if_api.fs.abi.*` surface
-/// without any `extern fn` link-time bindings.
-pub const abi = struct {
-    pub fn fw_fs_bind(
-        out: ?*Fs,
-        namespace_iface: ?*const NamespaceIface,
-        stream_iface: ?*const StreamIface,
-        transaction_iface: ?*const TransactionIface,
-        ctx: ?*anyopaque,
-        caps: ?*const core.Caps,
-    ) Err {
-        return @import("fs.zig").fw_fs_bind(out, namespace_iface, stream_iface, transaction_iface, ctx, caps);
-    }
-
-    pub const fw_fs_path_validate = @import("fs.zig").fw_fs_path_validate;
-    pub const fw_fs_get_caps = @import("fs.zig").fw_fs_get_caps;
-    pub const fw_fs_stat = @import("fs.zig").fw_fs_stat;
-    pub const fw_fs_listdir = @import("fs.zig").fw_fs_listdir;
-    pub const fw_fs_mkdir = @import("fs.zig").fw_fs_mkdir;
-    pub const fw_fs_unlink = @import("fs.zig").fw_fs_unlink;
-    pub const fw_fs_rmdir = @import("fs.zig").fw_fs_rmdir;
-    pub const fw_fs_rename = @import("fs.zig").fw_fs_rename;
-    pub const fw_fs_space = @import("fs.zig").fw_fs_space;
-    pub const fw_fs_dir_open = @import("fs.zig").fw_fs_dir_open;
-    pub const fw_fs_dir_next = @import("fs.zig").fw_fs_dir_next;
-    pub const fw_fs_dir_close = @import("fs.zig").fw_fs_dir_close;
-    pub const fw_fs_open = @import("fs.zig").fw_fs_open;
-    pub const fw_fs_read = @import("fs.zig").fw_fs_read;
-    pub const fw_fs_write = @import("fs.zig").fw_fs_write;
-    pub const fw_fs_seek = @import("fs.zig").fw_fs_seek;
-    pub const fw_fs_tell = @import("fs.zig").fw_fs_tell;
-    pub const fw_fs_file_size = @import("fs.zig").fw_fs_file_size;
-    pub const fw_fs_sync = @import("fs.zig").fw_fs_sync;
-    pub const fw_fs_close = @import("fs.zig").fw_fs_close;
-    pub const fw_fs_transaction_begin = @import("fs.zig").fw_fs_transaction_begin;
-    pub const fw_fs_transaction_write = @import("fs.zig").fw_fs_transaction_write;
-    pub const fw_fs_transaction_seek = @import("fs.zig").fw_fs_transaction_seek;
-    pub const fw_fs_transaction_validate = @import("fs.zig").fw_fs_transaction_validate;
-    pub const fw_fs_transaction_commit = @import("fs.zig").fw_fs_transaction_commit;
-    pub const fw_fs_transaction_abort = @import("fs.zig").fw_fs_transaction_abort;
-};

@@ -150,7 +150,7 @@ fn expectLegalDate(packed_val: u16) !void {
     try std.testing.expect(month <= ts_month_max);
 }
 
-fn makeFile(h: *c.Ra8FsMount, path: [*:0]const u8) !void {
+fn makeFile(h: *c.Ra8FsMount, path: []const u8) !void {
     const payload: [ts_payload]u8 = @splat(0);
     try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, path, &payload, payload.len));
 }

@@ -36,16 +36,9 @@ pub const Iface = bd_if.Iface;
 pub const Bd = bd_if.Device;
 
 /// ra8_io_blockdev_usbmsc_state_t (ra8_io_blockdev_usbmsc).
-pub const State = extern struct {
-    lun: u8,
+pub const State = struct {
+    lun: u8 = 0,
 };
-
-comptime {
-    if (@sizeOf(Caps) != 20 or @offsetOf(Caps, "read_only") != 16) @compileError("Caps must match ra8_io_blockdev_caps_t");
-    if (@sizeOf(Iface) != 5 * @sizeOf(usize)) @compileError("Iface must be five pointers");
-    if (@sizeOf(Bd) != 2 * @sizeOf(usize)) @compileError("Bd must be two pointers");
-    if (@sizeOf(State) != 1) @compileError("State must be one byte");
-}
 
 fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out: ?[*]u8) u16 {
     return io_hooks.usbmsc.read10(lun, lba, count, out);
@@ -137,7 +130,7 @@ const unit_tests = struct {
     var capacity_blocks: u32 = 0;
     var capacity_block_size: u32 = 512;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
@@ -310,3 +303,5 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const init = ra8_io_blockdev_usbmsc_init;

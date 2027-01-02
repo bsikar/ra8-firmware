@@ -41,20 +41,9 @@ pub const BusOps = i2c_ops.BusOps;
 /// Caller-owned binding state, holding the seam by
 /// value. It is what the sensor's `ctx` cookie points at once bound, so it
 /// must out-live the device.
-pub const I2cCtx = extern struct {
+pub const I2cCtx = struct {
     bus: BusOps = .{},
 };
-
-comptime {
-    const word = @sizeOf(usize);
-    std.debug.assert(@sizeOf(BusOps) == word * 4);
-    std.debug.assert(@offsetOf(BusOps, "write") == 0);
-    std.debug.assert(@offsetOf(BusOps, "read") == word);
-    std.debug.assert(@offsetOf(BusOps, "transfer") == word * 2);
-    std.debug.assert(@offsetOf(BusOps, "ctx") == word * 3);
-    std.debug.assert(@sizeOf(I2cCtx) == @sizeOf(BusOps));
-    std.debug.assert(@offsetOf(I2cCtx, "bus") == 0);
-}
 
 /// Log a rejected `nullptr` argument with the tag and message the C emitted.
 fn logNull(message: [:0]const u8) u16 {

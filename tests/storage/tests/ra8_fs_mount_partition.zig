@@ -53,12 +53,12 @@ const NamesT = struct {
     saw_p1: i32 = 0,
 };
 
-fn namesCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn namesCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     const n: *NamesT = @ptrCast(@alignCast(ctx orelse return));
     n.count += 1;
-    const s = std.mem.sliceTo(name.?, 0);
+    const s = name;
     if (std.mem.eql(u8, s, "P0.TXT") or std.mem.eql(u8, s, "G0.TXT")) {
         n.saw_p0 = 1;
     }
@@ -67,7 +67,7 @@ fn namesCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     }
 }
 
-fn seedPartition(base: u32, fname: [*:0]const u8, text: []const u8) !void {
+fn seedPartition(base: u32, fname: []const u8, text: []const u8) !void {
     var d = SubDev{ .base = base, .sectors = mp_part_sectors };
     const be = c.Ra8FsBackend{
         .read_block = subRead,
@@ -91,7 +91,7 @@ fn seedPartition(base: u32, fname: [*:0]const u8, text: []const u8) !void {
     try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 }
 
-fn assertFileBytes(h: *c.Ra8FsMount, name: [*:0]const u8, expected: []const u8) !void {
+fn assertFileBytes(h: *c.Ra8FsMount, name: []const u8, expected: []const u8) !void {
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, name, c.ra8_fs_mode_read, &f));
     var buf: [mp_read_buf]u8 = @splat(0);

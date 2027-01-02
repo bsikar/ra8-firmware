@@ -42,7 +42,7 @@ pub const StopBits = struct {
 };
 
 /// Baud, width, parity and stop bits.
-pub const Config = extern struct {
+pub const Config = struct {
     baud: u32 = 0,
     data_bits: u8 = 0,
     parity: u8 = 0,
@@ -50,14 +50,14 @@ pub const Config = extern struct {
 };
 
 /// The narrow ops struct a chip-and-board binding fills.
-pub const Iface = extern struct {
+pub const Iface = struct {
     configure: ?*const fn (?*anyopaque, u8, Config) Err,
     write: ?*const fn (?*anyopaque, u8, ?[*]const u8, usize) Err,
     read: ?*const fn (?*anyopaque, u8, ?[*]u8, usize, ?*usize) Err,
 };
 
 /// The caller-owned binding handle.
-pub const Uart = extern struct {
+pub const Uart = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     bound: bool = false,

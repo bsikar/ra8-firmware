@@ -60,11 +60,11 @@ fn stubUnmount(mount_ctx: ?*anyopaque) c.Ra8Err {
     return c.ok;
 }
 
-fn stubOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) c.Ra8Err {
+fn stubOpen(mount_ctx: ?*anyopaque, path: []const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) c.Ra8Err {
     stub_open_calls += 1;
     if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.invalid_state;
     if (mode != c.ra8_fs_mode_read) return c.not_supported;
-    if (!std.mem.eql(u8, std.mem.sliceTo(path, 0), "/README.TXT")) return c.not_found;
+    if (!std.mem.eql(u8, path, "/README.TXT")) return c.not_found;
     if (stub_file.open) return c.busy;
     stub_file.offset = 0;
     stub_file.open = true;
@@ -108,10 +108,10 @@ fn stubSize(file_ctx: ?*const anyopaque, out_bytes: ?*u64) c.Ra8Err {
     return c.ok;
 }
 
-fn stubStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namespace.FsStat) c.Ra8Err {
+fn stubStat(mount_ctx: ?*anyopaque, path: []const u8, out: *ra8_io.vfs_namespace.FsStat) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.invalid_state;
     out.* = .{};
-    const path_s = std.mem.sliceTo(path, 0);
+    const path_s = path;
     if (std.mem.eql(u8, path_s, "/")) {
         out.*.attr = c.ra8_fs_attr_directory;
         out.*.is_directory = true;
@@ -125,9 +125,9 @@ fn stubStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namesp
     return c.not_found;
 }
 
-fn stubListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) c.Ra8Err {
+fn stubListdir(mount_ctx: ?*anyopaque, path: []const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) c.Ra8Err {
     if (mount_ctx != @as(?*anyopaque, &stub_mount)) return c.invalid_state;
-    if (!std.mem.eql(u8, std.mem.sliceTo(path, 0), "/")) return c.not_found;
+    if (!std.mem.eql(u8, path, "/")) return c.not_found;
     cb("README.TXT", c.ra8_fs_attr_read_only, stub_payload.len, cb_ctx);
     return c.ok;
 }
@@ -163,15 +163,15 @@ const stub_format: ra8_io.fsfmt.Format = .{
     .ops = &stub_ops,
 };
 
-fn countEntry(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
-    std.testing.expectEqualStrings("README.TXT", std.mem.sliceTo(name.?, 0)) catch unreachable;
+fn countEntry(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+    std.testing.expectEqualStrings("README.TXT", name) catch unreachable;
     std.testing.expectEqual(@as(u8, c.ra8_fs_attr_read_only), attr) catch unreachable;
     std.testing.expectEqual(@as(u64, stub_payload.len), size) catch unreachable;
     const count: *u32 = @ptrCast(@alignCast(ctx));
     count.* += 1;
 }
 
-fn countAny(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn countAny(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;

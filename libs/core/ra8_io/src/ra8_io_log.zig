@@ -75,7 +75,7 @@ const unit_tests = struct {
         installed_ctx = ctx;
     }
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
@@ -173,3 +173,6 @@ const unit_tests = struct {
         io.hooks.log.emit_error = ut_ra8_log_emit_error;
     }
 };
+
+pub const attach = ra8_io_log_attach;
+pub const detach = ra8_io_log_detach;

@@ -618,7 +618,7 @@ const unit_tests = struct {
     // here): the shared root pulls every abi module into every test root.
     var walk_sector: *[512]u8 = fs.fat_bytes.walk_sector[0..512];
 
-    fn path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) u8 {
+    fn path_to_83(path: ?[]const u8, out11: ?[*]u8) u8 {
         _ = path;
         _ = out11;
         return 0;
@@ -924,7 +924,7 @@ const unit_tests = struct {
     // ---- stand-ins for the five C helpers the open/close port (RA8FW-1092) added;
     // the open/create path is not exercised here, so they only satisfy the linker
 
-    fn dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: [*:0]const u8, plan: *c.DirInsert) u16 {
+    fn dir_reserve(m: *const c.FsMount, loc: *const c.DirLoc, leaf: []const u8, plan: *c.DirInsert) u16 {
         _ = m;
         _ = loc;
         _ = leaf;

@@ -23,18 +23,7 @@ pub const Caps = sdhi.Caps;
 pub const Iface = sdhi.Iface;
 pub const Device = sdhi.Device;
 
-/// Mirror of ra8_fs_backend_t (ra8_fs_types).
-pub const FsBackend = extern struct {
-    read_block: ?*const fn (?*anyopaque, u64, u32, ?[*]u8) u16,
-    write_block: ?*const fn (?*anyopaque, u64, u32, ?[*]const u8) u16,
-    get_capacity: ?*const fn (?*anyopaque, ?*u64, ?*u32) u16,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) u16,
-    ctx: ?*anyopaque,
-};
-
-comptime {
-    if (@sizeOf(FsBackend) != 5 * @sizeOf(usize)) @compileError("fs backend is five pointers");
-}
+pub const FsBackend = @import("fw_fs").Backend;
 
 /// A null device or one with no bound vtable; neither is logged.
 fn validate(bd: ?*const Device) ?u16 {
@@ -84,25 +73,20 @@ fn rangeOverflowsU32(lba: u64, count: u64) bool {
     return count > 0 and lba > u32_max - (count - 1);
 }
 
-fn fsRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) u16 {
+fn fsRead(ctx: ?*anyopaque, lba: u64, count: u32, dst: [*]u8) u16 {
     const raw = ctx orelse return io_log.nullPtr(tag, ctx_null);
-    const dst = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
-    // The io fabric addresses 32-bit LBAs; every backend it fronts does too.
     if (rangeOverflowsU32(lba, count)) return err_out_of_range;
     return ra8_io_blockdev_read(@ptrCast(@alignCast(raw)), @intCast(lba), count, dst);
 }
 
-fn fsWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) u16 {
+fn fsWrite(ctx: ?*anyopaque, lba: u64, count: u32, src: [*]const u8) u16 {
     const raw = ctx orelse return io_log.nullPtr(tag, ctx_null);
-    const src = buf orelse return io_log.nullPtr(tag, "buf must not be nullptr");
     if (rangeOverflowsU32(lba, count)) return err_out_of_range;
     return ra8_io_blockdev_write(@ptrCast(@alignCast(raw)), @intCast(lba), count, src);
 }
 
-fn fsGetCapacity(ctx: ?*anyopaque, block_count: ?*u64, block_size: ?*u32) u16 {
+fn fsGetCapacity(ctx: ?*anyopaque, n: *u64, size: *u32) u16 {
     const raw = ctx orelse return io_log.nullPtr(tag, ctx_null);
-    const n = block_count orelse return io_log.nullPtr(tag, "block_count must not be nullptr");
-    const size = block_size orelse return io_log.nullPtr(tag, "block_size must not be nullptr");
     var caps = zeroCaps();
     const rc = ra8_io_blockdev_get_caps(@ptrCast(@alignCast(raw)), &caps);
     if (rc != ok) return rc;
@@ -171,7 +155,7 @@ const unit_tests = struct {
     var op_status: u16 = bd.ok;
     var caps_erase_value: u8 = 0;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
     fn record(lba: u32, count: u32) u16 {
@@ -305,7 +289,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(bd.err_out_of_range, fs.write_block.?(fs.ctx, 1 << 32, 1, &sector));
         try std.testing.expectEqual(@as(u32, 2), calls);
         try std.testing.expectEqual(bd.err_null_ptr, fs.read_block.?(null, 0, 1, &sector));
-        try std.testing.expectEqual(bd.err_null_ptr, fs.write_block.?(fs.ctx, 0, 1, null));
+        try std.testing.expectEqual(bd.err_null_ptr, fs.write_block.?(null, 0, 1, &sector));
         try std.testing.expectEqual(@as(u32, 2), errors_logged);
     }
 
@@ -320,9 +304,8 @@ const unit_tests = struct {
         try std.testing.expectEqual(@as(u32, 512), size);
         op_status = err_io;
         try std.testing.expectEqual(err_io, fs.get_capacity.?(fs.ctx, &n, &size));
-        try std.testing.expectEqual(bd.err_null_ptr, fs.get_capacity.?(fs.ctx, null, &size));
-        try std.testing.expectEqual(bd.err_null_ptr, fs.get_capacity.?(fs.ctx, &n, null));
-        try std.testing.expectEqual(@as(u32, 2), errors_logged);
+        try std.testing.expectEqual(bd.err_null_ptr, fs.get_capacity.?(null, &n, &size));
+        try std.testing.expectEqual(@as(u32, 1), errors_logged);
     }
 
     test "fs erase needs a zero-erase device and 32-bit ranges" {

@@ -82,7 +82,7 @@ fn useInject(h: *c.Ra8FsMount, reads_left: u32, fail_read_lba: u64, fail_write_l
     h.backend.ctx = &inject;
 }
 
-fn seedFile(h: *c.Ra8FsMount, name: ?[*:0]const u8, len: u32) !void {
+fn seedFile(h: *c.Ra8FsMount, name: ?[]const u8, len: u32) !void {
     var pat: [fio_pat_max]u8 = @splat(0);
     var i: u32 = 0;
     while (i < len and i < fio_pat_max) : (i += 1) {

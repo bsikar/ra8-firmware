@@ -287,7 +287,7 @@ test "stat with every file handle already open" {
     try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(mount, "/DATA.BIN", &payload, payload.len));
 
     var held: [stat_open_handles]?*c.Ra8FsFile = @splat(null);
-    const names = [stat_open_handles][*:0]const u8{ "/H0.BIN", "/H1.BIN", "/H2.BIN", "/H3.BIN" };
+    const names = [stat_open_handles][]const u8{ "/H0.BIN", "/H1.BIN", "/H2.BIN", "/H3.BIN" };
     for (names, 0..) |nm, i| {
         try std.testing.expectEqual(c.ok, c.ra8_fs_open(mount, nm, c.ra8_fs_mode_write, &held[i]));
     }

@@ -73,19 +73,19 @@ fn expectedNameHash(units: []const u16) u32 {
     return h;
 }
 
-fn seenCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn seenCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
-    const want: *?[*:0]const u8 = @ptrCast(@alignCast(ctx));
+    const want: *?[]const u8 = @ptrCast(@alignCast(ctx));
     if (want.*) |w| {
-        if (std.mem.eql(u8, std.mem.sliceTo(name.?, 0), std.mem.sliceTo(w, 0))) {
+        if (std.mem.eql(u8, name, std.mem.sliceTo(w, 0))) {
             want.* = null;
         }
     }
 }
 
-fn listingHolds(h: ?*c.Ra8FsMount, want: [*:0]const u8) bool {
-    var probe: ?[*:0]const u8 = want;
+fn listingHolds(h: ?*c.Ra8FsMount, want: []const u8) bool {
+    var probe: ?[]const u8 = want;
     if (c.ra8_fs_listdir(h, "/", seenCb, @ptrCast(&probe)) != c.ok) {
         return false;
     }
@@ -98,7 +98,7 @@ test "exfat unicode: 2-, 3- and 4-byte names survive every verb" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
 
-    const names = [_][*:0]const u8{
+    const names = [_][]const u8{
         @ptrCast(&ux_util.acc_u8),
         @ptrCast(&ux_util.cjk_u8),
         @ptrCast(&ux_util.emoji_u8),
@@ -129,12 +129,12 @@ test "exfat unicode: 2-, 3- and 4-byte names survive every verb" {
         try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
         var renamed_buf: [ux_util.ux_path_cap]u8 = @splat(0);
-        const renamed = try std.mem.printSentinel(&renamed_buf, "x{s}", .{std.mem.sliceTo(name, 0)}, 0);
-        try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, name, renamed.ptr));
+        const renamed = try std.mem.printSentinel(&renamed_buf, "x{s}", .{name}, 0);
+        try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, name, renamed));
         try std.testing.expect(!listingHolds(h, name));
-        try std.testing.expect(listingHolds(h, renamed.ptr));
-        try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, renamed.ptr));
-        try std.testing.expect(!listingHolds(h, renamed.ptr));
+        try std.testing.expect(listingHolds(h, renamed));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, renamed));
+        try std.testing.expect(!listingHolds(h, renamed));
     }
 
     try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
@@ -174,7 +174,7 @@ test "exfat unicode: the stored NameHash is the one a host recomputes" {
     try loadVolumeUpcase(h, &stored_csum);
     try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 
-    const names = [_][*:0]const u8{
+    const names = [_][]const u8{
         @ptrCast(&ux_util.acc_u8),
         @ptrCast(&ux_util.cjk_u8),
         @ptrCast(&ux_util.emoji_u8),

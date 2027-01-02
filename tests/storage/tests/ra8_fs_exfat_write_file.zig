@@ -28,7 +28,7 @@ fn rootEntryCount(h: *c.Ra8FsMount) !u32 {
     return ctx.count;
 }
 
-fn expectContents(h: *c.Ra8FsMount, path: [*:0]const u8, want: []const u8) !void {
+fn expectContents(h: *c.Ra8FsMount, path: []const u8, want: []const u8) !void {
     var f: ?*c.Ra8FsFile = null;
     try std.testing.expectEqual(@as(c.Ra8Err, c.ok), c.ra8_fs_open(h, path, c.ra8_fs_mode_read, &f));
     var size: u64 = 0;

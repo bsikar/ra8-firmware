@@ -29,20 +29,20 @@ pub const ModuleKind = struct {
 };
 
 /// Which block a request is about.
-pub const Module = extern struct {
+pub const Module = struct {
     kind: u8 = 0,
     index: u8 = 0,
 };
 
 /// The narrow ops struct a chip-and-board binding fills.
-pub const Iface = extern struct {
+pub const Iface = struct {
     rate_for: ?*const fn (?*anyopaque, Module, ?*u32) Err,
     set_gate: ?*const fn (?*anyopaque, Module, bool) Err,
     has_module: ?*const fn (?*anyopaque, Module, ?*bool) Err,
 };
 
 /// The caller-owned binding handle.
-pub const Clock = extern struct {
+pub const Clock = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     bound: bool = false,

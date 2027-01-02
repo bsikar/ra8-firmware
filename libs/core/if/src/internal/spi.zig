@@ -28,20 +28,20 @@ pub const Mode = struct {
 };
 
 /// Clock ceiling and clock phase mode.
-pub const Config = extern struct {
+pub const Config = struct {
     clock_hz: u32 = 0,
     mode: u8 = 0,
 };
 
 /// The narrow ops struct a chip-and-board binding fills.
-pub const Iface = extern struct {
+pub const Iface = struct {
     configure: ?*const fn (?*anyopaque, u8, Config) Err,
     write: ?*const fn (?*anyopaque, u8, ?[*]const u8, usize) Err,
     exchange: ?*const fn (?*anyopaque, u8, ?[*]const u8, ?[*]u8, usize) Err,
 };
 
 /// The caller-owned binding handle.
-pub const Spi = extern struct {
+pub const Spi = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     bound: bool = false,

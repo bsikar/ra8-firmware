@@ -28,7 +28,7 @@ pub const sector_bytes: u32 = 512;
 pub const pad_byte: u8 = 0;
 
 /// Mirror of ra8_io_stream_blockdev_state_t.
-pub const State = extern struct {
+pub const State = struct {
     bd: ?*const anyopaque,
     lba: u32,
     fill: u32,
@@ -119,7 +119,7 @@ const unit_tests = struct {
     var last_sector: [512]u8 = undefined;
     var fail_on_write: u32 = 0;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
     fn captureWrite(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) u16 {
@@ -285,3 +285,5 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const init = ra8_io_stream_blockdev_init;

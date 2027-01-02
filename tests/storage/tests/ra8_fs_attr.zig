@@ -72,7 +72,7 @@ fn exfatImgSetcsum(off: u32, count: u32) u16 {
 
 fn statAttr(h: ?*c.Ra8FsMount, name: [:0]const u8) !u8 {
     var st: c.Ra8FsStat = .{};
-    try std.testing.expectEqual(c.ok, c.ra8_fs_stat(h, name.ptr, &st));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_stat(h, name, &st));
     return st.attr;
 }
 
@@ -84,21 +84,21 @@ fn fmtMountFile(blocks: u32, fs_type: c.Ra8FsType, name: [:0]const u8) !?*c.Ra8F
     try std.testing.expectEqual(c.ok, c.ra8_fs_format(&fmt_fix.backend, &opts));
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fmt_fix.backend, &h));
-    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, name.ptr, &body, body.len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, name, &body, body.len));
     return h;
 }
 
 fn assertReadonlyRefuses(h: ?*c.Ra8FsMount, name: [:0]const u8, other: [:0]const u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.access_denied, c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_write, &f));
-    try std.testing.expectEqual(c.access_denied, c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_append, &f));
-    try std.testing.expectEqual(c.access_denied, c.ra8_fs_write_file(h, name.ptr, &body, body.len));
-    try std.testing.expectEqual(c.access_denied, c.ra8_fs_unlink(h, name.ptr));
-    try std.testing.expectEqual(c.access_denied, c.ra8_fs_rename(h, name.ptr, other.ptr));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_open(h, name, c.ra8_fs_mode_write, &f));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_open(h, name, c.ra8_fs_mode_append, &f));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_write_file(h, name, &body, body.len));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_unlink(h, name));
+    try std.testing.expectEqual(c.access_denied, c.ra8_fs_rename(h, name, other));
 
     var rd: [body.len]u8 = @splat(0);
     var got: u32 = 0;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, name.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, name, c.ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.ok, c.ra8_fs_read(f, &rd, rd.len, &got));
     try std.testing.expectEqual(@as(u32, body.len), got);
     try std.testing.expectEqualSlices(u8, &body, &rd);
@@ -108,10 +108,10 @@ fn assertReadonlyRefuses(h: ?*c.Ra8FsMount, name: [:0]const u8, other: [:0]const
 fn assertEachBitRoundTrips(h: ?*c.Ra8FsMount, name: [:0]const u8) !void {
     const bits = [_]u8{ at_attr_ro, at_attr_hid, at_attr_sys, at_attr_arc };
     for (bits) |b| {
-        try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, name.ptr, b, 0));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, name, b, 0));
         try std.testing.expect(((try statAttr(h, name)) & b) != 0);
         try std.testing.expect(((try statAttr(h, name)) & at_attr_dir) == 0);
-        try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, name.ptr, 0, b));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_set_attr(h, name, 0, b));
         try std.testing.expect(((try statAttr(h, name)) & b) == 0);
     }
 }

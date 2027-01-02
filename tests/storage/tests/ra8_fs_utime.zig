@@ -101,7 +101,7 @@ fn exfatImgSetcsum(off: u32, count: u32) u16 {
     return @intCast(cs);
 }
 
-fn fmtMountFile(blocks: u32, fs_type: c.Ra8FsType, name: [*:0]const u8) !?*c.Ra8FsMount {
+fn fmtMountFile(blocks: u32, fs_type: c.Ra8FsType, name: []const u8) !?*c.Ra8FsMount {
     fmt_fix.allocGarbageCard(blocks);
     var opts: c.Ra8FsFormatOpts = .{};
     opts.type = fs_type;

@@ -64,7 +64,7 @@ fn pokeDirSlot(h: *const c.Ra8FsMount, cluster: u32, slot: u32, name0: u8, attr:
     fat_dir.disk.bytes[off + rd_off_attr] = attr;
 }
 
-fn listingSize(h: *c.Ra8FsMount, path: [*:0]const u8) !u32 {
+fn listingSize(h: *c.Ra8FsMount, path: []const u8) !u32 {
     var count: u32 = 0;
     try std.testing.expectEqual(c.ok, c.ra8_fs_listdir(h, path, fat_dir.countCb, &count));
     return count;

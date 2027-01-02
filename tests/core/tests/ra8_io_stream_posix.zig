@@ -81,16 +81,16 @@ test "POSIX stream native pipe" {
     var state: ra8_posix.IoStreamPosixState = .{};
     try std.testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.ok),
-        ra8_posix.abi.ra8_io_stream_posix_init(&stream, &state, descriptors[1]),
+        ra8_posix.initStreamRaw(&stream, &state, descriptors[1]),
     );
     const payload = [_]u8{ 'a', 'b', 'c' };
     var written: u32 = 0;
     try std.testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.ok),
-        ra8_io.stream_mod.ra8_io_stream_write(@ptrCast(&stream), &payload, payload.len, &written),
+        ra8_io.stream.write(&stream, &payload, payload.len, &written),
     );
     try std.testing.expectEqual(@as(u32, payload.len), written);
-    try std.testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ra8_io.stream_mod.ra8_io_stream_flush(@ptrCast(&stream)));
+    try std.testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ra8_io.stream.flush(&stream));
     var captured: [test_byte_count]u8 = @splat(0);
     try std.testing.expectEqual(
         @as(isize, @intCast(captured.len)),
@@ -110,14 +110,14 @@ test "POSIX stream two bindings" {
     var states: [2]ra8_posix.IoStreamPosixState = .{ .{}, .{} };
     try std.testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.ok),
-        ra8_posix.abi.ra8_io_stream_posix_init(&streams[0], &states[0], first[1]),
+        ra8_posix.initStreamRaw(&streams[0], &states[0], first[1]),
     );
     try std.testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.ok),
-        ra8_posix.abi.ra8_io_stream_posix_init(&streams[1], &states[1], second[1]),
+        ra8_posix.initStreamRaw(&streams[1], &states[1], second[1]),
     );
-    try std.testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ra8_io.stream_mod.ra8_io_stream_putc(@ptrCast(&streams[0]), 'a'));
-    try std.testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ra8_io.stream_mod.ra8_io_stream_putc(@ptrCast(&streams[1]), 'b'));
+    try std.testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ra8_io.stream.putc(&streams[0], 'a'));
+    try std.testing.expectEqual(@as(fw_core.err.Err, fw_core.err.ok), ra8_io.stream.putc(&streams[1], 'b'));
     var bytes: [2]u8 = @splat(0);
     try std.testing.expectEqual(@as(isize, 1), std.c.read(first[0], bytes[0..1].ptr, 1));
     try std.testing.expectEqual(@as(isize, 1), std.c.read(second[0], bytes[1..2].ptr, 1));
@@ -134,21 +134,21 @@ test "POSIX stream init" {
     var state: ra8_posix.IoStreamPosixState = .{ .fd = -2 };
     try std.testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.null_ptr),
-        ra8_posix.abi.ra8_io_stream_posix_init(null, &state, 1),
+        ra8_posix.initStreamRaw(null, &state, 1),
     );
     try std.testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.null_ptr),
-        ra8_posix.abi.ra8_io_stream_posix_init(&stream, null, 1),
+        ra8_posix.initStreamRaw(&stream, null, 1),
     );
     try std.testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.invalid_arg),
-        ra8_posix.abi.ra8_io_stream_posix_init(&stream, &state, -1),
+        ra8_posix.initStreamRaw(&stream, &state, -1),
     );
     try std.testing.expect(stream.iface == null);
     try std.testing.expectEqual(@as(c_int, -2), state.fd);
     try std.testing.expectEqual(
         @as(fw_core.err.Err, fw_core.err.ok),
-        ra8_posix.abi.ra8_io_stream_posix_init(&stream, &state, 1),
+        ra8_posix.initStreamRaw(&stream, &state, 1),
     );
     try std.testing.expect(stream.iface != null);
     try std.testing.expectEqual(@as(c_int, 1), state.fd);

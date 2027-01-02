@@ -34,20 +34,20 @@ pub const Pull = struct {
 };
 
 /// Direction and pull for one pin.
-pub const PinCfg = extern struct {
+pub const PinCfg = struct {
     direction: u8 = 0,
     pull: u8 = 0,
 };
 
 /// The narrow ops struct a chip-and-board binding fills.
-pub const Iface = extern struct {
+pub const Iface = struct {
     configure: ?*const fn (?*anyopaque, u16, PinCfg) Err,
     write: ?*const fn (?*anyopaque, u16, bool) Err,
     read: ?*const fn (?*anyopaque, u16, ?*bool) Err,
 };
 
 /// The caller-owned binding handle.
-pub const Gpio = extern struct {
+pub const Gpio = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     bound: bool = false,

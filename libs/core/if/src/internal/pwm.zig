@@ -28,12 +28,12 @@ pub const Polarity = struct {
 };
 
 /// A zero-based board output.
-pub const Ch = extern struct {
+pub const Ch = struct {
     index: u8 = 0,
 };
 
 /// What a backend reported at bind time.
-pub const Caps = extern struct {
+pub const Caps = struct {
     channel_count: u8 = 0,
     counter_bits: u8 = 0,
     period_max: u32 = 0,
@@ -41,7 +41,7 @@ pub const Caps = extern struct {
 };
 
 /// The ops a chip-and-board binding fills.
-pub const Iface = extern struct {
+pub const Iface = struct {
     get_caps: ?*const fn (?*anyopaque, ?*Caps) Err,
     open: ?*const fn (?*anyopaque, Ch, u32, u8) Err,
     close: ?*const fn (?*anyopaque, Ch) Err,
@@ -52,7 +52,7 @@ pub const Iface = extern struct {
 };
 
 /// The caller-owned binding handle.
-pub const Pwm = extern struct {
+pub const Pwm = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     caps: Caps = .{},
@@ -281,17 +281,6 @@ test "backend errors pass through unchanged" {
     try std.testing.expectEqual(err_backend, abi.start(&pwm, ch1));
     try std.testing.expectEqual(err_backend, abi.open(&pwm, ch1, 10, Polarity.active_high));
     try std.testing.expectEqual(err_backend, abi.setDuty(&pwm, ch1, 100));
-}
-
-test "layouts match the header" {
-    try std.testing.expectEqual(@as(usize, 1), @sizeOf(Ch));
-    try std.testing.expectEqual(@as(usize, 12), @sizeOf(Caps));
-    try std.testing.expectEqual(@as(usize, 1), @offsetOf(Caps, "counter_bits"));
-    try std.testing.expectEqual(@as(usize, 4), @offsetOf(Caps, "period_max"));
-    try std.testing.expectEqual(@as(usize, 8), @offsetOf(Caps, "has_active_low"));
-    try std.testing.expectEqual(@as(usize, 7 * @sizeOf(usize)), @sizeOf(Iface));
-    try std.testing.expectEqual(2 * @sizeOf(usize), @offsetOf(Pwm, "caps"));
-    try std.testing.expectEqual(2 * @sizeOf(usize) + 12, @offsetOf(Pwm, "bound"));
 }
 
 const abi = @This();

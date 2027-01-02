@@ -60,11 +60,11 @@ const ScanCtx = struct {
     found_attr: u8 = 0,
 };
 
-fn scanCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn scanCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = size;
     const sc: *ScanCtx = @ptrCast(@alignCast(ctx orelse return));
     sc.count += 1;
-    const s = std.mem.sliceTo(name.?, 0);
+    const s = name;
     if (std.mem.eql(u8, s, sc.want)) {
         sc.found = true;
         sc.found_attr = attr;

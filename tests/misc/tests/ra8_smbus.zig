@@ -38,8 +38,8 @@ fn bindBus(out: *p.Ra8I2cBusOps) !void {
         .pclka_hz = 60000000,
     };
     try std.testing.expectEqual(err.ok, hal.i3c.init(0, &iic_cfg));
-    try std.testing.expectEqual(err.ok, ra8_io.abi.ra8_io_i2c_bus_bind_i3c(&state_bus, 0));
-    try std.testing.expectEqual(err.ok, ra8_io.abi.ra8_io_i2c_bus_as_ops(&state_bus, out));
+    try std.testing.expectEqual(err.ok, ra8_io.i2c_bus_i3c.bind(&state_bus, 0));
+    try std.testing.expectEqual(err.ok, ra8_io.i2c_bus.asOps(&state_bus, out));
 }
 
 fn makeCfg(pec_enabled: bool) !p.Ra8SmbusCfg {

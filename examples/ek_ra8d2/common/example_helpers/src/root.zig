@@ -141,11 +141,12 @@ pub const usb_selftest = struct {
     pub const hid_pipe_in: u8 = 1;
     pub const hid_mps: u16 = 64;
     pub const hid_no_mismatch: u32 = 0xFFFFFFFF;
-    pub const fs_type_unknown: u8 = 0;
-    pub const fs_type_fat12_val: u8 = 12;
-    pub const fs_type_fat16_val: u8 = 16;
-    pub const fs_type_fat32: u8 = 32;
-    pub const fs_type_exfat: u8 = 64;
+    pub const FsType = fs.FsType;
+    pub const fs_type_unknown: FsType = .unknown;
+    pub const fs_type_fat12_val: FsType = .fat12;
+    pub const fs_type_fat16_val: FsType = .fat16;
+    pub const fs_type_fat32: FsType = .fat32;
+    pub const fs_type_exfat: FsType = .exfat;
     pub const thread_stack_val: u32 = 4096;
     pub const host_stack_val: u32 = 8192;
     pub const usb_pool_bytes: u32 = 32768;
@@ -236,16 +237,10 @@ pub const usb_selftest = struct {
     pub const StorageLun = usb_rt.types.StorageLunConfig;
     pub const StorageParam = usb_rt.types.StorageConfig;
     pub const HmscDevice = usb_host_compat.HmscDevice;
-    pub const BlockDev = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
-    pub const BlockDevUsbState = extern struct { lun: u8 = 0 };
-    pub const FsBackend = extern struct {
-        read_block: ?*const anyopaque = null,
-        write_block: ?*const anyopaque = null,
-        get_capacity: ?*const anyopaque = null,
-        erase_blocks: ?*const anyopaque = null,
-        ctx: ?*anyopaque = null,
-    };
-    pub const FsMountHeader = extern struct { backend: FsBackend = .{}, type: u8 = 0 };
+    pub const BlockDev = io.Blockdev;
+    pub const BlockDevUsbState = io.BlockdevUsbmscState;
+    pub const FsBackend = fs.Backend;
+    pub const FsMountHeader = fs.Mount;
     pub const CdcAcmParam = usb_rt.types.CdcAcmConfig;
     pub const DfuParam = usb_rt.types.DfuConfig;
     pub const FwClockModule = extern struct { kind: u8 = 0, index: u8 = 0 };
@@ -317,15 +312,15 @@ pub const usb_selftest = struct {
         return usb_rt.cdc_hid.cdcAcmWrite(@ptrCast(@alignCast(cdc)), buf, req_len, @ptrCast(actual));
     }
     pub inline fn ra8_io_blockdev_usbmsc_init(bd: *BlockDev, st: *BlockDevUsbState, lun: u8) u32 {
-        return io.abi.ra8_io_blockdev_usbmsc_init(@ptrCast(@alignCast(bd)), st, lun);
+        return io.blockdev_usbmsc.init(bd, st, lun);
     }
     pub inline fn ra8_io_blockdev_as_fs_backend(bd: *const BlockDev, out: *FsBackend) u32 {
-        return io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(bd)), out);
+        return io.blockdev.asFsBackend(bd, out);
     }
     pub inline fn ra8_fs_mount(backend: *const FsBackend, out_mount: *?*FsMountHeader) u32 {
-        return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_mount)));
+        return fs.mount(backend, out_mount);
     }
-    pub const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
+    pub const ra8_fs_unmount = fs.unmount;
     pub const ra8_board_clock = board.clock.handle;
     pub inline fn fw_clock_rate_for(clk: *const anyopaque, m: FwClockModule, out_hz: *u32) u16 {
         return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = m.kind, .index = m.index }, out_hz);

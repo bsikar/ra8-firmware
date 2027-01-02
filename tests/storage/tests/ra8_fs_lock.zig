@@ -113,7 +113,7 @@ fn fill(buf: []u8) void {
     }
 }
 
-fn countCb(name: ?[*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn countCb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = name;
     _ = attr;
     _ = size;

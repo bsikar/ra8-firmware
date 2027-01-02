@@ -34,7 +34,7 @@ pub const ReadFn = *const fn (
 
 /// `ra8_vsource_obj`, field for field. The caller allocates the array, so
 /// the layout is C's.
-pub const Obj = extern struct {
+pub const Obj = struct {
     read: ?ReadFn = null,
     ctx: ?*anyopaque = null,
     xip: ?[*]const u8 = null,
@@ -43,7 +43,7 @@ pub const Obj = extern struct {
 };
 
 /// `ra8_vsource`, field for field, with `count <= cap` as its invariant.
-pub const Registry = extern struct {
+pub const Registry = struct {
     objs: ?[*]Obj = null,
     cap: u32 = 0,
     count: u32 = 0,
@@ -145,25 +145,6 @@ pub fn xipPtr(self: *const Registry, object_id: u32, offset: u64, len: u32) unio
     if (len > obj.size - offset) return .{ .failed = .out_of_range };
     const start = std.math.cast(usize, offset) orelse return .{ .failed = .out_of_range };
     return .{ .ptr = base + start };
-}
-
-comptime {
-    // The caller allocates both of these (a `static` in the shelf example, a
-    // stack local in the suites), so their widths are C's, not Zig's choice.
-    // Spelled out per pointer width rather than derived from the struct under
-    // test, which would assert nothing.
-    const ptr_bytes = @sizeOf(usize);
-    std.debug.assert(@offsetOf(Obj, "read") == 0);
-    std.debug.assert(@offsetOf(Obj, "ctx") == ptr_bytes);
-    std.debug.assert(@offsetOf(Obj, "xip") == 2 * ptr_bytes);
-    std.debug.assert(@offsetOf(Obj, "base") == if (ptr_bytes == 8) 24 else 16);
-    std.debug.assert(@offsetOf(Obj, "size") == if (ptr_bytes == 8) 32 else 24);
-    std.debug.assert(@sizeOf(Obj) == if (ptr_bytes == 8) 40 else 32);
-
-    std.debug.assert(@offsetOf(Registry, "objs") == 0);
-    std.debug.assert(@offsetOf(Registry, "cap") == ptr_bytes);
-    std.debug.assert(@offsetOf(Registry, "count") == ptr_bytes + 4);
-    std.debug.assert(@sizeOf(Registry) == if (ptr_bytes == 8) 16 else 12);
 }
 
 test {

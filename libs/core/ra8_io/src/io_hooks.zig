@@ -46,16 +46,31 @@ inline fn unboundHostFallback() u16 {
 
 pub const ByteSink = *const fn (ctx: ?*anyopaque, byte: u8) void;
 
+fn copyZ(buf: *[128]u8, s: []const u8) [:0]const u8 {
+    const n = @min(s.len, buf.len - 1);
+    @memcpy(buf[0..n], s[0..n]);
+    buf[n] = 0;
+    return buf[0..n :0];
+}
+
 pub const LogHooks = struct {
-    emit_error: *const fn ([*:0]const u8, [*:0]const u8) void = defaultEmitError,
-    emit_error_val: *const fn ([*:0]const u8, [*:0]const u8, u32) void = defaultEmitErrorVal,
+    emit_error: *const fn ([]const u8, []const u8) void = defaultEmitError,
+    emit_error_val: *const fn ([]const u8, []const u8, u32) void = defaultEmitErrorVal,
     set_byte_sink: *const fn (?ByteSink, ?*anyopaque) void = defaultSetByteSink,
 
-    fn defaultEmitError(tag: [*:0]const u8, msg: [*:0]const u8) void {
-        if (comptime has_platform) @import("fw_core").log.emitError(tag, msg);
+    fn defaultEmitError(tag: []const u8, msg: []const u8) void {
+        if (comptime has_platform) {
+            var tb: [128]u8 = undefined;
+            var mb: [128]u8 = undefined;
+            @import("fw_core").log.emitError(copyZ(&tb, tag).ptr, copyZ(&mb, msg).ptr);
+        }
     }
-    fn defaultEmitErrorVal(tag: [*:0]const u8, msg: [*:0]const u8, val: u32) void {
-        if (comptime has_platform) @import("fw_core").log.emitErrorVal(tag, msg, val);
+    fn defaultEmitErrorVal(tag: []const u8, msg: []const u8, val: u32) void {
+        if (comptime has_platform) {
+            var tb: [128]u8 = undefined;
+            var mb: [128]u8 = undefined;
+            @import("fw_core").log.emitErrorVal(copyZ(&tb, tag).ptr, copyZ(&mb, msg).ptr, val);
+        }
     }
     fn defaultSetByteSink(sink: ?ByteSink, ctx: ?*anyopaque) void {
         if (comptime has_platform) @import("fw_core").log.setByteSink(sink, ctx);
@@ -66,29 +81,29 @@ pub const FsHooks = struct {
     probe: *const fn (*const anyopaque, *i32) u16 = defaultProbe,
     mount: *const fn (*const anyopaque, *?*anyopaque) u16 = defaultMount,
     unmount: *const fn (?*anyopaque) u16 = defaultUnmount,
-    open: *const fn (?*anyopaque, [*:0]const u8, i32, *?*anyopaque) u16 = defaultOpen,
+    open: *const fn (?*anyopaque, []const u8, i32, *?*anyopaque) u16 = defaultOpen,
     close: *const fn (?*anyopaque) u16 = defaultClose,
     read: *const fn (?*anyopaque, *anyopaque, u32, *u32) u16 = defaultRead,
     write: *const fn (?*anyopaque, *const anyopaque, u32) u16 = defaultWrite,
     seek: *const fn (?*anyopaque, u64) u16 = defaultSeek,
     tell: *const fn (?*const anyopaque, *u64) u16 = defaultTell,
     size: *const fn (?*const anyopaque, *u64) u16 = defaultSize,
-    stat: *const fn (?*anyopaque, [*:0]const u8, *anyopaque) u16 = defaultStat,
-    dir_open: *const fn (?*anyopaque, [*:0]const u8, *anyopaque) u16 = defaultDirOpen,
+    stat: *const fn (?*anyopaque, []const u8, *anyopaque) u16 = defaultStat,
+    dir_open: *const fn (?*anyopaque, []const u8, *anyopaque) u16 = defaultDirOpen,
     dir_next: *const fn (*anyopaque, *anyopaque, *bool) u16 = defaultDirNext,
     dir_close: *const fn (*anyopaque) u16 = defaultDirClose,
-    unlink: *const fn (?*anyopaque, [*:0]const u8) u16 = defaultUnlink,
-    rename: *const fn (?*anyopaque, [*:0]const u8, [*:0]const u8) u16 = defaultRename,
-    mkdir: *const fn (?*anyopaque, [*:0]const u8) u16 = defaultMkdir,
-    rmdir: *const fn (?*anyopaque, [*:0]const u8) u16 = defaultRmdir,
+    unlink: *const fn (?*anyopaque, []const u8) u16 = defaultUnlink,
+    rename: *const fn (?*anyopaque, []const u8, []const u8) u16 = defaultRename,
+    mkdir: *const fn (?*anyopaque, []const u8) u16 = defaultMkdir,
+    rmdir: *const fn (?*anyopaque, []const u8) u16 = defaultRmdir,
     free_space: *const fn (?*anyopaque, *anyopaque) u16 = defaultFreeSpace,
 
     fn defaultProbe(backend: *const anyopaque, out_type: *i32) u16 {
         if (comptime has_platform) {
             const fw_fs = @import("fw_fs");
-            var t: u8 = 0;
-            const rc = fw_fs.fat_mount.ra8_fs_probe(@ptrCast(@alignCast(backend)), @ptrCast(&t));
-            out_type.* = t;
+            var t: fw_fs.FsType = .unknown;
+            const rc = fw_fs.probe(@ptrCast(@alignCast(backend)), &t);
+            out_type.* = @backingInt(t);
             return rc;
         }
         return unboundHostFallback();
@@ -96,78 +111,87 @@ pub const FsHooks = struct {
     fn defaultMount(backend: *const anyopaque, out_handle: *?*anyopaque) u16 {
         if (comptime has_platform) {
             const fw_fs = @import("fw_fs");
-            return fw_fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
+            var h: ?*fw_fs.Mount = null;
+            const rc = fw_fs.mount(@ptrCast(@alignCast(backend)), &h);
+            out_handle.* = if (h) |p| @ptrCast(p) else null;
+            return rc;
         }
         return unboundHostFallback();
     }
     fn defaultUnmount(handle: ?*anyopaque) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_unmount(handle);
+        if (comptime has_platform) {
+            return @import("fw_fs").fat_mount.ra8_fs_unmount(@ptrCast(@alignCast(handle)));
+        }
         return unboundHostFallback();
     }
-    fn defaultOpen(handle: ?*anyopaque, path: [*:0]const u8, mode: i32, out_file: *?*anyopaque) u16 {
+    fn defaultOpen(handle: ?*anyopaque, path: []const u8, mode: i32, out_file: *?*anyopaque) u16 {
         if (comptime has_platform) {
-            return @import("fw_fs").abi.ra8_fs_open(handle, path, @intCast(mode), @ptrCast(out_file));
+            const fw_fs = @import("fw_fs");
+            var f: ?*fw_fs.File = null;
+            const rc = fw_fs.file.ra8_fs_open(@ptrCast(@alignCast(handle)), path, @fromBackingInt(@as(u8, @intCast(mode))), &f);
+            out_file.* = if (f) |p| @ptrCast(p) else null;
+            return rc;
         }
         return unboundHostFallback();
     }
     fn defaultClose(file: ?*anyopaque) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_close(@ptrCast(@alignCast(file)));
+        if (comptime has_platform) return @import("fw_fs").file.ra8_fs_close(@ptrCast(@alignCast(file)));
         return unboundHostFallback();
     }
     fn defaultRead(file: ?*anyopaque, buf: *anyopaque, bytes: u32, out_read: *u32) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_read(@ptrCast(@alignCast(file)), @ptrCast(buf), bytes, out_read);
+        if (comptime has_platform) return @import("fw_fs").fat_fileio.ra8_fs_read(@ptrCast(@alignCast(file)), @ptrCast(buf), bytes, out_read);
         return unboundHostFallback();
     }
     fn defaultWrite(file: ?*anyopaque, buf: *const anyopaque, bytes: u32) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_write(@ptrCast(@alignCast(file)), @ptrCast(buf), bytes);
+        if (comptime has_platform) return @import("fw_fs").fat_fileio.ra8_fs_write(@ptrCast(@alignCast(file)), @ptrCast(buf), bytes);
         return unboundHostFallback();
     }
     fn defaultSeek(file: ?*anyopaque, offset: u64) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_seek(@ptrCast(@alignCast(file)), offset);
+        if (comptime has_platform) return @import("fw_fs").fat_fileio.ra8_fs_seek(@ptrCast(@alignCast(file)), offset);
         return unboundHostFallback();
     }
     fn defaultTell(file: ?*const anyopaque, out_offset: *u64) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_tell(@ptrCast(@alignCast(file)), out_offset);
+        if (comptime has_platform) return @import("fw_fs").fat_fileio.ra8_fs_tell(@ptrCast(@alignCast(file)), out_offset);
         return unboundHostFallback();
     }
     fn defaultSize(file: ?*const anyopaque, out_bytes: *u64) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_size(@ptrCast(@alignCast(file)), out_bytes);
+        if (comptime has_platform) return @import("fw_fs").fat_fileio.ra8_fs_size(@ptrCast(@alignCast(file)), out_bytes);
         return unboundHostFallback();
     }
-    fn defaultStat(handle: ?*anyopaque, path: [*:0]const u8, out: *anyopaque) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_stat(handle, path, @ptrCast(@alignCast(out)));
+    fn defaultStat(handle: ?*anyopaque, path: []const u8, out: *anyopaque) u16 {
+        if (comptime has_platform) return @import("fw_fs").stat_mod.ra8_fs_stat(@ptrCast(@alignCast(handle)), path, @ptrCast(@alignCast(out)));
         return unboundHostFallback();
     }
-    fn defaultDirOpen(handle: ?*anyopaque, path: [*:0]const u8, dir: *anyopaque) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_dir_open(handle, path, @ptrCast(@alignCast(dir)));
+    fn defaultDirOpen(handle: ?*anyopaque, path: []const u8, dir: *anyopaque) u16 {
+        if (comptime has_platform) return @import("fw_fs").fat_dir.ra8_fs_dir_open(@ptrCast(@alignCast(handle)), path, @ptrCast(@alignCast(dir)));
         return unboundHostFallback();
     }
     fn defaultDirNext(dir: *anyopaque, out: *anyopaque, out_entry: *bool) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_dir_next(@ptrCast(@alignCast(dir)), @ptrCast(@alignCast(out)), out_entry);
+        if (comptime has_platform) return @import("fw_fs").fat_dir.ra8_fs_dir_next(@ptrCast(@alignCast(dir)), @ptrCast(@alignCast(out)), out_entry);
         return unboundHostFallback();
     }
     fn defaultDirClose(dir: *anyopaque) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_dir_close(@ptrCast(@alignCast(dir)));
+        if (comptime has_platform) return @import("fw_fs").fat_dir.ra8_fs_dir_close(@ptrCast(@alignCast(dir)));
         return unboundHostFallback();
     }
-    fn defaultUnlink(handle: ?*anyopaque, path: [*:0]const u8) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_unlink(handle, path);
+    fn defaultUnlink(handle: ?*anyopaque, path: []const u8) u16 {
+        if (comptime has_platform) return @import("fw_fs").fat_dir.ra8_fs_unlink(@ptrCast(@alignCast(handle)), path);
         return unboundHostFallback();
     }
-    fn defaultRename(handle: ?*anyopaque, old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_rename(handle, old_path, new_path);
+    fn defaultRename(handle: ?*anyopaque, old_path: []const u8, new_path: []const u8) u16 {
+        if (comptime has_platform) return @import("fw_fs").fat_dir.ra8_fs_rename(@ptrCast(@alignCast(handle)), old_path, new_path);
         return unboundHostFallback();
     }
-    fn defaultMkdir(handle: ?*anyopaque, path: [*:0]const u8) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_mkdir(handle, path);
+    fn defaultMkdir(handle: ?*anyopaque, path: []const u8) u16 {
+        if (comptime has_platform) return @import("fw_fs").dirmk.ra8_fs_mkdir(@ptrCast(@alignCast(handle)), path);
         return unboundHostFallback();
     }
-    fn defaultRmdir(handle: ?*anyopaque, path: [*:0]const u8) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_rmdir(handle, path);
+    fn defaultRmdir(handle: ?*anyopaque, path: []const u8) u16 {
+        if (comptime has_platform) return @import("fw_fs").dirmk.ra8_fs_rmdir(@ptrCast(@alignCast(handle)), path);
         return unboundHostFallback();
     }
     fn defaultFreeSpace(handle: ?*anyopaque, out: *anyopaque) u16 {
-        if (comptime has_platform) return @import("fw_fs").abi.ra8_fs_free_space(handle, @ptrCast(@alignCast(out)));
+        if (comptime has_platform) return @import("fw_fs").space.ra8_fs_free_space(@ptrCast(@alignCast(handle)), @ptrCast(@alignCast(out)));
         return unboundHostFallback();
     }
 };
@@ -385,11 +409,11 @@ pub const SdramHooks = struct {
 };
 
 pub const VfsCompressHooks = struct {
-    write: *const fn (?[*:0]const u8, ?[*]const u8, u32, ?*anyopaque, u32, ?[*]u8, u32, ?*u32) u16 = defaultWrite,
-    read: *const fn (?[*:0]const u8, ?[*]u8, u32, ?[*]u8, u32, ?*u32) u16 = defaultRead,
+    write: *const fn (?[]const u8, ?[*]const u8, u32, ?*anyopaque, u32, ?[*]u8, u32, ?*u32) u16 = defaultWrite,
+    read: *const fn (?[]const u8, ?[*]u8, u32, ?[*]u8, u32, ?*u32) u16 = defaultRead,
 
     fn defaultWrite(
-        path: ?[*:0]const u8,
+        path: ?[]const u8,
         src: ?[*]const u8,
         src_len: u32,
         scratch: ?*anyopaque,
@@ -413,7 +437,7 @@ pub const VfsCompressHooks = struct {
         return unboundHostFallback();
     }
     fn defaultRead(
-        path: ?[*:0]const u8,
+        path: ?[]const u8,
         blob_buf: ?[*]u8,
         blob_cap: u32,
         out: ?[*]u8,

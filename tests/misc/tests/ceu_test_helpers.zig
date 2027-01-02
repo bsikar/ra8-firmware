@@ -53,12 +53,8 @@ pub const ra8_board_camera_route_parallel_pins = board.camera.routeParallelPins;
 pub const ra8_board_camera_reset = board.camera.reset;
 
 pub const Ra8IoStream = ra8_io.Stream;
-pub const Ra8IoStreamRamState = extern struct {
-    buf: ?[*]u8 = null,
-    cap: u32 = 0,
-    used: u32 = 0,
-};
-pub const ra8_io_stream_ram_init = ra8_io.abi.ra8_io_stream_ram_init;
+pub const Ra8IoStreamRamState = ra8_io.StreamRamState;
+pub const ra8_io_stream_ram_init = ra8_io.stream_ram.init;
 
 pub const ra8_jpeg_sw_quality_default: u8 = 75;
 pub const fw_jpeg_sw_get_dimensions = fw_jpeg.getDimensionsCode;

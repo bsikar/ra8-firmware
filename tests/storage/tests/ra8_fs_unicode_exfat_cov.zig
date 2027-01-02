@@ -8,7 +8,7 @@ const c = @import("fs_test_bridge.zig");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 const ux_util = @import("fs_unicode_exfat_test_util.zig").forC(c);
 
-fn legacyNameHash(path: [*:0]const u8) u32 {
+fn legacyNameHash(path: []const u8) u32 {
     var h: u32 = 0;
     for (std.mem.sliceTo(path, 0)) |ch| {
         var uc: u32 = ch;
@@ -40,7 +40,7 @@ test "exfat unicode: images for the out-of-band fsck.exfat run" {
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&mut_util.backend, &h));
 
     const payload: [1]u8 = .{'x'};
-    const names = [_][*:0]const u8{
+    const names = [_][]const u8{
         @ptrCast(&ux_util.acc_u8),
         @ptrCast(&ux_util.cjk_u8),
         @ptrCast(&ux_util.emoji_u8),

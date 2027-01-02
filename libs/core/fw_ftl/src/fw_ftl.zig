@@ -45,7 +45,7 @@ pub const Blockdev = bd_if.Device;
 
 /// The caller-allocated handle. All eleven fields, in the order
 /// `fw_ftl` declares them.
-pub const Ftl = extern struct {
+pub const Ftl = struct {
     raw: ?*const Blockdev = null,
     map: ?[*]u16 = null,
     pblocks: ?[*]core.Pblock = null,
@@ -61,7 +61,6 @@ pub const Ftl = extern struct {
 
 comptime {
     const ptr = @sizeOf(usize);
-    std.debug.assert(@offsetOf(Blockdev, "ctx") == ptr);
     std.debug.assert(@sizeOf(Blockdev) == ptr * 2);
     // Asserted against the C header's field order, not against this struct's
     // own: five pointers, then the six trailing scalars.
@@ -76,7 +75,7 @@ comptime {
 }
 
 /// What a caller declares to `fw_ftl_mount`.
-pub const Cfg = extern struct {
+pub const Cfg = struct {
     raw: ?*const Blockdev = null,
     map: ?[*]u16 = null,
     pblocks: ?[*]core.Pblock = null,

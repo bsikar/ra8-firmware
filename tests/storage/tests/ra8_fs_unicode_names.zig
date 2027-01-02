@@ -49,7 +49,7 @@ fn maybeDumpImage(tag: []const u8) !void {
     std.debug.print("  [dump] {s}\n", .{path});
 }
 
-fn listingHolds(h: ?*c.Ra8FsMount, want: [*:0]const u8) bool {
+fn listingHolds(h: ?*c.Ra8FsMount, want: []const u8) bool {
     var l: lfn_util.NameList = .{};
     if (c.ra8_fs_listdir(h, "/", lfn_util.collectCb, &l) != c.ok) {
         return false;
@@ -70,26 +70,26 @@ test "fs unicode: 2-, 3- and 4-byte names survive every verb" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
 
-    const names = [_][*:0]const u8{ &resume_nfc, &cjk_name, &emoji_name };
+    const names = [_][]const u8{ &resume_nfc, &cjk_name, &emoji_name };
     for (names) |name| {
         var path_buf: [un_path_cap]u8 = @splat(0);
-        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{std.mem.sliceTo(name, 0)}, 0);
+        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{name}, 0);
         lfn_util.writeAndVerify(h, path);
         try std.testing.expect(listingHolds(h, name));
 
         var renamed_buf: [un_path_cap]u8 = @splat(0);
         var renamed_name_buf: [un_path_cap]u8 = @splat(0);
-        const renamed = try std.mem.printSentinel(&renamed_buf, "/x{s}", .{std.mem.sliceTo(name, 0)}, 0);
-        const renamed_name = try std.mem.printSentinel(&renamed_name_buf, "x{s}", .{std.mem.sliceTo(name, 0)}, 0);
-        try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, path.ptr, renamed.ptr));
+        const renamed = try std.mem.printSentinel(&renamed_buf, "/x{s}", .{name}, 0);
+        const renamed_name = try std.mem.printSentinel(&renamed_name_buf, "x{s}", .{name}, 0);
+        try std.testing.expectEqual(c.ok, c.ra8_fs_rename(h, path, renamed));
         try std.testing.expect(!listingHolds(h, name));
-        try std.testing.expect(listingHolds(h, renamed_name.ptr));
+        try std.testing.expect(listingHolds(h, renamed_name));
 
         var f: ?*c.Ra8FsFile = null;
-        try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, renamed.ptr, c.ra8_fs_mode_read, &f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, renamed, c.ra8_fs_mode_read, &f));
         try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
-        try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, renamed.ptr));
-        try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, renamed.ptr, c.ra8_fs_mode_read, &f));
+        try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, renamed));
+        try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, renamed, c.ra8_fs_mode_read, &f));
     }
 
     var l: lfn_util.NameList = .{};
@@ -112,12 +112,12 @@ test "fs unicode: an upper-case spelling opens an accented name" {
     var upper_buf: [un_path_cap]u8 = @splat(0);
     const upper = try std.mem.printSentinel(&upper_buf, "/{s}", .{&resume_upper}, 0);
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, upper.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, upper, c.ra8_fs_mode_read, &f));
     try std.testing.expectEqual(c.ok, c.ra8_fs_close(f));
 
     var plain_buf: [un_path_cap]u8 = @splat(0);
     const plain = try std.mem.printSentinel(&plain_buf, "/{s}", .{resume_plain}, 0);
-    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, plain.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, plain, c.ra8_fs_mode_read, &f));
     try std.testing.expect(listingHolds(h, &resume_nfc));
     try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
 }
@@ -141,7 +141,7 @@ test "fs unicode: names differing only in an accent are two files" {
     try std.testing.expect(listingHolds(h, &resume_nfc));
     try std.testing.expect(listingHolds(h, resume_plain));
 
-    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, accented.ptr));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unlink(h, accented));
     try std.testing.expect(!listingHolds(h, &resume_nfc));
     try std.testing.expect(listingHolds(h, resume_plain));
     try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(h));
@@ -160,7 +160,7 @@ test "fs unicode: NFC and NFD are different names, on purpose" {
     lfn_util.writeAndVerify(h, nfc);
 
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, nfd.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.not_found, c.ra8_fs_open(h, nfd, c.ra8_fs_mode_read, &f));
 
     lfn_util.writeAndVerify(h, nfd);
     try std.testing.expect(listingHolds(h, &resume_nfc));
@@ -217,7 +217,7 @@ test "fs unicode: a name that is not UTF-8 never reaches the disk" {
     const truncated = [_:0]u8{ '/', 'a', 0xC3 };
     const overlong = [_:0]u8{ '/', 'a', 0xC0, 0x80 };
     const surrogate = [_:0]u8{ '/', 'a', 0xED, 0xA0, 0x80 };
-    const bad = [_][*:0]const u8{ &truncated, &overlong, &surrogate };
+    const bad = [_][]const u8{ &truncated, &overlong, &surrogate };
 
     for (bad) |b| {
         var f: ?*c.Ra8FsFile = null;
@@ -242,10 +242,10 @@ test "fs unicode: images for the out-of-band fsck.fat run" {
     var h: ?*c.Ra8FsMount = null;
     try std.testing.expectEqual(c.ok, c.ra8_fs_mount(&fat_dir.state_backend, &h));
 
-    const names = [_][*:0]const u8{ &resume_nfc, &cjk_name, &emoji_name };
+    const names = [_][]const u8{ &resume_nfc, &cjk_name, &emoji_name };
     for (names) |name| {
         var path_buf: [un_path_cap]u8 = @splat(0);
-        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{std.mem.sliceTo(name, 0)}, 0);
+        const path = try std.mem.printSentinel(&path_buf, "/{s}", .{name}, 0);
         lfn_util.writeAndVerify(h, path);
     }
     try std.testing.expectEqual(@as(u32, 0), lfn_util.countOrphanSlots(h));

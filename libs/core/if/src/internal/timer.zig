@@ -26,12 +26,12 @@ pub const Mode = struct {
 };
 
 /// A zero-based board instance.
-pub const Ch = extern struct {
+pub const Ch = struct {
     index: u8 = 0,
 };
 
 /// What a backend reported at bind time.
-pub const Caps = extern struct {
+pub const Caps = struct {
     channel_count: u8 = 0,
     counter_bits: u8 = 0,
     counter_max: u32 = 0,
@@ -40,7 +40,7 @@ pub const Caps = extern struct {
 };
 
 /// The ops a chip-and-board binding fills.
-pub const Iface = extern struct {
+pub const Iface = struct {
     get_caps: ?*const fn (?*anyopaque, ?*Caps) Err,
     open: ?*const fn (?*anyopaque, Ch, u8, u32) Err,
     close: ?*const fn (?*anyopaque, Ch) Err,
@@ -54,7 +54,7 @@ pub const Iface = extern struct {
 };
 
 /// The caller-owned binding handle.
-pub const Timer = extern struct {
+pub const Timer = struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,
     caps: Caps = .{},
@@ -395,19 +395,6 @@ test "take_wrap guards answer before the backend" {
     try std.testing.expectEqual(err_not_initialized, abi.takeWrap(&tmr, ch0, &wrapped));
     try std.testing.expect(!wrapped);
     try std.testing.expectEqual(@as(u32, 0), fake.calls);
-}
-
-test "layouts match the header" {
-    try std.testing.expectEqual(@as(usize, 1), @sizeOf(Ch));
-    try std.testing.expectEqual(@as(usize, 12), @sizeOf(Caps));
-    try std.testing.expectEqual(@as(usize, 0), @offsetOf(Caps, "channel_count"));
-    try std.testing.expectEqual(@as(usize, 1), @offsetOf(Caps, "counter_bits"));
-    try std.testing.expectEqual(@as(usize, 4), @offsetOf(Caps, "counter_max"));
-    try std.testing.expectEqual(@as(usize, 8), @offsetOf(Caps, "has_capture"));
-    try std.testing.expectEqual(@as(usize, 9), @offsetOf(Caps, "has_one_shot"));
-    try std.testing.expectEqual(@as(usize, 9 * @sizeOf(usize)), @sizeOf(Iface));
-    try std.testing.expectEqual(2 * @sizeOf(usize), @offsetOf(Timer, "caps"));
-    try std.testing.expectEqual(2 * @sizeOf(usize) + 12, @offsetOf(Timer, "bound"));
 }
 
 const abi = @This();

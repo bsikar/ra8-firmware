@@ -49,21 +49,9 @@ const IoBlockdev = io.Blockdev;
 
 const IoBlockdevRamState = io.BlockdevRamState;
 
-const IoBlockdevCacheSlot = extern struct {
-    lba: u32 = 0,
-    last_use: u32 = 0,
-    valid: bool = false,
-};
+const IoBlockdevCacheSlot = io.BlockdevCacheSlot;
 
-const IoBlockdevCacheState = extern struct {
-    under: ?*const IoBlockdev = null,
-    data: ?[*]u8 = null,
-    slots: ?[*]IoBlockdevCacheSlot = null,
-    n_slots: u32 = 0,
-    clock: u32 = 0,
-    hits: u32 = 0,
-    misses: u32 = 0,
-};
+const IoBlockdevCacheState = io.BlockdevCacheState;
 
 const IoBlockdevCaps = io.BlockdevCaps;
 
@@ -80,14 +68,14 @@ var span: [demo_span_blocks * ra8_io_block_size_bytes]u8 = @splat(0);
 var uart: IoStream = .{ .iface = null, .ctx = null };
 
 fn demoPrint(msg: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&uart, msg.ptr);
+    _ = io.stream.puts(&uart, msg);
 }
 
 fn demoSetupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = demo_uart_baud };
     var bringup_out = BringupOut{};
     if ((board.bringup.run(&bringup_cfg, &bringup_out) != ok) or
-        (board.console_stream.open(@ptrCast(&uart)) != ok))
+        (board.console_stream.open(&uart) != ok))
     {
         while (true) {}
     }
@@ -122,7 +110,7 @@ fn demoRebindCache() u16 {
     cached = .{ .iface = null, .ctx = null };
     cstate = .{};
     cache_slots = @splat(.{});
-    return io.abi.ra8_io_blockdev_cache_init(
+    return io.blockdev_cache.init(
         &cached,
         &cstate,
         &under_state,
@@ -135,7 +123,7 @@ fn demoRebindCache() u16 {
 fn demoExpectStats(hits: u32, misses: u32) u16 {
     var h: u32 = 0;
     var m: u32 = 0;
-    const err = io.abi.ra8_io_blockdev_cache_stats(&cstate, &h, &m);
+    const err = io.blockdev_cache.stats(&cstate, &h, &m);
     if (err != ok) return err;
     if (h != hits or m != misses) return checksum_mismatch;
     return ok;
@@ -149,9 +137,9 @@ fn demoLegBind() u16 {
 
     var want = IoBlockdevCaps{};
     var got = IoBlockdevCaps{};
-    err = io.abi.ra8_io_blockdev_get_caps(&under_state, &want);
+    err = io.blockdev.getCaps(&under_state, &want);
     if (err != ok) return err;
-    err = io.abi.ra8_io_blockdev_get_caps(&cached, &got);
+    err = io.blockdev.getCaps(&cached, &got);
     if (err != ok) return err;
     if (got.block_count != want.block_count or
         got.erase_unit_blocks != want.erase_unit_blocks or
@@ -169,7 +157,7 @@ fn demoLegBind() u16 {
 fn demoLegHitmiss() u16 {
     var err = demoRebindCache();
     if (err != ok) return err;
-    err = io.abi.ra8_io_blockdev_read(&cached, demo_lba_probe, 1, &blk);
+    err = io.blockdev.read(&cached, demo_lba_probe, 1, &blk);
     if (err != ok) return err;
     err = demoExpectPattern(&blk, demo_lba_probe, 1);
     if (err != ok) return err;
@@ -177,7 +165,7 @@ fn demoLegHitmiss() u16 {
     if (err != ok) return err;
 
     blk = @splat(0);
-    err = io.abi.ra8_io_blockdev_read(&cached, demo_lba_probe, 1, &blk);
+    err = io.blockdev.read(&cached, demo_lba_probe, 1, &blk);
     if (err != ok) return err;
     err = demoExpectPattern(&blk, demo_lba_probe, 1);
     if (err != ok) return err;
@@ -190,7 +178,7 @@ fn demoLegWritethrough() u16 {
     for (0..ra8_io_block_size_bytes) |off| {
         pay[off] = @truncate((@as(u32, @intCast(off)) *% demo_payload_mul) +% demo_payload_add);
     }
-    err = io.abi.ra8_io_blockdev_write(&cached, demo_lba_write, 1, &pay);
+    err = io.blockdev.write(&cached, demo_lba_write, 1, &pay);
     if (err != ok) return err;
 
     const at = demo_lba_write * ra8_io_block_size_bytes;
@@ -198,7 +186,7 @@ fn demoLegWritethrough() u16 {
         return checksum_mismatch;
     }
 
-    err = io.abi.ra8_io_blockdev_read(&cached, demo_lba_write, 1, &blk);
+    err = io.blockdev.read(&cached, demo_lba_write, 1, &blk);
     if (err != ok) return err;
     if (!bytesEqual(&blk, &pay)) return checksum_mismatch;
     return demoExpectStats(1, 0);
@@ -214,7 +202,7 @@ fn demoLegLru() u16 {
     var err = demoRebindCache();
     if (err != ok) return err;
     for (fill) |lba| {
-        err = io.abi.ra8_io_blockdev_read(&cached, lba, 1, &blk);
+        err = io.blockdev.read(&cached, lba, 1, &blk);
         if (err != ok) return err;
         err = demoExpectPattern(&blk, lba, 1);
         if (err != ok) return err;
@@ -223,7 +211,7 @@ fn demoLegLru() u16 {
     if (err != ok) return err;
 
     for (after) |lba| {
-        err = io.abi.ra8_io_blockdev_read(&cached, lba, 1, &blk);
+        err = io.blockdev.read(&cached, lba, 1, &blk);
         if (err != ok) return err;
         err = demoExpectPattern(&blk, lba, 1);
         if (err != ok) return err;
@@ -235,17 +223,17 @@ fn demoLegErase() u16 {
     const erase_count: u32 = 2;
     var err = demoRebindCache();
     if (err != ok) return err;
-    err = io.abi.ra8_io_blockdev_read(&cached, demo_lba_erase, erase_count, &span);
+    err = io.blockdev.read(&cached, demo_lba_erase, erase_count, &span);
     if (err != ok) return err;
-    err = io.abi.ra8_io_blockdev_read(&cached, demo_lba_keep, 1, &blk);
+    err = io.blockdev.read(&cached, demo_lba_keep, 1, &blk);
     if (err != ok) return err;
     err = demoExpectStats(0, 3);
     if (err != ok) return err;
 
-    err = io.abi.ra8_io_blockdev_erase(&cached, demo_lba_erase, erase_count);
+    err = io.blockdev.erase(&cached, demo_lba_erase, erase_count);
     if (err != ok) return err;
 
-    err = io.abi.ra8_io_blockdev_read(&cached, demo_lba_keep, 1, &blk);
+    err = io.blockdev.read(&cached, demo_lba_keep, 1, &blk);
     if (err != ok) return err;
     err = demoExpectPattern(&blk, demo_lba_keep, 1);
     if (err != ok) return err;
@@ -253,7 +241,7 @@ fn demoLegErase() u16 {
     if (err != ok) return err;
 
     for (0..erase_count) |i| {
-        err = io.abi.ra8_io_blockdev_read(&cached, demo_lba_erase + @as(u32, @intCast(i)), 1, &blk);
+        err = io.blockdev.read(&cached, demo_lba_erase + @as(u32, @intCast(i)), 1, &blk);
         if (err != ok) return err;
         for (blk) |b| {
             if (b != ra8_io_erase_value_zero) return checksum_mismatch;
@@ -266,7 +254,7 @@ fn demoLegSpan() u16 {
     const n = demo_span_blocks;
     var err = demoRebindCache();
     if (err != ok) return err;
-    err = io.abi.ra8_io_blockdev_read(&cached, demo_lba_span, n, &span);
+    err = io.blockdev.read(&cached, demo_lba_span, n, &span);
     if (err != ok) return err;
     err = demoExpectPattern(&span, demo_lba_span, n);
     if (err != ok) return err;
@@ -274,7 +262,7 @@ fn demoLegSpan() u16 {
     if (err != ok) return err;
 
     span = @splat(0);
-    err = io.abi.ra8_io_blockdev_read(&cached, demo_lba_span, n, &span);
+    err = io.blockdev.read(&cached, demo_lba_span, n, &span);
     if (err != ok) return err;
     err = demoExpectPattern(&span, demo_lba_span, n);
     if (err != ok) return err;
@@ -286,33 +274,33 @@ fn demoLegGuards() u16 {
     var st = IoBlockdevCacheState{};
     const slots = demo_cache_slots;
 
-    if (io.abi.ra8_io_blockdev_cache_init(null, &st, &under_state, &cache_data, &cache_slots, slots) != null_ptr) {
+    if (io.blockdev_cache.init(null, &st, &under_state, &cache_data, &cache_slots, slots) != null_ptr) {
         return invalid_state;
     }
-    if (io.abi.ra8_io_blockdev_cache_init(&bd, null, &under_state, &cache_data, &cache_slots, slots) != null_ptr) {
+    if (io.blockdev_cache.init(&bd, null, &under_state, &cache_data, &cache_slots, slots) != null_ptr) {
         return invalid_state;
     }
-    if (io.abi.ra8_io_blockdev_cache_init(&bd, &st, null, &cache_data, &cache_slots, slots) != null_ptr) {
+    if (io.blockdev_cache.init(&bd, &st, null, &cache_data, &cache_slots, slots) != null_ptr) {
         return invalid_state;
     }
-    if (io.abi.ra8_io_blockdev_cache_init(&bd, &st, &under_state, null, &cache_slots, slots) != null_ptr) {
+    if (io.blockdev_cache.init(&bd, &st, &under_state, null, &cache_slots, slots) != null_ptr) {
         return invalid_state;
     }
-    if (io.abi.ra8_io_blockdev_cache_init(&bd, &st, &under_state, &cache_data, null, slots) != null_ptr) {
+    if (io.blockdev_cache.init(&bd, &st, &under_state, &cache_data, null, slots) != null_ptr) {
         return invalid_state;
     }
-    if (io.abi.ra8_io_blockdev_cache_init(&bd, &st, &under_state, &cache_data, &cache_slots, 0) != invalid_size) {
+    if (io.blockdev_cache.init(&bd, &st, &under_state, &cache_data, &cache_slots, 0) != invalid_size) {
         return invalid_state;
     }
     if (bd.iface != null) return invalid_state;
 
     var h: u32 = 0;
-    if (io.abi.ra8_io_blockdev_cache_stats(null, &h, null) != null_ptr) {
+    if (io.blockdev_cache.stats(null, &h, null) != null_ptr) {
         return invalid_state;
     }
     const err = demoRebindCache();
     if (err != ok) return err;
-    return io.abi.ra8_io_blockdev_cache_stats(&cstate, null, null);
+    return io.blockdev_cache.stats(&cstate, null, null);
 }
 
 fn bytesEqual(a: []const u8, b: []const u8) bool {
@@ -325,7 +313,7 @@ fn bytesEqual(a: []const u8, b: []const u8) bool {
 
 fn demoRun(out_hits: *u32, out_misses: *u32) u16 {
     demoSeedDisk();
-    var err = io.abi.ra8_io_blockdev_ram_init(&under_state, &ustate, &disk, demo_disk_blocks, false);
+    var err = io.blockdev_ram.init(&under_state, &ustate, &disk, demo_disk_blocks, false);
     if (err != ok) return err;
     err = demoLegBind();
     if (err != ok) return err;
@@ -341,13 +329,13 @@ fn demoRun(out_hits: *u32, out_misses: *u32) u16 {
     if (err != ok) return err;
     err = demoLegGuards();
     if (err != ok) return err;
-    return io.abi.ra8_io_blockdev_cache_stats(&cstate, out_hits, out_misses);
+    return io.blockdev_cache.stats(&cstate, out_hits, out_misses);
 }
 
 pub fn main() void {
     core.log.init();
     demoSetupOrHalt();
-    _ = io.abi.ra8_io_log_attach(&uart);
+    _ = io.log.attach(&uart);
     demoPrint("io_blockdev_cache_demo: boot\r\n");
 
     var hits: u32 = 0;
@@ -355,15 +343,15 @@ pub fn main() void {
     const e = demoRun(&hits, &misses);
     if (e == ok) {
         demoPrint("io_blockdev_cache_demo: legs=");
-        _ = io.abi.ra8_io_stream_put_u32(&uart, demo_legs);
+        _ = io.stream.putU32(&uart, demo_legs);
         demoPrint(" hits=");
-        _ = io.abi.ra8_io_stream_put_u32(&uart, hits);
+        _ = io.stream.putU32(&uart, hits);
         demoPrint(" misses=");
-        _ = io.abi.ra8_io_stream_put_u32(&uart, misses);
+        _ = io.stream.putU32(&uart, misses);
         demoPrint(" PASS\r\n");
     } else {
         demoPrint("io_blockdev_cache_demo: err=");
-        _ = io.abi.ra8_io_stream_put_u32(&uart, e);
+        _ = io.stream.putU32(&uart, e);
         demoPrint(" FAIL\r\n");
     }
     _ = board.console.flush();

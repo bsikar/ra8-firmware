@@ -163,7 +163,7 @@ const unit_tests = struct {
     var sink_status: u16 = st.ok;
     var sink_ctx: u8 = 0;
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 

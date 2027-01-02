@@ -33,17 +33,9 @@ const BringupOut = board.bringup.Rates;
 
 const I3cCfg = hal.i3c.Cfg;
 
-const IoI2cBus = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoI2cBus = io.I2cBus;
 
-const I2cBusOps = extern struct {
-    write: ?*const anyopaque = null,
-    read: ?*const anyopaque = null,
-    transfer: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const I2cBusOps = io.I2cBusOps;
 
 const Lsm6dsoI2cCtx = lsm6dso.I2cCtx;
 const Lsm6dsoBus = lsm6dso.Bus;
@@ -183,8 +175,8 @@ pub fn main() void {
     hal.isr.enableGlobals();
 
     var bus_ops = I2cBusOps{};
-    if (io.abi.ra8_io_i2c_bus_bind_i3c(&imu_bus, imu_demo_iic_channel) != core.err.ok or
-        io.abi.ra8_io_i2c_bus_as_ops(&imu_bus, &bus_ops) != core.err.ok)
+    if (io.i2c_bus_i3c.bind(&imu_bus, imu_demo_iic_channel) != core.err.ok or
+        io.i2c_bus.asOps(&imu_bus, &bus_ops) != core.err.ok)
     {
         imuDemoTx(banner_err);
         _ = board.leds.on(ra8_board_led2);

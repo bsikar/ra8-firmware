@@ -48,7 +48,7 @@ fn expectFile(fs: *const c.FwFs, path: [:0]const u8, expected: []const u8) !void
     var file: c.FwFsFile = .{};
     try std.testing.expectEqual(
         c.ok,
-        c.fw_fs_open(&fs.streams, path.ptr, c.fw_fs_open_read, &file, &file_work.bytes, file_work.bytes.len),
+        c.fw_fs_open(&fs.streams, path, c.fw_fs_open_read, &file, &file_work.bytes, file_work.bytes.len),
     );
     var actual: [64]u8 = @splat(0);
     var got: u32 = 0;
@@ -114,7 +114,7 @@ fn writeFile(fs: *const c.FwFs, path: [:0]const u8, bytes: []const u8) !void {
         c.ok,
         c.fw_fs_open(
             &fs.streams,
-            path.ptr,
+            path,
             c.fw_fs_open_write_truncate,
             &file,
             &file_work.bytes,
@@ -321,7 +321,7 @@ fn commitTransaction(
     var txn: c.FwFsTransaction = .{};
     try std.testing.expectEqual(
         c.ok,
-        c.fw_fs_transaction_begin(&fs.transactions, destination.ptr, policy, &txn, &work.bytes, work.bytes.len),
+        c.fw_fs_transaction_begin(&fs.transactions, destination, policy, &txn, &work.bytes, work.bytes.len),
     );
     var written: u32 = 0;
     try std.testing.expectEqual(
@@ -556,7 +556,7 @@ fn checkVfsFullMedia(fs: *const c.FwFs) !void {
     try std.testing.expect(!stat.exists);
 }
 
-fn checkVfsPathGuards(fs: *const c.FwFs, over: [*:0]const u8) !void {
+fn checkVfsPathGuards(fs: *const c.FwFs, over: []const u8) !void {
     const ns = fs.names.iface.?;
     const st = fs.streams.iface.?;
     const ctx = fs.names.ctx;
@@ -603,7 +603,7 @@ fn checkVfsPathGuards(fs: *const c.FwFs, over: [*:0]const u8) !void {
     try std.testing.expectEqual(c.invalid_state, ns.*.dir_next.?(ctx, &work.bytes, &value, &present));
 }
 
-fn checkVfsTransactionGuards(fs: *const c.FwFs, over: [*:0]const u8) !void {
+fn checkVfsTransactionGuards(fs: *const c.FwFs, over: []const u8) !void {
     const tx = fs.transactions.iface.?;
     const ctx = fs.transactions.ctx;
     const state: *c.FwFsRa8VfsState = @ptrCast(@alignCast(ctx.?));
@@ -681,7 +681,7 @@ test "fw_if_fs POSIX conformance" {
     var fs: c.FwFs = .{};
     var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
-    const cfg: c.FwFsPosixCfg = .{ .root_path = &root, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = std.mem.sliceTo(&root, 0), .removable_media = false };
     try std.testing.expectEqual(c.ok, c.fw_fs_posix_init(&fs, &state, &cfg));
     defer _ = c.fw_fs_posix_deinit(&state);
 
@@ -719,6 +719,6 @@ test "fw_if_fs RAM/FAT/VFS conformance" {
     try checkVfsAdapterGuards(&fs);
     c.ra8_test_fw_if_fs_vfs_init_guards(state_mount);
     try std.testing.expectEqual(c.ok, c.ra8_io_vfs_unmount("ram"));
-    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(state_mount));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_unmount(state_mount.?));
     state_mount = null;
 }

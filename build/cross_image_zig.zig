@@ -190,9 +190,6 @@ pub fn addFirmwareImports(
         if (module.import_table.contains(binding.import_name)) continue;
         module.addImport(binding.import_name, workspace.dependency(b, binding.pkg_name, dep_args).module(binding.module_name));
     }
-    if (target.result.os.tag != .freestanding) {
-        addImportIfMissing(module, "ra8_posix", workspace.dependency(b, "ra8_posix", dep_args).module("ra8_posix"));
-    }
     if (resolveBoardModule(b, board_dir, target, optimize)) |board| {
         addImportIfMissing(module, "ra8_board", board.module);
         addImportIfMissing(module, board.concrete_name, board.module);

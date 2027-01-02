@@ -19,7 +19,7 @@ fn openFlags(mode: t.FsOpenMode) ?std.posix.O {
 
 pub fn streamOpen(
     ctx: ?*anyopaque,
-    path: ?[*:0]const u8,
+    path: ?[]const u8,
     mode: t.FsOpenMode,
     file_state: ?*anyopaque,
     state_bytes: u32,
@@ -30,7 +30,7 @@ pub fn streamOpen(
     const p = path orelse return t.ra8_err_null_ptr;
     const raw_fstate = file_state orelse return t.ra8_err_null_ptr;
     const state: *t.FsPosixState = @ptrCast(@alignCast(raw_ctx));
-    var parent_fd: c_int = -1;
+    var parent_fd: i32 = -1;
     var leaf: [t.posix_component_cap]u8 = undefined;
     const parent = ops.parentOpen(state, p, &parent_fd, &leaf);
     if (parent != t.ra8_ok) return parent;
@@ -161,7 +161,7 @@ pub fn streamClose(ctx: ?*anyopaque, file_state: ?*anyopaque) t.Ra8Err {
     return common.closeFd(&fstate.fd);
 }
 
-fn openShim(ctx: ?*anyopaque, path: [*:0]const u8, mode: t.FsOpenMode, file_state: ?*anyopaque, state_bytes: u32) t.Ra8Err {
+fn openShim(ctx: ?*anyopaque, path: []const u8, mode: t.FsOpenMode, file_state: ?*anyopaque, state_bytes: u32) t.Ra8Err {
     return streamOpen(ctx, path, mode, file_state, state_bytes);
 }
 

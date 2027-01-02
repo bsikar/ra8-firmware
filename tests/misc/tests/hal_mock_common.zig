@@ -4,6 +4,7 @@
 //! Shared Zig port/pin and I2C bus-ops declarations for `tests/misc/tests/*_helpers.zig`.
 
 const err = @import("fw_core").err;
+const ra8_io = @import("ra8_io");
 
 pub const Ra8Err = err.Err;
 
@@ -68,9 +69,4 @@ pub inline fn RA8_PIN_PIN(p: anytype) Ra8Pin {
 
 pub const ra8_i2c_speed_standard: u32 = 100_000;
 
-pub const Ra8I2cBusOps = extern struct {
-    write: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, bool) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, u8, ?[*]u8, u32) Ra8Err = null,
-    transfer: ?*const fn (?*anyopaque, u8, ?[*]const u8, u32, ?[*]u8, u32) Ra8Err = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Ra8I2cBusOps = ra8_io.I2cBusOps;

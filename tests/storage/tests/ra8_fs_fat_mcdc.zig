@@ -286,7 +286,7 @@ test "fw_fs format MC/DC: block-size guard" {
 
 test "fw_fs format MC/DC: exFAT label pack terminator and cap" {
     defer freeVolume();
-    for ([_][*:0]const u8{ "RAEXFAT", "ABCDEFGHIJK" }) |lbl| {
+    for ([_][]const u8{ "RAEXFAT", "ABCDEFGHIJK" }) |lbl| {
         try allocCard(exfat_blocks);
         var opts: c.Ra8FsFormatOpts = .{};
         opts.type = c.ra8_fs_type_exfat;

@@ -10,62 +10,38 @@ const ops = @import("fs_posix_ops.zig");
 const t = common.t;
 const sys = common.sys;
 
-const probe_absent_source: [*:0]const u8 = ".ra8_fs_noreplace_probe_src";
-const probe_absent_target: [*:0]const u8 = ".ra8_fs_noreplace_probe_dst";
+const probe_absent_source: []const u8 = ".ra8_fs_noreplace_probe_src";
+const probe_absent_target: []const u8 = ".ra8_fs_noreplace_probe_dst";
 
-fn atomicNoreplaceAvailable(root_fd: c_int) bool {
-    if (comptime builtin.os.tag == .linux) {
-        std.posix.system._errno().* = 0;
-        const result = sys.syscall(
-            @as(c_long, @backingInt(std.posix.SYS.renameat2)),
-            root_fd,
-            probe_absent_source,
-            root_fd,
-            probe_absent_target,
-            sys.rename_noreplace_flag,
-        );
-        if (result != -1) return false;
-        return std.posix.system._errno().* == @backingInt(std.posix.E.NOENT);
-    } else if (comptime builtin.os.tag.isDarwin()) {
-        std.posix.system._errno().* = 0;
-        const result = std.posix.system.renameatx_np(
-            root_fd,
-            probe_absent_source,
-            root_fd,
-            probe_absent_target,
-            .{ .EXCL = true },
-        );
-        if (result != -1) return false;
-        return std.posix.system._errno().* == @backingInt(std.posix.E.NOENT);
-    } else {
-        return false;
-    }
+fn atomicNoreplaceAvailable(root_fd: i32) bool {
+    const e = sys.renameAtNoreplace(root_fd, probe_absent_source, root_fd, probe_absent_target);
+    return e == @backingInt(std.posix.E.NOENT);
 }
 
-fn rootBaseOpen(path: [*:0]const u8, out_cursor: *[*:0]const u8, out_fd: *c_int) t.Ra8Err {
+fn rootBaseOpen(path: []const u8, out_cursor: *[]const u8, out_fd: *i32) t.Ra8Err {
     out_cursor.* = path;
     out_fd.* = -1;
-    if (path[0] == 0) return t.ra8_err_invalid_arg;
-    const anchor: [*:0]const u8 = if (path[0] == '/') "/" else ".";
-    const opened = std.posix.system.open(anchor, common.dir_open_flags);
+    if (path.len == 0 or path[0] == 0) return t.ra8_err_invalid_arg;
+    const anchor: [:0]const u8 = if (path[0] == '/') "/" else ".";
+    const opened = std.posix.system.open(anchor.ptr, common.dir_open_flags);
     if (opened < 0) return common.mapErrno(std.posix.system._errno().*);
     out_fd.* = opened;
     return t.ra8_ok;
 }
 
-fn rootSkipSlashes(cursor: *[*:0]const u8, consumed: *u16) t.Ra8Err {
-    while (cursor.*[0] == '/') {
+fn rootSkipSlashes(cursor: *[]const u8, consumed: *u16) t.Ra8Err {
+    while (cursor.*.len > 0 and cursor.*[0] == '/') {
         if (consumed.* >= t.fw_fs_path_cap - 1) return t.ra8_err_invalid_size;
-        cursor.* = @ptrCast(cursor.* + 1);
+        cursor.* = cursor.*[1..];
         consumed.* += 1;
     }
     return t.ra8_ok;
 }
 
-fn rootNameCopy(cursor: *[*:0]const u8, consumed: *u16, out_component: [*]u8) t.Ra8Err {
+fn rootNameCopy(cursor: *[]const u8, consumed: *u16, out_component: *[t.posix_component_cap]u8) t.Ra8Err {
     var length: u16 = 0;
     var status: t.Ra8Err = t.ra8_ok;
-    while (length < t.posix_component_cap) {
+    while (length < t.posix_component_cap and cursor.*.len > 0) {
         const value = cursor.*[0];
         if (value == '/' or value == 0) break;
         if (length >= t.posix_component_cap - 1 or consumed.* >= t.fw_fs_path_cap - 1) {
@@ -74,7 +50,7 @@ fn rootNameCopy(cursor: *[*:0]const u8, consumed: *u16, out_component: [*]u8) t.
         }
         out_component[length] = value;
         length += 1;
-        cursor.* = @ptrCast(cursor.* + 1);
+        cursor.* = cursor.*[1..];
         consumed.* += 1;
     }
     out_component[length] = 0;
@@ -82,16 +58,16 @@ fn rootNameCopy(cursor: *[*:0]const u8, consumed: *u16, out_component: [*]u8) t.
 }
 
 fn rootComponentScan(
-    cursor: *[*:0]const u8,
+    cursor: *[]const u8,
     consumed: *u16,
-    out_component: [*]u8,
+    out_component: *[t.posix_component_cap]u8,
     out_end: *bool,
 ) t.Ra8Err {
     out_end.* = false;
     out_component[0] = 0;
     var status = rootSkipSlashes(cursor, consumed);
     if (status == t.ra8_ok) {
-        if (cursor.*[0] == 0) {
+        if (cursor.*.len == 0 or cursor.*[0] == 0) {
             out_end.* = true;
         } else {
             status = rootNameCopy(cursor, consumed, out_component);
@@ -100,8 +76,8 @@ fn rootComponentScan(
     return status;
 }
 
-fn rootOpenStep(current: *c_int, component: [*:0]const u8) t.Ra8Err {
-    var next: c_int = -1;
+fn rootOpenStep(current: *i32, component: []const u8) t.Ra8Err {
+    var next: i32 = -1;
     var status = ops.componentOpen(current.*, component, &next);
     if (status == t.ra8_ok) {
         const closed = common.closeFd(current);
@@ -119,9 +95,9 @@ fn rootOpenStep(current: *c_int, component: [*:0]const u8) t.Ra8Err {
 }
 
 fn rootWalk(
-    cursor: *[*:0]const u8,
+    cursor: *[]const u8,
     consumed: *u16,
-    current: *c_int,
+    current: *i32,
     out_complete: *bool,
 ) t.Ra8Err {
     var status: t.Ra8Err = t.ra8_ok;
@@ -136,17 +112,18 @@ fn rootWalk(
             out_complete.* = true;
             break;
         }
-        if (!std.mem.eql(u8, std.mem.span(@as([*:0]const u8, @ptrCast(&name))), ".")) {
-            status = rootOpenStep(current, @ptrCast(&name));
+        const name_slice = std.mem.sliceTo(&name, 0);
+        if (!std.mem.eql(u8, name_slice, ".")) {
+            status = rootOpenStep(current, name_slice);
             if (status != t.ra8_ok) break;
         }
     }
     return status;
 }
 
-fn rootOpen(path: [*:0]const u8, out_fd: *c_int) t.Ra8Err {
-    var cursor: [*:0]const u8 = path;
-    var current: c_int = -1;
+fn rootOpen(path: []const u8, out_fd: *i32) t.Ra8Err {
+    var cursor: []const u8 = path;
+    var current: i32 = -1;
     var consumed: u16 = 0;
     var complete: bool = false;
     out_fd.* = -1;
@@ -225,7 +202,7 @@ pub fn init(
     if (state.initialized) return t.ra8_err_exists;
 
     stateReset(state);
-    var root: c_int = -1;
+    var root: i32 = -1;
     const root_status = rootOpen(root_path, &root);
     if (root_status != t.ra8_ok) return root_status;
 

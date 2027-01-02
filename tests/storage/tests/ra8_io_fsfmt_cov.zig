@@ -27,7 +27,7 @@ fn covUnmount(mount_ctx: ?*anyopaque) c.Ra8Err {
     return c.ok;
 }
 
-fn covOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) c.Ra8Err {
+fn covOpen(mount_ctx: ?*anyopaque, path: []const u8, mode: c.Ra8FsMode, out_file: ?*?*anyopaque) c.Ra8Err {
     _ = path;
     _ = mode;
     out_file.?.* = mount_ctx;
@@ -72,14 +72,14 @@ fn covSize(file_ctx: ?*const anyopaque, out_size: ?*u64) c.Ra8Err {
     return c.ok;
 }
 
-fn covStat(mount_ctx: ?*anyopaque, path: [*:0]const u8, out: *ra8_io.vfs_namespace.FsStat) c.Ra8Err {
+fn covStat(mount_ctx: ?*anyopaque, path: []const u8, out: *ra8_io.vfs_namespace.FsStat) c.Ra8Err {
     _ = mount_ctx;
     _ = path;
     out.* = .{};
     return c.ok;
 }
 
-fn covListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) c.Ra8Err {
+fn covListdir(mount_ctx: ?*anyopaque, path: []const u8, cb: ra8_io.vfs_namespace.ListdirCb, cb_ctx: ?*anyopaque) c.Ra8Err {
     _ = mount_ctx;
     _ = path;
     _ = cb;
@@ -87,7 +87,7 @@ fn covListdir(mount_ctx: ?*anyopaque, path: [*:0]const u8, cb: ra8_io.vfs_namesp
     return c.ok;
 }
 
-fn covDirOpen(mount_ctx: ?*anyopaque, path: [*:0]const u8, dir_state: *anyopaque, state_bytes: u32) c.Ra8Err {
+fn covDirOpen(mount_ctx: ?*anyopaque, path: []const u8, dir_state: *anyopaque, state_bytes: u32) c.Ra8Err {
     _ = mount_ctx;
     _ = path;
     _ = dir_state;
@@ -139,8 +139,8 @@ test "fsfmt required ops validation" {
     var fmt = valid_format;
     fmt.name = null;
     try std.testing.expectEqual(c.null_ptr, ra8_io.fsfmt.ra8_io_fsfmt_register(&fmt));
-    const fmt_null_ops: extern struct {
-        name: ?[*:0]const u8 = "covfs",
+    const fmt_null_ops: struct {
+        name: ?[]const u8 = "covfs",
         caps: ra8_io.fsfmt.Caps = .{},
         ops: ?*const ra8_io.fsfmt.Ops = null,
     } = .{};

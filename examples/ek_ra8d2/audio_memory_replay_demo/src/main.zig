@@ -62,7 +62,7 @@ var capture: [fixture_bytes]u8 = @splat(0);
 var uart: io.Stream = .{ .iface = null, .ctx = null };
 
 fn print(text: [:0]const u8) void {
-    _ = io.abi.ra8_io_stream_puts(&uart, text.ptr);
+    _ = io.stream.puts(&uart, text);
 }
 
 fn fillFixture() void {
@@ -177,8 +177,8 @@ pub fn main() void {
     const bringup_cfg: board.bringup.Cfg = .{ .console_baud = console_baud_val };
     var bringup_out: board.bringup.Rates = .{};
     const bringup_err = board.bringup.run(&bringup_cfg, &bringup_out);
-    _ = board.console_stream.open(@ptrCast(&uart));
-    _ = io.abi.ra8_io_log_attach(&uart);
+    _ = board.console_stream.open(&uart);
+    _ = io.log.attach(&uart);
     print("audio_memory_replay_demo: boot\r\n");
     if (bringup_err != core.err.ok) {
         print("audio_memory_replay_demo: bringup FAIL\r\n");

@@ -32,34 +32,36 @@ pub fn setHooks(next: Hooks) void {
 }
 
 const volume = struct {
-    const fs_abi = @import("fw_fs").abi;
-    const mode_read: u8 = 0;
+    const fw_fs = @import("fw_fs");
 
     fn openRead(ctx: ?*anyopaque, name: [:0]const u8, out_file: *?policy.File) u16 {
         if (builtin.is_test) return err.not_found else {
-            const handle = ctx orelse return err.null_ptr;
-            return fs_abi.ra8_fs_open(handle, name.ptr, mode_read, @ptrCast(out_file));
+            const handle: *fw_fs.Mount = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
+            var f: ?*fw_fs.File = null;
+            const rc = fw_fs.open(handle, name, .read, &f);
+            out_file.* = @ptrCast(f);
+            return rc;
         }
     }
 
     fn writeFile(ctx: ?*anyopaque, name: [:0]const u8, data: []const u8) u16 {
         if (builtin.is_test) return err.no_data else {
-            const handle = ctx orelse return err.null_ptr;
-            return fs_abi.ra8_fs_write_file(handle, name.ptr, data.ptr, @intCast(data.len));
+            const handle: *fw_fs.Mount = @ptrCast(@alignCast(ctx orelse return err.null_ptr));
+            return fw_fs.writeFile(handle, name, data);
         }
     }
 
     fn read(ctx: ?*anyopaque, file: policy.File, buf: []u8, out_got: *u32) u16 {
         _ = ctx;
         if (builtin.is_test) return err.no_data else {
-            return fs_abi.ra8_fs_read(@ptrCast(file), buf.ptr, @intCast(buf.len), out_got);
+            return fw_fs.read(@ptrCast(@alignCast(file)), buf, out_got);
         }
     }
 
     fn close(ctx: ?*anyopaque, file: policy.File) u16 {
         _ = ctx;
         if (builtin.is_test) return err.ok else {
-            return fs_abi.ra8_fs_close(@ptrCast(file));
+            return fw_fs.close(@ptrCast(@alignCast(file)));
         }
     }
 };

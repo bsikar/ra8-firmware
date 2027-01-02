@@ -57,7 +57,7 @@ pub fn ethSend(ns_frame: ?[*]const u8, len: u16) callconv(.c) abi.Err {
     if (!cmse.nsRangeR(frame_ptr, len)) return abi.invalid_arg;
     if (s_netif) |netif| {
         if (s_ops) |ops| return ops.send(netif, frame_ptr, len);
-        if (comptime has_ra8_io) return @import("ra8_io").abi.ra8_io_netif_send(@ptrCast(@alignCast(netif)), frame_ptr, len);
+        if (comptime has_ra8_io) return @import("ra8_io").netif.send(@ptrCast(@alignCast(netif)), frame_ptr[0..len]);
     }
     return ra8_net_pal_send_frame(frame_ptr, len);
 }
@@ -72,7 +72,7 @@ pub fn ethRecv(ns_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) abi.Err {
     var local_len: u16 = cap;
     const rc = if (s_netif) |netif| blk: {
         if (s_ops) |ops| break :blk ops.poll(netif, buf_ptr, &local_len);
-        if (comptime has_ra8_io) break :blk @import("ra8_io").abi.ra8_io_netif_poll(@ptrCast(@alignCast(netif)), buf_ptr, &local_len);
+        if (comptime has_ra8_io) break :blk @import("ra8_io").netif.poll(@ptrCast(@alignCast(netif)), buf_ptr[0..local_len], &local_len);
         break :blk ra8_net_pal_recv_frame(buf_ptr, &local_len);
     } else ra8_net_pal_recv_frame(buf_ptr, &local_len);
     if (rc != abi.ok) {

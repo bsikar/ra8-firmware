@@ -157,7 +157,7 @@ fn checkRootAliasClassifier() !void {
     for (posix_alias_classifier_vectors) |vector| {
         var alias: c.PosixRootAlias = vector.initial_alias;
         const status = c.rootAliasClassify(
-            vector.component,
+            std.mem.span(vector.component),
             vector.target.ptr,
             vector.target.len,
             &alias,
@@ -269,7 +269,7 @@ fn observeBind(path: [*:0]const u8) PosixBindObservation {
     var fs: c.FwFs = .{};
     var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
-    const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = std.mem.span(path), .removable_media = false };
     var observation: PosixBindObservation = .{
         .status = c.fw_fs_posix_init(&fs, &state, &cfg),
         .cleanup = c.ok,
@@ -299,7 +299,7 @@ fn checkInitPointerGuards(root: [*:0]const u8) !void {
     var fs: c.FwFs = .{};
     var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
-    const cfg: c.FwFsPosixCfg = .{ .root_path = root, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = std.mem.span(root), .removable_media = false };
     const null_root: c.FwFsPosixCfg = .{ .root_path = null, .removable_media = false };
 
     try std.testing.expectEqual(c.null_ptr, c.fw_fs_posix_init(null, &state, &cfg));
@@ -314,7 +314,7 @@ fn checkPublicLifecycle(root: [*:0]const u8) !void {
     var fs: c.FwFs = .{};
     var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
-    const cfg: c.FwFsPosixCfg = .{ .root_path = root, .removable_media = true };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = std.mem.span(root), .removable_media = true };
     var caps: c.FwFsCaps = .{};
     const opened = c.fw_fs_posix_init(&fs, &state, &cfg);
     const initialized = state.initialized;
@@ -368,7 +368,7 @@ fn checkSystemRoot(path: [*:0]const u8, canonical: [*:0]const u8) !void {
     var fs: c.FwFs = .{};
     var state: c.FwFsPosixState = .{};
     state.root_fd = -1;
-    const cfg: c.FwFsPosixCfg = .{ .root_path = path, .removable_media = false };
+    const cfg: c.FwFsPosixCfg = .{ .root_path = std.mem.span(path), .removable_media = false };
     const opened = c.fw_fs_posix_init(&fs, &state, &cfg);
     const initialized = state.initialized;
     const opened_fd = state.root_fd;
@@ -409,7 +409,7 @@ fn checkIntermediateComponents(fs: *const c.FwFs, root: [*:0]const u8) !void {
         try std.testing.expectEqual(@as(c_int, 0), c.symlink(vector.symlink_target, &link_path));
         try std.testing.expectEqual(
             c.access_denied,
-            c.fw_fs_stat(&fs.names, vector.intermediate_path, &stat),
+            c.fw_fs_stat(&fs.names, std.mem.span(vector.intermediate_path), &stat),
         );
         var directory: c.FwFsDir = .{};
         var directory_work: PosixTestWorkspace = .{ .bytes = @splat(0) };
@@ -417,7 +417,7 @@ fn checkIntermediateComponents(fs: *const c.FwFs, root: [*:0]const u8) !void {
             c.access_denied,
             c.fw_fs_dir_open(
                 &fs.names,
-                vector.directory_path,
+                std.mem.span(vector.directory_path),
                 &directory,
                 &directory_work.bytes,
                 directory_work.bytes.len,

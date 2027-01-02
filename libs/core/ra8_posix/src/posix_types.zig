@@ -1,8 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig ABI types and constants for `libs/core/ra8_posix` (`ra8_posix`),
-//! matching `fw_if_fs*.h`, `ra8_io_stream*.h`, `fw_if_fs_posix*.h`, and `ra8_host`.
+//! Native Zig types and constants for `libs/core/ra8_posix` (`ra8_posix`).
 
 const std = @import("std");
 pub const fw_core = @import("fw_core");
@@ -76,128 +75,49 @@ pub const FsDirent = fs_core.Dirent;
 pub const FsDirentValue = fs_core.DirentValue;
 pub const FsSpace = fs_core.Space;
 pub const FsListFn = fs_core.ListFn;
+pub const FsStat = fs_core.Stat;
 
-/// C ABI `FsStat` (note field name `type` vs `node_type` in `fs_core.Stat`).
-pub const FsStat = extern struct {
-    size_bytes: u64 = 0,
-    created: FsTimestamp = .{},
-    modified: FsTimestamp = .{},
-    accessed: FsTimestamp = .{},
-    type: FsNodeType = fw_fs_node_none,
-    exists: bool = false,
-};
-
-pub const FsNamespaceIface = extern struct {
-    stat: ?*const fn (?*anyopaque, [*:0]const u8, *FsStat) Ra8Err = null,
-    listdir: ?*const fn (
-        ?*anyopaque,
-        [*:0]const u8,
-        u32,
-        FsListFn,
-        ?*anyopaque,
-        *u32,
-        *bool,
-    ) Ra8Err = null,
-    dir_open: ?*const fn (?*anyopaque, [*:0]const u8, ?*anyopaque, u32) Ra8Err = null,
-    dir_next: ?*const fn (?*anyopaque, ?*anyopaque, *FsDirentValue, *bool) Ra8Err = null,
-    dir_close: ?*const fn (?*anyopaque, ?*anyopaque) Ra8Err = null,
-    mkdir: ?*const fn (?*anyopaque, [*:0]const u8) Ra8Err = null,
-    unlink: ?*const fn (?*anyopaque, [*:0]const u8) Ra8Err = null,
-    rmdir: ?*const fn (?*anyopaque, [*:0]const u8) Ra8Err = null,
-    rename: ?*const fn (?*anyopaque, [*:0]const u8, [*:0]const u8, bool) Ra8Err = null,
-    space: ?*const fn (?*anyopaque, *FsSpace) Ra8Err = null,
-};
-
-pub const FsStreamIface = extern struct {
-    open: ?*const fn (?*anyopaque, [*:0]const u8, FsOpenMode, ?*anyopaque, u32) Ra8Err = null,
-    read: ?*const fn (?*anyopaque, ?*anyopaque, [*]u8, u32, *u32) Ra8Err = null,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) Ra8Err = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) Ra8Err = null,
-    tell: ?*const fn (?*anyopaque, ?*anyopaque, *u64) Ra8Err = null,
-    size: ?*const fn (?*anyopaque, ?*anyopaque, *u64) Ra8Err = null,
-    sync: ?*const fn (?*anyopaque, ?*anyopaque) Ra8Err = null,
-    close: ?*const fn (?*anyopaque, ?*anyopaque) Ra8Err = null,
-};
-
-pub const FsFile = extern struct {
-    iface: ?*const FsStreamIface = null,
-    ctx: ?*anyopaque = null,
-    state: ?*anyopaque = null,
-    state_bytes: u32 = 0,
-    is_open: bool = false,
-};
-
-pub const FsValidateFn = ?*const fn (?*anyopaque, *FsFile) Ra8Err;
-
-pub const FsTransactionIface = extern struct {
-    begin: ?*const fn (?*anyopaque, ?*anyopaque, u32, [*:0]const u8, FsTransactionPolicy) Ra8Err = null,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*]const u8, u32, *u32) Ra8Err = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) Ra8Err = null,
-    validate: ?*const fn (?*anyopaque, ?*anyopaque, FsValidateFn, ?*anyopaque) Ra8Err = null,
-    commit: ?*const fn (?*anyopaque, ?*anyopaque, *bool) Ra8Err = null,
-    abort: ?*const fn (?*anyopaque, ?*anyopaque) Ra8Err = null,
-};
-
-pub const FsNamespace = extern struct {
-    iface: ?*const FsNamespaceIface = null,
-    ctx: ?*anyopaque = null,
-    caps: FsCaps = .{},
-};
-
-pub const FsStreamPort = extern struct {
-    iface: ?*const FsStreamIface = null,
-    ctx: ?*anyopaque = null,
-    caps: FsCaps = .{},
-};
-
-pub const FsTransactionPort = extern struct {
-    iface: ?*const FsTransactionIface = null,
-    ctx: ?*anyopaque = null,
-    caps: FsCaps = .{},
-};
-
-pub const Fs = extern struct {
-    names: FsNamespace = .{},
-    streams: FsStreamPort = .{},
-    transactions: FsTransactionPort = .{},
-    caps: FsCaps = .{},
-};
+pub const FsNamespaceIface = if_api.fs.NamespaceIface;
+pub const FsStreamIface = if_api.fs.StreamIface;
+pub const FsTransactionIface = if_api.fs.TransactionIface;
+pub const FsFile = if_api.fs.File;
+pub const FsValidateFn = if_api.fs.ValidateFn;
+pub const FsNamespace = if_api.fs.Namespace;
+pub const FsStreamPort = if_api.fs.StreamPort;
+pub const FsTransactionPort = if_api.fs.TransactionPort;
+pub const Fs = if_api.fs.Fs;
 
 pub const Arena = fw_mem.arena.Arena;
 pub const IoStream = ra8_io.Stream;
+pub const IoStreamIface = ra8_io.StreamIface;
 
-pub const IoStreamIface = extern struct {
-    write: ?*const fn (?*anyopaque, ?[*]const u8, u32, ?*u32) Ra8Err = null,
-    flush: ?*const fn (?*anyopaque) Ra8Err = null,
-};
-
-pub const IoStreamPosixState = extern struct {
-    fd: c_int = -1,
+pub const IoStreamPosixState = struct {
+    fd: i32 = -1,
 };
 
 pub const IoStreamPosixWriteFn = ?*const fn (
     ?*anyopaque,
-    c_int,
+    i32,
     ?[*]const u8,
     u32,
-    ?*c_int,
+    ?*i32,
 ) i64;
 
-pub const FsPosixCfg = extern struct {
-    root_path: ?[*:0]const u8 = null,
+pub const FsPosixCfg = struct {
+    root_path: ?[]const u8 = null,
     removable_media: bool = false,
 };
 
-pub const FsPosixState = extern struct {
-    root_fd: c_int = -1,
+pub const FsPosixState = struct {
+    root_fd: i32 = -1,
     transaction_id: u32 = 0,
     removable_media: bool = false,
     atomic_noreplace: bool = false,
     initialized: bool = false,
 };
 
-pub const HostCfg = extern struct {
-    root_path: ?[*:0]const u8 = null,
+pub const HostCfg = struct {
+    root_path: ?[]const u8 = null,
     arena_base: ?*anyopaque = null,
     arena_bytes: u32 = 0,
     bind_filesystem: bool = false,
@@ -205,7 +125,7 @@ pub const HostCfg = extern struct {
     removable_media: bool = false,
 };
 
-pub const Host = extern struct {
+pub const Host = struct {
     fs: ?*Fs = null,
     output: ?*IoStream = null,
     diagnostic: ?*IoStream = null,
@@ -253,28 +173,28 @@ pub const posix_darwin_namlen_offset: u8 = 18;
 pub const posix_darwin_name_offset: u8 = 21;
 pub const posix_darwin_record_align: u8 = 4;
 
-pub const PosixDirectoryRecord = extern struct {
-    name: ?[*:0]const u8 = null,
+pub const PosixDirectoryRecord = struct {
+    name: ?[]const u8 = null,
     name_bytes: u16 = 0,
     record_bytes: u16 = 0,
 };
 
-pub const PosixDirectoryReader = extern struct {
+pub const PosixDirectoryReader = struct {
     buffer: [posix_directory_buffer_bytes]u8 = @splat(0),
     valid_bytes: u32 = 0,
     cursor: u32 = 0,
 };
 
-pub const PosixDirectoryState = extern struct {
+pub const PosixDirectoryState = struct {
     reader: PosixDirectoryReader = .{},
-    fd: c_int = -1,
+    fd: i32 = -1,
 };
 
-pub const PosixFileState = extern struct {
-    fd: c_int = -1,
+pub const PosixFileState = struct {
+    fd: i32 = -1,
 };
 
-pub const PosixTransactionState = extern struct {
+pub const PosixTransactionState = struct {
     destination: [fw_fs_path_cap]u8 = @splat(0),
     stage: [fw_fs_path_cap]u8 = @splat(0),
     file_state: PosixFileState = .{},
@@ -285,10 +205,10 @@ pub const PosixTransactionState = extern struct {
 
 pub const FsPosixTestDirReadFn = ?*const fn (
     ?*anyopaque,
-    c_int,
+    i32,
     [*]u8,
     u32,
-    *c_int,
+    *i32,
 ) i64;
 
 pub fn fw_fs_bind(
@@ -299,18 +219,11 @@ pub fn fw_fs_bind(
     ctx: ?*anyopaque,
     caps: *const FsCaps,
 ) Ra8Err {
-    return if_api.fs.abi.fw_fs_bind(
-        @ptrCast(out),
-        @ptrCast(namespace_iface),
-        @ptrCast(stream_iface),
-        @ptrCast(transaction_iface),
-        ctx,
-        caps,
-    );
+    return if_api.fs.fw_fs_bind(out, namespace_iface, stream_iface, transaction_iface, ctx, caps);
 }
 
 pub fn fw_fs_close(file: *FsFile) Ra8Err {
-    return if_api.fs.abi.fw_fs_close(@ptrCast(file));
+    return if_api.fs.fw_fs_close(file);
 }
 
 pub fn ra8_io_stream_bind(
@@ -318,16 +231,10 @@ pub fn ra8_io_stream_bind(
     iface: *const IoStreamIface,
     context: ?*anyopaque,
 ) Ra8Err {
-    return ra8_io.abi.ra8_io_stream_bind(stream, iface, context);
+    return ra8_io.stream.bind(stream, iface, context);
 }
 
 pub fn fw_arena_init(arena: *Arena, base: ?*anyopaque, size: u32) Ra8Err {
-    const ptr: [*]u8 = @ptrCast(base orelse return ra8_err_null_ptr);
-    return fw_mem.arena.init(arena, ptr, size).code();
-}
-
-comptime {
-    std.debug.assert(@sizeOf(FsStat) == @sizeOf(fs_core.Stat));
-    std.debug.assert(@offsetOf(FsStat, "type") == @offsetOf(fs_core.Stat, "node_type"));
-    std.debug.assert(@offsetOf(FsStat, "exists") == @offsetOf(fs_core.Stat, "exists"));
+    const ptr = base orelse return ra8_err_null_ptr;
+    return fw_mem.arena.init(arena, @ptrCast(ptr), size).code();
 }

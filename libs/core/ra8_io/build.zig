@@ -42,7 +42,7 @@ pub fn build(b: *std.Build) void {
     // No unwind tables in a freestanding archive, as in ra8_hal's (RA8FW-571).
     _ = b.addModule("ra8_io", .{
         .root_source_file = b.path("src/ra8_io.zig"),
-        .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod } },
+        .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod }, .{ .name = "fw_fs", .module = ra8_fs_mod } },
     });
 
     const fs_stubs_mod = b.createModule(.{
@@ -52,7 +52,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const test_step = b.step("test", "Run Zig ra8_io tests");
-    const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize, .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "ra8_usb_pal", .module = usb_pal_mod }, .{ .name = "ra8_net_pal", .module = net_pal_mod }, .{ .name = "fs_stubs", .module = fs_stubs_mod } } }) });
+    const ra8_io_facade_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("src/ra8_io.zig"), .target = target, .optimize = optimize, .imports = &.{ .{ .name = "io_options", .module = io_opts_mod }, .{ .name = "fw_if", .module = fw_if_mod }, .{ .name = "fw_fs", .module = ra8_fs_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "ra8_usb_pal", .module = usb_pal_mod }, .{ .name = "ra8_net_pal", .module = net_pal_mod }, .{ .name = "fs_stubs", .module = fs_stubs_mod } } }) });
     test_step.dependOn(&b.addRunArtifact(ra8_io_facade_tests).step);
     const roots = [_][]const u8{
         "src/io_hooks.zig",
@@ -93,6 +93,7 @@ pub fn build(b: *std.Build) void {
             .imports = &.{
                 .{ .name = "io_options", .module = io_opts_mod },
                 .{ .name = "fw_if", .module = fw_if_mod },
+                .{ .name = "fw_fs", .module = ra8_fs_mod },
                 .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod },
                 .{ .name = "ra8_usb_pal", .module = usb_pal_mod },
 

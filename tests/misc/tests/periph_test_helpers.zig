@@ -117,10 +117,7 @@ pub const ra8_spi_width_32: Ra8SpiBitWidth = 31;
 
 pub const Ra8SpiCfg = hal.spi.Cfg;
 
-pub const Ra8SpiBusOps = extern struct {
-    xfer8: ?*const fn (?*anyopaque, u8, ?*u8) Ra8Err = null,
-    ctx: ?*anyopaque = null,
-};
+pub const Ra8SpiBusOps = ra8_io.SpiBusOps;
 
 pub const Ra8SciSpiCfg = hal.sci_spi.RawCfg;
 

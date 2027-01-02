@@ -12,7 +12,7 @@ const fs = @import("fw_fs");
 const ra8_ok: u16 = 0;
 const not_found: u16 = 262;
 const ra8_fs_mode_read: u8 = 0;
-const ra8_fs_type_fat12: u8 = 12;
+const ra8_fs_type_fat12 = fs.fs_type_fat12;
 
 const demo_baud: u32 = 115200;
 const demo_thread_stack: usize = 8192;
@@ -23,20 +23,12 @@ const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const FsBackend = fs.Backend;
 const FsFormatOpts = fs.FormatOpts;
 const FsStat = fs.Stat;
-const FsLock = extern struct {
-    acquire: ?*const fn (?*anyopaque) void = null,
-    release: ?*const fn (?*anyopaque) void = null,
-    ctx: ?*anyopaque,
-};
-
-comptime {
-    if (@sizeOf(FsLock) != 12) @compileError("FsLock size mismatch");
-}
+const FsLock = fs.Lock;
 
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
-const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
-const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
-const ra8_fs_unlink = fs.abi.ra8_fs_unlink;
+const ra8_fs_unmount = fs.unmount;
+const ra8_fs_write_file = fs.writeFile;
+const ra8_fs_unlink = fs.unlink;
 
 const readme_text = "fw_fs FAT on OSPI flash via ra8_wear_level.\r\n";
 const readme_path: [:0]const u8 = "/readme.txt";
@@ -83,26 +75,28 @@ fn norOpen() bool {
     return true;
 }
 
-fn fsFormatMount(out_backend: *FsBackend, out_mount: *?*anyopaque) bool {
+fn fsFormatMount(out_backend: *FsBackend, out_mount: *?*fs.Mount) bool {
     if (wear_fs.bind(&nor_partition, out_backend) != ra8_ok) {
-        demoPrint("[fs] wear_fs_backend bind failed\r\n");
+        demoPrint("[fs] wear_fs_backend bind failed
+");
         return false;
     }
     const opts = FsFormatOpts{ .type = ra8_fs_type_fat12, .label = "RA8FS" };
-    if (fs.abi.ra8_fs_format(out_backend, &opts) != ra8_ok) {
-        demoPrint("[fs] ra8_fs_format failed\r\n");
+    if (fs.format(out_backend, &opts) != ra8_ok) {
+        demoPrint("[fs] ra8_fs_format failed
+");
         return false;
     }
-    if (fs.abi.ra8_fs_mount(out_backend, @ptrCast(@alignCast(out_mount))) != ra8_ok) {
+    if (fs.mount(out_backend, out_mount) != ra8_ok) {
         demoPrint("[fs] ra8_fs_mount failed\r\n");
         return false;
     }
     return true;
 }
 
-fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool {
-    var file: ?*anyopaque = null;
-    if (fs.abi.ra8_fs_open(mount, path.ptr, ra8_fs_mode_read, @ptrCast(@alignCast(&file))) != ra8_ok) {
+fn readVerify(mount: *fs.Mount, path: [:0]const u8, expected: []const u8) bool {
+    var file: ?*fs.File = null;
+    if (fs.open(mount, path, .read, &file) != ra8_ok) {
         demoPrint("[fs] ra8_fs_open(read) failed\r\n");
         return false;
     }
@@ -111,7 +105,7 @@ fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool
     var ok = true;
     while (true) {
         var got: u32 = 0;
-        if (fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, &buf, demo_file_chunk, &got) != ra8_ok) {
+        if (fs.read(file.?, buf[0..demo_file_chunk], &got) != ra8_ok) {
             ok = false;
             break;
         }
@@ -124,11 +118,11 @@ fn readVerify(mount: ?*anyopaque, path: [:0]const u8, expected: []const u8) bool
         if (!std.mem.eql(u8, buf[0..got_len], expected[off .. off + got_len])) ok = false;
         off += got_len;
     }
-    _ = fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
+    _ = fs.close(file.?);
     return ok and off == expected.len;
 }
 
-fn listEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+fn listEntry(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     _ = attr;
     _ = size;
     _ = ctx;
@@ -137,17 +131,17 @@ fn listEntry(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
     demoPrint("\r\n");
 }
 
-fn fileOps(mount: ?*anyopaque) void {
-    if (ra8_fs_write_file(mount, readme_path.ptr, readme_text.ptr, readme_text.len) != ra8_ok) {
+fn fileOps(mount: *fs.Mount) void {
+    if (ra8_fs_write_file(mount, readme_path, readme_text) != ra8_ok) {
         demoPrint("[fs] ra8_fs_write_file failed\r\n");
         return;
     }
-    if (ra8_fs_write_file(mount, scratch_path.ptr, readme_text.ptr, readme_text.len) != ra8_ok) {
+    if (ra8_fs_write_file(mount, scratch_path, readme_text) != ra8_ok) {
         demoPrint("[fs] ra8_fs_write_file failed\r\n");
         return;
     }
     demoPrint("[fs] root listing:\r\n");
-    if (fs.abi.ra8_fs_listdir(mount, "/", &listEntry, null) != ra8_ok) {
+    if (fs.listdir(mount, "/", &listEntry, null) != ra8_ok) {
         demoPrint("[fs] ra8_fs_listdir failed\r\n");
         return;
     }
@@ -156,12 +150,12 @@ fn fileOps(mount: ?*anyopaque) void {
         return;
     }
     demoPrint("[fs] readback verified\r\n");
-    if (ra8_fs_unlink(mount, scratch_path.ptr) != ra8_ok) {
+    if (ra8_fs_unlink(mount, scratch_path) != ra8_ok) {
         demoPrint("[fs] ra8_fs_unlink failed\r\n");
         return;
     }
     var st = FsStat{};
-    if (fs.abi.ra8_fs_stat(mount, scratch_path.ptr, &st) != not_found) {
+    if (fs.stat(mount, scratch_path, &st) != not_found) {
         demoPrint("[fs] delete did not remove the file\r\n");
         return;
     }
@@ -174,13 +168,13 @@ fn threadEntry(thread_input: usize) void {
     if (!norOpen()) return;
     demoPrint("[fs] formatting + mounting FAT volume\r\n");
     var backend = FsBackend{};
-    var mount: ?*anyopaque = null;
+    var mount: ?*fs.Mount = null;
     if (!fsFormatMount(&backend, &mount)) {
         nor_partition.close() catch {};
         return;
     }
-    fileOps(mount);
-    _ = ra8_fs_unmount(mount);
+    fileOps(mount.?);
+    _ = ra8_fs_unmount(mount.?);
     nor_partition.close() catch {};
     demoPrint("[fs] done\r\n");
 }
@@ -189,7 +183,8 @@ fn appDefine(first_unused_memory: ?*anyopaque) void {
     _ = first_unused_memory;
     fs_mutex.init(false) catch {};
     const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &fs_mutex };
-    if (fs.abi.ra8_fs_set_lock(@ptrCast(&lock)) != ra8_ok) demoPrint("[fs] ra8_fs_set_lock failed\r\n");
+    if (fs.setLock(&lock) != ra8_ok) demoPrint("[fs] ra8_fs_set_lock failed
+");
     demo_thread.spawn(.{ .name = "fs_demo", .entry = &threadEntry, .stack = &demo_stack, .priority = 8 }) catch {};
 }
 

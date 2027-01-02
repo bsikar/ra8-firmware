@@ -81,12 +81,12 @@ fn internalCursorNested(
 ) err_mod.Err {
     const nested: *CursorTestNested = @ptrCast(@alignCast(ctx.?));
     var path: [fs_core.path_cap:0]u8 = @splat(0);
-    const entry_name = if (entry.name) |n| std.mem.sliceTo(n, 0) else return err_mod.invalid_size;
+    const entry_name = entry.name orelse return err_mod.invalid_size;
     if (!internalCursorPath(&path, entry_name)) {
         return err_mod.invalid_size;
     }
     var stat: fs_core.Stat = .{};
-    const err = fs_api.fw_fs_stat(&nested.fs.names, &path, &stat);
+    const err = fs_api.fw_fs_stat(&nested.fs.names, std.mem.sliceTo(&path, 0), &stat);
     if (err != err_mod.ok or !stat.exists or stat.node_type != entry.node_type) {
         return if (err == err_mod.ok) err_mod.invalid_state else err;
     }
@@ -241,7 +241,7 @@ fn internalCursorWalkPair(fs: *const fs_api.Fs, first: *fs_api.Dir, second: *fs_
     var path: [fs_core.path_cap:0]u8 = @splat(0);
     assertCond(internalCursorPath(&path, std.mem.sliceTo(&first_entry.name, 0)), "cursor path");
     var stat: fs_core.Stat = .{};
-    assertEq(err_mod.ok, fs_api.fw_fs_stat(&fs.names, &path, &stat), "nested stat");
+    assertEq(err_mod.ok, fs_api.fw_fs_stat(&fs.names, std.mem.sliceTo(&path, 0), &stat), "nested stat");
     assertCond(stat.exists and stat.node_type == first_entry.node_type, "stat matches entry");
     assertEq(err_mod.ok, fs_api.fw_fs_dir_next(first, &first_entry, &first_present), "next2 first");
     assertEq(err_mod.ok, fs_api.fw_fs_dir_next(second, &second_entry, &second_present), "next2 second");

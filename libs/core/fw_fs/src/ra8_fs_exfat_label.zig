@@ -83,12 +83,12 @@ pub fn decodeLabel(entry: *const [entry_bytes]u8, out: [*]u8, out_len: u32) void
 
 /// Build an in-use label entry from a NUL-terminated ASCII label (null means
 /// empty), capped at `label_max` characters.
-pub fn encodeLabel(label: ?[*:0]const u8) [entry_bytes]u8 {
+pub fn encodeLabel(label: ?[]const u8) [entry_bytes]u8 {
     var entry: [entry_bytes]u8 = @splat(0);
     entry[0] = entry_label;
     var n: u32 = 0;
     if (label) |s| {
-        while (n < label_max and s[n] != 0) : (n += 1) {
+        while (n < label_max and n < s.len and s[n] != 0) : (n += 1) {
             entry[lbl_name + n * 2] = s[n];
         }
     }
@@ -108,7 +108,7 @@ pub fn exfat_get_label(m: *const Mount, out: [*]u8, out_len: u32) u16 {
     return ok;
 }
 
-pub fn exfat_set_label(m: *const Mount, label: ?[*:0]const u8) u16 {
+pub fn exfat_set_label(m: *const Mount, label: ?[]const u8) u16 {
     var found: Located = .{};
     const err = locateLabel(m, &found);
     if (err != ok) return err;

@@ -36,12 +36,12 @@ fn writeSeeded(h: ?*c.Ra8FsMount, path: [:0]const u8, len: u32, seed: u8) !void 
     const buf = try std.testing.allocator.alloc(u8, len);
     defer std.testing.allocator.free(buf);
     fill(buf, seed);
-    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, path.ptr, buf.ptr, len));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_write_file(h, path, buf.ptr, len));
 }
 
 fn expectSeeded(h: ?*c.Ra8FsMount, path: [:0]const u8, len: u32, seed: u8) !void {
     var f: ?*c.Ra8FsFile = null;
-    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path.ptr, c.ra8_fs_mode_read, &f));
+    try std.testing.expectEqual(c.ok, c.ra8_fs_open(h, path, c.ra8_fs_mode_read, &f));
     var sz: u64 = 0;
     try std.testing.expectEqual(c.ok, c.ra8_fs_size(f, &sz));
     try std.testing.expectEqual(@as(u64, len), sz);

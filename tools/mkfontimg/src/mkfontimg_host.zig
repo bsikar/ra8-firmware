@@ -261,7 +261,7 @@ fn writeToCard(
     const input_file = inputOpen(io, input_path, min_bytes, max_bytes, identity) orelse return false;
 
     var card: ?*fw_fs.File = null;
-    if (fw_fs.abi.ra8_fs_open(mount, card_name.ptr, fw_fs.mode_write, &card) != err.ok) {
+    if (fw_fs.open(mount, card_name, .write, &card) != err.ok) {
         input_file.close(io);
         return false;
     }
@@ -276,13 +276,13 @@ fn writeToCard(
     while (ok and offset < identity.size) {
         const take: usize = @intCast(@min(identity.size - offset, chunk.len));
         ok = preadExact(io, input_file, offset, &chunk, take) and
-            fw_fs.abi.ra8_fs_write(card_file, &chunk, @intCast(take)) == err.ok;
+            fw_fs.write(card_file, chunk[0..take]) == err.ok;
         offset += take;
     }
 
     if (!inputSame(io, identity, input_file)) ok = false;
     input_file.close(io);
-    if (fw_fs.abi.ra8_fs_close(card_file) != err.ok) ok = false;
+    if (fw_fs.close(card_file) != err.ok) ok = false;
     return ok;
 }
 
@@ -303,14 +303,14 @@ fn verifyCard(
     }
     var card_size: u64 = 0;
     var card: ?*fw_fs.File = null;
-    var ok = fw_fs.abi.ra8_fs_open(mount, card_name.ptr, fw_fs.mode_read, &card) == err.ok;
+    var ok = fw_fs.open(mount, card_name, .read, &card) == err.ok;
     if (card) |card_file| {
         if (ok) {
-            ok = fw_fs.abi.ra8_fs_size(card_file, &card_size) == err.ok and
+            ok = fw_fs.size(card_file, &card_size) == err.ok and
                 card_size == identity.size;
         }
         if (ok) ok = verifyCardBytes(io, input_file, card_file, identity);
-        if (fw_fs.abi.ra8_fs_close(card_file) != err.ok) ok = false;
+        if (fw_fs.close(card_file) != err.ok) ok = false;
     } else {
         ok = false;
     }
@@ -327,7 +327,7 @@ fn verifyCardBytes(io: std.Io, input_file: std.Io.File, card: *fw_fs.File, ident
         const take: u32 = @intCast(@min(identity.size - offset, source.len));
         var got: u32 = 0;
         ok = preadExact(io, input_file, offset, &source, take) and
-            fw_fs.abi.ra8_fs_read(card, &copied, take, &got) == err.ok and
+            fw_fs.read(card, copied[0..take], &got) == err.ok and
             got == take and
             std.mem.eql(u8, source[0..take], copied[0..take]);
         offset += take;

@@ -8,7 +8,7 @@ const t = @import("posix_types.zig");
 
 const posix_write_interrupt_limit: u32 = 16;
 
-fn mapErrno(error_number: c_int) t.Ra8Err {
+fn mapErrno(error_number: i32) t.Ra8Err {
     const E = std.posix.E;
     if (error_number == 0) return t.ra8_err_protocol_error;
     if (error_number == @backingInt(E.AGAIN) or
@@ -26,16 +26,16 @@ fn mapErrno(error_number: c_int) t.Ra8Err {
 }
 
 fn writeLoopStep(
-    fd: c_int,
+    fd: i32,
     bytes: [*]const u8,
     length: u32,
     done: *u32,
     interrupts: *u32,
-    writer: *const fn (?*anyopaque, c_int, ?[*]const u8, u32, ?*c_int) i64,
+    writer: *const fn (?*anyopaque, i32, ?[*]const u8, u32, ?*i32) i64,
     writer_context: ?*anyopaque,
 ) t.Ra8Err {
     if (done.* > length) return t.ra8_err_protocol_error;
-    var error_number: c_int = 0;
+    var error_number: i32 = 0;
     const rem: u32 = length - done.*;
     const result: i64 = writer(writer_context, fd, bytes + done.*, rem, &error_number);
     if (result < 0) {
@@ -56,7 +56,7 @@ fn writeLoopStep(
 }
 
 pub fn writeLoop(
-    fd: c_int,
+    fd: i32,
     bytes: ?[*]const u8,
     length: u32,
     out_written: ?*u32,
@@ -82,10 +82,10 @@ pub fn writeLoop(
 
 fn nativeWrite(
     context: ?*anyopaque,
-    fd: c_int,
+    fd: i32,
     bytes: ?[*]const u8,
     length: u32,
-    out_errno: ?*c_int,
+    out_errno: ?*i32,
 ) i64 {
     _ = context;
     const ptr = bytes orelse return -1;
@@ -113,7 +113,7 @@ const posix_stream_iface: t.IoStreamIface = .{
 pub fn init(
     stream: ?*t.IoStream,
     state: ?*t.IoStreamPosixState,
-    fd: c_int,
+    fd: i32,
 ) t.Ra8Err {
     const s = stream orelse return t.ra8_err_null_ptr;
     const st = state orelse return t.ra8_err_null_ptr;

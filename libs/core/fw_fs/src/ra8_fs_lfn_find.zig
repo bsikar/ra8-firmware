@@ -112,13 +112,13 @@ pub fn scanSector(
 pub fn dir_find_long(
     m: *const Mount,
     loc: *const c.DirLoc,
-    want: ?[*:0]const u8,
+    want: ?[]const u8,
     out_lba: *u64,
     out_entry_off: *u32,
     out_entry: [*]u8,
 ) u16 {
     var want_leaf = want orelse return c.ra8_err_null_ptr;
-    if (want_leaf[0] == '/') want_leaf += 1; // flat root: ignore a leading slash
+    if (want_leaf.len > 0 and want_leaf[0] == '/') want_leaf = want_leaf[1..]; // flat root: ignore a leading slash
     var needle: [lf.write_max]u16 = @splat(0);
     var nneedle: u32 = 0;
     const nerr = utf.utf8_to_utf16(@ptrCast(want_leaf), &needle, lf.write_max, &nneedle);
@@ -166,7 +166,7 @@ pub fn dir_find_long(
 pub fn dir_lookup_any(
     m: *const Mount,
     loc: *const c.DirLoc,
-    leaf: [*:0]const u8,
+    leaf: []const u8,
     out_lba: *u64,
     out_entry_off: *u32,
     out_entry: [*]u8,

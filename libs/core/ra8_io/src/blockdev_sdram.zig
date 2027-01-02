@@ -86,11 +86,11 @@ const unit_tests = struct {
         return sdramc_status;
     }
 
-    fn ut_ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
+    fn ut_ra8_log_emit_error(_: []const u8, _: []const u8) void {
         errors_logged += 1;
     }
 
-    fn ut_ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, value: u32) void {
+    fn ut_ra8_log_emit_error_val(_: []const u8, _: []const u8, value: u32) void {
         error_value = value;
     }
 
@@ -180,3 +180,5 @@ const unit_tests = struct {
         io.hooks.log.set_byte_sink = ra8_log_set_byte_sink;
     }
 };
+
+pub const init = ra8_io_blockdev_sdram_init;

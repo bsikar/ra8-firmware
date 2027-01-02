@@ -135,9 +135,8 @@ fn visit_sector(m: *const Mount, buf: [*]u8, lfn: *c.LfnState, cb: c.FsListDirCb
             have_long = fs_utf.utf16_to_utf8(lunits, lnunits, &lname, @intCast(lfn_utf8_cap)) == ok;
         }
         const size: u64 = fs_prim.rd32(ent + off_file_size);
-        const long_ptr: [*:0]const u8 = @ptrCast(&lname);
-        const short_ptr: [*:0]const u8 = @ptrCast(&short_name);
-        callback(if (have_long) long_ptr else short_ptr, ent[off_attr], size, ctx);
+        const name_slice = if (have_long) std.mem.sliceTo(&lname, 0) else std.mem.sliceTo(&short_name, 0);
+        callback(name_slice, ent[off_attr], size, ctx);
         fs_lfn.lfn_reset(lfn);
     }
     return 0;
@@ -147,7 +146,7 @@ fn visit_sector(m: *const Mount, buf: [*]u8, lfn: *c.LfnState, cb: c.FsListDirCb
 /// on FAT, `exfat_resolve_dir` on exFAT -- and walk it, invoking `cb`
 /// once per visible entry. Both filesystems take "/" or a nested path. FAT's
 /// synthetic "." and ".." entries are not reported; exFAT has none to report.
-fn listdir_locked(handle_opt: ?*const Mount, path_opt: ?[*:0]const u8, cb: c.FsListDirCb, ctx: ?*anyopaque) u16 {
+fn listdir_locked(handle_opt: ?*const Mount, path_opt: ?[]const u8, cb: c.FsListDirCb, ctx: ?*anyopaque) u16 {
     const handle = handle_opt orelse return err_null_ptr;
     const path = path_opt orelse return err_null_ptr;
     if (cb == null) return err_null_ptr;
@@ -237,16 +236,13 @@ fn fat_dir_scan_sector(state: *DirPrivate, m: *const Mount, sector: [*]const u8,
         fs_lfn.sfn83_to_str(entry + off_name, entry[off_ntres], &short_name);
         var units: u32 = 0;
         const name_units = fs_lfn.lfn_units_for(&state.fat_lfn, entry[off_name..], &units);
-        const short_ptr: [*:0]const u8 = @ptrCast(&short_name);
-        const long_ptr: [*:0]const u8 = @ptrCast(&long_name);
-        var name: [*:0]const u8 = short_ptr;
+        var name: []const u8 = std.mem.sliceTo(&short_name, 0);
         if (name_units != null) {
             if (fs_utf.utf16_to_utf8(name_units, units, &long_name, @intCast(lfn_utf8_cap)) == ok) {
-                name = long_ptr;
+                name = std.mem.sliceTo(&long_name, 0);
             }
         }
-        var n: usize = 0;
-        while (n + 1 < out.*.name.len and name[n] != 0) : (n += 1) {}
+        const n: usize = @min(out.*.name.len - 1, name.len);
         @memcpy(out.*.name[0..n], name[0..n]);
         out.*.name[n] = 0;
         out.*.attr = entry[off_attr];
@@ -292,7 +288,7 @@ fn fat_dir_next(state: *DirPrivate, m: *const Mount, out: *c.FsDirent, out_entry
 /// path resolution from the mounted format and initialize only the matching
 /// caller-owned walk state. Success initializes exactly one format-specific
 /// cursor; failure publishes no open public cursor handle.
-fn dir_open_locked(handle_opt: ?*Mount, path_opt: ?[*:0]const u8, state: *DirPrivate) u16 {
+fn dir_open_locked(handle_opt: ?*Mount, path_opt: ?[]const u8, state: *DirPrivate) u16 {
     const handle = handle_opt orelse return err_null_ptr;
     const path = path_opt orelse return err_null_ptr;
     if (handle.*.in_use == 0) {
@@ -323,8 +319,8 @@ fn dir_open_locked(handle_opt: ?*Mount, path_opt: ?[*:0]const u8, state: *DirPri
 /// matched entry NOT to carry the directory attribute. The mirror image of
 /// `rmdir_locate`: each verb refuses the kind of entry the other owns,
 /// and both refuse before anything is freed.
-fn unlink_locate(handle: *const Mount, path: [*:0]const u8, out: *c.DirTarget, out_cluster: *u32) u16 {
-    var leaf: [*:0]const u8 = undefined;
+fn unlink_locate(handle: *const Mount, path: []const u8, out: *c.DirTarget, out_cluster: *u32) u16 {
+    var leaf: []const u8 = undefined;
     const rerr = fs_resolve.resolve_parent(handle, path, &out.parent, &leaf);
     if (rerr != ok) {
         return rerr;
@@ -354,7 +350,7 @@ fn unlink_locate(handle: *const Mount, path: [*:0]const u8, out: *c.DirTarget, o
 /// Delete a file: free the cluster chain (if any) and mark the dir entry
 /// deleted by writing 0xE5 to the first byte of the name field. Refuses a
 /// directory: use `ra8_fs_rmdir()` for those.
-pub fn unlink_locked(handle_opt: ?*const Mount, path_opt: ?[*:0]const u8) u16 {
+pub fn unlink_locked(handle_opt: ?*const Mount, path_opt: ?[]const u8) u16 {
     const handle = handle_opt orelse return err_null_ptr;
     const path = path_opt orelse return err_null_ptr;
     if (handle.*.in_use == 0) {
@@ -387,15 +383,15 @@ pub fn unlink_locked(handle_opt: ?*const Mount, path_opt: ?[*:0]const u8) u16 {
 /// components are handed back unpacked, because whether either of them is an
 /// 8.3 name is no longer the rename's business -- the reservation decides
 /// that, and both sides may be long names.
-fn rename_prepare(handle: *const Mount, old_path: [*:0]const u8, new_path: [*:0]const u8, out_parent: *c.DirLoc, out_old: *[*:0]const u8, out_new: *[*:0]const u8) u16 {
+fn rename_prepare(handle: *const Mount, old_path: []const u8, new_path: []const u8, out_parent: *c.DirLoc, out_old: *[]const u8, out_new: *[]const u8) u16 {
     var op: c.DirLoc = .{};
-    var ol: [*:0]const u8 = undefined;
+    var ol: []const u8 = undefined;
     const e1 = fs_resolve.resolve_parent(handle, old_path, &op, &ol);
     if (e1 != ok) {
         return e1;
     }
     var np: c.DirLoc = .{};
-    var nl: [*:0]const u8 = undefined;
+    var nl: []const u8 = undefined;
     const e2 = fs_resolve.resolve_parent(handle, new_path, &np, &nl);
     if (e2 != ok) {
         return e2;
@@ -423,10 +419,10 @@ fn rename_prepare(handle: *const Mount, old_path: [*:0]const u8, new_path: [*:0]
 /// one means a failure between them leaves the file reachable under both
 /// names -- untidy, but nothing is lost. The reverse order would put a
 /// window in the middle of the operation where the file has no name at all.
-fn fat_rename(handle: *const Mount, old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
+fn fat_rename(handle: *const Mount, old_path: []const u8, new_path: []const u8) u16 {
     var t: c.DirTarget = .{};
-    var ol: [*:0]const u8 = undefined;
-    var nl: [*:0]const u8 = undefined;
+    var ol: []const u8 = undefined;
+    var nl: []const u8 = undefined;
     const perr = rename_prepare(handle, old_path, new_path, &t.parent, &ol, &nl);
     if (perr != ok) {
         return perr;
@@ -473,7 +469,7 @@ fn fat_rename(handle: *const Mount, old_path: [*:0]const u8, new_path: [*:0]cons
 /// Rename: dispatch to the FAT re-filing path or the exFAT entry-set
 /// rewrite. On success the new name resolves to the same data; on failure
 /// the directory is unchanged.
-pub fn rename_locked(handle_opt: ?*const Mount, old_path_opt: ?[*:0]const u8, new_path_opt: ?[*:0]const u8) u16 {
+pub fn rename_locked(handle_opt: ?*const Mount, old_path_opt: ?[]const u8, new_path_opt: ?[]const u8) u16 {
     const handle = handle_opt orelse return err_null_ptr;
     const old_path = old_path_opt orelse return err_null_ptr;
     const new_path = new_path_opt orelse return err_null_ptr;
@@ -488,13 +484,13 @@ pub fn rename_locked(handle_opt: ?*const Mount, old_path_opt: ?[*:0]const u8, ne
 
 // Public entry points -- the lock brackets
 
-pub fn ra8_fs_listdir(handle: ?*const Mount, path: ?[*:0]const u8, cb: c.FsListDirCb, ctx: ?*anyopaque) u16 {
+pub fn ra8_fs_listdir(handle: ?*const Mount, path: ?[]const u8, cb: c.FsListDirCb, ctx: ?*anyopaque) u16 {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     return listdir_locked(handle, path, cb, ctx);
 }
 
-pub fn ra8_fs_dir_open(handle: ?*Mount, path: ?[*:0]const u8, directory_opt: ?*align(1) c.FsDir) u16 {
+pub fn ra8_fs_dir_open(handle: ?*Mount, path: ?[]const u8, directory_opt: ?*align(1) c.FsDir) u16 {
     if (handle == null or path == null) return err_null_ptr;
     const directory = directory_opt orelse return err_null_ptr;
     const state = state_of(directory) orelse return err_invalid_arg;
@@ -553,13 +549,13 @@ pub fn ra8_fs_dir_close(directory_opt: ?*align(1) c.FsDir) u16 {
     return ok;
 }
 
-pub fn ra8_fs_unlink(handle: ?*const Mount, path: ?[*:0]const u8) u16 {
+pub fn ra8_fs_unlink(handle: ?*const Mount, path: ?[]const u8) u16 {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     return unlink_locked(handle, path);
 }
 
-pub fn ra8_fs_rename(handle: ?*const Mount, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) u16 {
+pub fn ra8_fs_rename(handle: ?*const Mount, old_path: ?[]const u8, new_path: ?[]const u8) u16 {
     fs_lock.lock_acquire();
     defer fs_lock.lock_release();
     return rename_locked(handle, old_path, new_path);
@@ -607,11 +603,11 @@ const unit_tests = struct {
         n: usize = 0,
     };
 
-    fn collect_cb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
+    fn collect_cb(name: []const u8, attr: u8, size: u64, ctx: ?*anyopaque) void {
         const col: *Collector = @ptrCast(@alignCast(ctx.?));
         if (col.n >= col.names.len) return;
         var len: usize = 0;
-        while (name[len] != 0) : (len += 1) {}
+        while (len < name.len and name[len] != 0) : (len += 1) {}
         @memcpy(col.names[col.n][0..len], name[0..len]);
         col.attrs[col.n] = attr;
         col.sizes[col.n] = size;

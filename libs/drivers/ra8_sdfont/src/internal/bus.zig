@@ -39,7 +39,6 @@ const hal_abi = @import("ra8_hal");
 const sdmmc = @import("ra8_sdmmc_spi");
 const sdmmc_abi = sdmmc.abi;
 const fw_fs = @import("fw_fs");
-const fs_abi = fw_fs.abi;
 const Transport = sdmmc.Transport;
 
 var active_bus: BusCtx = .{};
@@ -100,16 +99,26 @@ pub fn bringUpSpi(channel: u8, pclka_hz: u32, pins: Pins) u16 {
 
 pub fn mount(out_handle: *?*anyopaque) u16 {
     if (builtin.is_test) return err.not_found else {
-        active_backend = .{};
-        const bind_err = sdmmc_abi.ra8_sdmmc_spi_bind_fs_backend(&active_backend);
+        var sd_be: sdmmc.FsBackend = .{};
+        const bind_err = sdmmc_abi.ra8_sdmmc_spi_bind_fs_backend(&sd_be);
         if (bind_err != err.ok) return bind_err;
-        return fs_abi.ra8_fs_mount(&active_backend, @ptrCast(out_handle));
+        active_backend = .{
+            .read_block = @ptrCast(sd_be.read_block),
+            .write_block = @ptrCast(sd_be.write_block),
+            .get_capacity = @ptrCast(sd_be.get_capacity),
+            .erase_blocks = @ptrCast(sd_be.erase_blocks),
+            .ctx = sd_be.ctx,
+        };
+        var m: ?*fw_fs.Mount = null;
+        const rc = fw_fs.mount(&active_backend, &m);
+        out_handle.* = @ptrCast(m);
+        return rc;
     }
 }
 
 pub fn unmount(handle: *anyopaque) void {
     if (builtin.is_test) return else {
-        _ = fs_abi.ra8_fs_unmount(handle);
+        _ = fw_fs.unmount(@ptrCast(@alignCast(handle)));
     }
 }
 
