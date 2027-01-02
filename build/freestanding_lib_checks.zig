@@ -56,6 +56,7 @@ pub const checks = [_]CheckSpec{
     .{ .pkg = "fw_drv_camera" },
     .{ .pkg = "fw_drv_comms" },
     .{ .pkg = "fw_drv_display" },
+    .{ .pkg = "fw_drv_ext" },
     .{ .pkg = "fw_drv_power" },
     .{ .pkg = "fw_drv_rtc" },
     .{ .pkg = "fw_drv_sensors" },

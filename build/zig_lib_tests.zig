@@ -71,6 +71,7 @@ pub const zig_only_test_deps = [_][]const u8{
     "fw_drv_camera",
     "fw_drv_comms",
     "fw_drv_display",
+    "fw_drv_ext",
     "fw_drv_power",
     "fw_drv_rtc",
     "fw_drv_sensors",
