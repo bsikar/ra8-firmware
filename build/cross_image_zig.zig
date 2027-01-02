@@ -7,11 +7,8 @@
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const app_table = @import("app_table.zig");
-const arm_flags = @import("arm_flags.zig");
-const cross_build = @import("cross_build.zig");
 const cross_sources = @import("cross_sources.zig");
 const device = @import("device.zig");
-const lld_toolchain = @import("lld_toolchain.zig");
 const CrossApp = app_table.CrossApp;
 
 const ModuleBinding = struct {
@@ -126,16 +123,14 @@ pub fn resolveBoardModule(
     optimize: std.lang.OptimizeMode,
 ) ?struct { concrete_name: []const u8, module: *std.Build.Module } {
     const board_name = std.fs.path.basename(board_dir);
-    if (std.mem.eql(u8, board_name, "ra8_board_ek_ra8d2") or std.mem.eql(u8, board_name, "ra8_board_ra8p1")) {
+    if (std.mem.eql(u8, board_name, "ra8_board_ek_ra8d2") or
+        std.mem.eql(u8, board_name, "ra8_board_ra8p1") or
+        std.mem.eql(u8, board_name, "ra8_board_fpb_ra8e1") or
+        std.mem.eql(u8, board_name, "ra8_board_fpb_ra4t1"))
+    {
         return .{
             .concrete_name = board_name,
             .module = workspace.dependency(b, board_name, .{ .target = target, .optimize = optimize }).module(board_name),
-        };
-    }
-    if (std.mem.eql(u8, board_name, "ra8_board_fpb_ra8e1") or std.mem.eql(u8, board_name, "ra8_board_fpb_ra4t1")) {
-        return .{
-            .concrete_name = board_name,
-            .module = armMod(b, b.path(b.fmt("{s}/src/{s}.zig", .{ board_dir, board_name })), target, optimize),
         };
     }
     return null;
@@ -448,76 +443,4 @@ pub fn zigNscObject(
         .name = b.fmt("{s}_ra8_nsc", .{app.name}),
         .root_module = module,
     }).getEmittedBin();
-}
-
-const StandaloneTarget = struct {
-    cpu_model: *const std.Target.Cpu.Model,
-    rt_cpu: lld_toolchain.Cpu,
-    select_flags: []const []const u8,
-};
-
-fn standaloneTargetFor(b: *std.Build, board: []const u8) StandaloneTarget {
-    const dev = device.forBoard(board);
-    const force_m33 = if (b.graph.environ_map.get("RA8_ZIG_EIL_M33")) |v| std.mem.eql(u8, v, "1") else false;
-    if (force_m33 and std.mem.eql(u8, dev.name, "fpb_ra8e1")) {
-        return .{ .cpu_model = &std.Target.arm.cpu.cortex_m33, .rt_cpu = .cortex_m33, .select_flags = &arm_flags.m33_cpu_select_flags };
-    }
-    return .{ .cpu_model = dev.cpu_model, .rt_cpu = dev.rt_cpu, .select_flags = dev.cpu_select_flags };
-}
-
-pub fn addStandaloneBoardZigApp(
-    b: *std.Build,
-    arm_step: *std.Build.Step,
-    tools: cross_build.Tools,
-    app: CrossApp,
-) void {
-    const spec = standaloneTargetFor(b, app.board);
-    const arm_target = b.resolveTargetQuery(arm_flags.hardFloatQuery(spec.cpu_model, null));
-    const board_name = std.fs.path.basename(app.board);
-
-    const link = lld_toolchain.startLink(b, tools.zigcc, tools.gcc);
-    lld_toolchain.addLinkArgs(link, tools.zigcc, spec.select_flags);
-    lld_toolchain.addLinkArgs(link, tools.zigcc, device.linkFlags(app.board));
-    lld_toolchain.addLinkArgs(link, tools.zigcc, &arm_flags.link_flags);
-    link.addPrefixedFileArg("-T", b.path(app.linker_script));
-    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
-    link.addArg("-o");
-    const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
-
-    const board_mod = armMod(b, b.path(b.fmt("{s}/src/{s}.zig", .{ app.board, board_name })), arm_target, .ReleaseSmall);
-    const startup_mod = armMod(b, b.path(b.fmt("{s}/src/boot/startup.zig", .{app.board})), arm_target, .ReleaseSmall);
-    const main_mod = armMod(b, b.path(b.fmt("{s}/{s}", .{ app.dir, app.zig_main orelse "src/main.zig" })), arm_target, .ReleaseSmall);
-    main_mod.addImport("ra8_board", board_mod);
-    main_mod.addImport(board_name, board_mod);
-
-    const entry_src = b.addWriteFiles().add("standalone_entry.zig",
-        \\const app_main = @import("app_main");
-        \\const ra8_board = @import("ra8_board");
-        \\const startup = @import("startup");
-        \\const Startup = startup.BindStartup(app_main.main);
-        \\comptime { _ = ra8_board; Startup.exportVectors(); }
-        \\
-    );
-    const entry_mod = armMod(b, entry_src, arm_target, .ReleaseSmall);
-    entry_mod.addImport("app_main", main_mod);
-    entry_mod.addImport("ra8_board", board_mod);
-    entry_mod.addImport("startup", startup_mod);
-    link.addFileArg(b.addObject(.{ .name = b.fmt("{s}_entry", .{app.name}), .root_module = entry_mod }).getEmittedBin());
-    if (tools.zigcc != null) {
-        lld_toolchain.addRuntimeLib(link, tools.zigcc, spec.rt_cpu);
-    } else {
-        link.addArg("-lgcc");
-    }
-    const elf = lld_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
-    const hex = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
-    const bin = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
-
-    for ([_]struct { f: std.Build.LazyPath, ext: []const u8 }{
-        .{ .f = elf, .ext = "elf" },
-        .{ .f = hex, .ext = "hex" },
-        .{ .f = bin, .ext = "bin" },
-        .{ .f = map, .ext = "map" },
-    }) |out| {
-        arm_step.dependOn(&b.addInstallFileWithDir(out.f, .{ .custom = "arm" }, b.fmt("{s}.{s}", .{ app.name, out.ext })).step);
-    }
 }

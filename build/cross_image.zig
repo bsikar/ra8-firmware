@@ -206,10 +206,6 @@ pub fn addCrossAppWithExtra(
     globals: build_type.Globals,
     extra_archive: ?std.Build.LazyPath,
 ) void {
-    if (device.isStandaloneBoard(app.board)) {
-        cross_image_zig.addStandaloneBoardZigApp(b, arm_step, tools, app);
-        return;
-    }
     const app_globals = build_type.globalsForTarget(b.allocator, globals, app.min_build_type, baseForBoard(app.board));
     const global_defines = arm_flags.globalDefines(app_globals.production_build);
     const arm_target = b.resolveTargetQuery(device.zigTargetQuery(app.board));
@@ -245,7 +241,12 @@ pub fn addCrossAppWithExtra(
             extra_boot.append(b.allocator, unit) catch @panic("OOM");
         }
     }
-    const nsc_opts = cross_sources.nscOptionsForAppWithFullSurface(b.allocator, app, app_globals.full_nsc_surface);
+    const is_fpb_board = std.mem.eql(u8, app.board, "libs/boards/ra8_board_fpb_ra8e1") or
+        std.mem.eql(u8, app.board, "libs/boards/ra8_board_fpb_ra4t1");
+    const nsc_opts = if (is_fpb_board and !app.trust_zone)
+        null
+    else
+        cross_sources.nscOptionsForAppWithFullSurface(b.allocator, app, app_globals.full_nsc_surface);
     const fused_boot = app.zig_main != null and vt_unit != null and sys_unit != null;
     const app_policy: cross_image_zig.AppBuildPolicy = .{
         .production_build = app_globals.production_build,

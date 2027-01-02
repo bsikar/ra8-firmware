@@ -74,6 +74,10 @@ test "all required consumer modules are exported by build.zig" {
         "fw_core",
         "fw_arch_armv8m",
         "fw_wdt_supervisor",
+        "ra8_board_ek_ra8d2",
+        "ra8_board_ra8p1",
+        "ra8_board_fpb_ra8e1",
+        "ra8_board_fpb_ra4t1",
         "fw_c6link",
         "ra8_c6proto",
         "ra8_ble_host",
@@ -161,7 +165,7 @@ test "scopedOpts forwards HAL options only to HAL-dependent packages" {
         .dlm_lockdown_opt_in = true,
     };
 
-    for ([_][]const u8{ "ra8_hal", "ra8_mpu", "ra8_c6proto", "ra8_ble_host", "ra8_tcpip", "ra8_dfu", "ra8_rot", "ra8_io", "ra8_display_pal" }) |pkg| {
+    for ([_][]const u8{ "ra8_hal", "ra8_mpu", "ra8_board_fpb_ra8e1", "ra8_board_fpb_ra4t1", "ra8_c6proto", "ra8_ble_host", "ra8_tcpip", "ra8_dfu", "ra8_rot", "ra8_io", "ra8_display_pal" }) |pkg| {
         const s = ws.scopedOpts(pkg, full);
         try std.testing.expectEqual(@as(?bool, false), s.off_target);
         try std.testing.expectEqual(@as(?bool, true), s.periph_ns_alias);

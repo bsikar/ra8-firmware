@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "package": "ra8_board_fpb_ra4t1",
+  "owner": "board-bsp",
+  "test_step": "test",
+  "test_domains": [
+    "board_api",
+    "bringup",
+    "clocks",
+    "hooks",
+    "pins",
+    "startup_vectors"
+  ]
+}

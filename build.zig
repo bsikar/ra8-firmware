@@ -77,6 +77,8 @@ pub const exported_modules = [_]ExportSpec{
     // Boards
     .{ .name = "ra8_board_ek_ra8d2", .pkg = "ra8_board_ek_ra8d2" },
     .{ .name = "ra8_board_ra8p1", .pkg = "ra8_board_ra8p1" },
+    .{ .name = "ra8_board_fpb_ra8e1", .pkg = "ra8_board_fpb_ra8e1" },
+    .{ .name = "ra8_board_fpb_ra4t1", .pkg = "ra8_board_fpb_ra4t1" },
     // Net / wireless / BLE / TCP-IP
     .{ .name = "fw_c6link", .pkg = "fw_c6link" },
     .{ .name = "ra8_c6proto", .pkg = "ra8_c6proto" },
@@ -313,6 +315,13 @@ pub fn build(b: *std.Build) void {
     });
     zig_test_step.dependOn(fw_layout_dep.step("test"));
     zig_test_step.dependOn(fw_layout_dep.step("freestanding-check"));
+    for ([_][]const u8{ "ra8_board_fpb_ra8e1", "ra8_board_fpb_ra4t1" }) |board_pkg| {
+        const board_dep = workspace.dependency(b, board_pkg, .{
+            .target = target,
+            .optimize = optimize,
+        });
+        zig_test_step.dependOn(board_dep.step("test"));
+    }
 
     const codecs_step = b.step("test-codecs", "Run Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)");
     codec_suites.addSuite(b, codecs_step, target, optimize);

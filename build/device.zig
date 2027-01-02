@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Per-device CPU, standalone-board mode, and compile/link flags keyed by
+//! Per-device CPU and compile/link flags keyed by
 //! board directory. Verified against `ra8_target_model` in
 //! `tests/zig_build_graph/target_model_parity.zig`.
 
@@ -14,7 +14,6 @@ pub const Device = struct {
     board: []const u8,
     cpu_model: *const std.Target.Cpu.Model = &std.Target.arm.cpu.cortex_m85,
     rt_cpu: lld_toolchain.Cpu = .cortex_m85,
-    standalone_board: bool = false,
     cpu_select_flags: []const []const u8 = &arm_flags.cpu_select_flags,
     cpu_flags: []const []const u8 = &arm_flags.cpu_flags,
     compile_flags: []const []const u8 = &.{},
@@ -27,7 +26,6 @@ pub const devices = [_]Device{
     .{
         .name = "fpb_ra8e1",
         .board = "libs/boards/ra8_board_fpb_ra8e1",
-        .standalone_board = true,
         .compile_flags = &.{"-DRA8_DEVICE_RA8E1"},
     },
     .{
@@ -35,7 +33,6 @@ pub const devices = [_]Device{
         .board = "libs/boards/ra8_board_fpb_ra4t1",
         .cpu_model = &std.Target.arm.cpu.cortex_m33,
         .rt_cpu = .cortex_m33,
-        .standalone_board = true,
         .cpu_select_flags = &arm_flags.m33_cpu_select_flags,
         .cpu_flags = &arm_flags.m33_cpu_flags,
         .compile_flags = &.{"-DRA8_DEVICE_RA4T1"},
@@ -69,10 +66,6 @@ pub fn rtCpu(board: []const u8) lld_toolchain.Cpu {
     return forBoard(board).rt_cpu;
 }
 
-pub fn isStandaloneBoard(board: []const u8) bool {
-    return forBoard(board).standalone_board;
-}
-
 pub fn zigTargetQuery(board: []const u8) std.Target.Query {
     return arm_flags.hardFloatQuery(forBoard(board).cpu_model, null);
 }
@@ -82,7 +75,6 @@ test "the RA8D2 is the base and adds nothing" {
     try std.testing.expectEqual(@as(usize, 0), d2.compile_flags.len);
     try std.testing.expectEqual(@as(usize, 0), d2.link_flags.len);
     try std.testing.expectEqual(lld_toolchain.Cpu.cortex_m85, d2.rt_cpu);
-    try std.testing.expect(!d2.standalone_board);
 }
 
 test "the RA8P1 adds only the device define, never a DP -mfpu" {
@@ -101,11 +93,10 @@ test "the device define does not reach the link line" {
     try std.testing.expectEqual(@as(usize, 0), p1.link_flags.len);
 }
 
-test "FPB-RA4T1 resolves to Cortex-M33 and FPB-RA8E1 resolves to Cortex-M85 standalone" {
+test "FPB-RA4T1 resolves to Cortex-M33 and FPB-RA8E1 resolves to Cortex-M85" {
     const ra4 = forBoard("libs/boards/ra8_board_fpb_ra4t1");
     try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m33, ra4.cpu_model);
     try std.testing.expectEqual(lld_toolchain.Cpu.cortex_m33, ra4.rt_cpu);
-    try std.testing.expect(ra4.standalone_board);
     try std.testing.expectEqualStrings("-mcpu=cortex-m33", ra4.cpu_select_flags[0]);
     const q4 = zigTargetQuery(ra4.board);
     try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m33, q4.cpu_model.explicit);
@@ -114,7 +105,6 @@ test "FPB-RA4T1 resolves to Cortex-M33 and FPB-RA8E1 resolves to Cortex-M85 stan
     const ra8e1 = forBoard("libs/boards/ra8_board_fpb_ra8e1");
     try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m85, ra8e1.cpu_model);
     try std.testing.expectEqual(lld_toolchain.Cpu.cortex_m85, ra8e1.rt_cpu);
-    try std.testing.expect(ra8e1.standalone_board);
     try std.testing.expectEqualStrings("-mcpu=cortex-m85", ra8e1.cpu_select_flags[0]);
     const q8 = zigTargetQuery(ra8e1.board);
     try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m85, q8.cpu_model.explicit);

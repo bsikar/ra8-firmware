@@ -101,7 +101,7 @@ test "app.zon index parses all checked-in manifests including dfu_selftest_*" {
     _ = app_shapes;
 }
 
-test "app.zon index derives standalone FPB targets automatically from .board" {
+test "app.zon index derives FPB targets automatically from .board" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const alloc = arena.allocator();
@@ -113,13 +113,11 @@ test "app.zon index derives standalone FPB targets automatically from .board" {
         const cross = app_manifest.toCrossApp(alloc, entry.dir, m);
         if (std.mem.eql(u8, m.name, "blink_fpb_ra4t1")) {
             try std.testing.expectEqualStrings("fpb_ra4t1", m.board);
-            try std.testing.expect(graph.device.isStandaloneBoard(cross.board));
             try std.testing.expectEqual(graph.cross_image.lld_toolchain.Cpu.cortex_m33, graph.device.rtCpu(cross.board));
             try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m33, graph.device.zigTargetQuery(cross.board).cpu_model.explicit);
             seen_ra4t1 = true;
         } else if (std.mem.eql(u8, m.name, "blink_fpb_ra8e1")) {
             try std.testing.expectEqualStrings("fpb_ra8e1", m.board);
-            try std.testing.expect(graph.device.isStandaloneBoard(cross.board));
             try std.testing.expectEqual(graph.cross_image.lld_toolchain.Cpu.cortex_m85, graph.device.rtCpu(cross.board));
             try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m85, graph.device.zigTargetQuery(cross.board).cpu_model.explicit);
             seen_ra8e1 = true;
@@ -137,7 +135,6 @@ test "app.zon index derives standalone FPB targets automatically from .board" {
     ;
     const parsed = try app_manifest.parseZon(std.testing.allocator, alloc, "examples/fpb_ra4t1/new/app.zon", minimal_zon);
     const cross = app_manifest.toCrossApp(alloc, "examples/fpb_ra4t1/new", parsed);
-    try std.testing.expect(graph.device.isStandaloneBoard(cross.board));
     try std.testing.expectEqual(graph.cross_image.lld_toolchain.Cpu.cortex_m33, graph.device.rtCpu(cross.board));
     try std.testing.expectEqual(&std.Target.arm.cpu.cortex_m33, graph.cross_sources.zigTargetQueryForBoard(cross.board).cpu_model.explicit);
 }
