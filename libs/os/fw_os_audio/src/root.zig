@@ -77,6 +77,8 @@ pub const DspAudioPipeline = dsp_pipeline.DspAudioPipeline;
 
 pub const DacControl = hw_adapter.DacControl;
 pub const RelayControl = hw_adapter.RelayControl;
+pub const PlaybackSinkControl = hw_adapter.PlaybackSinkControl;
+pub const ClockFamilySwitchHook = hw_adapter.ClockFamilySwitchHook;
 pub const HardwareSinkAdapter = hw_adapter.HardwareSinkAdapter;
 
 pub const ByteReader = decoder.ByteReader;

@@ -492,8 +492,8 @@ fn emuConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) u16 {
     const rc = spec.validate();
     if (rc != err.ok) return rc;
     const fmt = SampleFormat.fromByte(spec.format) orelse return err.invalid_arg;
-    if (spec.channels > 2) return err.not_supported;
-    if (fmt != .pcm_s16le and fmt != .pcm_s32le) return err.not_supported;
+    if (spec.channels > sink_mod.max_supported_channels) return err.not_supported;
+    if (fmt != .pcm_s16le and fmt != .pcm_s24le and fmt != .pcm_s32le) return err.not_supported;
     if (self.configured and self.spec.sample_rate_hz != spec.sample_rate_hz) {
         self.stats.rate_switches += 1;
     }
@@ -506,8 +506,8 @@ fn emuConfigure(ctx: ?*anyopaque, spec_ptr: ?*const StreamSpec) u16 {
 fn emuWordsPerFrame(spec: *const StreamSpec) u32 {
     const fmt = SampleFormat.fromByte(spec.format) orelse return 0;
     return switch (fmt) {
-        .pcm_s16le => 1,
-        .pcm_s32le => spec.channels,
+        .pcm_s16le => (@as(u32, spec.channels) + 1) / 2,
+        .pcm_s24le, .pcm_s32le => spec.channels,
         else => 0,
     };
 }
@@ -545,18 +545,39 @@ fn emuWriteFrames(
         const off: usize = @as(usize, f) * @as(usize, bpf);
         switch (fmt) {
             .pcm_s16le => {
-                const lo: u16 = std.mem.readInt(u16, src[off..][0..2], .little);
-                const hi: u16 = if (self.spec.channels == 2)
-                    std.mem.readInt(u16, src[off + 2 ..][0..2], .little)
-                else
-                    0;
-                const word: u32 = @as(u32, lo) | (@as(u32, hi) << 16);
-                self.word_ring[self.words_captured] = word;
-                self.words_captured += 1;
-                var wb: [4]u8 = undefined;
-                std.mem.writeInt(u32, &wb, word, .little);
-                burst_crc = sink_mod.crc32Update(burst_crc, &wb);
-                self.crc_state = sink_mod.crc32Update(self.crc_state, &wb);
+                var ch: u8 = 0;
+                while (ch < self.spec.channels) : (ch += 2) {
+                    const lo_off = off + @as(usize, ch) * 2;
+                    const lo: u16 = std.mem.readInt(u16, src[lo_off..][0..2], .little);
+                    const hi: u16 = if (ch + 1 < self.spec.channels)
+                        std.mem.readInt(u16, src[lo_off + 2 ..][0..2], .little)
+                    else
+                        0;
+                    const word: u32 = @as(u32, lo) | (@as(u32, hi) << 16);
+                    self.word_ring[self.words_captured] = word;
+                    self.words_captured += 1;
+                    var wb: [4]u8 = undefined;
+                    std.mem.writeInt(u32, &wb, word, .little);
+                    burst_crc = sink_mod.crc32Update(burst_crc, &wb);
+                    self.crc_state = sink_mod.crc32Update(self.crc_state, &wb);
+                }
+            },
+            .pcm_s24le => {
+                var ch: u8 = 0;
+                while (ch < self.spec.channels) : (ch += 1) {
+                    const ch_off = off + @as(usize, ch) * 3;
+                    const raw24: u32 = @as(u32, src[ch_off]) |
+                        (@as(u32, src[ch_off + 1]) << 8) |
+                        (@as(u32, src[ch_off + 2]) << 16);
+                    const signed: i32 = @as(i32, @bitCast(raw24 << 8)) >> 8;
+                    const word: u32 = @bitCast(signed);
+                    self.word_ring[self.words_captured] = word;
+                    self.words_captured += 1;
+                    var wb: [4]u8 = undefined;
+                    std.mem.writeInt(u32, &wb, word, .little);
+                    burst_crc = sink_mod.crc32Update(burst_crc, &wb);
+                    self.crc_state = sink_mod.crc32Update(self.crc_state, &wb);
+                }
             },
             .pcm_s32le => {
                 var ch: u8 = 0;
@@ -628,10 +649,12 @@ fn emuGetCaps(ctx: ?*anyopaque, out_caps: ?*SinkCapabilities) u16 {
     _ = emuCast(ctx) orelse return err.null_ptr;
     const caps = out_caps orelse return err.null_ptr;
     caps.* = .{
-        .min_sample_rate_hz = 8_000,
-        .max_sample_rate_hz = 192_000,
-        .max_channels = 2,
-        .supported_format_mask = SampleFormat.pcm_s16le.bitMask() | SampleFormat.pcm_s32le.bitMask(),
+        .min_sample_rate_hz = sink_mod.min_sample_rate_hz,
+        .max_sample_rate_hz = sink_mod.max_sample_rate_hz,
+        .max_channels = sink_mod.max_supported_channels,
+        .supported_format_mask = SampleFormat.pcm_s16le.bitMask() |
+            SampleFormat.pcm_s24le.bitMask() |
+            SampleFormat.pcm_s32le.bitMask(),
         .supports_drain = 1,
         .supports_pause = 1,
         .supports_rate_switch = 1,
@@ -722,4 +745,89 @@ test "EmulatorTapSink packs stereo s16le into 32-bit SSIE words" {
     try std.testing.expectEqual(@as(usize, 2), tap.capturedWords().len);
     try std.testing.expectEqual(@as(u32, 0x0002_0001), tap.capturedWords()[0]);
     try std.testing.expectEqual(@as(u32, 0x7FFF_FFFF), tap.capturedWords()[1]);
+}
+
+test "EmulatorTapSink supports pcm_s24le and bounded multi-channel TDM" {
+    var ring: [32]u32 = undefined;
+    var tap = EmulatorTapSink.init(&ring, 0);
+    var sink = tap.asSink();
+
+    // 24-bit packed stereo PCM (signed positive and negative values).
+    const spec24 = StreamSpec{
+        .sample_rate_hz = 192_000,
+        .channels = 2,
+        .bit_depth = 24,
+        .format = @backingInt(SampleFormat.pcm_s24le),
+    };
+    try std.testing.expectEqual(err.ok, sink.configure(&spec24));
+
+    const pcm24 = [_]u8{
+        0x56, 0x34, 0x12, // +0x123456
+        0x00, 0x00, 0x80, // -0x800000 (sign-extended to 0xFF80_0000)
+        0xFF, 0xFF, 0x7F, // +0x7FFFFF
+        0xFF, 0xFF, 0xFF, // -1 (sign-extended to 0xFFFF_FFFF)
+    };
+    var written: u32 = 0;
+    try std.testing.expectEqual(err.ok, sink.writeFrames(@ptrCast(&pcm24), 2, &written));
+    try std.testing.expectEqual(@as(u32, 2), written);
+    try std.testing.expectEqual(@as(usize, 4), tap.capturedWords().len);
+    try std.testing.expectEqual(@as(u32, 0x0012_3456), tap.capturedWords()[0]);
+    try std.testing.expectEqual(@as(u32, 0xFF80_0000), tap.capturedWords()[1]);
+    try std.testing.expectEqual(@as(u32, 0x007F_FFFF), tap.capturedWords()[2]);
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), tap.capturedWords()[3]);
+
+    // 4-channel TDM 16-bit packs 2 words per frame cleanly.
+    const spec_tdm4 = StreamSpec{
+        .sample_rate_hz = 48_000,
+        .channels = 4,
+        .bit_depth = 16,
+        .format = @backingInt(SampleFormat.pcm_s16le),
+    };
+    try std.testing.expectEqual(err.ok, sink.configure(&spec_tdm4));
+    var tdm_samples = [_]i16{ 0x0001, 0x0002, 0x0003, 0x0004 };
+    try std.testing.expectEqual(err.ok, sink.writeFrames(@ptrCast(&tdm_samples), 1, &written));
+    try std.testing.expectEqual(@as(u32, 1), written);
+    try std.testing.expectEqual(@as(usize, 6), tap.capturedWords().len);
+    try std.testing.expectEqual(@as(u32, 0x0002_0001), tap.capturedWords()[4]);
+    try std.testing.expectEqual(@as(u32, 0x0004_0003), tap.capturedWords()[5]);
+}
+
+test "PcmCaptureSink and WavSink handle pcm_s24le multi-channel streams" {
+    var cap_buf: [64]u8 = undefined;
+    var cap = PcmCaptureSink.init(&cap_buf);
+    var cap_sink = cap.asSink();
+
+    var wav_buf: [128]u8 = undefined;
+    var wav = WavSink.init(&wav_buf);
+    var wav_sink = wav.asSink();
+
+    const spec = StreamSpec{
+        .sample_rate_hz = 96_000,
+        .channels = 4,
+        .bit_depth = 24,
+        .format = @backingInt(SampleFormat.pcm_s24le),
+    };
+    try std.testing.expectEqual(err.ok, cap_sink.configure(&spec));
+    try std.testing.expectEqual(err.ok, wav_sink.configure(&spec));
+
+    // 1 frame of 4-channel 24-bit PCM = 12 bytes.
+    const frame24 = [_]u8{
+        0x00, 0x00, 0x40, // +0x400000
+        0x00, 0x00, 0xC0, // -0x400000
+        0x01, 0x02, 0x03,
+        0xFF, 0xFF, 0x7F, // +0x7FFFFF (peak)
+    };
+    var written: u32 = 0;
+    try std.testing.expectEqual(err.ok, cap_sink.writeFrames(@ptrCast(&frame24), 1, &written));
+    try std.testing.expectEqual(@as(u32, 1), written);
+    try std.testing.expectEqual(@as(u32, 0x007F_FFFF), cap.peak_abs_i32);
+
+    try std.testing.expectEqual(err.ok, wav_sink.writeFrames(@ptrCast(&frame24), 1, &written));
+    try std.testing.expectEqual(@as(u32, 1), written);
+    try std.testing.expectEqual(err.ok, wav_sink.drain());
+    const img = wav.wavImage();
+    try std.testing.expectEqual(@as(usize, 44 + 12), img.len);
+    try std.testing.expectEqual(@as(u16, 4), std.mem.readInt(u16, img[22..24], .little));
+    try std.testing.expectEqual(@as(u16, 12), std.mem.readInt(u16, img[32..34], .little));
+    try std.testing.expectEqual(@as(u16, 24), std.mem.readInt(u16, img[34..36], .little));
 }

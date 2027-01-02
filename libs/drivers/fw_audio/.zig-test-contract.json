@@ -21,6 +21,7 @@
     "src/fw_audio.zig",
     "src/harness/gapless.zig",
     "src/harness/profiler.zig",
+    "src/harness/ra8_ssie_sink.zig",
     "src/harness/root.zig",
     "src/harness/sink.zig",
     "src/harness/sink_adapters.zig",

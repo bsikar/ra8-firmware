@@ -11,6 +11,7 @@
 
 pub const sink = @import("sink.zig");
 pub const sink_adapters = @import("sink_adapters.zig");
+pub const ra8_ssie_sink = @import("ra8_ssie_sink.zig");
 pub const gapless = @import("gapless.zig");
 pub const profiler = @import("profiler.zig");
 
@@ -26,6 +27,15 @@ pub const PcmCaptureSink = sink_adapters.PcmCaptureSink;
 pub const WavSink = sink_adapters.WavSink;
 pub const EmulatorTapSink = sink_adapters.EmulatorTapSink;
 pub const EmulatorTapHeader = sink_adapters.EmulatorTapHeader;
+
+pub const Ra8SsieSink = ra8_ssie_sink.Ra8SsieSink;
+pub const Ra8SsieConfig = ra8_ssie_sink.Config;
+pub const Ra8SsieHwOps = ra8_ssie_sink.HwOps;
+pub const Ra8SsieClockFamily = ra8_ssie_sink.ClockFamily;
+pub const Ra8SsieClockSwitchHooks = ra8_ssie_sink.ClockSwitchHooks;
+pub const Ra8SsieWordAlignment = ra8_ssie_sink.WordAlignment;
+pub const Ra8SsiePackingMode = ra8_ssie_sink.PackingMode;
+pub const Ra8SsieStreamMode = ra8_ssie_sink.StreamMode;
 
 pub const CodecId = gapless.CodecId;
 pub const TrackDescriptor = gapless.TrackDescriptor;
@@ -45,6 +55,7 @@ pub const ProfileReport = profiler.ProfileReport;
 test {
     _ = sink;
     _ = sink_adapters;
+    _ = ra8_ssie_sink;
     _ = gapless;
     _ = profiler;
 }
@@ -187,19 +198,28 @@ test "EmulatorTapSink invokes tap callback with deterministic packet CRC and s32
     tap.setCallback(tapListener, @ptrCast(&tap_ctx));
     var audio_sink = tap.asSink();
 
-    // Verify capabilities reject >2 channels and f32le.
+    // Verify capabilities reject f32le while accepting pcm_s24le and bounded multi-channel TDM.
     var caps: sink_mod.SinkCapabilities = .{};
     try std.testing.expectEqual(sink_mod.err.ok, audio_sink.getCaps(&caps));
     try std.testing.expectEqual(adapters.ssie_tx_fifo_words, caps.fifo_frames);
+    try std.testing.expectEqual(sink_mod.max_supported_channels, caps.max_channels);
 
     const spec_bad = sink_mod.StreamSpec{
         .sample_rate_hz = 48_000,
-        .channels = 4,
-        .bit_depth = 16,
-        .format = @backingInt(sink_mod.SampleFormat.pcm_s16le),
+        .channels = 2,
+        .bit_depth = 32,
+        .format = @backingInt(sink_mod.SampleFormat.pcm_f32le),
     };
     try std.testing.expect(!caps.accepts(&spec_bad));
     try std.testing.expectEqual(sink_mod.err.not_supported, audio_sink.configure(&spec_bad));
+
+    const spec_s24 = sink_mod.StreamSpec{
+        .sample_rate_hz = 192_000,
+        .channels = 4,
+        .bit_depth = 24,
+        .format = @backingInt(sink_mod.SampleFormat.pcm_s24le),
+    };
+    try std.testing.expect(caps.accepts(&spec_s24));
 
     const spec_s32 = sink_mod.StreamSpec{
         .sample_rate_hz = 192_000,
