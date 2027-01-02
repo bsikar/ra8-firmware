@@ -13,6 +13,7 @@ pub const sdio = @import("ra8_esp_hosted_sdio.zig");
 pub const rom_loader = @import("c6_rom_loader.zig");
 pub const mdl_service = @import("c6_mdl_service.zig");
 pub const spi = @import("ra8_esp_hosted_spi.zig");
+pub const spi_socket_bridge = @import("spi_socket_bridge.zig");
 pub const gpio_edge = @import("ra8_esp_hosted_gpio_edge.zig");
 pub const gpio = @import("ra8_esp_hosted_gpio.zig");
 pub const rtos_pool = @import("ra8_esp_hosted_rtos_pool.zig");
@@ -28,6 +29,8 @@ test {
     _ = sdio;
     _ = rom_loader;
     _ = mdl_service;
+    _ = spi;
+    _ = spi_socket_bridge;
 }
 
 const esp_hosted_unit_tests = struct {
