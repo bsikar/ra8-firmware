@@ -357,6 +357,7 @@ pub fn build(b: *std.Build) void {
         .{ .name = "etherc0", .source = "src/internal/etherc0.zig", .root = null },
         .{ .name = "tfu", .source = "src/internal/tfu.zig", .root = null },
         .{ .name = "fcache", .source = "src/internal/fcache.zig", .root = null },
+        .{ .name = "ra8_hal", .source = "src/ra8_hal.zig", .root = null },
     };
     for (units) |unit| {
         const unit_module = b.createModule(.{
@@ -400,25 +401,6 @@ pub fn build(b: *std.Build) void {
     const regs_tests = b.addTest(.{ .root_module = regs_test_mod });
     test_step.dependOn(&b.addRunArtifact(regs_tests).step);
 
-    // Freestanding Cortex-M85 verification for ra8_regs: ensures zero @cImport / libc deps.
-    const arm_target = b.resolveTargetQuery(.{
-        .cpu_arch = .thumb,
-        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
-        .os_tag = .freestanding,
-        .abi = .eabihf,
-    });
-    const regs_arm_mod = b.createModule(.{
-        .root_source_file = b.path("tests/regs_freestanding_check.zig"),
-        .target = arm_target,
-        .optimize = .ReleaseSmall,
-    });
-    regs_arm_mod.addImport("ra8_regs", ra8_regs_mod);
-    const regs_arm_lib = b.addLibrary(.{
-        .name = "ra8_regs_freestanding_check",
-        .linkage = .static,
-        .root_module = regs_arm_mod,
-    });
-    regs_arm_lib.bundle_compiler_rt = false;
     // Multi-MCU boot & driver contract tests (host, zero circular dep on ra8_mpu).
     const boot_mocks = b.addWriteFiles();
     const mock_mpu_src = boot_mocks.add("mock_ra8_mpu.zig",
@@ -496,14 +478,93 @@ pub fn build(b: *std.Build) void {
     const multi_mcu_tests = b.addTest(.{ .root_module = multi_mcu_test_mod });
     test_step.dependOn(&b.addRunArtifact(multi_mcu_tests).step);
 
+    // Freestanding Cortex-M85 and Cortex-M33 verification for ra8_regs, all ra8_hal facades,
+    // and all 6 MCU/core boot profiles.
     const freestanding_step = b.step(
         "freestanding-check",
-        "Verify thumb-freestanding-eabihf Cortex-M85 and Cortex-M33 compilation of ra8_regs and boot units",
+        "Verify thumb-freestanding-eabihf Cortex-M85 and Cortex-M33 compilation of ra8_regs, ra8_hal, and boot units",
     );
-    freestanding_step.dependOn(&regs_arm_lib.step);
+    const fs_targets = [_]struct {
+        name: []const u8,
+        cpu: *const std.Target.Cpu.Model,
+    }{
+        .{ .name = "m85", .cpu = &std.Target.arm.cpu.cortex_m85 },
+        .{ .name = "m33", .cpu = &std.Target.arm.cpu.cortex_m33 },
+    };
+    for (fs_targets) |ft| {
+        const arm_target = b.resolveTargetQuery(.{
+            .cpu_arch = .thumb,
+            .cpu_model = .{ .explicit = ft.cpu },
+            .os_tag = .freestanding,
+            .abi = .eabihf,
+        });
+        const fs_opts = b.addOptions();
+        fs_opts.addOption(McuVariant, "mcu_variant", mcu_variant);
+        fs_opts.addOption(bool, "periph_ns_alias", ns_alias);
+        fs_opts.addOption(bool, "off_target", false);
+        fs_opts.addOption(bool, "insecure_stub_crypto", false);
+        fs_opts.addOption(u32, "ofs1", ofs1_val);
+        fs_opts.addOption(u32, "ofs1_sec", ofs1_sec_val);
+        fs_opts.addOption(bool, "dlm_lockdown_opt_in", dlm_opt_in);
+        fs_opts.addOption(bool, "has_core_arch", false);
+        const fs_opts_mod = fs_opts.createModule();
+
+        const fs_fw_if = b.dependency("if", .{
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+        }).module("fw_if");
+        const fs_audio_abi = b.dependency("fw_audio", .{
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+        }).module("audio_abi_types");
+        const fs_camera_abi = b.dependency("fw_camera", .{
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+        }).module("camera_abi_types");
+        const fs_npu_vela = b.dependency("fw_npu", .{
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+        }).module("npu_vela");
+
+        const fs_hal_mod = b.createModule(.{
+            .root_source_file = b.path("src/ra8_hal.zig"),
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+            .unwind_tables = .none,
+            .imports = &.{
+                .{ .name = "ra8_hal_options", .module = fs_opts_mod },
+                .{ .name = "fw_if", .module = fs_fw_if },
+                .{ .name = "ra8_regs", .module = ra8_regs_mod },
+                .{ .name = "audio_abi_types", .module = fs_audio_abi },
+                .{ .name = "camera_abi_types", .module = fs_camera_abi },
+                .{ .name = "npu_vela", .module = fs_npu_vela },
+            },
+        });
+        const regs_arm_mod = b.createModule(.{
+            .root_source_file = b.path("tests/regs_freestanding_check.zig"),
+            .target = arm_target,
+            .optimize = .ReleaseSmall,
+            .unwind_tables = .none,
+        });
+        regs_arm_mod.addImport("ra8_regs", ra8_regs_mod);
+        regs_arm_mod.addImport("ra8_hal", fs_hal_mod);
+        const regs_arm_lib = b.addLibrary(.{
+            .name = b.fmt("ra8_regs_freestanding_check_{s}", .{ft.name}),
+            .linkage = .static,
+            .root_module = regs_arm_mod,
+        });
+        regs_arm_lib.bundle_compiler_rt = false;
+        freestanding_step.dependOn(&regs_arm_lib.step);
+    }
 
     // Verify freestanding ReleaseSmall compilation of boot/* across all 6 MCU/core profiles:
     // RA8D2 (M85 + CPU1 M33), RA8P1 (M85 + CPU1 M33), RA8E1 (M85), and RA4T1 (M33).
+    const m85_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+    });
     const m33_target = b.resolveTargetQuery(.{
         .cpu_arch = .thumb,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m33 },
@@ -546,10 +607,10 @@ pub fn build(b: *std.Build) void {
         \\
     );
     for (boot_profiles) |prof| {
-        const prof_target = if (prof.use_m33) m33_target else arm_target;
+        const prof_target = if (prof.use_m33) m33_target else m85_target;
         const prof_hal_opts = b.addOptions();
         prof_hal_opts.addOption(McuVariant, "mcu_variant", prof.mcu);
-        prof_hal_opts.addOption(bool, "periph_ns_alias", false);
+        prof_hal_opts.addOption(bool, "periph_ns_alias", ns_alias);
         prof_hal_opts.addOption(bool, "off_target", false);
         prof_hal_opts.addOption(bool, "insecure_stub_crypto", false);
         prof_hal_opts.addOption(u32, "ofs1", 0xFFFFFFFF);

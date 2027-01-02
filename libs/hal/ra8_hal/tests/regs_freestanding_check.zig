@@ -1,23 +1,42 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Freestanding Cortex-M85 compile smoke test for `ra8_regs`.
+//! Freestanding Cortex-M85 and Cortex-M33 compile smoke test for `ra8_regs`
+//! and all typed `ra8_hal` facades.
 
 const soc = @import("ra8_regs");
+const hal = @import("ra8_hal");
+
+fn verifyFacadeDecls(comptime T: type) usize {
+    @setEvalBranchQuota(200_000);
+    const decls = @typeInfo(T).@"struct".decl_names;
+    if (decls.len == 0) @compileError("empty ra8_hal facade module");
+    inline for (decls) |name| {
+        _ = &@field(T, name);
+    }
+    return decls.len;
+}
 
 export fn ra8_regs_freestanding_smoke() usize {
+    @setEvalBranchQuota(200_000);
     inline for (.{
         soc.common,
+        soc.device_map,
         soc.acmphs,
         soc.acmplp,
+        soc.adc12,
         soc.adc_b,
         soc.agt,
         soc.bkup,
         soc.bscan,
+        soc.bus,
         soc.cac,
+        soc.cache_m33,
         soc.canfd,
         soc.ceu,
         soc.cgc,
         soc.cnecc,
+        soc.cpscu,
+        soc.cpu_ocd,
         soc.crc,
         soc.dac_b,
         soc.dac12,
@@ -30,6 +49,9 @@ export fn ra8_regs_freestanding_smoke() usize {
         soc.elc,
         soc.etha,
         soc.ether,
+        soc.etherc0,
+        soc.faci,
+        soc.fcache,
         soc.flash,
         soc.glcdc,
         soc.gpt,
@@ -54,19 +76,24 @@ export fn ra8_regs_freestanding_smoke() usize {
         soc.pfs,
         soc.poeg,
         soc.port,
+        soc.pscu,
         soc.reset,
         soc.rmac,
+        soc.rmpu,
         soc.rsip.offsets,
         soc.rsip.fields,
         soc.rtc,
         soc.sau,
         soc.sci,
+        soc.sci_classic,
         soc.sdhi,
         soc.sdramc,
         soc.spi,
         soc.sram,
         soc.ssie,
         soc.system,
+        soc.tcm,
+        soc.tfu,
         soc.tsn,
         soc.ulpt,
         soc.usb,
@@ -77,7 +104,107 @@ export fn ra8_regs_freestanding_smoke() usize {
         const decls = @typeInfo(mod).@"struct".decl_names;
         if (decls.len == 0) @compileError("empty ra8_regs domain module");
     }
+
+    var total: usize = 0;
+    inline for (.{
+        hal.acmphs,
+        hal.acmplp,
+        hal.adc,
+        hal.adc12,
+        hal.adc_b,
+        hal.agt,
+        hal.bkup,
+        hal.bscan,
+        hal.bus,
+        hal.cac,
+        hal.cache,
+        hal.cache_m33,
+        hal.canfd,
+        hal.ceu,
+        hal.cgc,
+        hal.cnecc,
+        hal.cpscu,
+        hal.cpu_ocd,
+        hal.crc,
+        hal.dac_b,
+        hal.dac12,
+        hal.dlm,
+        hal.dmac,
+        hal.doc,
+        hal.dotf,
+        hal.drw,
+        hal.dtc,
+        hal.dual_core,
+        hal.elc,
+        hal.eth,
+        hal.eth_gwca,
+        hal.etha,
+        hal.ether,
+        hal.etherc0,
+        hal.faci,
+        hal.fcache,
+        hal.flash,
+        hal.glcdc,
+        hal.gpio,
+        hal.gpt,
+        hal.i2c,
+        hal.i3c,
+        hal.i3c_i2c,
+        hal.icu,
+        hal.ipc,
+        hal.isr,
+        hal.iwdt,
+        hal.lpm,
+        hal.lvd,
+        hal.mipi,
+        hal.mipi_csi,
+        hal.mipi_dsi,
+        hal.mipi_phy,
+        hal.mpu,
+        hal.mrms,
+        hal.mstp,
+        hal.npu,
+        hal.ospi,
+        hal.pdg,
+        hal.pdm,
+        hal.periph_dma,
+        hal.pfs,
+        hal.poeg,
+        hal.port,
+        hal.prcr,
+        hal.pscu,
+        hal.pwr,
+        hal.reset,
+        hal.rmac,
+        hal.rmpu,
+        hal.rsip,
+        hal.rtc,
+        hal.sau,
+        hal.sci,
+        hal.sci_classic,
+        hal.sci_spi,
+        hal.sdhi,
+        hal.sdramc,
+        hal.spi,
+        hal.sram,
+        hal.ssie,
+        hal.sys,
+        hal.system,
+        hal.tcm,
+        hal.tfu,
+        hal.tsn,
+        hal.tz_sar,
+        hal.ulpt,
+        hal.usb,
+        hal.vin,
+        hal.vreg,
+        hal.wdt,
+    }) |facade| {
+        total +%= verifyFacadeDecls(facade);
+    }
+
+    const err_code: u16 = if (hal.toError(hal.codes.invalid_arg)) |_| 0 else |e| hal.fromError(e);
     const gpt0 = soc.gpt.ra8_gpt(0);
     const crc = soc.crc.ra8_crc();
-    return @intFromPtr(gpt0) +% @intFromPtr(crc);
+    return total +% err_code +% @intFromPtr(gpt0) +% @intFromPtr(crc);
 }
