@@ -130,6 +130,10 @@ fn runCompositor() bool {
         .panel_timing = @ptrCast(&panel_timing),
     };
     var disp_opt: ?*display_pal.Handle = null;
+    display_pal.lcd.setBoardHooks(display_pal.lcd.LcdBoardHooks.fromStateless(
+        board.abi.ra8_board_lcd_panel_power_on,
+        board.abi.ra8_board_glcdc_init,
+    ));
     if (display_pal.abi.display_init(&disp_cfg, &disp_opt) != ok) return false;
     const disp = disp_opt orelse return false;
 
