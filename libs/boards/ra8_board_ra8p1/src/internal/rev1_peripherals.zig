@@ -1,13 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! EK-RA8P1 Rev 1.1 board peripheral bring-up (`RA8FW-2475`):
+//! EK-RA8P1 Rev 1.1 board peripheral bring-up (`RA8FW-2475`, `RA8FW-2700`):
 //! SDRAM (`SDRAMC`), OSPI (`xSPI0`), Display (`GLCDC`/`MIPI-DSI`), Audio
 //! (`SSIE0`/`PDM`), Camera (`MIPI-CSI`/`VIN`), and PMIC power-rail init.
-//! Pure over injectable `Ops` so host unit tests validate exact pin/clock/rail
-//! sequences without touching live silicon.
+//! Parameterized over `Ops` so host unit tests validate exact pin/clock/rail
+//! sequences while runtime board bring-up wires concrete `ra8_hal` drivers.
 
 const std = @import("std");
+const pins = @import("pins.zig");
 const vocab = @import("vocab.zig");
 
 pub const Err = vocab.Err;
@@ -27,87 +28,49 @@ pub const Mask = struct {
 
 /// PFS peripheral function codes on RA8P1 (HUM R01UH1064EJ Ch 20).
 pub const Psel = struct {
-    pub const sdram: u8 = 0x18;
-    pub const xspi: u8 = 0x1C;
-    pub const glcdc: u8 = 0x25;
-    pub const ssie: u8 = 0x12;
-    pub const pdm: u8 = 0x13;
-    pub const i2c: u8 = 0x07;
-    pub const ceu_vin: u8 = 0x26;
+    pub const sdram: u8 = pins.Psel.sdram;
+    pub const xspi: u8 = pins.Psel.xspi;
+    pub const glcdc: u8 = pins.Psel.glcdc;
+    pub const ssie: u8 = pins.Psel.ssie;
+    pub const pdm: u8 = pins.Psel.pdm;
+    pub const i2c: u8 = pins.Psel.i2c;
+    pub const ceu_vin: u8 = pins.Psel.ceu_vin;
 };
 
 /// Pin routing descriptor for a board peripheral function.
-pub const PinRoute = struct {
-    pin: u16,
-    psel: u8,
-    label: [*:0]const u8,
-};
+pub const PinRoute = pins.PinRoute;
 
 /// EK-RA8P1 Rev 1.1 SDRAM control & bus pins (64 MiB 16-bit @ 0x6800_0000).
-pub const sdram_base_addr: usize = 0x6800_0000;
-pub const sdram_size_bytes: u32 = 64 * 1024 * 1024;
-pub const sdram_pins = [_]PinRoute{
-    .{ .pin = Pin.pack(6, 1), .psel = Psel.sdram, .label = "SDRAM_DQ0" },
-    .{ .pin = Pin.pack(6, 2), .psel = Psel.sdram, .label = "SDRAM_DQ1" },
-    .{ .pin = Pin.pack(6, 3), .psel = Psel.sdram, .label = "SDRAM_DQ2" },
-    .{ .pin = Pin.pack(6, 4), .psel = Psel.sdram, .label = "SDRAM_DQ3" },
-    .{ .pin = Pin.pack(9, 5), .psel = Psel.sdram, .label = "SDRAM_CS" },
-    .{ .pin = Pin.pack(9, 6), .psel = Psel.sdram, .label = "SDRAM_RAS" },
-    .{ .pin = Pin.pack(9, 7), .psel = Psel.sdram, .label = "SDRAM_CAS" },
-    .{ .pin = Pin.pack(9, 8), .psel = Psel.sdram, .label = "SDRAM_WE" },
-    .{ .pin = Pin.pack(10, 8), .psel = Psel.sdram, .label = "SDRAM_SDCLK" },
-};
+pub const sdram_base_addr: usize = pins.Sdram.base_addr;
+pub const sdram_size_bytes: u32 = pins.Sdram.size_bytes;
+pub const sdram_pins = pins.Sdram.routes;
 
 /// EK-RA8P1 Rev 1.1 OSPI/xSPI0 Octal Flash pins (64 MiB @ 0x6000_0000).
-pub const ospi_base_addr: usize = 0x6000_0000;
-pub const ospi_size_bytes: u32 = 64 * 1024 * 1024;
-pub const ospi_pins = [_]PinRoute{
-    .{ .pin = Pin.pack(8, 0), .psel = Psel.xspi, .label = "OSPI_SIO0" },
-    .{ .pin = Pin.pack(8, 1), .psel = Psel.xspi, .label = "OSPI_SIO1" },
-    .{ .pin = Pin.pack(8, 2), .psel = Psel.xspi, .label = "OSPI_SIO2" },
-    .{ .pin = Pin.pack(8, 3), .psel = Psel.xspi, .label = "OSPI_SIO3" },
-    .{ .pin = Pin.pack(8, 4), .psel = Psel.xspi, .label = "OSPI_SIO4" },
-    .{ .pin = Pin.pack(8, 8), .psel = Psel.xspi, .label = "OSPI_SCLK" },
-    .{ .pin = Pin.pack(1, 7), .psel = Psel.xspi, .label = "OSPI_CS0" },
-    .{ .pin = Pin.pack(1, 6), .psel = Psel.xspi, .label = "OSPI_RESET" },
-};
+pub const ospi_base_addr: usize = pins.Ospi.base_addr;
+pub const ospi_size_bytes: u32 = pins.Ospi.size_bytes;
+pub const ospi_pins = pins.Ospi.routes;
 
 /// EK-RA8P1 Rev 1.1 Display panel control pins (MIPI-DSI / GLCDC).
-pub const display_reset_pin: u16 = Pin.pack(6, 6);
-pub const display_blen_pin: u16 = Pin.pack(5, 14);
-pub const display_pins = [_]PinRoute{
-    .{ .pin = Pin.pack(11, 0), .psel = Psel.glcdc, .label = "LCD_CLK" },
-    .{ .pin = Pin.pack(11, 1), .psel = Psel.glcdc, .label = "LCD_HSYNC" },
-    .{ .pin = Pin.pack(11, 2), .psel = Psel.glcdc, .label = "LCD_VSYNC" },
-    .{ .pin = Pin.pack(11, 3), .psel = Psel.glcdc, .label = "LCD_DE" },
-};
+pub const display_reset_pin: u16 = pins.Display.reset_pin;
+pub const display_blen_pin: u16 = pins.Display.blen_pin;
+pub const display_pins = pins.Display.routes;
 
 /// EK-RA8P1 Rev 1.1 Audio (SSIE0 I2S + PDM dual-mic) pins.
-pub const audio_pins = [_]PinRoute{
-    .{ .pin = Pin.pack(1, 12), .psel = Psel.ssie, .label = "SSIE0_BCK" },
-    .{ .pin = Pin.pack(1, 13), .psel = Psel.ssie, .label = "SSIE0_LRCK" },
-    .{ .pin = Pin.pack(1, 14), .psel = Psel.ssie, .label = "SSIE0_TXD" },
-    .{ .pin = Pin.pack(1, 15), .psel = Psel.ssie, .label = "SSIE0_RXD" },
-    .{ .pin = Pin.pack(5, 4), .psel = Psel.pdm, .label = "PDM_CLK0" },
-    .{ .pin = Pin.pack(5, 5), .psel = Psel.pdm, .label = "PDM_DAT0" },
-};
+pub const audio_pins = pins.Audio.routes;
 
 /// EK-RA8P1 Rev 1.1 Camera (MIPI-CSI / VIN + SCCB I2C + XCLK) pins.
-pub const camera_reset_pin: u16 = Pin.pack(7, 1);
-pub const camera_pwdn_pin: u16 = Pin.pack(7, 0);
-pub const camera_pins = [_]PinRoute{
-    .{ .pin = Pin.pack(4, 0), .psel = Psel.i2c, .label = "CAM_I2C_SCL" },
-    .{ .pin = Pin.pack(4, 1), .psel = Psel.i2c, .label = "CAM_I2C_SDA" },
-    .{ .pin = Pin.pack(7, 8), .psel = Psel.ceu_vin, .label = "CAM_XCLK" },
-};
+pub const camera_reset_pin: u16 = pins.Camera.reset_pin;
+pub const camera_pwdn_pin: u16 = pins.Camera.pwdn_pin;
+pub const camera_pins = pins.Camera.routes;
 
 /// EK-RA8P1 Rev 1.1 PMIC I2C control pins and rail addresses.
-pub const pmic_i2c_addr_7bit: u8 = 0x34;
+pub const pmic_i2c_channel: u8 = pins.I2c.channel;
+pub const pmic_i2c_addr_7bit: u8 = pins.I2c.pmic_addr_7bit;
 pub const pmic_reg_rail_en: u8 = 0x10;
 pub const pmic_rail_all_mask: u8 = 0x3F;
 pub const pmic_pins = [_]PinRoute{
-    .{ .pin = Pin.pack(5, 12), .psel = Psel.i2c, .label = "PMIC_SCL" },
-    .{ .pin = Pin.pack(5, 11), .psel = Psel.i2c, .label = "PMIC_SDA" },
+    .{ .pin = pins.I2c.scl, .psel = Psel.i2c, .label = "PMIC_SCL" },
+    .{ .pin = pins.I2c.sda, .psel = Psel.i2c, .label = "PMIC_SDA" },
 };
 
 pub const Ops = struct {
@@ -172,7 +135,7 @@ pub fn initDisplay(ops: Ops, status: *Status, backlight_on: bool) ErrCode {
     if (err != Err.ok) return err;
     const r0 = ops.gpio_output_init(display_reset_pin, vocab.Level.low);
     if (r0 != Err.ok) return r0;
-    if (ops.delay_ms) |d| d(10);
+    if (ops.delay_ms) |d| d(vocab.Panel.reset_pulse_ms);
     const r1 = ops.gpio_write(display_reset_pin, vocab.Level.high);
     if (r1 != Err.ok) return r1;
     const b0 = ops.gpio_output_init(display_blen_pin, if (backlight_on) vocab.Level.high else vocab.Level.low);
@@ -302,4 +265,31 @@ test "RA8P1 Rev 1.1 peripheral init routes all 6 subsystems in order" {
     try std.testing.expect(Mock.xspi_called);
     try std.testing.expectEqual(pmic_rail_all_mask, Mock.pmic_val);
     try std.testing.expectEqual(@as(u32, 15), Mock.delay_total);
+}
+
+test "RA8P1 Rev 1.1 peripheral init propagates driver failures and halts remaining masks" {
+    const FailMock = struct {
+        fn routePin(_: u16, _: u8, _: [*:0]const u8) ErrCode {
+            return Err.ok;
+        }
+        fn gpioInit(_: u16, _: u8) ErrCode {
+            return Err.ok;
+        }
+        fn gpioWrite(_: u16, _: u8) ErrCode {
+            return Err.ok;
+        }
+        fn sdramFail(_: u32) ErrCode {
+            return Err.hw_init_failed;
+        }
+    };
+
+    const ops = Ops{
+        .route_pin = FailMock.routePin,
+        .gpio_output_init = FailMock.gpioInit,
+        .gpio_write = FailMock.gpioWrite,
+        .sdramc_init = FailMock.sdramFail,
+    };
+    var st = Status{};
+    try std.testing.expectEqual(Err.hw_init_failed, initMask(ops, Mask.sdram | Mask.ospi, &st));
+    try std.testing.expectEqual(@as(u32, 0), st.initialized_mask);
 }

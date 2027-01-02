@@ -1,0 +1,5 @@
+.{
+    .name = "gpt_pwm_ra8p1",
+    .board = "ra8p1",
+    .description = "RA8P1 GPT saw-wave PWM duty sweep and counter verification example",
+}

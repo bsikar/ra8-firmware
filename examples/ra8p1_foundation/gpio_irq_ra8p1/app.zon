@@ -1,0 +1,5 @@
+.{
+    .name = "gpio_irq_ra8p1",
+    .board = "ra8p1",
+    .description = "RA8P1 GPIO LED/switch and ICU external IRQ arming example",
+}

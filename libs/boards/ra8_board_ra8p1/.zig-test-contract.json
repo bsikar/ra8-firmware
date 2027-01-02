@@ -5,17 +5,23 @@
     "src/internal/pins.zig",
     "src/internal/console.zig",
     "src/internal/workloads.zig",
-    "src/internal/hooks.zig"
+    "src/internal/hooks.zig",
+    "src/internal/rev1_peripherals.zig",
+    "src/internal/bringup.zig"
   ],
   "covered_sources": [
+    "src/internal/bringup.zig",
     "src/internal/console.zig",
+    "src/internal/hooks.zig",
     "src/internal/identity.zig",
     "src/internal/pins.zig",
+    "src/internal/rev1_peripherals.zig",
     "src/internal/sci_hal.zig",
     "src/internal/vocab.zig",
+    "src/internal/workloads.zig",
     "src/ra8_board_ra8p1.zig",
     "src/root.zig",
-    "src/internal/workloads.zig"
+    "src/zig_api.zig"
   ],
-  "minimum_tests": 27
+  "minimum_tests": 33
 }

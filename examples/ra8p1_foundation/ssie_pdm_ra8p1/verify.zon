@@ -1,0 +1,16 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"ra8p1"},
+        .mode = .uart_scrape,
+        .expect = "ssie_pdm_ra8p1: ssie=PASS pdm=PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "hw_init_failed",
+            "panic",
+        },
+        .hil_timeout_s = 15,
+    },
+    .eil = .{ .device_override = .ra8p1 },
+}
