@@ -1,0 +1,5 @@
+.{
+    .name = "elc_event_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 Event Link Controller GPT/AGT link and software trigger verification",
+}

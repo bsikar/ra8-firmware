@@ -1,0 +1,5 @@
+.{
+    .name = "rtt_log_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 SEGGER RTT control block and up-buffer ring verification",
+}

@@ -1,0 +1,5 @@
+.{
+    .name = "wdt_window_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 WDT0 windowed refresh and counter verification",
+}

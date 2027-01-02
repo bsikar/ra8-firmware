@@ -1,0 +1,20 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"fpb-ra8e1"},
+        .mode = .uart_scrape,
+        .expect = "flash_data_faci_fpb_ra8e1: PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "panic",
+        },
+        .hil_timeout_s = 15,
+    },
+    .eil = .{
+        .enabled = false,
+        .skip_reason = "FACI MMIO (0x407FE000) not yet attached in ra8_emulator fpb_ra8e1",
+        .device_override = .fpb_ra8e1,
+        .budgets = .{ .max_virtual_ms = 8000 },
+    },
+}

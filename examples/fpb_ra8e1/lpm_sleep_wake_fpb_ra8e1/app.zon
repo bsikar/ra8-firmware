@@ -1,0 +1,5 @@
+.{
+    .name = "lpm_sleep_wake_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 LPM Sleep/WFI entry and SysTick timer wake verification",
+}

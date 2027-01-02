@@ -1,0 +1,15 @@
+.{
+    .schema_version = 1,
+    .shared = .{
+        .lanes = .{"fpb-ra8e1"},
+        .mode = .uart_scrape,
+        .expect = "i2c_loopback_fpb_ra8e1: PASS",
+        .expect_negative = .{
+            "FAIL",
+            "HardFault",
+            "panic",
+        },
+        .hil_timeout_s = 10,
+    },
+    .eil = .{ .device_override = .fpb_ra8e1, .budgets = .{ .max_virtual_ms = 8000 } },
+}

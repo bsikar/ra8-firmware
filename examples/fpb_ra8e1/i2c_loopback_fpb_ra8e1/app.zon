@@ -1,0 +1,5 @@
+.{
+    .name = "i2c_loopback_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 RIIC1 controller bring-up and bus address probe verification",
+}

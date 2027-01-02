@@ -1,0 +1,5 @@
+.{
+    .name = "gpt_pwm_irq_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 GPT0 saw-wave PWM duty and overflow IRQ verification",
+}

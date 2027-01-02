@@ -1,0 +1,5 @@
+.{
+    .name = "agt_periodic_fpb_ra8e1",
+    .board = "fpb_ra8e1",
+    .description = "FPB-RA8E1 AGT0 periodic underflow timer verification",
+}
