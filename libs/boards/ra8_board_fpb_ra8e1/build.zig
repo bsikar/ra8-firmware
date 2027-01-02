@@ -25,21 +25,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const library = b.addLibrary(.{
-        .name = "ra8_board_fpb_ra8e1",
-        .linkage = .static,
-        .root_module = b.createModule(.{
-            .imports = board_imports,
-            .root_source_file = b.path("src/ra8_board_fpb_ra8e1.zig"),
-            .target = target,
-            .optimize = optimize,
-            .pic = true,
-        }),
-    });
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.link_function_sections = true;
-    library.link_data_sections = true;
-    b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig ra8_board_fpb_ra8e1 host unit tests");
 
