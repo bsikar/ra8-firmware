@@ -3,7 +3,11 @@
     .shared = .{
         .lanes = .{"ek-ra8d2"},
         .mode = .jlink_memprobe,
-        .memprobe = .{ .symbol = "g_acmphs_compare_tick" },
+        .memprobe = .{
+            .symbol = "g_acmphs_compare_tick",
+            .min_advance = 2,
+            .probe_seconds = 4,
+        },
         .fixtures = .{ .sw4_profile = "default" },
     },
     .eil = .{ .budgets = .{ .max_virtual_ms = 8000 } },

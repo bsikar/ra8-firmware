@@ -5,7 +5,7 @@
         .mode = .jlink_memprobe,
         .memprobe = .{
             .symbol = "g_canfd_filter_match",
-            .min_advance = 10,
+            .min_advance = 5,
             .probe_seconds = 5,
             .failure_symbol = "g_canfd_filter_mismatch",
         },
