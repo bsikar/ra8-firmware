@@ -13,5 +13,5 @@
         .hil_timeout_s = 10,
         .fixtures = .{ .sw4_profile = "default" },
     },
-    .eil = .{ .enabled = true },
+    .eil = .{ .enabled = false, .skip_reason = "HIL-only (RMAC MLBC.LBME internal DMA loopback not modeled in EIL)" },
 }
