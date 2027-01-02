@@ -9,6 +9,13 @@ const impl = ota.internal;
 pub const parse = ota.parse;
 pub const internal = impl;
 pub const RuntimeState = ota.RuntimeState;
+pub const ra8_mram_bank = @import("ra8_mram_bank.zig");
+pub const c6_coprocessor_ota = @import("c6_coprocessor_ota.zig");
+
+pub const MramBankAdapter = ra8_mram_bank.MramBankAdapter;
+pub const BankLayout = ra8_mram_bank.BankLayout;
+pub const MramHalOps = ra8_mram_bank.MramHalOps;
+pub const CoprocessorOta = c6_coprocessor_ota.CoprocessorOta;
 
 pub const err = impl.err;
 pub const state = impl.state;
@@ -386,4 +393,9 @@ fn initOtaEnv() !void {
     };
     @memcpy(cfg.manifest_url[0..manifest_url.len], manifest_url);
     try std.testing.expectEqual(err_code.ok, ota.init(&cfg));
+}
+
+test {
+    std.testing.refAllDecls(ra8_mram_bank);
+    std.testing.refAllDecls(c6_coprocessor_ota);
 }

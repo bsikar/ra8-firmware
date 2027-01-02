@@ -7,10 +7,15 @@
 pub const services = @import("services.zig");
 pub const commands = @import("commands.zig");
 pub const shell = @import("shell.zig");
+pub const ra8_uart_transport = @import("ra8_uart_transport.zig");
 
 pub const Shell = shell.Shell;
 pub const Services = services.Services;
 pub const Output = services.Output;
+pub const SciUartTransport = ra8_uart_transport.SciUartTransport;
+pub const StreamTransport = ra8_uart_transport.StreamTransport;
+pub const ByteStreamAdapter = ra8_uart_transport.ByteStreamAdapter;
+pub const Ra8IoStreamAdapter = ra8_uart_transport.Ra8IoStreamAdapter;
 
 const std = @import("std");
 

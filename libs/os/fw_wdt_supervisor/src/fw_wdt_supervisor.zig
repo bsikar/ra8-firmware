@@ -4,6 +4,12 @@
 //! Public Zig module root for `fw_wdt_supervisor` (no C-ABI exports).
 
 const impl = @import("wdt_supervisor.zig");
+pub const ra8_iwdt_adapter = @import("ra8_iwdt_adapter.zig");
+
+pub const IwdtAdapter = ra8_iwdt_adapter.IwdtAdapter;
+pub const WdtOps = ra8_iwdt_adapter.WdtOps;
+pub const WatchdogKind = ra8_iwdt_adapter.WatchdogKind;
+pub const FwRtosHooksAdapter = ra8_iwdt_adapter.FwRtosHooksAdapter;
 
 pub const Error = impl.Error;
 pub const NowFn = impl.NowFn;
@@ -228,4 +234,8 @@ fn resetHarness() void {
     sup.forceRtosFailure(.none);
     fake_now = 0;
     refresh_count = 0;
+}
+
+test {
+    std.testing.refAllDecls(ra8_iwdt_adapter);
 }
