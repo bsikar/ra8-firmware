@@ -1,0 +1,15 @@
+{
+  "test_roots": [
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/bus.zig",
+    "src/max31865.zig",
+    "src/nau7802.zig",
+    "src/gt911.zig",
+    "src/pcf85063.zig",
+    "src/ac_zero_cross.zig"
+  ],
+  "minimum_tests": 24
+}

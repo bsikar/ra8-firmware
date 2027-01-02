@@ -113,6 +113,7 @@ test "all required consumer modules are exported by build.zig" {
         "fw_drv_camera",
         "fw_drv_comms",
         "fw_drv_display",
+        "fw_drv_ext",
         "fw_drv_power",
         "fw_drv_rtc",
         "fw_drv_sensors",
