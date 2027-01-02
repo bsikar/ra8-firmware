@@ -32,6 +32,11 @@ Usage:
   --c6-probe-script <path> Pre-tier ESP32-C6 probe script
   --camera-script <path>   Camera livestream verifier script
   --summary-file <path>    Optional JSON run summary output path
+  --junit-file <path>      Optional JUnit XML report output path
+  --diag-dir <dir>         Optional directory for per-failed-case SWD diagnostic dumps
+  --continue-on-failure    Continue executing remaining cases after a case failure
+  --max-failures <N>       Stop after N failed cases (0 = unlimited; default: 1)
+  --swd-speed <khz>        Optional SWD clock speed in kHz exported as RA8_HIL_SWD_SPEED_KHZ
   --skip-exit-code <N>     Exit code for clean tier SKIP (default: 0)
   --min-advance <N>        Minimum expected u32 advance (default: 5)
   --seconds <S>            Observation window in seconds (default: 3)
@@ -66,6 +71,11 @@ rig_sw4_file=""
 c6_probe_script="${RA8_HIL_C6_PROBE_SCRIPT:-${script_dir}/c6_coprocessor_probe.sh}"
 camera_script="${RA8_HIL_CAMERA_SCRIPT:-}"
 summary_file=""
+junit_file=""
+diag_dir="${RA8_HIL_DIAG_DIR:-}"
+continue_on_failure="0"
+max_failures=""
+swd_speed_khz="${RA8_HIL_SWD_SPEED_KHZ:-}"
 skip_exit_code="0"
 min_advance="5"
 seconds="3"
@@ -168,6 +178,30 @@ while [ "$#" -gt 0 ]; do
     --summary-file)
       require_arg "$1" "${2:-}"
       summary_file="$2"
+      shift 2
+      ;;
+    --junit-file)
+      require_arg "$1" "${2:-}"
+      junit_file="$2"
+      shift 2
+      ;;
+    --diag-dir)
+      require_arg "$1" "${2:-}"
+      diag_dir="$2"
+      shift 2
+      ;;
+    --continue-on-failure)
+      continue_on_failure="1"
+      shift
+      ;;
+    --max-failures)
+      require_arg "$1" "${2:-}"
+      max_failures="$2"
+      shift 2
+      ;;
+    --swd-speed)
+      require_arg "$1" "${2:-}"
+      swd_speed_khz="$2"
       shift 2
       ;;
     --skip-exit-code)
@@ -333,6 +367,11 @@ if [ -n "$manifest" ] || { [ -n "$lane" ] && [ -z "$elf" ]; }; then
   [ -n "$rig_sw4_file" ] && suite_args+=(--rig-sw4-file "$rig_sw4_file")
   [ -n "$camera_script" ] && suite_args+=(--camera-script "$camera_script")
   [ -n "$summary_file" ] && suite_args+=(--summary-file "$summary_file")
+  [ -n "$junit_file" ] && suite_args+=(--junit-file "$junit_file")
+  [ -n "$diag_dir" ] && suite_args+=(--diag-dir "$diag_dir")
+  [ "$continue_on_failure" = "1" ] && suite_args+=(--continue-on-failure)
+  [ -n "$max_failures" ] && suite_args+=(--max-failures "$max_failures")
+  [ -n "$swd_speed_khz" ] && suite_args+=(--swd-speed "$swd_speed_khz")
   [ -n "$lease_duration" ] && suite_args+=(--lease-duration "$lease_duration")
   [ -n "$state_file" ] && suite_args+=(--state-file "$state_file")
   exec "$suite_script" "${suite_args[@]}"

@@ -632,3 +632,135 @@ assert_file_exact "${scen_j}/env_uart.log" \
   "000000004242|${scen_j}/by-id/usb-SEGGER_J-Link_000000004242-if00|${scen_j}/by-id/usb-SEGGER_J-Link_000000004242-if00" \
   "scenario J uart receives serial and by-id tty from deployment.yml"
 echo "PASS: scenario J (deployment.yml probe_serial and by-id UART propagation)"
+
+# Scenario K: --continue-on-failure + --junit-file + --summary-file + --diag-dir + SWD diagnostics.
+scen_k="${tmp_dir}/k"
+mkdir -p "$scen_k"
+fake_ra8_probe_k="${scen_k}/fake_ra8_probe.sh"
+cat >"$fake_ra8_probe_k" <<'PROBE_K_EOF'
+#!/bin/bash -p
+set -euo pipefail
+case "${1:-}" in
+  fault-dump)
+    exit 2
+    ;;
+  info)
+    printf '{"target":"ra4t1","vtref_mv":3300,"lockup":true}\n'
+    ;;
+  memprobe)
+    if [ "${3:-}" = "0xE000ED24" ]; then
+      printf '{"addr":3758157092,"words":[0,130,1073741824,0,0,0,0]}\n'
+    else
+      printf '{"addr":3758157296,"words":[268435457]}\n'
+    fi
+    ;;
+esac
+PROBE_K_EOF
+chmod +x "$fake_ra8_probe_k"
+
+set +e
+FAKE_RA8_CI_LOG="${scen_k}/ra8_ci.log" \
+  FAKE_PROBE_LOG="${scen_k}/probe.log" \
+  FAKE_PROBE_FAIL_SYMBOL="g_cnt_2" \
+  RA8_HIL_SERIAL="000000009999" \
+  "$suite_script" \
+  --board fpb-ra4t1 \
+  --case 'examples/fpb_ra4t1/case1|/tmp/1.elf|g_cnt_1|5|2' \
+  --case 'examples/fpb_ra4t1/case2|/tmp/2.elf|g_cnt_2|5|2' \
+  --case 'examples/fpb_ra4t1/case3|/tmp/3.elf|g_cnt_3|5|2' \
+  --state-file "${scen_k}/suite.state" \
+  --summary-file "${scen_k}/summary.json" \
+  --junit-file "${scen_k}/junit.xml" \
+  --diag-dir "${scen_k}/diag" \
+  --continue-on-failure \
+  --ra8-ci "$fake_ra8_ci" \
+  --ra8-probe "$fake_ra8_probe_k" \
+  --probe-script "$fake_probe" >/dev/null 2>&1
+rc_k=$?
+set -e
+if [ "$rc_k" -eq 0 ]; then
+  echo "FAIL: scenario K should exit non-zero when a case fails" >&2
+  exit 1
+fi
+assert_file_exact "${scen_k}/suite.state" \
+  $'examples/fpb_ra4t1/case1\nexamples/fpb_ra4t1/case3' \
+  "scenario K continued past case2 failure and recorded case1 + case3"
+python3 - "${scen_k}/summary.json" "${scen_k}/junit.xml" "${scen_k}/diag/examples_fpb_ra4t1_case2.swd.json" <<'PY'
+import json, sys, xml.etree.ElementTree as ET
+from pathlib import Path
+
+summary = json.loads(Path(sys.argv[1]).read_text())
+assert summary["verdict"] == "FAIL", summary
+assert summary["counts"]["passed"] == 2, summary
+assert summary["counts"]["failed"] == 1, summary
+
+tree = ET.parse(sys.argv[2])
+suite = tree.getroot().find("testsuite")
+assert suite is not None
+assert suite.attrib["tests"] == "3", suite.attrib
+assert suite.attrib["failures"] == "1", suite.attrib
+cases = {tc.attrib["name"]: tc for tc in suite.findall("testcase")}
+assert set(cases.keys()) == {"examples/fpb_ra4t1/case1", "examples/fpb_ra4t1/case2", "examples/fpb_ra4t1/case3"}
+fail_el = cases["examples/fpb_ra4t1/case2"].find("failure")
+assert fail_el is not None and "0x00000082" in (fail_el.text or ""), fail_el.text
+
+diag = json.loads(Path(sys.argv[3]).read_text())
+assert diag["scb_fault_regs"]["CFSR"] == "0x00000082", diag
+assert diag["scb_fault_regs"]["HFSR"] == "0x40000000", diag
+assert diag["dhcsr"] == "0x10000001", diag
+PY
+echo "PASS: scenario K (--continue-on-failure, --junit-file, --summary-file, SWD diag)"
+
+# Scenario L: --max-failures 2 via run_main_hil.sh stops after 2nd failure and emits JUnit XML.
+scen_l="${tmp_dir}/l"
+mkdir -p "$scen_l"
+: >"${scen_l}/1.elf"
+: >"${scen_l}/2.elf"
+: >"${scen_l}/3.elf"
+: >"${scen_l}/4.elf"
+: >"${scen_l}/deploy.yml"
+cat >"${scen_l}/hil-manifest.json" <<JSON_L_EOF
+{
+  "schema_version": 1,
+  "board": "fpb-ra4t1",
+  "lease_duration": "15m",
+  "cases": [
+    {"id": "examples/fpb_ra4t1/a", "elf": "${scen_l}/1.elf", "mode": "jlink_memprobe", "symbol": "g_ok", "min_advance": 1, "seconds": 1},
+    {"id": "examples/fpb_ra4t1/b", "elf": "${scen_l}/2.elf", "mode": "jlink_memprobe", "symbol": "g_bad", "min_advance": 1, "seconds": 1},
+    {"id": "examples/fpb_ra4t1/c", "elf": "${scen_l}/3.elf", "mode": "jlink_memprobe", "symbol": "g_bad", "min_advance": 1, "seconds": 1},
+    {"id": "examples/fpb_ra4t1/d", "elf": "${scen_l}/4.elf", "mode": "jlink_memprobe", "symbol": "g_ok", "min_advance": 1, "seconds": 1}
+  ]
+}
+JSON_L_EOF
+set +e
+FAKE_RA8_CI_LOG="${scen_l}/ra8_ci.log" \
+  FAKE_PROBE_LOG="${scen_l}/probe.log" \
+  FAKE_PROBE_FAIL_SYMBOL="g_bad" \
+  RA8_CI_BIN="$fake_ra8_ci" \
+  RA8_HIL_PROBE_SCRIPT="$fake_probe" \
+  RA8_HIL_POST_RUN_CHECK="$fake_post_check" \
+  RA8_HIL_DEPLOYMENT_FILE="${scen_l}/deploy.yml" \
+  RA8_HIL_CAPTURE_DIAG_ON_FAIL=0 \
+  "${script_dir}/run_main_hil.sh" \
+  --board fpb-ra4t1 \
+  --manifest "${scen_l}/hil-manifest.json" \
+  --state-file "${scen_l}/suite.state" \
+  --summary-file "${scen_l}/summary.json" \
+  --junit-file "${scen_l}/junit.xml" \
+  --max-failures 2 \
+  --why "scenario-l" >/dev/null 2>&1
+rc_l=$?
+set -e
+if [ "$rc_l" -eq 0 ]; then
+  echo "FAIL: scenario L expected non-zero exit" >&2
+  exit 1
+fi
+assert_file_exact "${scen_l}/suite.state" "examples/fpb_ra4t1/a" "scenario L stopped after 2nd failure (before d)"
+python3 - "${scen_l}/junit.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+suite = ET.parse(sys.argv[1]).getroot().find("testsuite")
+assert suite is not None
+assert suite.attrib["tests"] == "3", suite.attrib
+assert suite.attrib["failures"] == "2", suite.attrib
+PY
+echo "PASS: scenario L (--max-failures 2 via run_main_hil.sh)"

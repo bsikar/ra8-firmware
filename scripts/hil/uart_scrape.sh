@@ -71,6 +71,10 @@ Usage: uart_scrape.sh --elf <path> --expect <string> [options]
   --serial-dev <path>           Serial device path (default for ek-ra8d2 probe VCOM)
   --board <id>                  Board ID (ek-ra8d2, fpb-ra8e1, fpb-ra4t1)
   --serial <sn>                 Override probe USB serial number
+  --speed <khz>                 SWD clock speed in kHz for ra8_probe flash (default: 4000)
+  --no-verify                   Skip readback verify during ra8_probe flash
+  --diag-out <path>             Write SWD failure diagnostic JSON/text to path on failure
+  --no-diag                     Disable automatic SWD crash/register capture on failure
   --short-ok                    Allow expected banners shorter than 12 chars
   --selftest                    Run PTY-based UART scrape selftests
   -h, --help                    Show this help message
@@ -105,30 +109,164 @@ resolve_probe_bin() {
   return 2
 }
 
-run_probe_flash() {
-  local target_elf="$1" probe_target="$2" log_file="$3"
+run_probe_cmd() {
+  local timeout_lim="$1" log_file="$2"
+  shift 2
   local probe_bin=""
   probe_bin="$(resolve_probe_bin)" || return $?
-  local -a args=(flash "$target_elf" --target "$probe_target" --serial "$serial" --verify --reset --run)
+  local -a cmd=("$probe_bin" "$@")
+
+  if [ -z "${RA8_PROBE_BIN:-}" ]; then
+    if id -nG 2>/dev/null | grep -qw "ra8-probe" || [ "$(id -u)" -eq 0 ]; then
+      :
+    elif sudo -n true >/dev/null 2>&1; then
+      cmd=(sudo -n "${cmd[@]}")
+    fi
+  fi
 
   local rc=0
-  if [ -n "${RA8_PROBE_BIN:-}" ]; then
-    "$probe_bin" "${args[@]}" >"$log_file" 2>&1 || rc=$?
-    return "$rc"
-  fi
-  if id -nG 2>/dev/null | grep -qw "ra8-probe" || [ "$(id -u)" -eq 0 ]; then
-    "$probe_bin" "${args[@]}" >"$log_file" 2>&1 || rc=$?
-  elif sudo -n true >/dev/null 2>&1; then
-    { sudo -n "$probe_bin" "${args[@]}"; } >"$log_file" 2>&1 || rc=$?
+  if [ "$timeout_lim" -gt 0 ] && command -v timeout >/dev/null 2>&1; then
+    timeout "${timeout_lim}s" "${cmd[@]}" >"$log_file" 2>&1 || rc=$?
   else
-    "$probe_bin" "${args[@]}" >"$log_file" 2>&1 || rc=$?
+    "${cmd[@]}" >"$log_file" 2>&1 || rc=$?
   fi
   return "$rc"
 }
 
+run_probe_flash() {
+  local target_elf="$1" probe_target="$2" log_file="$3"
+  local -a args=(flash "$target_elf" --target "$probe_target" --serial "$serial" --speed "$swd_speed_khz")
+  if [ "$flash_no_verify" = "1" ]; then
+    args+=(--no-verify)
+  else
+    args+=(--verify)
+  fi
+  args+=(--reset --run)
+  run_probe_cmd 60 "$log_file" "${args[@]}"
+}
+
+capture_swd_failure_diag() {
+  local probe_target="$1" tmp_dir="$2" reason="$3"
+  if [ "$capture_diag" != "1" ]; then
+    return 0
+  fi
+  if ! resolve_probe_bin >/dev/null 2>&1; then
+    return 0
+  fi
+
+  local fd_log="${tmp_dir}/swd_fault_dump.log"
+  local info_log="${tmp_dir}/swd_info.log"
+  local scb_log="${tmp_dir}/swd_scb.log"
+  local dhcsr_log="${tmp_dir}/swd_dhcsr.log"
+  local diag_json="${tmp_dir}/swd_diag.json"
+  local fd_rc=0
+
+  run_probe_cmd 10 "$fd_log" fault-dump --target "$probe_target" --serial "$serial" --core all --resume --json || fd_rc=$?
+  if [ "$fd_rc" -eq 0 ] && [ -s "$fd_log" ] && python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$fd_log" >/dev/null 2>&1; then
+    cp -f "$fd_log" "$diag_json"
+    printf -- '--- SWD fault-dump (ra8_probe, reason=%s) ---\n' "$reason" >&2
+    cat "$diag_json" >&2
+    printf -- '\n--- end SWD fault-dump ---\n' >&2
+  else
+    local info_rc=0 scb_rc=0 dhcsr_rc=0
+    run_probe_cmd 10 "$info_log" info --target "$probe_target" --serial "$serial" --json || info_rc=$?
+    run_probe_cmd 10 "$scb_log" memprobe read32 0xE000ED24 7 --target "$probe_target" --serial "$serial" --json || scb_rc=$?
+    run_probe_cmd 10 "$dhcsr_log" memprobe read32 0xE000EDF0 1 --target "$probe_target" --serial "$serial" --json || dhcsr_rc=$?
+
+    python3 - "$board" "$probe_target" "$serial" "$reason" "$info_log" "$info_rc" "$scb_log" "$scb_rc" "$dhcsr_log" "$dhcsr_rc" "$diag_json" <<'PY' >&2 || true
+import json
+import sys
+from pathlib import Path
+
+board, target, serial, reason = sys.argv[1:5]
+info_path, info_rc = Path(sys.argv[5]), int(sys.argv[6])
+scb_path, scb_rc = Path(sys.argv[7]), int(sys.argv[8])
+dhcsr_path, dhcsr_rc = Path(sys.argv[9]), int(sys.argv[10])
+out_path = Path(sys.argv[11])
+
+def read_json_or_raw(p: Path):
+    if not p.is_file():
+        return None
+    raw = p.read_text(encoding="utf-8", errors="replace").strip()
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return {"raw": raw}
+
+def extract_words(obj):
+    if isinstance(obj, dict):
+        for k in ("words", "values", "data"):
+            val = obj.get(k)
+            if isinstance(val, list):
+                return val
+        if "value" in obj and isinstance(obj["value"], int):
+            return [obj["value"]]
+    return []
+
+info_obj = read_json_or_raw(info_path)
+scb_obj = read_json_or_raw(scb_path)
+dhcsr_obj = read_json_or_raw(dhcsr_path)
+
+scb_names = ["SHCSR", "CFSR", "HFSR", "DFSR", "MMFAR", "BFAR", "AFSR"]
+scb_words = extract_words(scb_obj)
+scb_regs = {}
+for idx, name in enumerate(scb_names):
+    if idx < len(scb_words):
+        w = scb_words[idx]
+        scb_regs[name] = f"0x{w:08X}" if isinstance(w, int) else str(w)
+
+dhcsr_words = extract_words(dhcsr_obj)
+dhcsr_val = None
+if dhcsr_words:
+    w0 = dhcsr_words[0]
+    dhcsr_val = f"0x{w0:08X}" if isinstance(w0, int) else str(w0)
+
+payload = {
+    "source": "ra8_probe_info_memprobe",
+    "board": board,
+    "target": target,
+    "serial": serial,
+    "reason": reason,
+    "info_rc": info_rc,
+    "info": info_obj,
+    "scb_rc": scb_rc,
+    "scb_fault_regs": scb_regs,
+    "dhcsr_rc": dhcsr_rc,
+    "dhcsr": dhcsr_val,
+}
+if not scb_regs and scb_obj is not None:
+    payload["scb_raw"] = scb_obj
+if dhcsr_val is None and dhcsr_obj is not None:
+    payload["dhcsr_raw"] = dhcsr_obj
+
+rendered = json.dumps(payload, indent=2)
+out_path.write_text(rendered + "\n", encoding="utf-8")
+
+print(f"--- SWD failure diagnostics (ra8_probe, reason={reason}) ---")
+if scb_regs or dhcsr_val:
+    summary_parts = []
+    if dhcsr_val:
+        summary_parts.append(f"DHCSR={dhcsr_val}")
+    for k in ("CFSR", "HFSR", "DFSR", "MMFAR", "BFAR", "SHCSR", "AFSR"):
+        if k in scb_regs:
+            summary_parts.append(f"{k}={scb_regs[k]}")
+    print("[swd-diag] " + " ".join(summary_parts))
+print(rendered)
+print("--- end SWD failure diagnostics ---")
+PY
+  fi
+
+  if [ -n "$diag_out" ] && [ -f "$diag_json" ]; then
+    mkdir -p "$(dirname -- "$diag_out")"
+    cp -f "$diag_json" "$diag_out"
+  fi
+}
+
 run_local_scrape() {
   local target_elf="$1"
-  local tmp_dir="" probe_log="" uart_log="" probe_target=""
+  local tmp_dir="" probe_log="" uart_log="" ready_file="" flash_done_file="" verdict_file="" probe_target=""
 
   case "$board" in
     ek-ra8d2 | ra8d2) probe_target="ra8d2" ;;
@@ -164,20 +302,161 @@ run_local_scrape() {
 
   probe_log="${tmp_dir}/probe.log"
   uart_log="${tmp_dir}/uart.log"
+  ready_file="${tmp_dir}/reader.ready"
+  flash_done_file="${tmp_dir}/flash.done"
+  verdict_file="${tmp_dir}/reader.verdict"
 
   if [ "${RA8_UART_SKIP_STTY:-0}" != "1" ]; then
     stty -F "$serial_dev" "$baud" raw -echo
   fi
   : >"$uart_log"
-  dd if="$serial_dev" iflag=nonblock of=/dev/null count=4 bs=1024 2>/dev/null || true
 
-  if command -v stdbuf >/dev/null 2>&1; then
-    stdbuf -o0 cat "$serial_dev" >"$uart_log" 2>/dev/null &
-  else
-    cat "$serial_dev" >"$uart_log" 2>/dev/null &
-  fi
+  # Event-driven select() serial reader: opens and drains the UART before flashing,
+  # signals ready without blind sleep, arms deadline on SIGUSR1/flash_done, and
+  # exits immediately on expected banner or expect-negative match.
+  python3 - "$serial_dev" "$uart_log" "$ready_file" "$flash_done_file" "$verdict_file" "$expect" "$expect_negative" "$timeout_s" <<'PY' &
+import errno
+import os
+import re
+import select
+import signal
+import sys
+import time
+from pathlib import Path
+
+serial_dev = sys.argv[1]
+uart_log = Path(sys.argv[2])
+ready_file = Path(sys.argv[3])
+flash_done_file = Path(sys.argv[4])
+verdict_file = Path(sys.argv[5])
+expect = sys.argv[6]
+expect_negative = sys.argv[7]
+timeout_s = float(sys.argv[8])
+
+neg_re = re.compile(expect_negative, re.IGNORECASE) if expect_negative else None
+flash_signaled = False
+
+def _on_usr1(_signum, _frame):
+    global flash_signaled
+    flash_signaled = True
+
+signal.signal(signal.SIGUSR1, _on_usr1)
+
+fd = os.open(serial_dev, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+try:
+    for _ in range(16):
+        try:
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break
+        except BlockingIOError:
+            break
+        except OSError as exc:
+            if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                break
+            raise
+
+    ready_file.write_text("1", encoding="utf-8")
+
+    buf_chunks = []
+    deadline = None
+    grace_end = None
+    seen_expect = False
+    seen_negative = False
+
+    with uart_log.open("ab", buffering=0) as log_fh:
+        while True:
+            now = time.monotonic()
+            if deadline is None and (flash_signaled or flash_done_file.exists()):
+                deadline = now + timeout_s
+
+            if deadline is not None:
+                text = "".join(buf_chunks)
+                if neg_re is not None and not seen_negative and neg_re.search(text):
+                    seen_negative = True
+                    grace_end = min(deadline, now + 0.05)
+                elif not seen_expect and expect in text:
+                    seen_expect = True
+                    if neg_re is not None:
+                        grace_end = min(deadline, now + 0.05)
+                    else:
+                        verdict_file.write_text("PASS\n", encoding="utf-8")
+                        break
+
+                if grace_end is not None and now >= grace_end:
+                    text = "".join(buf_chunks)
+                    if neg_re is not None and neg_re.search(text):
+                        verdict_file.write_text("NEGATIVE\n", encoding="utf-8")
+                    elif seen_expect:
+                        verdict_file.write_text("PASS\n", encoding="utf-8")
+                    else:
+                        verdict_file.write_text("TIMEOUT\n", encoding="utf-8")
+                    break
+
+                if now >= deadline:
+                    text = "".join(buf_chunks)
+                    if neg_re is not None and neg_re.search(text):
+                        verdict_file.write_text("NEGATIVE\n", encoding="utf-8")
+                    elif expect in text:
+                        verdict_file.write_text("PASS\n", encoding="utf-8")
+                    else:
+                        verdict_file.write_text("TIMEOUT\n", encoding="utf-8")
+                    break
+
+                target_end = grace_end if grace_end is not None else deadline
+                wait_s = max(0.0, min(0.25, target_end - now))
+            else:
+                wait_s = 0.05
+
+            try:
+                rlist, _, _ = select.select([fd], [], [], wait_s)
+            except InterruptedError:
+                continue
+
+            if not rlist:
+                continue
+
+            try:
+                data = os.read(fd, 4096)
+            except BlockingIOError:
+                continue
+            except OSError as exc:
+                if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EINTR):
+                    continue
+                if exc.errno == errno.EIO:
+                    if deadline is not None:
+                        text = "".join(buf_chunks)
+                        if neg_re is not None and neg_re.search(text):
+                            verdict_file.write_text("NEGATIVE\n", encoding="utf-8")
+                        elif expect in text:
+                            verdict_file.write_text("PASS\n", encoding="utf-8")
+                        else:
+                            verdict_file.write_text("TIMEOUT\n", encoding="utf-8")
+                        break
+                    time.sleep(0.02)
+                    continue
+                raise
+
+            if not data:
+                time.sleep(0.01)
+                continue
+
+            log_fh.write(data)
+            buf_chunks.append(data.decode("utf-8", errors="replace"))
+finally:
+    os.close(fd)
+PY
   _ra8_uart_reader_pid=$!
-  sleep 0.2
+
+  local ready_tries=0
+  while [ ! -f "$ready_file" ] && [ "$ready_tries" -lt 200 ]; do
+    if ! kill -0 "$_ra8_uart_reader_pid" 2>/dev/null; then
+      printf 'uart_scrape.sh: serial reader exited before ready on %s\n' "$serial_dev" >&2
+      return 1
+    fi
+    sleep 0.01
+    ready_tries=$((ready_tries + 1))
+  done
 
   local flash_rc=0
   run_probe_flash "$target_elf" "$probe_target" "$probe_log" || flash_rc=$?
@@ -187,19 +466,15 @@ run_local_scrape() {
     return 1
   fi
 
-  local deadline_ds=$((timeout_s * 10)) elapsed=0 matched=0
-  while [ "$elapsed" -lt "$deadline_ds" ]; do
-    if grep -qF -- "$expect" "$uart_log" 2>/dev/null; then
-      matched=1
-      break
-    fi
-    sleep 0.1
-    elapsed=$((elapsed + 1))
-  done
-
-  kill "$_ra8_uart_reader_pid" 2>/dev/null || true
+  : >"$flash_done_file"
+  kill -USR1 "$_ra8_uart_reader_pid" 2>/dev/null || true
   wait "$_ra8_uart_reader_pid" 2>/dev/null || true
   _ra8_uart_reader_pid=""
+
+  local verdict=""
+  if [ -f "$verdict_file" ]; then
+    IFS= read -r verdict <"$verdict_file" || true
+  fi
 
   printf -- '--- captured UART (%s) ---\n' "$serial_dev"
   head -n 20 "$uart_log" | sed 's/\r/\\r/g; s/^/[uart] /'
@@ -208,19 +483,21 @@ run_local_scrape() {
   if [ -n "$expect_negative" ]; then
     local neg_hit
     neg_hit="$(grep -iE -- "$expect_negative" "$uart_log" | head -n 3 || true)"
-    if [ -n "$neg_hit" ]; then
+    if [ -n "$neg_hit" ] || [ "$verdict" = "NEGATIVE" ]; then
       printf 'uart_scrape.sh: FAIL matched expect-negative=%s\n' "$expect_negative" >&2
-      printf '%s\n' "$neg_hit" >&2
+      [ -n "$neg_hit" ] && printf '%s\n' "$neg_hit" >&2
+      capture_swd_failure_diag "$probe_target" "$tmp_dir" "expect_negative"
       return 1
     fi
   fi
 
-  if [ "$matched" -eq 1 ]; then
+  if [ "$verdict" = "PASS" ] || grep -qF -- "$expect" "$uart_log" 2>/dev/null; then
     printf 'uart_scrape.sh: PASS saw %s\n' "$expect"
     return 0
   fi
 
   printf 'uart_scrape.sh: FAIL did not see %s within %ss\n' "$expect" "$timeout_s" >&2
+  capture_swd_failure_diag "$probe_target" "$tmp_dir" "timeout"
   return 1
 }
 
@@ -249,8 +526,39 @@ run_selftest() {
   printf 'FAKE-ELF' >"$fake_elf"
   cat >"$fake_probe" <<'EOF'
 #!/bin/sh
-echo "flashed 4096 bytes (1 segments, stripped=0) to ra8d2"
-exit "${FAKE_PROBE_RC:-0}"
+cmd="${1:-}"
+if [ -n "${FAKE_PROBE_CALL_LOG:-}" ]; then
+  printf '%s\n' "$*" >>"${FAKE_PROBE_CALL_LOG}"
+fi
+case "$cmd" in
+  flash)
+    echo "flashed 4096 bytes (1 segments, stripped=0) to ra8d2"
+    exit "${FAKE_PROBE_RC:-0}"
+    ;;
+  fault-dump)
+    if [ "${FAKE_PROBE_FAULT_DUMP:-0}" = "1" ]; then
+      printf '{"pc":"0x02001234","lr":"0x02001201","cfsr":"0x00000082","hfsr":"0x40000000"}\n'
+      exit 0
+    fi
+    echo "ra8_probe: unknown command fault-dump" >&2
+    exit 2
+    ;;
+  info)
+    printf '{"target":"ra8d2","vtref_mv":3300,"cpuid":"0x411FD231","lockup":true}\n'
+    exit 0
+    ;;
+  memprobe)
+    if [ "${3:-}" = "0xE000ED24" ]; then
+      printf '{"addr":3758157092,"words":[0,130,1073741824,0,536870912,536870912,0]}\n'
+      exit 0
+    fi
+    printf '{"addr":3758157296,"words":[268435457]}\n'
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
 EOF
   chmod +x "$fake_probe"
 
@@ -265,7 +573,7 @@ host_fd, peer_fd = pty.openpty()
 peer_name = os.ttyname(peer_fd)
 with open(info, "w") as f:
     f.write(peer_name)
-time.sleep(0.35)
+time.sleep(0.25)
 os.write(host_fd, msg)
 time.sleep(2.5)
 os.close(host_fd)
@@ -279,25 +587,30 @@ PY
     done
   }
 
-  # 1. Positive banner arrives -> PASS
+  # 1. Positive banner arrives -> PASS (and flash uses --speed 4000)
   rm -f "$pty_info"
+  local call_log1="${tmp_dir}/calls1.log"
   start_pty_emitter $'hello, ra8d2!\r\n' "$pty_info"
   local tty_dev
   tty_dev="$(cat "$pty_info")"
-  RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" \
+  RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" FAKE_PROBE_CALL_LOG="$call_log1" \
     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
     --expect-negative "HardFault|FAIL" --timeout 3 --serial-dev "$tty_dev" >/dev/null
+  grep -qF -- "--speed 4000" "$call_log1" || {
+    echo "FAIL: flash command did not include --speed 4000" >&2
+    return 1
+  }
   kill "$_ra8_uart_st_pid" 2>/dev/null || true
   wait "$_ra8_uart_st_pid" 2>/dev/null || true
   _ra8_uart_st_pid=""
 
-  # 2. Both positive and negative banner arrive -> FAIL
+  # 2. Both positive and negative banner arrive -> FAIL (fast, before full timeout)
   rm -f "$pty_info"
   start_pty_emitter $'hello, ra8d2!\r\nHardFault detected\r\n' "$pty_info"
   tty_dev="$(cat "$pty_info")"
   if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" \
     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
-    --expect-negative "HardFault|FAIL" --timeout 3 --serial-dev "$tty_dev" >/dev/null 2>&1; then
+    --expect-negative "HardFault|FAIL" --timeout 5 --serial-dev "$tty_dev" >/dev/null 2>&1; then
     echo "FAIL: negative regex did not reject matching output" >&2
     return 1
   fi
@@ -305,16 +618,49 @@ PY
   wait "$_ra8_uart_st_pid" 2>/dev/null || true
   _ra8_uart_st_pid=""
 
-  # 3. Missing expected banner -> timeout FAIL
+  # 3. Missing expected banner -> timeout FAIL + ra8_probe 0.1.3 fallback SWD diagnostics captured
   rm -f "$pty_info"
+  local diag_fallback="${tmp_dir}/diag_fallback.json"
+  local call_log3="${tmp_dir}/calls3.log"
   start_pty_emitter $'booting...\r\n' "$pty_info"
   tty_dev="$(cat "$pty_info")"
-  if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" \
+  if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" FAKE_PROBE_CALL_LOG="$call_log3" \
     "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
-    --timeout 1 --serial-dev "$tty_dev" >/dev/null 2>&1; then
+    --timeout 1 --serial-dev "$tty_dev" --diag-out "$diag_fallback" >/dev/null 2>&1; then
     echo "FAIL: timeout did not fail when expected banner was absent" >&2
     return 1
   fi
+  python3 - "$diag_fallback" <<'PY'
+import json, sys
+from pathlib import Path
+d = json.loads(Path(sys.argv[1]).read_text())
+assert d["source"] == "ra8_probe_info_memprobe", d
+assert d["scb_fault_regs"]["CFSR"] == "0x00000082", d
+assert d["scb_fault_regs"]["HFSR"] == "0x40000000", d
+assert d["dhcsr"] == "0x10000001", d
+PY
+  kill "$_ra8_uart_st_pid" 2>/dev/null || true
+  wait "$_ra8_uart_st_pid" 2>/dev/null || true
+  _ra8_uart_st_pid=""
+
+  # 3b. Failure with ra8_probe 0.1.4 fault-dump support -> captures fault-dump JSON directly
+  rm -f "$pty_info"
+  local diag_fd="${tmp_dir}/diag_fd.json"
+  start_pty_emitter $'HardFault in test\r\n' "$pty_info"
+  tty_dev="$(cat "$pty_info")"
+  if RA8_HIL_LOCAL=1 RA8_UART_SKIP_STTY=1 RA8_PROBE_BIN="$fake_probe" FAKE_PROBE_FAULT_DUMP=1 \
+    "$0" --board ek-ra8d2 --serial 000000000001 --elf "$fake_elf" --expect "hello, ra8d2!" \
+    --expect-negative "HardFault" --timeout 5 --serial-dev "$tty_dev" --diag-out "$diag_fd" >/dev/null 2>&1; then
+    echo "FAIL: negative match with fault-dump did not fail" >&2
+    return 1
+  fi
+  python3 - "$diag_fd" <<'PY'
+import json, sys
+from pathlib import Path
+d = json.loads(Path(sys.argv[1]).read_text())
+assert d["pc"] == "0x02001234", d
+assert d["cfsr"] == "0x00000082", d
+PY
   kill "$_ra8_uart_st_pid" 2>/dev/null || true
   wait "$_ra8_uart_st_pid" 2>/dev/null || true
   _ra8_uart_st_pid=""
@@ -341,7 +687,7 @@ PY
     return 1
   fi
 
-  echo "uart_scrape.sh --selftest: PASS (positive match, negative-regex reject, timeout reject, flash-fence reject, arg validation)"
+  echo "uart_scrape.sh --selftest: PASS (event-driven match, negative-regex fail-fast, timeout+SWD fallback diag, fault-dump diag, flash-fence reject, arg validation)"
 }
 
 elf_path=""
@@ -352,7 +698,11 @@ baud="115200"
 board="${RA8_HIL_BOARD:-ek-ra8d2}"
 serial="${RA8_HIL_SERIAL:-}"
 serial_dev="${RA8_HIL_UART_DEV:-}"
-short_ok="${HIL_EXPECT_SHORT_OK:-0}"
+swd_speed_khz="${RA8_HIL_SWD_SPEED_KHZ:-4000}"
+flash_no_verify="${RA8_HIL_FLASH_NO_VERIFY:-0}"
+diag_out=""
+capture_diag="${RA8_HIL_CAPTURE_DIAG_ON_FAIL:-1}"
+short_ok="0"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -407,6 +757,24 @@ while [ "$#" -gt 0 ]; do
       serial="$2"
       shift 2
       ;;
+    --speed)
+      require_arg "$1" "${2:-}"
+      swd_speed_khz="$2"
+      shift 2
+      ;;
+    --no-verify)
+      flash_no_verify="1"
+      shift
+      ;;
+    --diag-out)
+      require_arg "$1" "${2:-}"
+      diag_out="$2"
+      shift 2
+      ;;
+    --no-diag)
+      capture_diag="0"
+      shift
+      ;;
     --short-ok)
       short_ok="1"
       shift
@@ -436,6 +804,10 @@ if ! [[ "$timeout_s" =~ ^[0-9]+$ ]] || [ "$timeout_s" -lt 1 ] || [ "$timeout_s" 
 fi
 if ! [[ "$baud" =~ ^[0-9]+$ ]] || [ "$baud" -lt 1200 ] || [ "$baud" -gt 4000000 ]; then
   printf 'uart_scrape.sh: invalid --baud: %s\n' "$baud" >&2
+  exit 2
+fi
+if ! [[ "$swd_speed_khz" =~ ^[0-9]+$ ]] || [ "$swd_speed_khz" -lt 100 ] || [ "$swd_speed_khz" -gt 50000 ]; then
+  printf 'uart_scrape.sh: invalid --speed: %s\n' "$swd_speed_khz" >&2
   exit 2
 fi
 if [ "$short_ok" != "1" ] && [ "${#expect}" -lt 12 ]; then
@@ -503,8 +875,11 @@ remote_args=(
   --expect "$expect"
   --timeout "$timeout_s"
   --baud "$baud"
+  --speed "$swd_speed_khz"
 )
 [ -n "$expect_negative" ] && remote_args+=(--expect-negative "$expect_negative")
+[ "$flash_no_verify" = "1" ] && remote_args+=(--no-verify)
+[ "$capture_diag" = "0" ] && remote_args+=(--no-diag)
 [ "$short_ok" = "1" ] && remote_args+=(--short-ok)
 printf -v quoted_args '%q ' "${remote_args[@]}"
 # shellcheck disable=SC2029  # quoted_args is escaped locally via printf %q
